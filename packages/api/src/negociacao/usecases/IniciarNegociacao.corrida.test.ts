@@ -14,6 +14,7 @@ import { AbrirLead } from '@lead/usecases'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
+import { pool } from '@shared/db/drizzle/client'
 import {
 	interesse as interesseTable,
 	lead as leadTable,
@@ -89,6 +90,15 @@ describe('IniciarNegociacao · corrida', () => {
 		const outroCliente = await semearCliente(randomUUID(), '15350946056')
 		const primeiro = await pronto(CLIENTE_ID)
 		const segundo = await pronto(outroCliente)
+
+		/**
+		 * Aquece o pool aqui, imediatamente antes da corrida (task 104): sem isto a 2ª chamada espera ~80 ms
+		 * pela conexão nova e chega depois de o vencedor encerrar o interesse, recebendo
+		 * INTERESSE_NAO_ESTA_PRONTO; o teste media a latência de conexão, não a corrida. Fica dentro do teste
+		 * e não no beforeAll porque o pool fecha a conexão ociosa em 10 s e o aquecimento esfriaria.
+		 */
+		const conexoes = await Promise.all([pool.connect(), pool.connect()])
+		for (const conexao of conexoes) conexao.release()
 
 		const resultados = await Promise.allSettled([
 			usecase.execute({ interesseId: primeiro }, corretor),

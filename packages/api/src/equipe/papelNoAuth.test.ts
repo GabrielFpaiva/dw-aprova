@@ -1,13 +1,15 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, expect, it } from 'bun:test'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
 import { EditarPermissoes } from '@equipe/usecases'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { ADMIN_ID, CORRETOR_ID, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
+import { ADMIN_ID, CORRETOR_ID, semearEquipeCompleta, soCom, TABELAS, TestBed } from '@test/support'
 import { sql } from 'drizzle-orm'
+
+const auth = await soCom('schema auth', import.meta.path)
 
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const papelNoAuth = async (id: string) =>
@@ -22,7 +24,7 @@ const papelNoAuth = async (id: string) =>
  * que vale. Então o claim no Auth acompanha o `usuario` a cada troca (migration 0037) — é o que
  * deixa voltar ao Hub a conta antiga `ADMIN_IMOVEIS` que ganhou papel atual e foi reativada.
  */
-describe('o papel no Auth acompanha o usuario', () => {
+auth.describe('o papel no Auth acompanha o usuario', () => {
 	let bed: TestBed
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })

@@ -40414,7 +40414,7 @@
       "name": "G04 · Configurações de alertas por e-mail",
       "clip": true,
       "width": 1440,
-      "height": 1172,
+      "height": 1444,
       "fill": "$bg",
       "layout": "vertical",
       "gap": "$espaco-10",
@@ -40523,7 +40523,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Vale só para o seu usuário. No Hub você continua vendo tudo na central de notificações.",
+                  "content": "Vale só para o seu usuário. Desligar o e-mail não esconde nada no Hub.",
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
                   "fontWeight": "normal"
@@ -40902,7 +40902,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Pedido de acesso esperando decisão",
+                                  "content": "Pedido de acesso esperando decisão, ou pré-análise sem correspondente para atribuir",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -41057,7 +41057,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Em conformidade ou não está em conformidade",
+                                  "content": "Em conformidade ou não está em conformidade; para quem registra o financeiro, a venda que ficou conforme",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -41212,7 +41212,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Resultado da consulta de um cliente seu, quando sai depois do cadastro",
+                                  "content": "Resultado da análise de crédito de um cliente seu; o correspondente recebe o aprovado para simular",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -41554,6 +41554,286 @@
                               ]
                             }
                           ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nxdRE",
+                          "name": "Lead enviado",
+                          "width": "fill_container",
+                          "gap": "$espaco-6",
+                          "padding": [
+                            "$espaco-5",
+                            "$espaco-10"
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "sXuMe",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "PsJ0U",
+                                  "name": "Título",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Lead enviado",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-4",
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "h4gyW",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-3",
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "DmSOQ",
+                              "name": "Interruptor",
+                              "width": 52,
+                              "height": 30,
+                              "fill": "$green",
+                              "cornerRadius": 15,
+                              "padding": 3,
+                              "justifyContent": "end",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "lLxnA",
+                                  "name": "Botão",
+                                  "fill": "$surface",
+                                  "width": 24,
+                                  "height": 24
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Qnwzf",
+                          "name": "Follow-up mensal",
+                          "width": "fill_container",
+                          "gap": "$espaco-6",
+                          "padding": [
+                            "$espaco-5",
+                            "$espaco-10"
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "aw9A4",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "F1o9c",
+                                  "name": "Título",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Follow-up mensal",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-4",
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "ln9hv",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Chegou o dia de voltar a falar com um cliente que não seguiu",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-3",
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "zZ6L3",
+                              "name": "Interruptor",
+                              "width": 52,
+                              "height": 30,
+                              "fill": "$green",
+                              "cornerRadius": 15,
+                              "padding": 3,
+                              "justifyContent": "end",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "Gyznu",
+                                  "name": "Botão",
+                                  "fill": "$surface",
+                                  "width": 24,
+                                  "height": 24
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "DYB73",
+                          "name": "Formulário para assinar",
+                          "width": "fill_container",
+                          "gap": "$espaco-6",
+                          "padding": [
+                            "$espaco-5",
+                            "$espaco-10"
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Tf2B6",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Hr9Df",
+                                  "name": "Título",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Formulário para assinar",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-4",
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "E4uaq",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "O correspondente liberou o formulário de um cliente seu: baixe, imprima e leve para assinar",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-3",
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "f66KmX",
+                              "name": "Interruptor",
+                              "width": 52,
+                              "height": 30,
+                              "fill": "$green",
+                              "cornerRadius": 15,
+                              "padding": 3,
+                              "justifyContent": "end",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "i1gFK5",
+                                  "name": "Botão",
+                                  "fill": "$surface",
+                                  "width": 24,
+                                  "height": 24
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZRdBW",
+                          "name": "Carteira recebida",
+                          "width": "fill_container",
+                          "gap": "$espaco-6",
+                          "padding": [
+                            "$espaco-5",
+                            "$espaco-10"
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "KJ0Jc",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "vPi8L",
+                                  "name": "Título",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Carteira recebida",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-4",
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "dgoer",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "O Gerente passou para você a carteira de outro corretor",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-3",
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "O8KUQ",
+                              "name": "Interruptor",
+                              "width": 52,
+                              "height": 30,
+                              "fill": "$green",
+                              "cornerRadius": 15,
+                              "padding": 3,
+                              "justifyContent": "end",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "n8xbg",
+                                  "name": "Botão",
+                                  "fill": "$surface",
+                                  "width": 24,
+                                  "height": 24
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     }
@@ -41826,7 +42106,7 @@
                       "fill": "$navy",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Nenhum alerta operacional sai por WhatsApp. O WhatsApp é só o canal do cliente com o corretor.",
+                      "content": "Nenhum alerta operacional sai por WhatsApp. Ele é o contato direto da equipe e com o cliente.",
                       "lineHeight": 1.5,
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -42393,7 +42673,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Contado a partir da última resposta do banco",
+                                  "content": "Contado a partir da última resposta do banco · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -42819,7 +43099,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Vai para quem tem menos processos ativos; empate é aleatório",
+                                  "content": "Vai para quem tem menos processos ativos; empate é aleatório · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -42897,7 +43177,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Só o Gerente redistribui",
+                                  "content": "Só o Gerente redistribui · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -42974,7 +43254,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Sem código de corretor no link, entra na distribuição padrão",
+                                  "content": "Sem código de corretor no link, entra na distribuição padrão · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -43052,7 +43332,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Sem aprovação, com motivo obrigatório e auditoria",
+                                  "content": "Sem aprovação, com motivo obrigatório e auditoria · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -129414,7 +129694,7 @@
           "padding": [
             32,
             18,
-            410,
+            362,
             18
           ],
           "children": [
@@ -129424,7 +129704,7 @@
               "name": "nav",
               "context": "Ft - nav",
               "width": "fill_container",
-              "height": 402,
+              "height": 450,
               "fill": "#fffffff2",
               "cornerRadius": 24,
               "stroke": "#e8ecf2",
@@ -129781,7 +130061,7 @@
                   "name": "div",
                   "context": "div",
                   "width": 326,
-                  "height": 112,
+                  "height": 160,
                   "layout": "none",
                   "children": [
                     {
@@ -130095,6 +130375,47 @@
                               ]
                             }
                           ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "W6R6gY",
+                      "x": 0,
+                      "y": 112,
+                      "name": "Sair (gaveta)",
+                      "width": 326,
+                      "height": 48,
+                      "fill": "#00000000",
+                      "cornerRadius": "$radius-ctrl",
+                      "gap": "$espaco-2",
+                      "padding": [
+                        "$espaco-2",
+                        "$espaco-4"
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "s0hTic",
+                          "name": "Ícone",
+                          "width": 17,
+                          "height": 17,
+                          "icon": "log-out",
+                          "library": "lucide",
+                          "fill": "$danger"
+                        },
+                        {
+                          "type": "text",
+                          "id": "d9UaL",
+                          "name": "Texto",
+                          "fill": "$danger",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Sair",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "normal"
                         }
                       ]
                     }

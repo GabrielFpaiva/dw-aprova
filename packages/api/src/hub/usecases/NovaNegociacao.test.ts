@@ -72,15 +72,17 @@ describe('hub · B07 nova negociação', () => {
 
 	afterAll(() => bed.destroy())
 
-	it('só o corretor lê', async () => {
+	/** #343 (gerente opera como corretor): o Gerente lê o cliente da carteira de outro; o correspondente segue de fora. */
+	it('o Gerente lê o cliente de outra carteira, e o correspondente é recusado', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
-		for (const ctx of [
-			gerente,
-			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
-		]) {
-			const { error } = await tryCatchAsync(() => ler(cliente.id, ctx))
-			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
-		}
+
+		const doGerente = await ler(cliente.id, gerente)
+		expect(doGerente.clienteId).toBe(cliente.id)
+
+		const doCorrespondente = await tryCatchAsync(() =>
+			ler(cliente.id, { usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }),
+		)
+		expect((doCorrespondente.error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('cliente de outra carteira responde não encontrado, e não "sem permissão"', async () => {

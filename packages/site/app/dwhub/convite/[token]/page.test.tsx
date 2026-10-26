@@ -1,11 +1,12 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
 let consulta = ''
-mock.module('next/navigation', () => ({
-	useSearchParams: () => new URLSearchParams(consulta),
-	useRouter: () => ({ push: () => {} }),
-}))
+mockarNavegacao({
+	router: { push: () => {} },
+	searchParams: () => new URLSearchParams(consulta),
+})
 const { default: ConvitePage } = await import('./page')
 
 /** `use(params)` lê na hora uma promessa já resolvida: o React a reconhece pelo `status`. */

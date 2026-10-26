@@ -107,14 +107,16 @@ describe('hub · C04 simulação pelo corretor', () => {
 		}
 	})
 
-	it('só o corretor lê: o correspondente tem a C02, e o Gerente não simula', async () => {
+	/** #343 (gerente opera como corretor): o Gerente lê o processo da carteira de outro; o correspondente tem a C02, não esta. */
+	it('o Gerente lê o processo de outra carteira, e o correspondente (que tem a C02) é recusado', async () => {
 		const { p } = await processo('SIMULACAO')
-		for (const usuario of [
-			{ id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
-			{ id: ADMIN_ID, email: 'd@dw.com', papel: Papel.GERENTE },
-		]) {
-			const { error } = await tryCatchAsync(() => ler(p.id, { usuario }))
-			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
-		}
+
+		const doGerente = await ler(p.id, { usuario: { id: ADMIN_ID, email: 'd@dw.com', papel: Papel.GERENTE } })
+		expect(doGerente.processo.id).toBe(p.id)
+
+		const doCorrespondente = await tryCatchAsync(() =>
+			ler(p.id, { usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }),
+		)
+		expect((doCorrespondente.error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 })

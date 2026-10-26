@@ -1,6 +1,7 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/clientes/c1' })
 const { detalheDaLinha, linhaDaVaga, linhaDoGerente } = await import('./DocumentosConectada')
 
 type Item = Parameters<typeof linhaDoGerente>[0]

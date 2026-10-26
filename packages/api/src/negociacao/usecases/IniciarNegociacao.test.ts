@@ -228,13 +228,20 @@ describe('IniciarNegociacao', () => {
 		expect((await interesses.findById(deOutroCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
 	})
 
-	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
-	it('o Gerente não inicia negociação', async () => {
+	/** #343 (gerente opera como corretor): o Gerente inicia a negociação do interesse de outra carteira; o correspondente segue de fora. */
+	it('o Gerente inicia a negociação do interesse de outra carteira, e o correspondente é recusado', async () => {
 		const interesseId = await cenario()
 
-		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, gerente))
+		const { id } = await usecase().execute({ interesseId }, gerente)
+		expect(await negociacoes.findById(id)).toBeTruthy()
 
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		const doCorrespondente = await tryCatchAsync(() =>
+			usecase().execute(
+				{ interesseId },
+				{ usuario: { id: CORRESPONDENTE, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+			),
+		)
+		expect((doCorrespondente.error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('o corretor não inicia negociação a partir da fila de outro', async () => {

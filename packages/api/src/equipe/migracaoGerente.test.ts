@@ -44,6 +44,8 @@ async function numBancoDescartavel(comAuth: boolean, corpo: (c: Client) => Promi
 		await admin.query(`CREATE DATABASE ${nomeBanco}`)
 		const url = new URL(process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5437/postgres')
 		url.pathname = `/${nomeBanco}`
+		// o search_path da frente (schema próprio) não existe no banco descartável
+		url.searchParams.delete('options')
 		cliente = new Client({ connectionString: url.toString() })
 		await cliente.connect()
 		await cliente.query('create table usuario (id uuid primary key, papel varchar(24) not null)')

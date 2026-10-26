@@ -1,10 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({
-	usePathname: () => '/dwhub/negociacoes/nova',
-	useRouter: () => ({}),
-}))
+mockarNavegacao({ pathname: '/dwhub/negociacoes/nova' })
 const { NovaNegociacao } = await import('./NovaNegociacao')
 
 const opcao = (comUnidade: boolean) => ({

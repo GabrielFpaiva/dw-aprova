@@ -89,12 +89,15 @@ describe('negociacao · usecases', () => {
 		expect(await eventosDe('avancar_etapa')).toHaveLength(0)
 	})
 
-	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
-	it('o Gerente não avança etapa', async () => {
+	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel e cai na regra seguinte; o correspondente segue de fora da rota comercial. */
+	it('o Gerente passa da checagem de papel, e o correspondente é recusado na rota comercial', async () => {
 		const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
-		const erro = await erroDe(avancar(gerente))
-		expect(erro.code).toBe('NAO_AUTORIZADO')
+		const doGerente = await erroDe(avancar(gerente))
+		expect(doGerente.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
+
+		const doCorrespondente = await erroDe(avancar(correspondente))
+		expect(doCorrespondente.code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('pelo financiamento, avança para o financiamento sem mexer na unidade', async () => {

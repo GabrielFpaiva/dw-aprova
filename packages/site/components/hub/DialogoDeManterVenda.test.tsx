@@ -1,7 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
+mockarNavegacao()
 const { ManterVenda } = await import('./DialogosDaNegociacao')
 
 /** Task 35 (D06.2): o diálogo do "Manter venda", na casca dos diálogos da negociação. */

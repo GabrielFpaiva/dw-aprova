@@ -1,0 +1,188 @@
+<!doctype html>
+<!--
+  Relatório da task 104 (ts-orquestrar, Passo 5). Números copiados do diário (.ferramentas/diarios/task-104.md), dos
+  commits (git log origin/main..HEAD) e da saída dos portões (verificador sobre a frente dw-aprova-104).
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Falhas da main</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Falhas da main que atrapalham toda PR</h1>
+<p class="sub">Task 104 (ClickUp) · PR a abrir · 23/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>As mesmas falhas apareciam em toda bateria de testes e em toda régua de fidelidade, sem vir do código de nenhuma PR.
+Cada PR gastava de 8 a 25 minutos provando que não era regressão, e algumas falhas escondiam regressão de verdade.
+Pronto quando: os testes do site terminam sem travar nem vazar; a bateria da API sai sem as falhas da lista (passam, ou
+aparecem como "pulado, falta X"); as réguas citadas saem com código 0.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>Testes do site juntos e em qualquer ordem.</strong> Os 32 testes que simulavam a navegação do Next passam
+    por um único simulador completo; antes, conforme a ordem dos arquivos, um simulava só parte e derrubava outros (5
+    falhas numa ordem, 53 noutra). Um teste recusa quem voltar ao jeito antigo.</li>
+  <li><strong>O comando de testes do site no CI não carrega mais o teste de navegador da landing de anúncio</strong>
+    (entrou hoje, #345, e quebrava o comando porque o nome dele contém "app"). E um teste da configuração que não rodava
+    em lugar nenhum passou a rodar.</li>
+  <li><strong>A API sem falhas falsas nesta máquina.</strong> Os testes que precisam do Supabase completo, do Auth ou do
+    agendador do banco são <em>pulados com o motivo escrito</em> fora do CI e <em>falham</em> no CI se o recurso faltar,
+    nunca passam calados. Seis testes que falhavam por defeito do próprio teste foram corrigidos e passam.</li>
+  <li><strong>Os testes que a mudança "Gerente opera como corretor" (#343) deixou vermelhos</strong> provam a regra nova:
+    o Gerente faz a ação na carteira de outro corretor, e o correspondente continua recusado.</li>
+  <li><strong>As três telas que reprovavam na régua</strong> (gaveta do menu no celular, regras operacionais e alertas
+    por e-mail) foram redesenhadas no Pen como a tela já é.</li>
+</ul>
+
+<h2>As telas</h2>
+<p>Nenhuma tela do produto mudou. Mudou o desenho de referência (o Pen), que tinha ficado para trás.</p>
+<figure>
+  <div class="par">
+    <img src="prints/01-gaveta-antes.png" alt="Gaveta do menu no celular, desenho antigo, sem Sair">
+    <img src="prints/01-gaveta-depois.png" alt="Gaveta do menu no celular, desenho novo, com Sair">
+  </div>
+  <figcaption>1 · Gaveta do menu no celular: o "Sair" direto, que a tela ganhou na task 106, agora está no desenho.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/02-g05-antes.png" alt="Regras operacionais, desenho antigo">
+    <img src="prints/02-g05-depois.png" alt="Regras operacionais, desenho novo com a legenda fixo por enquanto">
+  </div>
+  <figcaption>2 · Regras operacionais: a legenda "· fixo por enquanto" nos itens que ainda não são regra de ninguém,
+    como a tela mostra desde 23/09. A exceção que a régua mantinha para isso saiu.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/03-g04-antes.png" alt="Alertas por e-mail, desenho antigo">
+    <img src="prints/03-g04-depois.png" alt="Alertas por e-mail, desenho novo com quatro linhas a mais">
+  </div>
+  <figcaption>3 · Alertas por e-mail: as quatro linhas que entraram em tasks posteriores (lead enviado, follow-up
+    mensal, formulário para assinar, carteira recebida), as três descrições e o aviso do WhatsApp atualizados.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> nas três telas que reprovavam, a correção foi no desenho, não na tela
+  — a tela é o produto já decidido (106, 23/09 e as tasks dos alertas). Decidido por advisor, 23/10.</p>
+<p class="contestavel"><strong>Decidida por você (23/10):</strong> o Gerente opera como corretor; os testes seguem essa
+  regra. A decisão escrita de 23/09 ("o Gerente só lê") ficou superada. <em>Em aberto:</em> quem fica como dono do que o
+  Gerente cria (por exemplo, a negociação que ele abre na carteira de outro corretor) — os testes não afirmam isso.</p>
+<ul>
+  <li>Teste que falhava por defeito dele mesmo é corrigido para passar; pular só o que precisa mesmo do recurso —
+    decidido por advisor.</li>
+  <li>No CI, recurso faltando é falha, nunca pulo — decidido por advisor.</li>
+  <li>A falha da corrida no início de negociação não era corrida: a segunda chamada esperava a conexão nova do banco e
+    chegava atrasada. O teste aquece o banco antes de correr — decidido pela orquestradora.</li>
+  <li>A exceção da régua nas regras operacionais saiu, mesmo com a diferença de suavização do texto que a exportação
+    nova trouxe, porque nada reprova nem depende dela — decidido pela orquestradora, depois da revisão.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel:</strong> o merge, por "Create a merge commit". Sem migração, sem variável, sem flag.</li>
+  <li>O <code>design/dw-hub.pen</code> mudou (binário): nenhuma PR aberta mexe nele hoje.</li>
+  <li>Quando o GitHub Actions voltar: o primeiro CI verde confirma no Linux o comando novo dos testes do site.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<!-- Dos commits (git log origin/main..HEAD, hora local) e do diário. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Linha de base, spec e plano</td><td>17:45 → 18:26</td><td class="n">41 min</td><td><div class="barra" style="width:100%"></div></td><td>ordem do painel; commit 6e970c59</td></tr>
+  <tr><td>Implementação (com conferência)</td><td>18:26 → 18:54</td><td class="n">28 min</td><td><div class="barra" style="width:68%"></div></td><td>commits 55ce281c → e3c10d8e</td></tr>
+  <tr><td>Revisão e correção</td><td>18:54 → 19:23</td><td class="n">29 min</td><td><div class="barra" style="width:80%"></div></td><td>commits e3c10d8e → f4cad1f3</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<!-- Tokens: soma do diário, por papel. -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Tokens</th></tr>
+  <tr><td>Implementador</td><td>sonnet e haiku</td><td class="n">1 193 719</td></tr>
+  <tr><td>Revisor</td><td>opus</td><td class="n">552 666</td></tr>
+  <tr><td>Conferente</td><td>haiku</td><td class="n">368 885</td></tr>
+  <tr><td>Verificador</td><td>haiku</td><td class="n">33 988 (sem os portões finais)</td></tr>
+</table>
+<p>Leva 1 com cinco executores em paralelo (T1, T3, T5, T8a, T8b), cada um com o seu schema de teste, e o desenho
+  no Pen ao lado.</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>Tasks no plano</td><td class="n">11</td><td></td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">rolante + 1ª (lista e aberta) + 2ª</td><td>2</td></tr>
+  <tr><td>P1 / P2</td><td class="n">2 / 4</td><td>cair a cada tarefa</td></tr>
+</table>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P1</strong> Os testes do Gerente só provavam "não foi recusado pelo papel": se alguém voltasse o
+    alcance dele para a carteira do corretor, continuariam verdes. Agora provam que a ação chega ao cliente de outra
+    carteira; vermelho reintroduzindo o alcance antigo nos seis; e3c10d8e.</li>
+  <li><strong>P1</strong> Os desenhos reexportados mudaram a suavização do texto fora do que foi redesenhado, e isso
+    não estava escrito. Medido e escrito na spec; nenhum tile reprova; f88897e1.</li>
+  <li><strong>P2</strong> O banco descartável dos testes de release herdava o schema da frente; 2c85d16a.</li>
+  <li><strong>P2</strong> A sonda do Supabase aceitava o Supabase de outro projeto na mesma porta; agora pede o bucket
+    deste projeto; bc1bb135.</li>
+  <li><strong>P2</strong> O aquecimento do banco no teste da corrida esfriava depois de 10 s; foi para dentro do teste;
+    0f651f1d.</li>
+  <li><strong>Portões finais</strong> Dois testes do Gerente (estado civil e renda) estavam na linha de base e ficaram
+    fora do inventário porque a lista foi lida cortada; corrigidos pela mesma regra; 34afe148.</li>
+</ul>
+
+<h2>Portões</h2>
+<!-- Copiados da saída do verificador (portões finais sobre 15f6500a e delta sobre f4cad1f3). -->
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Tipos (API, site, app)</td><td class="ok">0 erros nos três</td></tr>
+  <tr><td>Lint dos caminhos tocados</td><td class="ok">58 arquivos, 0 erros</td></tr>
+  <tr><td>Testes da API, bateria inteira (15f6500a)</td><td>4369 passam, 2 falham, 32 pulados — as 2 falhas (estado civil e renda, mesma causa da #343) corrigidas em 34afe148</td></tr>
+  <tr><td>Testes da API, delta depois das correções (f4cad1f3)</td><td class="ok">56 passam, 0 falham, 30 pulados com o motivo (falta schema auth 5, Supabase local 24, pg_cron 1)</td></tr>
+  <tr><td>Testes do site (comando novo do CI)</td><td class="ok">2392 passam, 0 falham; ordem aleatória (seed 3389082875) 2352, 0 falham</td></tr>
+  <tr><td>Testes do app</td><td>539 passam, 1 falha conhecida (caminho com barra invertida no Windows; registrada pela task 107)</td></tr>
+  <tr><td>Régua admin · corretor · perfil</td><td class="ok">10 · 33 · 4 itens, 0 reprovando</td></tr>
+</table>
+<p class="sub">Da frente dw-aprova-104, Postgres local da máquina (schema dw_aprova_104_a). Antes desta task, a mesma
+  bateria na <code>main</code> dava 43 falhas em 19 arquivos.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Fora desta task: o e2e da landing (fio de carregamento), o teste de celular da B16 e as réguas da landing e do
+    acesso continuam na lista de falhas conhecidas.</li>
+  <li>Testes que já passavam calados sem o recurso, em forma de "se não existe, sai" (limite do bucket, regras
+    operacionais, Serasa e Didit): mesma classe, candidatos a usar o mesmo pulo dito numa task de manutenção.</li>
+  <li>O desenho dos alertas mostra todas as linhas de todos os papéis juntas (é o que a story mostra); nenhum papel vê
+    essa combinação na tela.</li>
+</ul>
+</main>
+</body>
+</html>
