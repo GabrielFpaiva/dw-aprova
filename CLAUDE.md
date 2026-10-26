@@ -127,8 +127,8 @@ O Codex acabou o uso. O review dele agora é feito pelo skill `revisar-pr`
 ## Telas com desenho no pen: régua de fidelidade
 
 Tela ou componente que existe no `design/dw-hub.pen` segue a skill `fidelity`: ler o nó
-(`bun fidelity:pen node <id> --depth 3`), exportar o alvo (`bun fidelity:pen export <id>`, com o
-app Pen aberto no `.pen`), escrever a story com dado fixo e `parameters.fidelity = { pen }`, e medir
+(`bun fidelity:pen node <id> --depth 3`), exportar o alvo (`bun fidelity:pen export <id>`, pela CLI `pen` sobre o
+`.pen` do repo: pede `pen login` ou `PEN_CLI_KEY` e não depende do app Pen; com o app aberto, salve antes, porque o export lê o arquivo em disco), escrever a story com dado fixo e `parameters.fidelity = { pen }`, e medir
 com `bun fidelity --pen <id>`. A entrega de uma task de telas fecha com `bun fidelity --group <g>`
 saindo com código 0 — os grupos estão em `fidelity.config.json`. Divergência se resolve com token,
 nunca com valor arbitrário do Tailwind (`p-[18px]`); valor fora da escala no pen é achado contra o pen.
