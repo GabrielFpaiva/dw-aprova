@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
@@ -64,7 +65,16 @@ describe('IniciarNegociacao', () => {
 	}
 
 	const usecase = () =>
-		new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes, empreendimentos, semDidit())
+		new IniciarNegociacao(
+			negociacoes,
+			interesses,
+			unidades,
+			jornadas,
+			clientes,
+			empreendimentos,
+			semDidit(),
+			new MockUsuarioRepository(),
+		)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.

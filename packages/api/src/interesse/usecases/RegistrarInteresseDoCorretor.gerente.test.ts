@@ -222,6 +222,43 @@ describe('RegistrarInteresseDoCorretor · gerente (task 118)', () => {
 		expect(evento?.dados as Record<string, unknown>).not.toHaveProperty('clienteAssumido')
 	})
 
+	it('cliente com corretor, o mesmo andar de novo: INTERESSE_JA_REGISTRADO, e não um 500', async () => {
+		const c = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+		const predio = (await criarEmpreendimento()).id
+		const pedido = { clienteId: c.id, empreendimentoId: predio, preferenciaAndar: PreferenciaAndar.TERREO }
+		await registrar.execute(pedido, como(gerente))
+
+		expect(await codigoDe(registrar.execute(pedido, como(gerente)))).toBe('INTERESSE_JA_REGISTRADO')
+		expect(await eventosDe('registrar_interesse_do_corretor')).toHaveLength(1)
+	})
+
+	/**
+	 * Revisão da branch, achado 1: o trigger da carteira trava a linha do usuário gravado em `corretor_id`
+	 * (`FOR SHARE`). A saída de carteira trava o usuário (`FOR NO KEY UPDATE`) e depois reescreve os clientes dele;
+	 * quem travava o cliente antes do usuário fechava o círculo (40P01). Agora o usuário vem antes do cliente.
+	 */
+	it('a saída de carteira da gerente ao mesmo tempo: sem deadlock', async () => {
+		const c = await criarCliente({ cpf: cpfValido(), corretorId: ADMIN_ID })
+		const predio = (await criarEmpreendimento()).id
+
+		let registro: Promise<string | null> = Promise.resolve('não começou')
+		const fora = codigoDe(
+			db.transaction(async tx => {
+				await tx.execute(sql`select id from usuario where id = ${ADMIN_ID} for no key update`)
+				registro = codigoDe(
+					registrar.execute(
+						{ clienteId: c.id, empreendimentoId: predio, preferenciaAndar: PreferenciaAndar.TERREO },
+						como(gerente),
+					),
+				)
+				expect(await alguemEsperandoTrava()).toBe(true)
+				await tx.execute(sql`update cliente set corretor_id = ${CORRETOR_ID} where corretor_id = ${ADMIN_ID}`)
+			}),
+		)
+
+		expect([await fora, await registro]).not.toContain('40P01')
+	})
+
 	it('o corretor não alcança cliente sem corretor: nada muda para ele', async () => {
 		const { clienteId } = await semDono()
 		const predio = (await criarEmpreendimento()).id

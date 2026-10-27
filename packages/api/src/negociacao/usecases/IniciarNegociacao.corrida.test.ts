@@ -26,23 +26,72 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarInteresse,
+	OUTRO_CORRETOR,
 	semearCliente,
 	semearCorretores,
 	semearUnidade,
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
+import { eq, sql } from 'drizzle-orm'
+import { AbrirNegociacaoDireta } from './AbrirNegociacaoDireta'
 import { IniciarNegociacao } from './IniciarNegociacao'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+
+/** O código do erro, ou nulo quando a promessa resolve (o molde do `AceitarLead.corrida.test`). */
+const codigoDe = async (promessa: Promise<unknown>) => {
+	try {
+		await promessa
+	} catch (erro) {
+		return (erro as BaseError).code ?? (erro as { cause?: { code?: string } }).cause?.code ?? String(erro)
+	}
+	return null
+}
+
+/** Espera o banco relatar uma sessão bloqueada por outra. */
+const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
+	const limite = Date.now() + timeoutMs
+	while (Date.now() < limite) {
+		const { rows } = await db.execute<{ bloqueados: number }>(sql`
+			select count(*)::int as bloqueados
+			from pg_stat_activity
+			where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+		`)
+		if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+		await new Promise(resolve => setTimeout(resolve, 25))
+	}
+	return false
+}
+
+/**
+ * A saída de carteira do corretor no meio de `acao`, no molde do `TransferirCarteira`: o usuário travado
+ * (`FOR NO KEY UPDATE`), e depois os clientes dele reescritos. Devolve o código dos dois lados.
+ */
+const comSaidaDeCarteira = async (acao: () => Promise<unknown>) => {
+	let resultado: Promise<string | null> = Promise.resolve('não começou')
+	const fora = codigoDe(
+		db.transaction(async tx => {
+			await tx.execute(sql`select id from usuario where id = ${CORRETOR_ID} for no key update`)
+			resultado = codigoDe(acao())
+			expect(await alguemEsperandoTrava()).toBe(true)
+			await tx.execute(
+				sql`update cliente set corretor_id = ${OUTRO_CORRETOR} where corretor_id = ${CORRETOR_ID}`,
+			)
+		}),
+	)
+	return [await fora, await resultado]
+}
 
 describe('IniciarNegociacao · corrida', () => {
 	let testBed: TestBed
 	let usecase: IniciarNegociacao
 	let interesses: InteresseRepository
 	let abrirLead: AbrirLead
+	let abrirDireta: AbrirNegociacaoDireta
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
@@ -54,10 +103,12 @@ describe('IniciarNegociacao · corrida', () => {
 				EQUIPE_REGISTRY,
 				JORNADA_REGISTRY,
 				LEAD_REGISTRY,
+				VISITA_REGISTRY,
 			],
 			tables: TABELAS,
 		})
 		usecase = testBed.resolve(IniciarNegociacao)
+		abrirDireta = testBed.resolve(AbrirNegociacaoDireta)
 		interesses = testBed.resolve(InteresseRepository)
 		abrirLead = testBed.resolve(AbrirLead)
 	})
@@ -118,6 +169,40 @@ describe('IniciarNegociacao · corrida', () => {
 		 */
 		const codigo = ((perdeu[0] as PromiseRejectedResult).reason as BaseError).code
 		expect(['UNIDADE_JA_EM_NEGOCIACAO', 'UNIDADE_INDISPONIVEL']).toContain(codigo)
+	})
+
+	/**
+	 * Revisão da task 118, achado 1: o trigger da carteira trava o usuário gravado em `corretor_id` (`FOR SHARE`) no
+	 * INSERT da negociação, e o cliente já estava travado pela trava de crédito. A saída de carteira trava o usuário
+	 * (`FOR NO KEY UPDATE`) e depois reescreve os clientes dele: círculo, 40P01. Agora o usuário vem antes do cliente.
+	 */
+	it('a saída de carteira do corretor ao mesmo tempo: sem deadlock', async () => {
+		const clienteId = (await criarCliente({ corretorId: CORRETOR_ID, origem: 'HUB', cpf: '11144477735' })).id
+		const interesseId = await pronto(clienteId)
+
+		const [fora, inicio] = await comSaidaDeCarteira(() => usecase.execute({ interesseId }, corretor))
+
+		expect([fora, inicio]).not.toContain('40P01')
+	})
+
+	/**
+	 * O mesmo círculo pelo `AbrirNegociacaoDireta` (revisão da task 118, achado 1c): ele trava o cliente na trava de
+	 * crédito antes de delegar ao `IniciarNegociacao`, então a trava do usuário precisa vir antes dela, nele.
+	 */
+	it('AbrirNegociacaoDireta × a saída de carteira do corretor: sem deadlock', async () => {
+		const clienteId = (await criarCliente({ corretorId: CORRETOR_ID, origem: 'HUB', cpf: '11144477735' })).id
+		await criarInteresse({
+			clienteId,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR_ID,
+			estado: 'CONTATO_REALIZADO',
+		})
+
+		const [fora, abertura] = await comSaidaDeCarteira(() =>
+			abrirDireta.execute({ clienteId, unidadeId: UNIDADE }, corretor),
+		)
+
+		expect([fora, abertura]).not.toContain('40P01')
 	})
 
 	/**

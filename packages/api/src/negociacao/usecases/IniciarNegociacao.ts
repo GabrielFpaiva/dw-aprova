@@ -1,5 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UsuarioRepository } from '@equipe/repositories'
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
@@ -61,6 +63,7 @@ export class IniciarNegociacao extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly empreendimentos: EmpreendimentoRepository,
 		private readonly provaDeVida: ProvaDeVidaProvider,
+		private readonly usuarios: UsuarioRepository,
 	) {
 		super()
 	}
@@ -90,6 +93,20 @@ export class IniciarNegociacao extends Handler<
 				})
 			}
 
+			/**
+			 * Quem vai em `corretor_id`, travado antes do cliente (`FOR SHARE`, revisão da task 118): o trigger da carteira
+			 * trava essa linha no INSERT da negociação, e a saída de carteira trava o usuário e depois reescreve os clientes
+			 * dele. A trava de crédito logo abaixo pega o cliente; travar o usuário só no INSERT fechava o círculo (40P01).
+			 * O corretor é quem chama (o alcance da carteira é o interesse dele); a gerente grava o corretor do cliente,
+			 * lido sem trava, ou ela. Se uma transferência mudar o dono entre esta leitura e a trava do cliente, o trigger
+			 * trava o novo depois, como antes desta correção.
+			 */
+			const gerente = usuario.papel === Papel.GERENTE
+			const dono = gerente
+				? (await this.clientes.findById(visto.clienteId.value, transaction))?.corretorId?.value
+				: undefined
+			await this.usuarios.findByIdCompartilhado(dono ?? usuario.id, transaction)
+
 			await exigirCreditoLiberado(
 				this.clientes,
 				this.jornadas,
@@ -105,7 +122,6 @@ export class IniciarNegociacao extends Handler<
 			 * esta, `FOR NO KEY UPDATE` como a do aceite, não pede nada a mais. Linha de um cliente só, sem tocar
 			 * interesse: não entra no círculo da unidade (#133).
 			 */
-			const gerente = usuario.papel === Papel.GERENTE
 			if (gerente) await this.clientes.travarSemChave(visto.clienteId.value, transaction)
 			const relido = gerente ? await this.clientes.findById(visto.clienteId.value, transaction) : null
 

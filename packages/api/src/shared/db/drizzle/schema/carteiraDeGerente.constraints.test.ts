@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { cliente, lead, usuario } from '@shared/db/drizzle/schema'
 import {
@@ -106,6 +107,13 @@ describe('carteira de gerente · os triggers de carteira ativa', () => {
 	})
 
 	it('o correspondente é recusado com 23514, em toda tabela', async () => {
+		for (const [tabela, gravar] of Object.entries(gravacoes())) {
+			expect([tabela, await codigoDe(gravar(CORRESPONDENTE_ID))]).toEqual([tabela, '23514'])
+		}
+	})
+
+	it('o financeiro ativo é recusado com 23514, em toda tabela', async () => {
+		await db.update(usuario).set({ papel: Papel.FINANCEIRO }).where(eq(usuario.id, CORRESPONDENTE_ID))
 		for (const [tabela, gravar] of Object.entries(gravacoes())) {
 			expect([tabela, await codigoDe(gravar(CORRESPONDENTE_ID))]).toEqual([tabela, '23514'])
 		}

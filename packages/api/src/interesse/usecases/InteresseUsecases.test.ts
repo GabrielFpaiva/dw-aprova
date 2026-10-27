@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { PreferenciaAndar } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
@@ -266,6 +267,7 @@ describe('interesse · usecases', () => {
 				clientes,
 				unidades,
 				new MockEmpreendimentoRepository(),
+				new MockUsuarioRepository(),
 			).execute({ clienteId, unidadeId, ...extra }, ctx)
 
 		it('nasce RECEBIDO, na carteira de quem registrou, e deixa evento', async () => {
@@ -414,6 +416,7 @@ describe('interesse · pelo empreendimento', () => {
 				clientes,
 				new MockUnidadeRepository(),
 				empreendimentos,
+				new MockUsuarioRepository(),
 			).execute({ clienteId, empreendimentoId: publicado, preferenciaAndar }, corretor)
 
 		const primeiro = await pelo(PreferenciaAndar.TERREO)
@@ -423,5 +426,26 @@ describe('interesse · pelo empreendimento', () => {
 		const vivos = await interesses.findVivosDoCliente(clienteId)
 		expect(vivos).toHaveLength(1)
 		expect(vivos[0]?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+	})
+
+	/**
+	 * Revisão da task 118, achado 2: o mesmo andar de novo não muda nada e saía sem auditoria, e o `Handler` respondia
+	 * 500 (`AUDITORIA_NAO_REGISTRADA`). Volta a resposta de antes da #225, que a B10 trata como sucesso.
+	 */
+	it('o corretor repete o mesmo andar no mesmo prédio: INTERESSE_JA_REGISTRADO', async () => {
+		const pelo = (preferenciaAndar: PreferenciaAndar) =>
+			new RegistrarInteresseDoCorretor(
+				interesses,
+				clientes,
+				new MockUnidadeRepository(),
+				empreendimentos,
+				new MockUsuarioRepository(),
+			).execute({ clienteId, empreendimentoId: publicado, preferenciaAndar }, corretor)
+
+		await pelo(PreferenciaAndar.TERREO)
+		const { error } = await tryCatchAsync(() => pelo(PreferenciaAndar.TERREO))
+
+		expect((error as BaseError).code).toBe('INTERESSE_JA_REGISTRADO')
+		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(1)
 	})
 })

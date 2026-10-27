@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
@@ -59,7 +60,13 @@ describe('AbrirNegociacaoDireta', () => {
 			interesses,
 			jornadas,
 			visitas,
-			new RegistrarInteresseDoCorretor(interesses, clientes, unidades, empreendimentos),
+			new RegistrarInteresseDoCorretor(
+				interesses,
+				clientes,
+				unidades,
+				empreendimentos,
+				new MockUsuarioRepository(),
+			),
 			new IniciarNegociacao(
 				negociacoes,
 				interesses,
@@ -68,8 +75,10 @@ describe('AbrirNegociacaoDireta', () => {
 				clientes,
 				empreendimentos,
 				semDidit(),
+				new MockUsuarioRepository(),
 			),
 			semDidit(),
+			new MockUsuarioRepository(),
 		)
 
 	beforeEach(async () => {
