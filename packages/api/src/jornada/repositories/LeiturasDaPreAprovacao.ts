@@ -21,7 +21,7 @@ export interface LinhaDaFila {
 export abstract class LeiturasDaPreAprovacao {
 	/** `corretorId` nulo é o Gerente: todos, inclusive os sem corretor. */
 	abstract fila(corretorId: string | null): Promise<LinhaDaFila[]>
-	/** O papel de `usuarioId` é CORRETOR, o único que confere documento (a carteira da Gerente não confere). */
+	/** `usuarioId` confere documento: ativo, CORRETOR ou GERENTE (esta no modo corretor, task 118 D-5). */
 	abstract ehCorretor(usuarioId: string): Promise<boolean>
 	/** O lead do cliente (o mais recente), para a atribuição do Gerente. */
 	abstract leadDoCliente(clienteId: string): Promise<string | null>

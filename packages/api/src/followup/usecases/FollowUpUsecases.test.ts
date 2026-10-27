@@ -9,7 +9,7 @@ import { Relogio } from '@hub/objects'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { processoCaixa, followUp as tabela, usuario } from '@shared/db/drizzle/schema'
+import { cliente, processoCaixa, followUp as tabela, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
@@ -162,6 +162,17 @@ describe('follow-up · usecases', () => {
 			await agendar()
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
 			expect((await listar(gerente)).itens[0]?.corretor).toBeNull()
+		})
+
+		/** Task 118, passo 3 (C-5): o follow-up do cliente da gerente é dela, e ela o vê no modo corretor. */
+		it('a gerente no modo corretor vê o follow-up do cliente dela; o corretor de antes, não', async () => {
+			await db.update(cliente).set({ corretorId: ADMIN_ID }).where(eq(cliente.id, cenario.c.id))
+			await agendar()
+			const noModo = { usuario: { ...gerente.usuario, papel: Papel.CORRETOR, papelReal: Papel.GERENTE } }
+
+			expect((await listar(noModo)).itens[0]).toMatchObject({ corretor: { id: ADMIN_ID }, daCarteira: true })
+			expect((await listar()).itens).toHaveLength(0)
+			expect((await listar(gerente)).itens[0]?.corretor).toMatchObject({ id: ADMIN_ID })
 		})
 
 		it('o retomado e o encerrado saem da lista e da contagem', async () => {

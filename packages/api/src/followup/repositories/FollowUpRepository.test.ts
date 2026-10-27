@@ -4,9 +4,10 @@ import { FollowUp } from '@followup/entities'
 import { DesfechoDoContato, EncerramentoDoFollowUp, MotivoDoFollowUp } from '@followup/enums'
 import { INSTANCE_REGISTRY } from '@followup/registry'
 import { db } from '@shared/db/drizzle'
-import { followUp as tabela, usuario } from '@shared/db/drizzle/schema'
+import { cliente, followUp as tabela, usuario } from '@shared/db/drizzle/schema'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
+	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarLead,
@@ -242,6 +243,27 @@ describe('FollowUpRepository', () => {
 				.set({ ativo: true, papel: 'CORRESPONDENTE' })
 				.where(eq(usuario.id, OUTRO_CORRETOR))
 			expect(await drizzle.donoDe(f.id.value)).toBe(CORRETOR_ID)
+		})
+
+		/** Task 118, passo 3 (C-5, D-4): a gerente com carteira é dona do follow-up do cliente dela. */
+		it('a gerente ativa que é responsável, ou de origem, é a dona; desativada, não', async () => {
+			await db.update(cliente).set({ corretorId: ADMIN_ID }).where(eq(cliente.id, cenario.c.id))
+			const f = doCredito()
+			await drizzle.salvar(f)
+			expect(await drizzle.donoDe(f.id.value)).toBe(ADMIN_ID)
+
+			await criarLead({ clienteId: cenario.c.id, corretorOrigemId: ADMIN_ID })
+			expect(await drizzle.donoDe(f.id.value)).toBe(ADMIN_ID)
+
+			await inativar(ADMIN_ID)
+			expect(await drizzle.donoDe(f.id.value)).toBeNull()
+		})
+
+		it('o financeiro responsável não é dono: o follow-up é do Gerente', async () => {
+			await db.update(usuario).set({ papel: 'FINANCEIRO' }).where(eq(usuario.id, CORRETOR_ID))
+			const f = doCredito()
+			await drizzle.salvar(f)
+			expect(await drizzle.donoDe(f.id.value)).toBeNull()
 		})
 
 		it('ninguém — o Gerente — com os dois desativados', async () => {

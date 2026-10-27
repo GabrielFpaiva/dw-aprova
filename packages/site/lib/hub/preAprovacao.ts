@@ -240,10 +240,10 @@ export function subtituloDasPreAprovacoes(n: number, papel: 'CORRETOR' | 'GERENT
 }
 
 /**
- * O "Atribuir corretor" do cliente do app sem corretor que confira (J1; também o da carteira da Gerente, task 118):
+ * O "Atribuir corretor" do cliente do app sem corretor que confira (J1; também o da Gerente desativada, task 118):
  * a A02 buscando pelo nome, onde o Gerente envia o lead (task 63). A busca é do nome, e não do id, porque a A02 não
- * abre um lead pela URL. Sem o recorte `SEM_CORRETOR`: o lead do cliente da carteira da Gerente tem responsável, e
- * esse recorte o esconderia.
+ * abre um lead pela URL. Sem o recorte `SEM_CORRETOR`: o lead do cliente de dono desativado tem responsável, e esse
+ * recorte o esconderia.
  */
 export function destinoDeAtribuirCorretor(nome: string | null): string {
 	return rotaDosLeads({ estado: null, corretor: null, busca: nome ?? '', atribuicao: null })

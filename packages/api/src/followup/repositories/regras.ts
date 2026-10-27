@@ -8,17 +8,17 @@ import { type SQL, sql } from 'drizzle-orm'
 /**
  * O corretor do follow-up (decisão 4 da supertask de 29/09): "volta sempre ao corretor de origem; sem
  * ele, ao responsável". De origem é `lead.corretor_origem_id` (task 60), o responsável é
- * `cliente.corretor_id`; cada um só vale ativo e ainda corretor. Nenhum dos dois: `null`, e o follow-up
- * é do Gerente — que vê todos.
+ * `cliente.corretor_id`; cada um só vale ativo e com carteira: corretor, ou a gerente que vende (task 118,
+ * passo 3: ela vê os dela no modo corretor). Nenhum dos dois: `null`, e o follow-up é do Gerente — que vê todos.
  *
  * Quando a task 63 der responsável ao lead da captura (`lead.responsavel_id`), o cliente que nasce
  * dele já terá `cliente.corretor_id` no aceite; se não tiver, entra aqui como terceira opção.
  */
 export const DONO_DO_FOLLOW_UP: SQL = sql`coalesce(
 	(select u.id from lead l join usuario u on u.id = l.corretor_origem_id
-		where l.cliente_id = f.cliente_id and u.ativo and u.papel = 'CORRETOR'),
+		where l.cliente_id = f.cliente_id and u.ativo and u.papel in ('CORRETOR', 'GERENTE')),
 	(select u.id from cliente c join usuario u on u.id = c.corretor_id
-		where c.id = f.cliente_id and u.ativo and u.papel = 'CORRETOR')
+		where c.id = f.cliente_id and u.ativo and u.papel in ('CORRETOR', 'GERENTE'))
 )`
 
 /**
