@@ -99,6 +99,17 @@ export class IniciarNegociacao extends Handler<
 			)
 
 			/**
+			 * A gerente que inicia para cliente sem corretor fica com ele (task 118, D-4), e quem decide é o cliente
+			 * relido aqui, com a linha travada: o aceite de um envio ao corretor trava a mesma linha (`AceitarLead`), e
+			 * quem chega depois lê o dono que o outro gravou. A trava de crédito acima já segura a linha (`FOR UPDATE`);
+			 * esta, `FOR NO KEY UPDATE` como a do aceite, não pede nada a mais. Linha de um cliente só, sem tocar
+			 * interesse: não entra no círculo da unidade (#133).
+			 */
+			const gerente = usuario.papel === Papel.GERENTE
+			if (gerente) await this.clientes.travarSemChave(visto.clienteId.value, transaction)
+			const relido = gerente ? await this.clientes.findById(visto.clienteId.value, transaction) : null
+
+			/**
 			 * O alcance de novo, com o cliente travado: a leitura de cima é de antes de esperar a trava, e o
 			 * aceite de um envio (task 63) que confirmou nesse meio passou o interesse a outro corretor. Seguir
 			 * com o valor de antes abria a negociação em nome de quem já não é o responsável (review da #189).
@@ -141,8 +152,10 @@ export class IniciarNegociacao extends Handler<
 			const negociacao = Negociacao.criar({
 				...alvoDoInteresse(lido),
 				clienteId: lido.clienteId.value,
-				// Gerente do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
-				corretorId: lido.corretorId?.value ?? usuario.id,
+				// O corretor do interesse, não de quem chama: é ele quem precisa continuar vendo a negociação. A gerente inicia em nome do corretor do cliente relido (#343); sem ele, no dela, que assume o cliente abaixo.
+				corretorId: gerente
+					? (relido?.corretorId?.value ?? usuario.id)
+					: (lido.corretorId?.value ?? usuario.id),
 				interesseId: lido.id.value,
 				correspondenteId: null,
 			})
@@ -164,6 +177,16 @@ export class IniciarNegociacao extends Handler<
 				throw erro
 			}
 
+			/**
+			 * Depois de a negociação ser desta transação (quem perdeu a unidade não chega aqui, #133) e antes de reler o
+			 * interesse travado: o `atribuirCorretorSeVazio` leva junto os interesses vivos e as visitas agendadas sem
+			 * dono, e a entidade de origem lida antes seria gravada de volta com o corretor nulo.
+			 */
+			const assumiu =
+				gerente &&
+				!relido?.corretorId &&
+				(await this.clientes.atribuirCorretorSeVazio(negociacao.clienteId.value, usuario.id, transaction))
+
 			/** A etapa conferida acima, agora com a linha travada: outra aba pode ter mudado no meio. */
 			const interesse = await this.interesses.findByIdTravado(lido.id.value, transaction)
 			if (interesse?.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
@@ -180,7 +203,7 @@ export class IniciarNegociacao extends Handler<
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: negociacao.alvo,
+				dados: { ...negociacao.alvo, ...(assumiu ? { clienteAssumido: true as const } : {}) },
 			})
 
 			return { id: negociacao.id.value }
