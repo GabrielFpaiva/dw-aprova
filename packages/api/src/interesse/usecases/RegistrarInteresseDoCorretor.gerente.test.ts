@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setSy
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { CarteiraDoCorretor } from '@equipe/repositories'
 import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
@@ -244,7 +245,10 @@ describe('RegistrarInteresseDoCorretor · gerente (task 118)', () => {
 		let registro: Promise<string | null> = Promise.resolve('não começou')
 		const fora = codigoDe(
 			db.transaction(async tx => {
-				await tx.execute(sql`select id from usuario where id = ${ADMIN_ID} for no key update`)
+				// o molde do `transferirCarteira`: os dois usuários travados na ordem do id, e a própria transferência
+				for (const id of [ADMIN_ID, CORRETOR_ID].sort()) {
+					await tx.execute(sql`select id from usuario where id = ${id} for no key update`)
+				}
 				registro = codigoDe(
 					registrar.execute(
 						{ clienteId: c.id, empreendimentoId: predio, preferenciaAndar: PreferenciaAndar.TERREO },
@@ -252,7 +256,7 @@ describe('RegistrarInteresseDoCorretor · gerente (task 118)', () => {
 					),
 				)
 				expect(await alguemEsperandoTrava()).toBe(true)
-				await tx.execute(sql`update cliente set corretor_id = ${CORRETOR_ID} where corretor_id = ${ADMIN_ID}`)
+				await testBed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor).transferir(ADMIN_ID, CORRETOR_ID, tx)
 			}),
 		)
 

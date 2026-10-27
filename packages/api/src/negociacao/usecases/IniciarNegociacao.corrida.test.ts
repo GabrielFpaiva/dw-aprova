@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { CarteiraDoCorretor } from '@equipe/repositories'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
@@ -68,19 +69,22 @@ const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
 }
 
 /**
- * A saída de carteira do corretor no meio de `acao`, no molde do `TransferirCarteira`: o usuário travado
- * (`FOR NO KEY UPDATE`), e depois os clientes dele reescritos. Devolve o código dos dois lados.
+ * A saída de carteira do corretor no meio de `acao`, no molde do `transferirCarteira`: os dois usuários travados
+ * (`FOR NO KEY UPDATE`, na ordem do id), e depois a própria `CarteiraDoCorretor.transferir`, que leva clientes,
+ * negociações, interesses, visitas e leads. Imitar só o `update cliente` deixava o interesse com o corretor antigo, e
+ * o teste aprovava a negociação aberta em nome dele para um cliente que já era de outro (3ª revisão da task 118).
+ * Devolve o código dos dois lados.
  */
-const comSaidaDeCarteira = async (acao: () => Promise<unknown>) => {
+const comSaidaDeCarteira = async (carteira: CarteiraDoCorretor, acao: () => Promise<unknown>) => {
 	let resultado: Promise<string | null> = Promise.resolve('não começou')
 	const fora = codigoDe(
 		db.transaction(async tx => {
-			await tx.execute(sql`select id from usuario where id = ${CORRETOR_ID} for no key update`)
+			for (const id of [CORRETOR_ID, OUTRO_CORRETOR].sort()) {
+				await tx.execute(sql`select id from usuario where id = ${id} for no key update`)
+			}
 			resultado = codigoDe(acao())
 			expect(await alguemEsperandoTrava()).toBe(true)
-			await tx.execute(
-				sql`update cliente set corretor_id = ${OUTRO_CORRETOR} where corretor_id = ${CORRETOR_ID}`,
-			)
+			await carteira.transferir(CORRETOR_ID, OUTRO_CORRETOR, tx)
 		}),
 	)
 	return [await fora, await resultado]
@@ -92,6 +96,7 @@ describe('IniciarNegociacao · corrida', () => {
 	let interesses: InteresseRepository
 	let abrirLead: AbrirLead
 	let abrirDireta: AbrirNegociacaoDireta
+	let carteira: CarteiraDoCorretor
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
@@ -109,6 +114,7 @@ describe('IniciarNegociacao · corrida', () => {
 		})
 		usecase = testBed.resolve(IniciarNegociacao)
 		abrirDireta = testBed.resolve(AbrirNegociacaoDireta)
+		carteira = testBed.resolve(CarteiraDoCorretor)
 		interesses = testBed.resolve(InteresseRepository)
 		abrirLead = testBed.resolve(AbrirLead)
 	})
@@ -180,16 +186,18 @@ describe('IniciarNegociacao · corrida', () => {
 		const clienteId = (await criarCliente({ corretorId: CORRETOR_ID, origem: 'HUB', cpf: '11144477735' })).id
 		const interesseId = await pronto(clienteId)
 
-		const [fora, inicio] = await comSaidaDeCarteira(() => usecase.execute({ interesseId }, corretor))
+		const [fora, inicio] = await comSaidaDeCarteira(carteira, () =>
+			usecase.execute({ interesseId }, corretor),
+		)
 
 		/**
-		 * Os dois lados terminam sem erro, e não só "sem 40P01": a falha do `alguemEsperandoTrava` dentro da transação
-		 * de fora vira o código de `fora`, e a corrida que não aconteceu passaria (2ª revisão da task 118).
+		 * O resultado de cada lado, e não só "sem 40P01" (a corrida que não aconteceu reprova pelo `fora`, 2ª revisão):
+		 * a saída passa, e o início, que esperou, relê o interesse já do corretor novo e não abre (#189).
 		 */
-		expect([fora, inicio]).toEqual([null, null])
+		expect([fora, inicio]).toEqual([null, 'INTERESSE_NAO_ENCONTRADO'])
 		expect(
 			await db.select().from(negociacaoTable).where(eq(negociacaoTable.clienteId, clienteId)),
-		).toHaveLength(1)
+		).toHaveLength(0)
 	})
 
 	/**
@@ -205,7 +213,7 @@ describe('IniciarNegociacao · corrida', () => {
 			estado: 'CONTATO_REALIZADO',
 		})
 
-		const [fora, abertura] = await comSaidaDeCarteira(() =>
+		const [fora, abertura] = await comSaidaDeCarteira(carteira, () =>
 			abrirDireta.execute({ clienteId, unidadeId: UNIDADE }, corretor),
 		)
 
