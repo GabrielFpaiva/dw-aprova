@@ -4879,6 +4879,16 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 @media (max-width: 900px) {
+	/* o aviso dos envios para a gerente (task 118): a ação longa desce para a sua linha, senão espreme o texto */
+	button.dwhub-cartao-pre-aprovacoes {
+		flex-wrap: wrap;
+	}
+
+	button.dwhub-cartao-pre-aprovacoes .dwhub-cartao-pre-aprovacoes-acao {
+		flex-basis: 100%;
+		padding-left: calc(44px + var(--espaco-6));
+	}
+
 	/* C · Paginação (task 42): o texto em cima, os dois botões embaixo, cada um com metade da largura */
 	.dwhub-paginacao {
 		flex-wrap: wrap;

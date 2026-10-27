@@ -227,9 +227,9 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 
 	/** Task 63: o envio do lead ao corretor e a carteira que leva o lead da captura. */
 	it('o envio do lead diz para quem; a transferência conta o lead da captura só quando houve', () => {
-		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado a um corretor')
-		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito pelo corretor')
-		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado pelo corretor')
+		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado para aceite')
+		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito')
+		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado')
 		expect(
 			alvoDoEvento(
 				evento(
@@ -250,7 +250,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		}
 		expect(leituraDaAcao('enviar_lead', assumido).titulo).toBe('Lead assumido pelo Gerente')
 		expect(leituraDaAcao('enviar_lead', { ...assumido, aceitoNaHora: false }).titulo).toBe(
-			'Lead enviado a um corretor',
+			'Lead enviado para aceite',
 		)
 		expect(alvoDoEvento(evento('enviar_lead', assumido, null, 'lead'))).toBe('lead')
 		expect(alvoDoEvento(evento('enviar_lead', assumido, 'Ana Paula', 'lead'))).toBe('Ana Paula')

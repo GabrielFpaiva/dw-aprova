@@ -100,7 +100,7 @@ export const LeadsDoGerenteOutputSchema = z.object({
 			triagemDelegadaA: z.object({ id: z.string(), nome: z.string() }).nullable(),
 		}),
 	),
-	/** Os corretores ativos, para a busca do "Enviar lead" (task 63). O CRECI entra com a task 64. */
+	/** Os corretores ativos e as outras gerentes ativas (task 118), para a busca do "Enviar lead" (task 63). O CRECI entra com a task 64. */
 	paraEnviar: z.array(z.object({ id: z.string(), nome: z.string(), email: z.string() })),
 	/** A gerente que pede (task 118), quando ativa; fora do `paraEnviar`, que tem os corretores e as outras gerentes. */
 	voce: z.object({ id: z.string(), nome: z.string(), email: z.string() }).nullable(),

@@ -757,6 +757,9 @@ describe('hub · A02 leads do Gerente', () => {
 			await envio(vencido.id, { corretorId: ADMIN_ID, enviadaHa: 10 * MIN })
 			const deOutro = await lead('De outro', 'NOVO', 1, { corretorId: null })
 			await envio(deOutro.id, { corretorId: OUTRO_CORRETOR })
+			// fora da fila: a B02 não o mostra, e o aceite o recusaria
+			const foraDaFila = await lead('Fora da fila', 'SEM_POSSIBILIDADE', 1, { corretorId: null })
+			await envio(foraDaFila.id, { corretorId: ADMIN_ID })
 
 			expect((await ler()).enviosParaVoce).toEqual([
 				new Date(AGORA.getTime() + 2 * MIN),

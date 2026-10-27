@@ -266,6 +266,22 @@ export const EnvioASiMesma: StoryObj<typeof LeadsParaRecuperar> = {
 	},
 }
 
+/**
+ * Envios esperando o aceite da gerente logada (task 118): o cartão do topo leva ao modo corretor. Fora do pen;
+ * existe para a e2e de celular medir o cartão a 390 px.
+ */
+export const EnviosParaVoce: StoryObj<typeof LeadsParaRecuperar> = {
+	name: 'Envios para você',
+	args: {
+		...Padrao.args,
+		enviosParaVoce: {
+			titulo: '2 leads foram enviados a você',
+			detalhe: 'O primeiro vence às 14:32. Aceite no modo corretor.',
+			aoAtender: () => {},
+		},
+	},
+}
+
 /** Ninguém para recuperar: a frase no lugar das linhas. */
 export const Vazia: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {

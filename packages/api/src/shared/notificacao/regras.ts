@@ -885,8 +885,8 @@ const resultadoDeCredito: Regra = async (evento, autor, tx) => {
 }
 
 /**
- * O Gerente enviou um lead ao corretor (task 63): ele tem 5 minutos para aceitar, e o aviso diz até que
- * horas. Vai só ao corretor do envio, que o `EnviarLead` conferiu ativo com a linha travada; não cai nos
+ * O Gerente enviou um lead ao corretor (task 63) ou a outra gerente (task 118): 5 minutos para aceitar, e o aviso
+ * diz até que horas. Vai só a quem recebe o envio, que o `EnviarLead` conferiu ativo com a linha travada; não cai nos
  * Gerentes (quem enviou foi um deles). O nome é o do cliente ou, no lead da captura, o que a pessoa deixou.
  */
 const leadEnviado: Regra = async (evento, _autor, tx) => {
