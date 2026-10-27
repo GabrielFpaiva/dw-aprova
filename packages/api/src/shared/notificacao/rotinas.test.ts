@@ -114,7 +114,8 @@ describe('despacho · rotinas de e-mail', () => {
 			await new DespachoDeNotificacoes(email).enviarResumoDiario()
 
 			expect(email.enviados[0]?.html).toContain('e mais 3')
-			expect(email.enviados[0]?.html.match(/<li>/g)).toHaveLength(20)
+			// 20 títulos, mais o item "e mais 3." que fecha a lista
+			expect(email.enviados[0]?.html.match(/<li /g)).toHaveLength(21)
 		})
 
 		it('falha no envio deixa as linhas para o resumo de amanhã', async () => {
