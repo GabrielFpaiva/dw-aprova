@@ -98,11 +98,13 @@ describe('cadastro do estoque · empreendimento', () => {
 		expect(corpo.galeria).toEqual(['galeria/x.jpg', 'galeria/y.png'])
 	})
 
-	it('aponta cada campo em branco e o CEP e a UF inválidos', () => {
+	it('exige só o nome e valida CEP e UF quando preenchidos', () => {
 		const erros = validarEmpreendimento(EMPREENDIMENTO_VAZIO)
-		expect(Object.keys(erros).sort()).toEqual(
-			['bairro', 'cep', 'cidade', 'logradouro', 'nome', 'numero', 'uf'].sort(),
-		)
+		expect(Object.keys(erros)).toEqual(['nome'])
+		expect(
+			validarEmpreendimento({ ...EMPREENDIMENTO_VAZIO, nome: 'Cidade Jardim', bairro: 'Novo Geisel' }),
+		).toEqual({})
+		expect(validarEmpreendimento({ ...empreendimento, cep: 'abcdefgh' }).cep).toBeDefined()
 		const ruins = validarEmpreendimento({ ...empreendimento, cep: '5803', uf: 'Paraíba' })
 		expect(ruins.cep?.mensagem).toContain('8 dígitos')
 		expect(ruins.uf?.mensagem).toContain('duas letras')

@@ -27,12 +27,18 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
 const endereco = z.object({
-	logradouro: z.string().min(1),
-	numero: z.string().min(1),
-	bairro: z.string().min(1),
-	cidade: z.string().min(1),
-	uf: z.string().length(2),
-	cep: z.string().regex(/^\d{5}-?\d{3}$/),
+	logradouro: z.string().trim(),
+	numero: z.string().trim(),
+	bairro: z.string().trim(),
+	cidade: z.string().trim(),
+	uf: z
+		.string()
+		.trim()
+		.regex(/^(?:[A-Za-z]{2})?$/),
+	cep: z
+		.string()
+		.trim()
+		.regex(/^(?:\d{5}-?\d{3})?$/),
 })
 const empreendimentoInput = {
 	nome: z.string().trim().min(1).max(160),

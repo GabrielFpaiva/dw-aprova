@@ -88,7 +88,7 @@ function LinhaDoPredio({ predio }: { predio: Predio | null }) {
 			<Foto src={predio?.foto ?? undefined} className="size-16 shrink-0 rounded-xl" carregar="eager" />
 			<div className="flex min-w-0 flex-1 flex-col gap-px">
 				<h2 className="font-bold text-ink text-secao leading-corrido">{predio?.nome ?? 'Seu imóvel'}</h2>
-				{predio && <p className="text-corpo text-ink-soft">{predio.bairro}</p>}
+				{predio?.bairro && <p className="text-corpo text-ink-soft">{predio.bairro}</p>}
 			</div>
 		</div>
 	)

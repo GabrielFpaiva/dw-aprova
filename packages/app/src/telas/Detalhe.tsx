@@ -29,6 +29,10 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 	const fotos = e?.galeria ?? []
 	const caracteristicas = e?.caracteristicas ?? []
 	const meta = faixa ? textoDaFaixa(faixa.quartos, faixa.metragem) : ''
+	const local = [e?.endereco.bairro, e?.endereco.cidade]
+		.map(parte => parte?.trim())
+		.filter(Boolean)
+		.join(', ')
 	return (
 		<main className="flex min-h-full flex-col bg-bg-warm">
 			<div className="topo-seguro bg-ph-warm" />
@@ -87,9 +91,7 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 				<>
 					<div className="flex flex-col gap-4.5 px-6 pt-5.5">
 						<div className="flex flex-col gap-1.25">
-							<p className="font-semibold text-ink-soft text-nota leading-natural">
-								{e.endereco.bairro}, {e.endereco.cidade}
-							</p>
+							{local && <p className="font-semibold text-ink-soft text-nota leading-natural">{local}</p>}
 							<h1 className="font-bold text-ink text-nome-do-imovel">{e.nome}</h1>
 							{meta && <p className="text-corpo text-ink-soft leading-aviso">{meta}</p>}
 						</div>

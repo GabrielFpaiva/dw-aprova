@@ -80,19 +80,11 @@ export function validarEmpreendimento(v: ValoresDoEmpreendimento): ErrosDe<Campo
 	else if (nome.length > 160)
 		erros.nome = { mensagem: 'O nome passa de 160 caracteres.', pendencia: 'Nome longo demais' }
 
-	const cep = somenteDigitos(v.cep)
-	if (!cep) erros.cep = obrigatorio('CEP')
-	else if (cep.length !== 8)
+	if (v.cep.trim() && !/^\d{5}-?\d{3}$/.test(v.cep.trim()))
 		erros.cep = { mensagem: 'CEP incompleto. Confira os 8 dígitos.', pendencia: 'Faltam dígitos' }
 
-	if (!v.logradouro.trim()) erros.logradouro = obrigatorio('Logradouro')
-	if (!v.numero.trim()) erros.numero = obrigatorio('Número')
-	if (!v.bairro.trim()) erros.bairro = obrigatorio('Bairro')
-	if (!v.cidade.trim()) erros.cidade = obrigatorio('Cidade', 'a')
-	if (!/^[A-Za-z]{2}$/.test(v.uf.trim()))
-		erros.uf = v.uf.trim()
-			? { mensagem: 'A UF tem duas letras, como PB.', pendencia: 'UF inválida' }
-			: obrigatorio('UF', 'a')
+	if (v.uf.trim() && !/^[A-Za-z]{2}$/.test(v.uf.trim()))
+		erros.uf = { mensagem: 'A UF tem duas letras, como PB.', pendencia: 'UF inválida' }
 	// Opcional, como na API: o empreendimento de antes não tinha. Sem ele, a venda não assina.
 	if (v.valor.trim() && !valorDigitado(v.valor))
 		erros.valor = {

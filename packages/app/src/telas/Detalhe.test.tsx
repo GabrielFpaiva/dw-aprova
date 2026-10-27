@@ -30,6 +30,16 @@ const html = (e: Empreendimento, faixa?: Parameters<typeof Detalhe>[0]['faixa'])
 	)
 
 describe('16 · Detalhe', () => {
+	it('oculta localização ausente e não deixa vírgula no endereço parcial', () => {
+		const e = empreendimento(null)
+		const parcial = html({ ...e, endereco: { ...e.endereco, cidade: '' } })
+		expect(parcial).toContain('>Mangabeira</p>')
+		expect(parcial).not.toContain('Mangabeira,')
+		const vazio = html({ ...e, endereco: { ...e.endereco, cidade: '', bairro: '' } })
+		expect(vazio).not.toContain('> , </p>')
+		expect(vazio).not.toContain('text-nota leading-natural"></p>')
+		expect(vazio).not.toContain('>, </p>')
+	})
 	it('mostra o assistente com atalho para o WhatsApp da DW', () => {
 		const h = html(empreendimento(null))
 		expect(h).toContain('Falar com a assistente da DW no WhatsApp')
