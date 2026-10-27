@@ -46,6 +46,7 @@ export function RotaDaAbertura({ aviso }: { aviso?: 'sessao' }): JSX.Element {
 	return (
 		<Abertura
 			aviso={aviso === 'sessao' ? AVISO_DE_SESSAO : undefined}
+			urlDoHub={`${import.meta.env.VITE_SITE_URL ?? ''}/dwhub/login`}
 			aoComecar={() => void navegar({ to: '/consentimento' })}
 			aoEntrar={() => {
 				fluxo.aceitar()

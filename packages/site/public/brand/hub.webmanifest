@@ -1,0 +1,16 @@
+{
+	"id": "/dwhub",
+	"name": "DW Hub",
+	"short_name": "DW Hub",
+	"description": "O painel da equipe DW Imóveis: leads, clientes, negociações, financiamento e estoque.",
+	"start_url": "/dwhub",
+	"scope": "/dwhub",
+	"display": "standalone",
+	"background_color": "#031d3e",
+	"theme_color": "#0b1b33",
+	"icons": [
+		{ "src": "/brand/icone-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/brand/selo.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/brand/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

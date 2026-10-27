@@ -30,6 +30,8 @@ type Props = {
 	aoComecar: () => void
 	aoEntrar?: () => void
 	aviso?: string
+	/** O login do DW Hub, para o corretor ou o correspondente que caiu no app do cliente. */
+	urlDoHub?: string
 	/** A página que abre; as stories medidas na régua abrem cada uma. */
 	paginaInicial?: number
 	/** Falso, a página fica parada: a story medida não pode trocar no meio da captura. */
@@ -57,7 +59,14 @@ function focoDeTeclado(evento: FocusEvent<HTMLElement>): boolean {
  * página, e o dedo na tela (ou o foco do teclado dentro) segura a troca. Com o movimento reduzido, nada anda sozinho e
  * a troca não tem fade. As páginas ficam empilhadas no mesmo lugar, e a altura não pula de uma para outra.
  */
-export function Abertura({ aoComecar, aoEntrar = aoComecar, aviso, paginaInicial = 0, girar = true }: Props) {
+export function Abertura({
+	aoComecar,
+	aoEntrar = aoComecar,
+	aviso,
+	urlDoHub,
+	paginaInicial = 0,
+	girar = true,
+}: Props) {
 	const total = PAGINAS_DA_ABERTURA.length
 	const carrossel = useCarrossel(total, { paginaInicial, girar })
 	const soltarFoco = (evento: FocusEvent<HTMLElement>) => {
@@ -139,6 +148,16 @@ export function Abertura({ aoComecar, aoEntrar = aoComecar, aviso, paginaInicial
 				<button type="button" onClick={aoEntrar} className="font-bold text-corpo text-ink leading-natural">
 					Já tenho conta — Entrar
 				</button>
+				{urlDoHub && (
+					<a
+						href={urlDoHub}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="text-center text-ink-soft text-nota leading-natural"
+					>
+						Olá! Você é corretor ou correspondente e gostaria de acessar o DW Hub? Clique aqui →
+					</a>
+				)}
 			</div>
 		</main>
 	)
