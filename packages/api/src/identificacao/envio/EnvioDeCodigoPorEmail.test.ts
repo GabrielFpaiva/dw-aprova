@@ -20,7 +20,7 @@ describe('envio do código por e-mail', () => {
 		const enviado = email.enviados[0]
 		expect(enviado?.html).toContain('<table')
 		expect(enviado?.html).toContain('font-size:32px')
-		expect(enviado?.html).not.toContain('display:inline-block')
+		expect(enviado?.html).not.toContain('<a ')
 		expect(enviado?.texto).toContain('012345')
 		expect(enviado?.texto).toContain('10 minutos')
 		expect(enviado?.texto).not.toContain('<')
