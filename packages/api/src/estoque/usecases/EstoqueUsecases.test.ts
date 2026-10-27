@@ -242,6 +242,24 @@ describe('estoque · usecases', () => {
 })
 
 describe('regressões da revisão de estoque', () => {
+	it('aceita endereço vazio ou parcial na criação e edição, mas recusa formatos inválidos', () => {
+		const vazio = { logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' }
+		for (const schema of [CriarEmpreendimentoInputSchema, EditarEmpreendimentoInputSchema]) {
+			for (const endereco of [vazio, { ...vazio, bairro: 'Novo Geisel' }]) {
+				expect(schema.safeParse({ ...dadosEmpreendimento, id: admin.usuario.id, endereco }).success).toBe(
+					true,
+				)
+			}
+			for (const endereco of [
+				{ ...vazio, cep: '123' },
+				{ ...vazio, uf: '12' },
+			]) {
+				expect(schema.safeParse({ ...dadosEmpreendimento, id: admin.usuario.id, endereco }).success).toBe(
+					false,
+				)
+			}
+		}
+	})
 	it('limita nomes em criação e edição', () => {
 		for (const schema of [CriarEmpreendimentoInputSchema, EditarEmpreendimentoInputSchema]) {
 			expect(

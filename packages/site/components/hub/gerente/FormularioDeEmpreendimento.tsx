@@ -228,7 +228,10 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 					</>
 				}
 			>
-				<Painel titulo="Dados do empreendimento" subtitulo="Nome, endereço e o que o app mostra">
+				<Painel
+					titulo="Dados do empreendimento"
+					subtitulo="Endereço opcional. Preencha apenas os dados disponíveis."
+				>
 					<form className="dwhub-formulario" noValidate onSubmit={e => e.preventDefault()}>
 						{campo('nome')}
 						{campo('valor', {

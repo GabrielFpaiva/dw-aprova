@@ -68,7 +68,7 @@ export function CardImovel({ imovel }: { imovel: Imovel }) {
 				</div>
 
 				<div className="imovel-texto">
-					<p className="imovel-bairro">{imovel.bairro}</p>
+					{imovel.bairro && <p className="imovel-bairro">{imovel.bairro}</p>}
 					<h3 className="imovel-nome">{imovel.nome}</h3>
 					{/*
 					 * Metragem e entrega ficam separadas de propósito: uma é o que a unidade é hoje, a
