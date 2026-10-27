@@ -2,6 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors, DomainErrors } from '@jornada/errors'
+import { telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { ApplicationErrors as ErrosDoLead } from '@lead/errors'
@@ -9,6 +10,8 @@ import type { ApplicationErrors as ErrosDoLead } from '@lead/errors'
 import { LeadRepository } from '@lead/repositories'
 import type { AuthErrors } from '@shared/auth'
 import { TelefoneComDdiSchema } from '@shared/objects/Telefone'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -42,6 +45,7 @@ export class CriarConta extends Handler<typeof CriarContaInputSchema, typeof Cri
 		private readonly clientes: ClienteRepository,
 		private readonly leads: LeadRepository,
 		private readonly jornadas: JornadaRepository,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -80,7 +84,8 @@ export class CriarConta extends Handler<typeof CriarContaInputSchema, typeof Cri
 				clienteId,
 				dados: { repetida },
 			})
-			return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
+			// a tela de toda resposta do app (task 119, D-2): o repetido não grava, e o cadastro sem contato segue sem ele
+			return { estado: jornada.estado, telaAtual: telaNoApp(jornada, this.provaDeVida.configurado, cliente) }
 		})
 	}
 }

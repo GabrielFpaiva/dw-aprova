@@ -88,6 +88,15 @@ describe('a conta sem senha, na 05K (task 29, frente 4, decisão 6)', () => {
 		])
 	})
 
+	// task 119 (C-D1): a saída segue a regra do contato; o repetido não grava, e o cadastro sem nome continua sem ele
+	it('repetido com o cadastro sem nome nem telefone: CONTA_CRIADA e a tela do contato', async () => {
+		await semearJornadaEm(EstadoJornada.CONTA_CRIADA)
+		expect(await criar.execute({ nome: 'Maria', whatsapp: '83998765432' }, CTX)).toEqual({
+			estado: EstadoJornada.CONTA_CRIADA,
+			telaAtual: TelaId.DADOS_DE_CONTATO,
+		})
+	})
+
 	it('antes da conta liberada: TRANSICAO_INVALIDA, e nada muda', async () => {
 		await semearJornadaEm(EstadoJornada.EM_ANALISE)
 		expect(await codigo(criar.execute({ nome: 'Maria', whatsapp: '83998765432' }, CTX))).toBe(
