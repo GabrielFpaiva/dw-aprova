@@ -1,0 +1,211 @@
+<!doctype html>
+<!--
+  Relatório da task 118 (ts-orquestrar, Passo 5). Prints em prints/ ao lado; o arquivo embutido (um só) não vai para o repo.
+  Fontes de cada número: diário .ferramentas/diarios/task-118.md (linhas do hook, em horário de Brasília, UTC-3: a parada do
+  implementador da T7 está no jsonl às 10:14Z e no diário às 07:14), git log origin/main..HEAD, spec e plano da frente,
+  pendencias.jsonl. Número sem fonte ao lado, não entrou (L-20, L-37).
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerente que também vende</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.par.celular { grid-template-columns: minmax(0, 260px) 1fr; align-items: start; }
+@media (max-width: 640px) { .par, .par.celular { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Gerente que também vende</h1>
+<p class="sub"><a href="https://app.clickup.com/t/86e3vgfjt">Tarefa 118 · API + Hub</a> · PR ainda não aberta (o link entra quando abrir) · 27/10/2026 · estado: pronta para abrir a PR, esperando o Gabriel aplicar uma alteração no banco antes do merge</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>O cartão da tarefa tem três passos. <strong>1.</strong> A gerente pode ser a corretora de um cliente: hoje só um corretor pode ser o dono de um cliente, de uma negociação, de um interesse, de uma visita ou de um lead, e o banco recusa a gerente. <strong>2.</strong> Ela se escolhe na triagem dos leads: ao enviar o lead, ela pode escolher a si mesma, e o lead passa a ser dela. <strong>3.</strong> Ela ganha as telas de corretora para atender os casos dela. O cartão deixa a forma do passo 3 para o Gabriel e o Cauet decidirem.</p>
+<p>Esta entrega faz os passos 1 e 2. O passo 3 não começou: espera a resposta do P.O. (abaixo, em Decisões).</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>A gerente pode ser a corretora.</strong> O banco passa a aceitar uma gerente ativa como dona de cliente, negociação, interesse, visita e lead. Gerente desativada, correspondente e financeiro continuam recusados.</li>
+  <li><strong>Ela se escolhe na triagem.</strong> No "Enviar lead", a própria gerente aparece em primeiro, como "Você (Nome)". Escolhida, o lead é dela na hora, sem os 5 minutos de espera por aceite; o rodapé do diálogo e o aviso de sucesso dizem isso ("O lead agora é seu."). Vale para um lead e para vários de uma vez.</li>
+  <li><strong>O cliente sem corretor passa a ser dela.</strong> Quando a gerente inicia uma negociação ou registra um interesse de um cliente que ainda não tem corretor, o cliente passa a ser dela. Antes, isso dava erro inesperado.</li>
+  <li><strong>Quem carrega carteira só sai passando-a.</strong> A gerente com carteira não pode ser desativada nem trocar de papel sem antes passar a carteira, como o corretor. Na tela Equipe a linha dela ganha "Redistribuir", e a carteira vai para um corretor ativo.</li>
+  <li><strong>O painel de desempenho não oferece meta a ela.</strong> A linha da gerente aparece com as vendas dela (elas contam), mas sem "Definir meta", que é só de corretor.</li>
+  <li><strong>A pré-aprovação de um cliente dela segue pedindo "Atribuir corretor".</strong> Quem confere o documento continua sendo o corretor; a gerente conferir é do passo 3. O link e os avisos de documento (e-mail e sino) levam a gerente ao cliente.</li>
+  <li><strong>A auditoria registra o caso.</strong> A linha do envio diz "Lead assumido pelo Gerente", sem "para fulano".</li>
+</ul>
+
+<h2>As telas</h2>
+<p class="sub">Todas as imagens saem de dado simulado (nomes e clientes de teste) e de uma API simulada, na porta 3180, nunca de banco compartilhado ou de produção.</p>
+
+<figure>
+  <img src="prints/a02-envio-voce.png" alt="Diálogo Enviar lead com Você (Ana Lima) marcada em primeiro">
+  <figcaption>1 · Triagem de leads, "Enviar lead". A gerente (Ana Lima) aparece em primeiro, como "Você", antes dos corretores. Olhe o rodapé: com ela escolhida, diz "O lead passa a ser seu na hora." em vez de "5 minutos para aceitar".</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/a02-lead-e-seu.png" alt="Fila de leads com a gerente como corretora e o aviso O lead agora é seu">
+  <figcaption>2 · Depois do envio. A linha mostra Ana Lima como corretora, sem o selo "Aguardando" de um envio esperando aceite, e o aviso embaixo diz "O lead agora é seu." A ação da linha vira "Redistribuir".</figcaption>
+</figure>
+
+<figure>
+  <div class="par celular">
+    <img src="prints/a02-envio-voce-celular.png" alt="Diálogo Enviar lead no celular">
+    <p style="margin:0;color:var(--suave);font-size:.9rem">O mesmo diálogo no celular: "Você" em primeiro, a opção marcada e o texto "O lead passa a ser seu na hora." cabem sem rolagem lateral.</p>
+  </div>
+  <figcaption>3 · Celular. Olhe que o nome e o e-mail da gerente quebram em duas linhas, sem cortar.</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/d03-passar-carteira-gerente.png" alt="Diálogo Passar a carteira de Beatriz Gerente, com 12 clientes na carteira">
+  <figcaption>4 · Equipe, aba Gerentes. A gerente com carteira (12 clientes, nesse exemplo) tem "Redistribuir", "Trocar papel" e "Desativar". O diálogo "Passar a carteira" lista só corretores ativos como destino; olhe a frase "Só corretores ativos aparecem aqui."</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/desempenho-gerente-sem-meta.png" alt="Metas e desempenho com a linha da gerente sem Definir meta">
+  <figcaption>5 · Metas e desempenho. Marina Souza (corretora) tem "Definir meta"; Beatriz Gerente aparece com 2 vendas e "sem meta", sem o botão. A venda dela entra na soma do mês (5 vendas no total, nesse exemplo).</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável pelo P.O.:</strong> o passo 3 (as telas da gerente como corretora) <strong>espera a resposta</strong> a "como a gerente atende os casos dela". A pergunta está no painel do P.O. (<code>118-telas-da-gerente-corretora</code>) com três opções: (a) "modo corretora": ela ganha as telas do corretor, só com os casos dela (a recomendada, porque reaproveita as telas que existem; cerca de duas ou três entregas); (b) as ações do corretor entram nas telas da gerente; (c) ela continua com duas contas. Até a resposta vale a (c), e nada do passo 3 começa. Decidido por: a orquestradora, que seguiu a (c) como estado real, em 27/10 (o escopo de duas partes foi decidido pelo advisor, 27/10).</p>
+<p class="contestavel"><strong>Contestável pelo P.O.:</strong> a gerente envia o lead <strong>só a si mesma</strong>, e o lead é dela na hora. A pergunta (<code>118-envio-a-outra-gerente</code>): enviar a outra gerente exigiria que ela aceitasse em 5 minutos, e a gerente ainda não tem tela para aceitar lead (isso é o passo 3); por isso outra gerente como destino continua recusada. Se o P.O. quiser que ela envie também a outra gerente, isso entra junto com as telas do passo 3. Decidido por: advisor, 27/10.</p>
+<ul>
+  <li>O botão "Registrar interesse" e "Iniciar negociação" <strong>não entram</strong> na tela do cliente: o cartão diz que ela já serve, mas hoje esses botões são só do corretor, e pô-los lá já seria escolher a forma do passo 3. Decidido por: advisor.</li>
+  <li>Gerente que inicia negociação ou registra interesse de cliente sem corretor <strong>fica com o cliente</strong> (texto do cartão: "em nome do corretor do cliente, que passa a ser ela"). Se o cliente já tem corretor, o registro vai em nome dele, como já é hoje. Decidido por: sessão de trabalho (texto do cartão).</li>
+  <li>Gerente com carteira <strong>não troca de papel, para nenhum papel</strong>, igual ao corretor com carteira: a tela já dá uma regra única, "passe a carteira antes". Decidido por: sessão de trabalho.</li>
+  <li>A carteira de uma gerente só pode ser passada a um <strong>corretor ativo</strong>, não a outra gerente, que ficaria sem tela para atendê-la. Decidido por: advisor.</li>
+  <li>Uma gerente pode, pela triagem, pegar o cliente de outra gerente (um de cada vez), da mesma forma que hoje a redistribuição de um corretor para outro. Fica assim de propósito.</li>
+  <li>Sem desenho novo no Pencil: o que muda nas telas é texto e uma opção a mais em diálogos que existem. Decidido por: sessão de trabalho.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel, antes do merge: aplicar a migration 0078 em produção.</strong> Ela é "segurada" pelo release (muda uma função do banco, não só adiciona), então não sai sozinha. Ele roda o script manual do release de dentro de <code>packages/api</code>, na branch da PR atualizada com a <code>main</code>, primeiro um ensaio (<code>DRY_RUN=true</code>), depois a rodada de verdade, com a migration 0078 esperada. O merge só depois de a saída dizer que a 0078 está aplicada em produção com o mesmo SQL. Passo a passo e os comandos exatos estão no corpo da PR.</li>
+  <li><strong>A ordem importa.</strong> Se a API nova subir antes do banco novo, a gerente que se escolhe na triagem, ou que inicia negociação de cliente sem corretor, recebe "erro inesperado" (o mesmo de hoje).</li>
+  <li><strong>Merge:</strong> só por "Create a merge commit" feito pelo Gabriel (regra do repositório, para a ponta da <code>main</code> ser dele).</li>
+  <li><strong>Depois do deploy:</strong> rodar a consulta de conferência que está no documento de migrations pendentes. Ela acha negociações e interesses gravados em nome de uma gerente enquanto o banco já estava novo e a API ainda velha; o documento traz o conserto.</li>
+  <li><strong>Não voltar a API para trás depois que uma gerente tiver carteira.</strong> A API de antes desativa e troca o papel da gerente sem passar a carteira, e os clientes ficariam numa conta inativa ou de outro papel. O documento traz a consulta para conferir se isso acontecer.</li>
+  <li><strong>O P.O.:</strong> responder as duas perguntas acima; a primeira destrava o passo 3.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<!-- Horas do hook em Brasília (UTC-3, o mesmo fuso dos commits). Spec: 06:28 (linha da orquestradora no diário) → commit 0ed690f8 07:09:51 = 41m51. Implementação: 07:09:51 → commit da T8 9fa78d43 07:46:02 = 36m11. Revisão e correção: 07:46:02 → último commit de correção ae03d706 08:46:45 = 60m43. Barra = minutos ÷ 61 × 100%. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano</td><td>06:28 → 07:09</td><td class="n">42 min</td><td><div class="barra" style="width:69%"></div></td><td>diário (início) e commit <code>0ed690f8</code></td></tr>
+  <tr><td>Implementação (com conferência)</td><td>07:09 → 07:46</td><td class="n">36 min</td><td><div class="barra" style="width:59%"></div></td><td>commits <code>0ed690f8</code> → <code>9fa78d43</code></td></tr>
+  <tr><td>Revisão e correção</td><td>07:46 → 08:46</td><td class="n">61 min</td><td><div class="barra" style="width:100%"></div></td><td>commits <code>9fa78d43</code> → <code>ae03d706</code></td></tr>
+  <tr><td>Espera de ambiente</td><td colspan="2">não medida</td><td></td><td>o banco local estava parado às 06:44 e foi religado; o diário não dá a duração</td></tr>
+  <tr><td>Sessão parada</td><td colspan="2">não medida</td><td></td><td>exige o transcript, que não li</td></tr>
+</table>
+<p class="sub">No total, 139 minutos entre o início (06:28) e o último commit de correção (08:46). As fases se sobrepõem um pouco: as revisões rolantes (uma por task) começaram às 07:23, dentro da implementação, e a revisão da branch inteira começou por volta de 07:42 (a parada dela, às 07:59, informa 16m58), antes do commit da última task. Os cortes acima são os commits.</p>
+
+<h2>Agentes</h2>
+<!-- Soma das linhas do hook no diário. Verificador: o mesmo despacho aparece em 2 ou 3 linhas com a contagem acumulada; contei só a última de cada. Retomada: o diário mostra o acréscimo; as duas do revisor vieram com acréscimo negativo (-63.117 e -109.476) e ficaram de fora do total. -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Retomadas</th><th class="n">Tokens</th></tr>
+  <tr><td>Implementador</td><td>sonnet</td><td class="n">6</td><td class="n">9</td><td class="n">851.804</td></tr>
+  <tr><td>Implementador</td><td>opus</td><td class="n">2</td><td class="n">3</td><td class="n">450.059</td></tr>
+  <tr><td>Testador e2e (T8 e prints)</td><td>sonnet</td><td class="n">2</td><td class="n">0</td><td class="n">188.542</td></tr>
+  <tr><td>Conferente</td><td>haiku</td><td class="n">10</td><td class="n">5</td><td class="n">605.760</td></tr>
+  <tr><td>Revisor</td><td>opus</td><td class="n">7</td><td class="n">2</td><td class="n">1.359.203</td></tr>
+  <tr><td>Lógico</td><td>sonnet</td><td class="n">1</td><td class="n">1</td><td class="n">96.625</td></tr>
+  <tr><td>Verificador</td><td>haiku</td><td class="n">3</td><td class="n">0</td><td class="n">98.678</td></tr>
+  <tr><td>Explorador</td><td>haiku</td><td class="n">1</td><td class="n">0</td><td class="n">152.853</td></tr>
+  <tr><td><strong>Total</strong></td><td></td><td class="n"><strong>32</strong></td><td class="n"><strong>20</strong></td><td class="n"><strong>3.803.524</strong></td></tr>
+</table>
+<p>Em paralelo: pico de 6 agentes ao mesmo tempo às 07:32 (a task 5, a retomada do revisor da task 7 e a revisão rolante da task 3 despachadas, com as tasks 2 e 4 e a revisão rolante da task 6 ainda em voo; diário 07:32). A média de agentes em voo não foi medida (exige o transcript). O 1º despacho da task 1 foi recusado pelo hook por falta da tabela de entrega colada; refeito.</p>
+
+<h2>Conferência e revisão</h2>
+<!-- MATCH de primeira: 8 tasks (T1..T8) + 7 correções depois de revisão (T7b, T3c, T7c, T6c, classe 2, classe 1, a 2ª rodada conferida junto) = 15 unidades; CHANGES_REQUESTED na 1ª conferência: T7 (1) e T6 (2: três conferências no total, segundo o diário). 13/15. Revisão + correção ÷ implementação: ver o cálculo abaixo da tabela. -->
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira (conferência por unidade)</td><td class="n">13 de 15 (87%)</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">0 apontados</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão da branch</td><td class="n">3 (1ª lista + aberta; 2ª e 3ª pontuais) + 3 rolantes por task</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">0 / 9</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">2</td><td>0</td></tr>
+  <tr><td>Achados já na checklist da spec</td><td class="n">não contado</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">1,4×</td><td>≤ 1,2×</td></tr>
+</table>
+<p class="sub">Os 2 CHANGES_REQUESTED foram da task 7 (a explicação da regra "gerente com carteira não troca de papel" no código e a saída do portão não colada) e da task 6 (rótulos da auditoria, vermelho do envio e um teste do diálogo); nenhum foi tratado como falso. A razão 1,4× é: (revisores, sem a pré-revisão do plano, 1.104.927 + correções 88.815 das rolantes + 259.642 depois da revisão da branch = 1.453.384) ÷ (implementação: 8 despachos das tasks 1.019.756 + 29.408 de retomadas pedidas pela conferência = 1.049.164). Fica acima da meta; as duas retomadas do revisor sem token (acréscimo negativo no hook) fazem o número de revisão ser um piso.</p>
+
+<h3>Pré-revisão do plano (antes de implementar)</h3>
+<p>Um revisor (opus, 254.276 tokens, 18m29) achou 4 P1, 10 P2 e 7 menores no plano e na spec, todos tratados antes de começar (spec e plano corrigidos; ver o commit <code>0ed690f8</code>). Entre eles, a falta do catálogo da auditoria na migration, a trava do cliente antes do lead e o papel que a gerente não podia trocar com carteira.</p>
+
+<h3>Revisões rolantes (uma por task, logo depois do commit)</h3>
+<ul>
+  <li><strong>Task 7 (tela Equipe):</strong> 1 P2 (a aba Administradores não mostrava os destinos da carteira da gerente) e 3 textos que diziam "mesmo papel"; corrigidos em <code>becd5d95</code>. Pontual: fecha nos 3 sítios; 3 menores, 1 corrigido (texto da falha da leitura dos corretores, <code>12761333</code>); ficaram a escolha que some do seletor depois de escrita (herdada da lista de antes) e o motivo de recusa com texto de corretor (sem caminho que chegue lá).</li>
+  <li><strong>Task 3 (leitura da triagem):</strong> limpo; 2 menores, corrigidos em <code>dd9c8132</code>.</li>
+  <li><strong>Task 6 (envio a si mesma):</strong> 1 P2 (erro depois de gravar deixava a escolha invisível e o botão armado) e 4 textos "corretor" com "Você"; corrigidos em <code>9a63aa96</code>. Ficaram: "Redistribuir" quando só ela é opção e o lead já é dela (a spec aceita), duas abas no lote (contornável) e a falta de teste da tela conectada (coberta pelo e2e).</li>
+</ul>
+
+<h3>1ª rodada, branch inteira (lista do repositório + passada aberta, em paralelo)</h3>
+<p>0 P1 e 5 P2, sem duplicata entre as duas passadas; corrigidos em <code>3d8682a0</code> e <code>4446cd47</code>.</p>
+<ul>
+  <li><strong>P2</strong> Deadlock entre a gerente registrando interesse e a saída da carteira dela (e o mesmo, que já existia, em iniciar negociação): a trava do usuário vinha depois da do cliente. Classe "trava do usuário antes do cliente", 3 sítios (registrar interesse, iniciar negociação e abrir negociação direta); a prova vermelha não está colada no diário; corrigido em <code>4446cd47</code>. Achado novo para a lista do repositório.</li>
+  <li><strong>P2</strong> Repetir o mesmo andar de interesse dava "auditoria não registrada" (já existia para o corretor na <code>main</code>, #225); corrigido aqui, em <code>4446cd47</code>.</li>
+  <li><strong>P2 ×3 (classe "ação de corretor sobre o corretor do cliente que é gerente")</strong>: o painel oferecia "Definir meta" à gerente, a pré-aprovação deixava de pedir "Atribuir corretor" e o link do e-mail não levava ao cliente; corrigidos em <code>3d8682a0</code>.</li>
+  <li><strong>Menor</strong> o teste da migration não cobria o papel financeiro; corrigido em <code>4446cd47</code>.</li>
+  <li><strong>Ficou de propósito</strong> (com o motivo no corpo da PR): "Atribuir corretor" sem o recorte de cliente sem corretor lista homônimos; a data de expiração aparece no envio já aceito, na auditoria; site velho com API nova por minutos na tela Equipe; a corrida "o cliente ganhou corretor no meio" de iniciar negociação sem teste próprio (a leitura está certa); uma gerente pode assumir clientes de outra, um a um, da triagem.</li>
+</ul>
+
+<h3>2ª rodada (pontual)</h3>
+<p>Fecha em todos os sítios das 2 classes e do mesmo andar, sem círculo novo de trava. 1 P2 novo: o sino de notificação não levava ao cliente, como o e-mail já levava (as duas tabelas de destino eram cópias); corrigido em <code>d14856f1</code>. 1 menor promovido: a pré-condição das corridas era engolida e o teste passava sem a corrida acontecer; corrigido em <code>ae03d706</code>. Fica: o link sem o recorte lista homônimos com corretor (contornável).</p>
+
+<h3>3ª rodada (pontual, a última)</h3>
+<!-- 3a-rodada -->
+<p>Fecha o sino e a pré-condição das corridas. 1 P2 só de teste, novo: o ajudante do teste da corrida de iniciar negociação imita a passagem da carteira pela metade e aprovaria um estado que o sistema não alcança. Corrigido no commit <code>6976040d</code>: o teste passa a usar a passagem de carteira de verdade e exige a recusa (nenhuma negociação aberta). Esse commit, só de teste, passou pelo conferente; não haverá 4ª rodada de revisão, e a PR diz que ele não passou por revisão.</p>
+
+<h2>Portões</h2>
+<!-- Saídas do verificador no diário (linhas 08/27 07:52 e 08:44) e da linha de base (07:21); e2e: commit 9fa78d43. -->
+<table>
+  <tr><th>Portão</th><th>Linha de base (<code>0ed690f8</code>)</th><th>Portões (<code>9a63aa96</code>)</th><th>Portões depois das correções (<code>4446cd47</code>)</th></tr>
+  <tr><td>Tipos (API e site)</td><td class="ok">0 erros</td><td class="ok">0 erros</td><td class="ok">0 erros</td></tr>
+  <tr><td>Biome</td><td>não anotado</td><td class="ok">0 (47 arquivos)</td><td class="ok">0 (70 arquivos)</td></tr>
+  <tr><td>Bateria da API (recortes da frente)</td><td class="ok">1264 pass, 0 fail, 10 skip (lead, equipe, hub, negociação, interesse; 7,3 min)</td><td class="ok">1620 pass, 0 fail, 11 skip (os recortes anteriores mais shared, auditoria, db, cliente)</td><td class="ok">2451 pass, 0 fail, 32 skip (mais jornada, meta e visita)</td></tr>
+  <tr><td>Scripts do release</td><td>não anotado</td><td class="ok">286 pass</td><td class="ok">286 pass</td></tr>
+  <tr><td>Site</td><td class="ok">2392 pass</td><td class="ok">2413 pass, 0 fail</td><td class="ok">2414 pass</td></tr>
+  <tr><td>e2e (API simulada, porta 3180)</td><td></td><td colspan="2" class="ok">12 de 12 em <code>9fa78d43</code> (a task 8 só acrescenta e2e)</td></tr>
+</table>
+<p class="sub">Origem: a linha de base veio da worktree de comparação em <code>0ed690f8</code> (schema <code>_0</code>); os portões em <code>9a63aa96</code> e <code>4446cd47</code> vieram do verificador na frente <code>dw-aprova-118-a</code>, schema <code>dw_aprova_118_a</code> (o diário só repete o nome do schema no primeiro portão). Os recortes de pastas aumentaram de uma rodada para outra, então 1264, 1620 e 2451 não se comparam entre si. Os pulados de <code>9a63aa96</code> (11): migração do dono 2, papel no auth 3, convite de ponta a ponta 5, restrições das rotinas 1 (sem pg_cron). Os 32 de <code>4446cd47</code>: schema de auth 5, Supabase local 24, pg_cron 1 (30 listados; os outros 2 estão no log do verificador, não no diário). Falhas que vêm da base: nenhuma. Os commits <code>d14856f1</code> e <code>ae03d706</code> (sino e corridas) rodaram só os testes do recorte (254 pass no sino), não os portões completos.</p>
+
+<h2>Lógica (conferência às cegas do código)</h2>
+<p>CONFERE, sobre <code>9a63aa96</code>. Um agente que não viu o código escreveu a tabela de decisão e um oráculo ingênuo (1.033 entradas, 13 ambiguidades, todas decididas e escritas na spec). Comparou: o envio a si mesma (C-1, C-3, C-4), iniciar negociação e registrar interesse de cliente sem corretor (C-9), as travas de saída da carteira (C-10) e a leitura da equipe (C-11) por leitura do código, 0 divergências; a tela Equipe (C-13) por execução, 36 casos, 0 divergências (1 erro do próprio oráculo corrigido). O lógico não exercitou o banco: a prova de banco são os testes de integração das tasks e a bateria final.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li><strong>O que não rodou:</strong> o e2e na CI (só na porta 3180, com API simulada); a tela conectada da gerente com a API real; os 5 testes de schema de auth, 24 de Supabase local e 1 de pg_cron foram pulados por falta do recurso na máquina.</li>
+  <li><strong>O que não foi medido:</strong> espera de ambiente, sessão parada, média de agentes em paralelo, achados já na checklist da spec; os tokens dos dois retornos do revisor com acréscimo negativo.</li>
+  <li><strong>Backlog:</strong> o passo 3 (resposta do P.O.); a lista do repositório ganha dois achados novos depois da PR (lista de opções tirada de uma leitura que a aba recortou; tabelas de destino do e-mail e do sino que são cópias; mais o ajudante de teste que imita a transferência pela metade).</li>
+  <li>O acompanhamento (follow-up) dos clientes dela cai em "do Gerente", visível a todas as gerentes, até o passo 3: é o caminho que o cliente sem corretor já usa hoje.</li>
+</ul>
+</main>
+</body>
+</html>
