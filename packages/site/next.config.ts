@@ -12,8 +12,9 @@ export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 		minimumCacheTTL: 86400,
 		// o 2560 w é das fotos da home ampliadas para 2880 px (hero e "Por que a DW"): nítidas em tela
 		// retina de desktop. Sem os 2048 w e 3840 w do padrão: cada `w` conta como uma transformação a
-		// mais na cota da Vercel (F-5), e nas fotos de 1440 px o otimizador não amplia, então 1920 e 2560
-		// entregam o mesmo arquivo. Os `imageSizes` ficam no padrão.
+		// mais na cota da Vercel (F-5). Nas fotos de 1440 px o otimizador não amplia: o 2560 w entrega a
+		// mesma foto do 1920 w, mas conta como outra transformação (as capas internas aquecidas num
+		// desktop retina pedem o 2560 w). Os `imageSizes` ficam no padrão.
 		deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2560],
 	},
 	// as fotos cruas de /empreendimentos/* servem o otimizador, o OG da campanha e o fallback do `onError`
