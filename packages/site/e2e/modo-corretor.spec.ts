@@ -82,7 +82,7 @@ test('no modo, a tela do Gerente recusa e o "Voltar ao modo gerente" reabre a me
 })
 
 /** Review da task 118 (P2-1): no modo, o link de gerente para o cliente de outro corretor dá 404; o botão reabre a tela. */
-test('no modo, o cliente de outro corretor dá "não encontrado" com "Voltar ao modo gerente"', async ({
+test('no modo, o cliente de outro corretor diz que está fora da carteira, com "Voltar ao modo gerente"', async ({
 	page,
 }) => {
 	await montarApi(page)
@@ -95,7 +95,9 @@ test('no modo, o cliente de outro corretor dá "não encontrado" com "Voltar ao 
 	await page.evaluate(() => localStorage.setItem('dwhub.modo', 'corretor'))
 
 	await page.goto('/dwhub/clientes/c-de-outro')
-	await expect(page.getByText('Não encontramos o que você procura.')).toBeVisible({ timeout: 30_000 })
+	await expect(page.getByText('No modo corretor, você vê só a sua carteira.')).toBeVisible({
+		timeout: 30_000,
+	})
 	await page.getByRole('button', { name: 'Voltar ao modo gerente' }).click()
 
 	await expect(page).toHaveURL(/\/dwhub\/clientes\/c-de-outro$/)

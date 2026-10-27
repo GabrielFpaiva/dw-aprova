@@ -109,7 +109,9 @@ function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe
 	const doModo = noModo && (motivo === 'nao-encontrado' || motivo === 'sem-permissao')
 	return (
 		<div className="dwhub-estado-erro" role="alert">
-			<p className={classe}>{texto}</p>
+			<p className={classe}>
+				{doModo && motivo === 'nao-encontrado' ? 'No modo corretor, você vê só a sua carteira.' : texto}
+			</p>
 			{tentarDeNovo ? <TentarDeNovo /> : null}
 			{doModo ? (
 				<Botao

@@ -154,7 +154,11 @@ describe('hub · EstadoDaTela no modo corretor', () => {
 	}
 
 	it('404 e 403 no modo oferecem "Voltar ao modo gerente"', () => {
-		expect(noModo(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))).toContain('Voltar ao modo gerente')
+		const html = noModo(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))
+		expect(html).toContain('Voltar ao modo gerente')
+		// o cliente existe, fora da carteira dela: "pode ter sido removido" seria falso
+		expect(html).toContain('No modo corretor, você vê só a sua carteira.')
+		expect(html).not.toContain('Pode ter sido removido')
 		expect(noModo(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toContain('Voltar ao modo gerente')
 	})
 
