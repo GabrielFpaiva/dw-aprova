@@ -60,11 +60,15 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   Decidido por: advisor.
 - **D-4 · O follow-up do cliente dela é dela.** `DONO_DO_FOLLOW_UP` (`followup/repositories/regras.ts:17-22`) só aceita
   dono `CORRETOR` ativo; com a gerente em `corretor_id`, o follow-up fica "do Gerente" e não aparece na B01 dela. Passa a
-  aceitar `CORRETOR` ou `GERENTE` ativo. Efeito no modo gerente: nenhum (o GERENTE lista todos, `ListarFollowUps.ts:67`);
-  a rotina das 8 h avisa a dona, e não mais todas as gerentes. O cliente que ela cadastra no modo a tem como
-  `corretor_origem_id` (`CadastrarCliente.ts:117,128`, `CadastrarLeadPeloHub.ts:97,110`): se ela o passar a um corretor, o
-  follow-up continua dela, pela decisão 4 da supertask ("volta ao corretor de origem") — a mesma regra do corretor hoje.
-  Decidido por: advisor.
+  aceitar `GERENTE` ativo **só como responsável** (`cliente.corretor_id`); o de origem continua só `CORRETOR`. Efeito no
+  modo gerente: nenhum (o GERENTE lista todos, `ListarFollowUps.ts:67`); a rotina das 8 h avisa a dona, e não mais todas
+  as gerentes. Decidido por: advisor.
+  - **Revisto em 27/10, na revisão da branch (P2-3).** Aceitar a gerente também como de origem mudava o dono de hoje: a
+    corretora que passou a carteira (`TransferirCarteira` muda `corretor_id`, não `corretor_origem_id`) e depois foi
+    promovida a gerente tirava o follow-up do corretor que ficou com o cliente, e ele não registrava mais o contato
+    (`RegistrarContatoDoFollowUp.ts:60`). Por isso o de origem ficou só corretor. O preço: o cliente que ela cadastra no
+    modo e depois passa a um corretor vai com o follow-up para ele, e não fica com ela como seria com um corretor de
+    origem. **CONTESTÁVEL PELO P.O.** Decidido por: orquestradora.
 - **D-5 · Ela confere a pré-aprovação dos clientes dela.** Muda uma decisão da #349 ("a pré-aprovação cujo dono é uma
   gerente segue pedindo Atribuir corretor"), tomada porque ela não tinha tela; o modo é a tela. `sem_corretor_que_confira` e
   `ehCorretor` (`DrizzleLeiturasDaPreAprovacao.ts:32-33`, `:52-57`) passam a usar o mesmo predicado: `CORRETOR` ou `GERENTE`

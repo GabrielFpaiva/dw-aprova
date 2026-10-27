@@ -245,6 +245,19 @@ describe('FollowUpRepository', () => {
 			expect(await drizzle.donoDe(f.id.value)).toBe(CORRETOR_ID)
 		})
 
+		/**
+		 * Review da task 118 (P2-3): quem era corretor de origem e virou gerente não tira o follow-up do corretor que
+		 * ficou com a carteira (`TransferirCarteira` muda o responsável e não o de origem). Gerente só é dona como
+		 * responsável.
+		 */
+		it('a de origem promovida a gerente não é a dona: o responsável é', async () => {
+			await criarLead({ clienteId: cenario.c.id, corretorOrigemId: OUTRO_CORRETOR })
+			const f = doCredito()
+			await drizzle.salvar(f)
+			await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+			expect(await drizzle.donoDe(f.id.value)).toBe(CORRETOR_ID)
+		})
+
 		/** Task 118, passo 3 (C-5, D-4): a gerente com carteira é dona do follow-up do cliente dela. */
 		it('a gerente ativa que é responsável, ou de origem, é a dona; desativada, não', async () => {
 			await db.update(cliente).set({ corretorId: ADMIN_ID }).where(eq(cliente.id, cenario.c.id))
