@@ -49,7 +49,7 @@ export function RotaDaMinhaCompra(): JSX.Element {
 }
 
 /**
- * As recusas do envio que a lista explica (I4 e I2 da revisão do plano): o tipo que deixou de ser pedido, o que o
+ * As recusas do envio que a lista explica (I4 e I2 da revisão do plano; o 404 da lista é só a negociação cancelada): o tipo que deixou de ser pedido, o que o
  * corretor está anexando, o envio que o Hub substituiu e o que vai pelo corretor. Repetir dá o mesmo 409; relida, a
  * lista mostra o que mudou.
  */
@@ -214,7 +214,7 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			return setErroDoEstadoCivil(mensagemDoErro(new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')))
 		setErroDoEstadoCivil(mensagemDoErro(falha))
 	})
-	// a negociação que acabou: a lista não existe mais, e a Minha compra diz o que há (I4)
+	// a negociação cancelada (o 404 é só ela; sem negociação nenhuma a lista é a consulta): a Minha compra diz o que há (I4)
 	const voltarSemNegociacao = () => {
 		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
 		void voltarAMinhaCompra(router)
@@ -306,6 +306,13 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			erroDoEstadoCivil={erroDoEstadoCivil}
 			anuncio={anuncio}
 			semSituacao={semSituacao}
+			// a consulta da pré-aprovação (sem negociação, C-C3): a chave pode faltar (a API de antes) e vale como falso. O
+			// "Reenviar" vai à `/`, e a guarda leva à tela da pré-aprovação
+			consulta={
+				lista.data?.consulta === true && !semNegociacao
+					? { aoReenviar: () => void router.navigate({ to: '/' }) }
+					: undefined
+			}
 			contato={
 				contato
 					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }

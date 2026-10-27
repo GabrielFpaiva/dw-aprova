@@ -45,6 +45,26 @@ describe('documentos no app', () => {
 		expect(acaoDoItem(item({ situacao: 'APROVADO', documentoId: 'd1', enviaPeloApp: false }))).toBeNull()
 	})
 
+	/** C-C3: na consulta (sem negociação) nada se envia por aqui, nem se fala com o corretor; só o devolvido reenvia. */
+	it('na consulta: o devolvido reenvia pela pré-aprovação, e o resto não tem ação', () => {
+		expect(acaoDoItem(item({ situacao: 'DEVOLVIDO', documentoId: 'd1', enviaPeloApp: false }), true)).toBe(
+			'REENVIAR',
+		)
+		expect(acaoDoItem(item({ situacao: 'DEVOLVIDO', documentoId: 'd1', enviaPeloApp: true }), true)).toBe(
+			'REENVIAR',
+		)
+		expect(acaoDoItem(item({ situacao: 'FALTA', enviaPeloApp: false }), true)).toBeNull()
+		expect(
+			acaoDoItem(item({ situacao: 'EM_REVISAO', documentoId: 'd1', enviaPeloApp: false }), true),
+		).toBeNull()
+		expect(
+			acaoDoItem(item({ situacao: 'APROVADO', documentoId: 'd1', enviaPeloApp: false }), true),
+		).toBeNull()
+		expect(acaoDoItem(item({ situacao: 'DEVOLVIDO', documentoId: 'd1', enviaPeloApp: false }), false)).toBe(
+			'CORRETOR',
+		)
+	})
+
 	/** revisar-pr §4: com a API à frente, a situação nova não derruba a 20.1 (o lookup sem fallback dava `undefined`). */
 	it('situação que o app não conhece: um texto neutro, o tom de "em revisão" e nenhuma ação', () => {
 		const nova = item({ situacao: 'OUTRA' as ItemDosMeusDocumentos['situacao'], documentoId: 'd1' })

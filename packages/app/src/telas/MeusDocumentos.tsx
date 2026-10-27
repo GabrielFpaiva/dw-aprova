@@ -16,6 +16,7 @@ function explicacao(item: ItemDosMeusDocumentos, acao: AcaoDoItem | null): strin
 			? 'Esse documento volta pelo seu corretor, porque o rosto foi conferido com ele.'
 			: 'Esse documento vai pelo seu corretor.'
 	if (acao === 'ENVIAR_DE_NOVO') return 'Seu corretor explica o motivo.'
+	if (acao === 'REENVIAR') return 'Reenvie pela pré-aprovação.'
 	return null
 }
 
@@ -66,6 +67,11 @@ type Props = {
 	 * que a situação pode ter mudado, com o "Tentar de novo" que relê.
 	 */
 	semSituacao?: ReactNode
+	/**
+	 * O modo consulta (task 119, C-C3): o cliente sem negociação lê os documentos da pré-aprovação. Sem envio e sem o
+	 * corretor por item; o devolvido leva ao "Reenviar", que a rota liga à `/`.
+	 */
+	consulta?: { aoReenviar: () => void }
 }
 
 /**
@@ -81,6 +87,7 @@ export function MeusDocumentos({
 	erroDoEstadoCivil,
 	anuncio,
 	semSituacao,
+	consulta,
 }: Props) {
 	const titulo = useRef<HTMLHeadingElement>(null)
 	const tinhaOCartao = useRef(false)
@@ -100,7 +107,11 @@ export function MeusDocumentos({
 				<h1 ref={titulo} tabIndex={-1} className="font-bold text-ink text-titulo-menor outline-none">
 					Meus documentos
 				</h1>
-				<p className="text-corpo text-ink-soft">O que a sua compra ainda pede, e o que você já mandou.</p>
+				<p className="text-corpo text-ink-soft">
+					{consulta
+						? 'Os documentos que você mandou na pré-aprovação.'
+						: 'O que a sua compra ainda pede, e o que você já mandou.'}
+				</p>
 				{estadoCivil && (
 					<section aria-label="Estado civil" className={CARTAO}>
 						<h2 className="font-bold text-apoio text-ink leading-tight">Falta o seu estado civil</h2>
@@ -122,12 +133,16 @@ export function MeusDocumentos({
 				{semSituacao}
 				{!itens && <Carregando texto="Carregando seus documentos…" />}
 				{itens?.length === 0 && (
-					<p className="text-apoio text-ink-soft">Nada para enviar agora. Seu corretor avisa se precisar.</p>
+					<p className="text-apoio text-ink-soft">
+						{consulta
+							? 'Você ainda não mandou documentos.'
+							: 'Nada para enviar agora. Seu corretor avisa se precisar.'}
+					</p>
 				)}
 				{itens && itens.length > 0 && (
 					<ul className="flex flex-col gap-3">
 						{comChave(itens).map(({ item, chave }) => {
-							const acao = acaoDoItem(item)
+							const acao = acaoDoItem(item, consulta !== undefined)
 							const texto = explicacao(item, acao)
 							return (
 								<li key={chave} className={CARTAO}>
@@ -155,6 +170,11 @@ export function MeusDocumentos({
 									{/* um lugar só para o envio: o devolvido com o envio no ar volta como "falta", e trocar de lugar desmontaria o envio */}
 									{(acao === 'ENVIAR' || acao === 'ENVIAR_DE_NOVO') &&
 										envio(item, acao === 'ENVIAR' ? 'Enviar' : 'Enviar de novo')}
+									{acao === 'REENVIAR' && (
+										<Botao tamanho="pequeno" onClick={consulta?.aoReenviar}>
+											Reenviar
+										</Botao>
+									)}
 									{acao === 'CORRETOR' && contato && (
 										<BotaoLink
 											href={contato.link}

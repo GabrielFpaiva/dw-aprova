@@ -1375,6 +1375,110 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			}
 		})
 
+		/** C-C3 (task 119, C): sem negociação a 20.1 é consulta da pré-aprovação, e fica na tela. */
+		describe('a consulta da pré-aprovação (sem negociação)', () => {
+			const semCompra = {
+				...semEstadoCivil,
+				obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
+				obterInteresse: naoAchou('INTERESSE_NAO_ENCONTRADO'),
+			}
+			const botaoNa = (raiz: HTMLElement, rotulo: string) =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === rotulo)
+			const EM_REVISAO = { tipo: 'RG_CPF', situacao: 'EM_REVISAO', documentoId: 'd1', enviaPeloApp: false }
+			const APROVADO = { tipo: 'CONTRACHEQUE', situacao: 'APROVADO', documentoId: 'd2', enviaPeloApp: false }
+			const DEVOLVIDO = {
+				tipo: 'COMPROVANTE_RESIDENCIA',
+				situacao: 'DEVOLVIDO',
+				documentoId: 'd3',
+				enviaPeloApp: false,
+			}
+
+			it('com consulta: fica na tela, com a situação de cada documento, sem envio nem corretor', async () => {
+				const api = {
+					...semCompra,
+					listarMeusDocumentos: async () => ({ itens: [EM_REVISAO, APROVADO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Documento de identidade'))
+					await assentar()
+					expect(router.state.location.pathname).toBe('/minha-compra/documentos')
+					expect(raiz.textContent).toContain('Os documentos que você mandou na pré-aprovação.')
+					expect(raiz.textContent).toContain('Em revisão')
+					expect(raiz.textContent).toContain('Aprovado')
+					expect(raiz.querySelector('input[type="file"]')).toBeNull()
+					expect(botaoNa(raiz, 'Enviar')).toBeUndefined()
+					expect([...raiz.querySelectorAll('a')].some(a => a.textContent?.startsWith('Falar com'))).toBe(
+						false,
+					)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o devolvido diz para reenviar pela pré-aprovação, e o "Reenviar" sai da 20.1', async () => {
+				const api = {
+					...semCompra,
+					listarMeusDocumentos: async () => ({ itens: [DEVOLVIDO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Reenvie pela pré-aprovação.'))
+					expect([...raiz.querySelectorAll('a')].some(a => a.textContent?.startsWith('Falar com'))).toBe(
+						false,
+					)
+					expect(botaoNa(raiz, 'Enviar de novo')).toBeUndefined()
+					const reenviar = botaoNa(raiz, 'Reenviar') as HTMLButtonElement
+					expect(reenviar).toBeDefined()
+					reenviar.click()
+					await esperarAte(() => router.state.location.pathname !== '/minha-compra/documentos')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('sem documento mandado: "Você ainda não mandou documentos."; com negociação, o texto de hoje', async () => {
+				const vazia = {
+					...semCompra,
+					listarMeusDocumentos: async () => ({ itens: [], consulta: true }),
+				} as unknown as Api
+				const a = await montarEm('/minha-compra/documentos', vazia)
+				try {
+					await esperarAte(() => a.raiz.textContent?.includes('Você ainda não mandou documentos.'))
+					expect(a.raiz.textContent).not.toContain('Nada para enviar agora')
+				} finally {
+					await a.desmontar()
+				}
+				const comCompra = {
+					...comNegociacao,
+					listarMeusDocumentos: async () => ({ itens: [], consulta: false }),
+				} as unknown as Api
+				const b = await montarEm('/minha-compra/documentos', comCompra)
+				try {
+					await esperarAte(() => b.raiz.textContent?.includes('Nada para enviar agora.'))
+					expect(b.raiz.textContent).not.toContain('Você ainda não mandou documentos.')
+				} finally {
+					await b.desmontar()
+				}
+			})
+
+			it('o pedido do estado civil continua no topo da consulta quando falta', async () => {
+				const api = {
+					...semCompra,
+					obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar', estadoCivil: null }),
+					listarMeusDocumentos: async () => ({ itens: [EM_REVISAO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Falta o seu estado civil'))
+					expect(raiz.querySelector('select')).not.toBeNull()
+					expect(router.state.location.pathname).toBe('/minha-compra/documentos')
+				} finally {
+					await desmontar()
+				}
+			})
+		})
+
 		/** I4: o 409 que se repete não fica num "tente de novo": o texto do código, e a lista relida. */
 		it('a recusa do envio (tipo que deixou de ser pedido) mostra o texto do código e relê a lista', async () => {
 			const api = {
