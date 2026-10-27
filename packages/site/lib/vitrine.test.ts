@@ -23,6 +23,16 @@ const respostaCom = (corpo: unknown, status = 200) =>
 	(async () => new Response(JSON.stringify(corpo), { status })) as unknown as typeof fetch
 
 describe('imoveisDaVitrine', () => {
+	it('endereço parcial não deixa vírgula e endereço ausente fica vazio', () => {
+		const cards = imoveisDaVitrine({
+			empreendimentos: [
+				empreendimento({ bairro: 'Novo Geisel', cidade: '' }),
+				empreendimento({ bairro: '', cidade: 'João Pessoa' }),
+				empreendimento({ bairro: ' ', cidade: '' }),
+			],
+		})
+		expect(cards.map(c => c.bairro)).toEqual(['Novo Geisel', 'João Pessoa', ''])
+	})
 	it('vira card: capa é a primeira foto, bairro com a cidade, quartos e metragem das disponíveis', () => {
 		expect(imoveisDaVitrine({ empreendimentos: [empreendimento()] })).toEqual([
 			{
