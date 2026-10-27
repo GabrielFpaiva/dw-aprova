@@ -166,14 +166,15 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   manda).
 - **C-11** · menu do avatar: com `podeAtuarComoCorretor` e fora do modo, o item "Atender como corretor"; no modo
   (`noModoCorretor`), "Voltar ao modo gerente"; sem o campo, nenhum. É um `<button>` com o mesmo estilo dos itens
-  (`dwhub-perfil-item`), acima do "Sair"; ao escolher, troca a chave e vai a `/dwhub` com `location.assign`. Funciona na gaveta
+  (`dwhub-perfil-item`), acima do "Sair"; ao escolher, troca a chave e vai a `/dwhub` com `location.replace` (D-7). Funciona na gaveta
   do celular (o menu da gaveta é o mesmo componente). Testes do componente com o contexto do perfil.
 - **C-12** · descompasso: chave presente e `noModoCorretor !== true` (API velha, papel que deixou de ser GERENTE, conta
   trocada) → o layout apaga a chave e recarrega uma vez. Outra aba muda a chave → esta recarrega (evento `storage` no
   layout). Função: `acaoDoModo(chave, perfil)`.
 - **C-12b** · tela 05 (`sem-permissao`) no modo (`noModoCorretor`): além de "Voltar para a visão geral", "Voltar ao modo
-  gerente", que apaga a chave e recarrega no mesmo endereço (`location.replace(location.href)`) — é onde caem os links de
-  e-mail dela e os avisos do sino que levam a telas do Gerente. O texto "fale com o Gerente" não aparece para ela no modo.
+  gerente", que apaga a chave e reabre a tela recusada: o `ExigePapel` passa a mandar `&destino=` (validado por
+  `destinoDaBusca`), porque troca o endereço por `replace` e o `location.href` seria a própria recusa (achado na T4,
+  27/10) — é onde caem os links de e-mail dela e os avisos do sino que levam a telas do Gerente. O texto "fale com o Gerente" não aparece para ela no modo.
 - **C-13** · `entrar()` apaga a chave antes de qualquer chamada (teste: com a chave gravada, a leitura do perfil do login sai
   sem `X-Hub-Modo`); `sair()` e a conta desativada apagam. Teste de cada um.
 - **C-14** · e2e com API simulada: a gerente abre o menu, escolhe "Atender como corretor", a navbar passa a ser a do

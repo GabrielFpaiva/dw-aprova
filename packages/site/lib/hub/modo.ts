@@ -1,3 +1,5 @@
+import { destinoDaBusca } from '../auth/destino'
+
 /**
  * O modo corretor da gerente (task 118, passo 3): ela atende como corretor, nas telas do corretor, só a carteira dela.
  * O navegador guarda a escolha; a API decide pelo cabeçalho (`papelEfetivo` em `packages/api`) e confirma no
@@ -27,6 +29,33 @@ export function limparModo(armazem?: Pick<Armazem, 'removeItem'>): void {
 	try {
 		;(armazem ?? localStorage).removeItem(CHAVE_DO_MODO)
 	} catch {}
+}
+
+/**
+ * O item do menu do avatar: grava ou apaga a chave e recarrega em `/dwhub`. Recarrega de verdade, e por `replace`: o cache
+ * das leituras (chave = caminho) não serve a tela de um modo no outro, e o Voltar não traz do bfcache a tela do outro modo.
+ */
+export function trocarDeModo(
+	paraCorretor: boolean,
+	armazem?: Armazem,
+	janela: Pick<Location, 'replace'> = window.location,
+): void {
+	if (paraCorretor) entrarNoModoCorretor(armazem)
+	else limparModo(armazem)
+	janela.replace('/dwhub')
+}
+
+/**
+ * O "Voltar ao modo gerente" da tela de recusa (`sem-permissao`), onde caem no modo o favorito, o link do e-mail e o
+ * aviso do sino que levam a uma tela do Gerente: sai do modo e reabre a tela recusada (o `destino` do `ExigePapel`).
+ */
+export function voltarAoModoGerente(
+	busca: string,
+	armazem?: Armazem,
+	janela: Pick<Location, 'replace'> = window.location,
+): void {
+	limparModo(armazem)
+	janela.replace(destinoDaBusca(busca))
 }
 
 /** O cabeçalho de toda chamada à API no modo; fora dele, nenhum. */

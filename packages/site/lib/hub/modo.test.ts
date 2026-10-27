@@ -6,6 +6,8 @@ import {
 	entrarNoModoCorretor,
 	limparModo,
 	noModoCorretor,
+	trocarDeModo,
+	voltarAoModoGerente,
 } from './modo'
 
 function armazem(inicial: Record<string, string> = {}) {
@@ -81,5 +83,46 @@ describe('acaoDoModo', () => {
 		expect(acaoDoModo(true, { noModoCorretor: true })).toBe('nada')
 		expect(acaoDoModo(false, { noModoCorretor: false })).toBe('nada')
 		expect(acaoDoModo(true, null)).toBe('nada')
+	})
+})
+
+describe('trocarDeModo', () => {
+	it('entra no modo e recarrega em /dwhub por replace', () => {
+		const a = armazem()
+		const destinos: string[] = []
+		trocarDeModo(true, a, { replace: d => destinos.push(String(d)) })
+		expect(noModoCorretor(a)).toBe(true)
+		expect(destinos).toEqual(['/dwhub'])
+	})
+
+	it('sai do modo e recarrega em /dwhub', () => {
+		const a = armazem({ [CHAVE_DO_MODO]: 'corretor' })
+		const destinos: string[] = []
+		trocarDeModo(false, a, { replace: d => destinos.push(String(d)) })
+		expect(noModoCorretor(a)).toBe(false)
+		expect(destinos).toEqual(['/dwhub'])
+	})
+})
+
+describe('voltarAoModoGerente', () => {
+	it('sai do modo e reabre a tela recusada', () => {
+		const a = armazem({ [CHAVE_DO_MODO]: 'corretor' })
+		const destinos: string[] = []
+		voltarAoModoGerente('?pagina=Equipe&destino=%2Fdwhub%2Fequipe%3Faba%3D1', a, {
+			replace: d => destinos.push(String(d)),
+		})
+		expect(noModoCorretor(a)).toBe(false)
+		expect(destinos).toEqual(['/dwhub/equipe?aba=1'])
+	})
+
+	it('sem destino, ou com um de fora do Hub, vai ao início', () => {
+		const destinos: string[] = []
+		for (const busca of [
+			'?pagina=Equipe',
+			'?destino=https%3A%2F%2Fmal.test',
+			'?destino=%2Fdwhub%2Fsem-permissao',
+		])
+			voltarAoModoGerente(busca, armazem(), { replace: d => destinos.push(String(d)) })
+		expect(destinos).toEqual(['/dwhub', '/dwhub', '/dwhub'])
 	})
 })

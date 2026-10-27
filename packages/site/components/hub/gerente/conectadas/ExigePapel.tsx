@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useEffect } from 'react'
+import { comDestino } from '@/lib/auth/destino'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { AreasDoPapel } from '../../areasDoPapel'
 import { EstadoSemPerfil } from '../../EstadoDaTela'
@@ -32,7 +33,13 @@ export function ExigePapel({
 	useEffect(() => {
 		// Falha de rede ao ler o perfil não é falta de permissão: fica na tela, com o "Tentar de novo".
 		if (!carregando && !erro && !permitido) {
-			router.replace(`/dwhub/sem-permissao?pagina=${encodeURIComponent(pagina)}&exigido=${papeis[0]}`)
+			// o `destino` é a tela recusada: no modo corretor, o "Voltar ao modo gerente" reabre ela (task 118, passo 3)
+			router.replace(
+				comDestino(
+					`/dwhub/sem-permissao?pagina=${encodeURIComponent(pagina)}&exigido=${papeis[0]}`,
+					`${window.location.pathname}${window.location.search}`,
+				),
+			)
 		}
 	}, [carregando, erro, permitido, pagina, papeis, router])
 
