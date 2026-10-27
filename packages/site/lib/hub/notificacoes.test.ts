@@ -77,6 +77,12 @@ describe('destinoDaNotificacao · cada aviso leva à tela de onde veio', () => {
 		expect(destinoDaNotificacao(item('documento'), 'CORRETOR')).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
 	})
 
+	/** Task 118: a Gerente dona da carteira vai à ficha, o mesmo destino do e-mail (`caminhoNoHub`, na API). */
+	it('o documento leva a Gerente à ficha do cliente, como o e-mail; sem cliente, só se marca como lido', () => {
+		expect(destinoDaNotificacao(item('documento'), 'GERENTE')).toBe(`/dwhub/clientes/${CLIENTE}`)
+		expect(destinoDaNotificacao(item('documento', { clienteId: null }), 'GERENTE')).toBeNull()
+	})
+
 	/** Task 98: quem recebeu a carteira ou os processos vai à lista dele; o Gerente que passou não recebe. */
 	it('a carteira ou os processos recebidos levam à lista de quem recebeu', () => {
 		expect(destinoDaNotificacao(item('usuario', { tipo: 'CARTEIRA_RECEBIDA' }), 'CORRETOR')).toBe(
