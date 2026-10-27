@@ -1051,7 +1051,7 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   fora da caixa antes de tirar uma allowlist e escreva a deriva na spec e na PR, não só no diário.
 - **Alvo da régua montado de uma story sem papel, numa tela que filtra por papel.** A story da G04 lista todos os tipos
   de alerta de todos os papéis; o pen redesenhado a partir dela (`ANxCt`) mostra uma combinação que nenhum papel vê
-  (o Gerente não recebe "Lead enviado"; o corretor lê outro texto na "Desistência avisada"). A régua passa porque mede a
+  (o Gerente só recebia "Lead enviado" depois da #356, de outra gerente; o corretor lê outro texto na "Desistência avisada"). A régua passa porque mede a
   story. Antes de redesenhar o pen a partir de uma story, confira o papel que ela representa. *Passada aberta da #348.*
 - **Export que lê uma fonte diferente da que a pessoa vê.** O export pelo MCP do app exportava o documento aberto no
   app, não o `.pen` pedido, e gravou um alvo velho dizendo "✓" (18/10). O export pela CLI lê o `.pen` salvo em disco:

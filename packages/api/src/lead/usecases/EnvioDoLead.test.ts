@@ -733,6 +733,14 @@ describe('envio do lead ao corretor (task 63)', () => {
 			expect(await corretorDoCliente(clienteId)).toBe(OUTRO_CORRETOR)
 		})
 
+		it('a outra gerente desativada não aceita, nem no modo corretor', async () => {
+			await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+			const { envioId } = await enviado({ para: OUTRO_CORRETOR })
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+			const noModo = { ...outro, papel: Papel.CORRETOR, papelReal: Papel.GERENTE }
+			expect(await codigoDe(aceitar.execute({ id: envioId }, como(noModo)))).toBe('ENVIO_NAO_ENCONTRADO')
+		})
+
 		it('o corretor desativado não aceita', async () => {
 			const { envioId } = await enviado()
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))

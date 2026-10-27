@@ -126,8 +126,10 @@ describe('lead · envio ao corretor (rotas)', () => {
 		})
 	})
 
-	/** Task 118, D-2: a gerente se envia o lead e ele é dela na hora; a outra gerente continua recusada. */
-	/** Pendência `118-envio-a-outra-gerente`: a outra gerente ativa recebe como um corretor e aceita no modo corretor. */
+	/**
+	 * Task 118: a gerente se envia o lead e ele é dela na hora (D-2 da #349); a outra gerente ativa recebe como um
+	 * corretor e aceita no modo corretor (pendência `118-envio-a-outra-gerente`).
+	 */
 	it('a gerente a si mesma e a outra gerente ativa são 201 com a resposta de sempre', async () => {
 		const lead = await criarLeadDaCaptura()
 		const proprio = await post(gerente, `/leads/${lead.id}/envios`, { corretorId: ADMIN_ID })
