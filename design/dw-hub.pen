@@ -145587,6 +145587,20 @@
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "normal"
+                },
+                {
+                  "id": "N3LHOW",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "WhatsApp",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "message-circle"
+                    },
+                    "bA9ac": {
+                      "content": "WhatsApp"
+                    }
+                  }
                 }
               ]
             },

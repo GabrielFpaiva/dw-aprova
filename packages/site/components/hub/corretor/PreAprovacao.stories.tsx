@@ -32,6 +32,7 @@ const doc = (
 export const EM_ANALISE: PreAprovacaoLida = {
 	clienteId: 'c1',
 	nome: 'Ana Paula Santos',
+	telefone: '83999124477',
 	estado: 'EM_ANALISE',
 	documentos: [
 		doc('rg', 'RG_CPF'),

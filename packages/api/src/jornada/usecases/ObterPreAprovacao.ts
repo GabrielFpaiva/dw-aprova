@@ -21,6 +21,8 @@ export const ObterPreAprovacaoInputSchema = z.object({ clienteId: z.uuid() })
 export const ObterPreAprovacaoOutputSchema = z.object({
 	clienteId: z.string(),
 	nome: z.string().nullable(),
+	/** O WhatsApp do cliente em análise (task 119, C-D5): o Hub o mostra no bloco; nulo quando ele não informou. */
+	telefone: z.string().nullable(),
 	estado: z.enum(EstadoJornada),
 	documentos: z.array(
 		z.object({
@@ -91,6 +93,7 @@ export class ObterPreAprovacao extends Handler<
 		return {
 			clienteId: cliente.id.value,
 			nome: cliente.nome,
+			telefone: cliente.telefone,
 			estado: jornada.estado,
 			// o conjunto vigente e os devolvidos que esperam o reenvio, na vaga deles (o Hub mostra os dois)
 			documentos: [...leva.vigentes, ...leva.devolvidosNaLeva].map(d => ({

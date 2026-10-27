@@ -61,13 +61,14 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 	})
 
 	/** O cliente do app em `EM_ANALISE`, renda formal, com a primeira leva inteira aguardando revisão. */
-	const semearEmAnalise = async (corretorId: string | null = CORRETOR_ID) => {
+	const semearEmAnalise = async (corretorId: string | null = CORRETOR_ID, telefone: string | null = null) => {
 		await db.insert(cliente).values({
 			id: CLIENTE_ID,
 			cpf: '52998224725',
 			corretorId,
 			origem: 'APP',
 			rendaTipo: 'FORMAL',
+			telefone,
 		})
 		await bed.resolve<JornadaRepository>(JornadaRepository).save(
 			Jornada.restore({
@@ -160,6 +161,17 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 			podeRevisar: false,
 			podeRecusar: true,
 		})
+	})
+
+	/** Task 119, C-D5: o WhatsApp do cliente em análise vem com o detalhe, para o corretor e para o Gerente. */
+	it('o detalhe devolve o telefone do cliente, e nulo quando ele não o informou', async () => {
+		await semearEmAnalise(CORRETOR_ID, '83999124477')
+		expect(await obter.execute({ clienteId: CLIENTE_ID }, corretor)).toMatchObject({
+			telefone: '83999124477',
+		})
+		expect(await obter.execute({ clienteId: CLIENTE_ID }, gerente)).toMatchObject({ telefone: '83999124477' })
+		await db.update(cliente).set({ telefone: null }).where(eq(cliente.id, CLIENTE_ID))
+		expect((await obter.execute({ clienteId: CLIENTE_ID }, corretor)).telefone).toBeNull()
 	})
 
 	/** A 29-G: o Hub mostra o devolvido na lista (com "Ver"), na vaga dele, até o cliente reenviar. */
