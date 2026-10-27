@@ -256,7 +256,15 @@ describe('RegistrarInteresseDoCorretor · gerente (task 118)', () => {
 			}),
 		)
 
-		expect([await fora, await registro]).not.toContain('40P01')
+		/**
+		 * Os dois lados terminam sem erro, e não só "sem 40P01": a falha do `alguemEsperandoTrava` dentro da transação
+		 * de fora vira o código de `fora`, e a corrida que não aconteceu passaria (2ª revisão da task 118).
+		 */
+		expect([await fora, await registro]).toEqual([null, null])
+		// a gerente esperou a saída e relê o cliente já do corretor: o interesse vai em nome dele
+		expect(await corretorDoCliente(c.id)).toBe(CORRETOR_ID)
+		const doCliente = await db.select().from(interesse).where(eq(interesse.clienteId, c.id))
+		expect(doCliente.map(i => i.corretorId)).toEqual([CORRETOR_ID])
 	})
 
 	it('o corretor não alcança cliente sem corretor: nada muda para ele', async () => {

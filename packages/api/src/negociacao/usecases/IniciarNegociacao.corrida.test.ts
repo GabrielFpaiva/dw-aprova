@@ -182,7 +182,14 @@ describe('IniciarNegociacao · corrida', () => {
 
 		const [fora, inicio] = await comSaidaDeCarteira(() => usecase.execute({ interesseId }, corretor))
 
-		expect([fora, inicio]).not.toContain('40P01')
+		/**
+		 * Os dois lados terminam sem erro, e não só "sem 40P01": a falha do `alguemEsperandoTrava` dentro da transação
+		 * de fora vira o código de `fora`, e a corrida que não aconteceu passaria (2ª revisão da task 118).
+		 */
+		expect([fora, inicio]).toEqual([null, null])
+		expect(
+			await db.select().from(negociacaoTable).where(eq(negociacaoTable.clienteId, clienteId)),
+		).toHaveLength(1)
 	})
 
 	/**
@@ -202,7 +209,14 @@ describe('IniciarNegociacao · corrida', () => {
 			abrirDireta.execute({ clienteId, unidadeId: UNIDADE }, corretor),
 		)
 
-		expect([fora, abertura]).not.toContain('40P01')
+		/**
+		 * O resultado de cada lado, e não só "sem 40P01" (a corrida que não aconteceu reprova pelo `fora`): a saída
+		 * passa, e a abertura, que esperou, relê o cliente já de outro corretor e responde como inexistente (#189).
+		 */
+		expect([fora, abertura]).toEqual([null, 'CLIENTE_NAO_ENCONTRADO'])
+		expect(
+			await db.select().from(negociacaoTable).where(eq(negociacaoTable.clienteId, clienteId)),
+		).toHaveLength(0)
 	})
 
 	/**
