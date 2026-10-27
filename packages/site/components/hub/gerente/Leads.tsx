@@ -1,6 +1,8 @@
 import {
 	AlarmClock,
 	ArrowDownWideNarrow,
+	ArrowRight,
+	BriefcaseBusiness,
 	ClipboardCheck,
 	Landmark,
 	ListChecks,
@@ -131,6 +133,8 @@ export interface AcoesDaTriagem {
 
 export interface LeadsParaRecuperarProps {
 	iniciais: string
+	/** Task 118: o lead que outra gerente enviou a ela, que aceita no modo corretor (`avisoDosEnviosParaVoce`). */
+	enviosParaVoce?: { titulo: string; detalhe: string; aoAtender: () => void } | null
 	naFila: { valor: number; detalhe: string }
 	contatoPendente: { valor: number; detalhe: string }
 	recuperadosNoMes: { valor: number; detalhe: string }
@@ -277,6 +281,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					</div>
 				) : null}
 			</Cabecalho>
+			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="LEADS NA FILA"
@@ -531,5 +536,40 @@ function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: A
 				</span>
 			) : null}
 		</span>
+	)
+}
+
+/**
+ * O lead enviado a ela por outra gerente (task 118): o aceite é na B02, no modo corretor, e o link do aviso traz a
+ * gerente para cá. O cartão da visão geral (`CartaoDePreAprovacoes`) como molde, em botão: entra no modo, sem API.
+ */
+function CartaoDeEnviosParaVoce({
+	titulo,
+	detalhe,
+	aoAtender,
+}: {
+	titulo: string
+	detalhe: string
+	aoAtender: () => void
+}) {
+	return (
+		<button
+			type="button"
+			className="dwhub-cartao-pre-aprovacoes"
+			data-slot="envios-para-voce"
+			onClick={aoAtender}
+		>
+			<span className="dwhub-cartao-pre-aprovacoes-icone">
+				<BriefcaseBusiness size={22} />
+			</span>
+			<span className="dwhub-cartao-pre-aprovacoes-copy">
+				<strong>{titulo}</strong>
+				<span>{detalhe}</span>
+			</span>
+			<span className="dwhub-cartao-pre-aprovacoes-acao">
+				Atender como corretor
+				<ArrowRight size={18} />
+			</span>
+		</button>
 	)
 }

@@ -224,7 +224,8 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	RETORNO_DA_CAIXA: 'CORRETOR',
 	SIMULACAO_PRONTA: 'CORRETOR',
 	CONSULTA_DE_CREDITO: 'CORRETOR',
-	LEAD_ENVIADO: 'CORRETOR',
+	// só chega a quem recebe o envio: a gerente que o recebe de outra é quem aceita (task 118)
+	LEAD_ENVIADO: 'GERENTE',
 	INTERESSE_NOVO: 'CORRETOR',
 	CLIENTE_SEM_CONTATO: 'CORRETOR',
 	FOLLOW_UP: 'CORRETOR',

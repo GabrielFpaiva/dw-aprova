@@ -12,13 +12,13 @@ export interface DialogoDeEnvioProps {
 	/** "Ana Paula Moreira · hoje com Rafael Lima" */
 	subtitulo: string
 	busca: string
-	/** Os corretores que casam com a busca, sem o responsável de hoje (`corretoresQueCasam`). */
+	/** Os corretores e as outras gerentes que casam com a busca, sem o responsável de hoje (`corretoresQueCasam`). */
 	opcoes: readonly { id: string; nome: string; email: string; voce?: boolean }[]
 	/** O envio em lote: o rodapé da gerente que se escolhe diz "Os leads passam a ser seus". */
 	emLote?: boolean
 	/** O id escolhido; `null` enquanto ninguém escolheu. */
 	escolhido: string | null
-	/** A busca não achou ninguém, ou a equipe não tem outro corretor ativo. */
+	/** A busca não achou ninguém, ou a equipe não tem mais ninguém ativo que receba o lead. */
 	semOpcoes: string
 	enviando?: boolean
 	erro?: string

@@ -87,10 +87,18 @@ describe('acaoDoModo', () => {
 })
 
 describe('trocarDeModo', () => {
+	it('com destino, recarrega nele (o aviso da A02 abre a B02)', () => {
+		const a = armazem()
+		const destinos: string[] = []
+		trocarDeModo(true, '/dwhub/leads', a, { replace: d => destinos.push(String(d)) })
+		expect(noModoCorretor(a)).toBe(true)
+		expect(destinos).toEqual(['/dwhub/leads'])
+	})
+
 	it('entra no modo e recarrega em /dwhub por replace', () => {
 		const a = armazem()
 		const destinos: string[] = []
-		trocarDeModo(true, a, { replace: d => destinos.push(String(d)) })
+		trocarDeModo(true, undefined, a, { replace: d => destinos.push(String(d)) })
 		expect(noModoCorretor(a)).toBe(true)
 		expect(destinos).toEqual(['/dwhub'])
 	})
@@ -98,7 +106,7 @@ describe('trocarDeModo', () => {
 	it('sai do modo e recarrega em /dwhub', () => {
 		const a = armazem({ [CHAVE_DO_MODO]: 'corretor' })
 		const destinos: string[] = []
-		trocarDeModo(false, a, { replace: d => destinos.push(String(d)) })
+		trocarDeModo(false, undefined, a, { replace: d => destinos.push(String(d)) })
 		expect(noModoCorretor(a)).toBe(false)
 		expect(destinos).toEqual(['/dwhub'])
 	})

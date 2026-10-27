@@ -135,10 +135,10 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
-	// o envio do lead ao corretor, com aceite em 5 minutos (task 63)
-	enviar_lead: { titulo: 'Lead enviado a um corretor', tipo: 'LEAD_LIBERADO' },
-	aceitar_lead: { titulo: 'Lead aceito pelo corretor', tipo: 'LEAD_LIBERADO' },
-	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
+	// o envio do lead, com aceite em 5 minutos (task 63); o destino pode ser outra gerente (task 118)
+	enviar_lead: { titulo: 'Lead enviado para aceite', tipo: 'LEAD_LIBERADO' },
+	aceitar_lead: { titulo: 'Lead aceito', tipo: 'LEAD_LIBERADO' },
+	recusar_lead: { titulo: 'Lead recusado', tipo: 'ACESSO_NEGADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
 	vincular_lead: { titulo: 'Lead da captura vinculado ao cliente', tipo: 'LEAD_LIBERADO' },

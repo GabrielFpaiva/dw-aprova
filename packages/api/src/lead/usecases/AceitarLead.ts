@@ -69,7 +69,9 @@ export class AceitarLead extends Handler<typeof AceitarLeadInputSchema, typeof A
 			/** Envio de outro corretor responde como envio que não existe: não se conta que existe. */
 			const eu = await this.usuarios.findByIdCompartilhado(corretorId, tx)
 			const visto = await this.envios.findById(input.id, tx)
-			if (!eu?.ativo || eu.papel !== Papel.CORRETOR || !visto || visto.corretorId.value !== corretorId) {
+			// a gerente aceita o envio de outra gerente pelo modo corretor (a rota é só de CORRETOR, pelo papel efetivo)
+			const podeTerCarteira = eu?.papel === Papel.CORRETOR || eu?.papel === Papel.GERENTE
+			if (!eu?.ativo || !podeTerCarteira || !visto || visto.corretorId.value !== corretorId) {
 				throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
 			}
 

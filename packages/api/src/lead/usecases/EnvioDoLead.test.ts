@@ -185,6 +185,19 @@ describe('envio do lead ao corretor (task 63)', () => {
 				entidadeId: leadId,
 			})
 			expect(avisos[0]?.descricao).toContain('5 minutos')
+			expect(avisos[0]?.descricao).not.toContain('modo corretor')
+		})
+
+		/** C-5: a gerente que recebe aceita no modo corretor, e o aviso diz onde (o link leva à A02 dela). */
+		it('o aviso à outra gerente diz que ela aceita no modo corretor', async () => {
+			const { leadId } = await leadSemCorretor()
+			await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+
+			await enviar.execute({ id: leadId, corretorId: OUTRO_CORRETOR }, como(gerente))
+
+			const [aviso] = await db.select().from(notificacao)
+			expect(aviso?.destinatarioId).toBe(OUTRO_CORRETOR)
+			expect(aviso?.descricao).toEndWith('· aceite no modo corretor')
 		})
 
 		it('só o Gerente envia', async () => {
@@ -413,9 +426,22 @@ describe('envio do lead ao corretor (task 63)', () => {
 				expect(envio?.enviadoPor.value).toBe(ADMIN_ID)
 			})
 
-			it('a outra gerente ativa continua CORRETOR_INVALIDO, sem gravar', async () => {
-				const { leadId } = await leadSemCorretor()
+			/** Pendência `118-envio-a-outra-gerente` (C-1): ela aceita no modo corretor, com os 5 minutos de sempre. */
+			it('a outra gerente ativa recebe o envio aguardando, e o cliente não muda até o aceite', async () => {
+				const { leadId, clienteId } = await leadSemCorretor()
 				await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+
+				const { envioId } = await enviar.execute({ id: leadId, corretorId: OUTRO_CORRETOR }, como(gerente))
+
+				const envio = await envios.findById(envioId)
+				expect(envio?.situacao(AGORA)).toBe(SituacaoDoEnvio.AGUARDANDO)
+				expect(envio?.corretorId.value).toBe(OUTRO_CORRETOR)
+				expect(await corretorDoCliente(clienteId)).toBeNull()
+			})
+
+			it('a outra gerente desativada é CORRETOR_INVALIDO, sem gravar', async () => {
+				const { leadId } = await leadSemCorretor()
+				await db.update(usuario).set({ papel: 'GERENTE', ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
 
 				expect(
 					await codigoDe(enviar.execute({ id: leadId, corretorId: OUTRO_CORRETOR }, como(gerente))),
@@ -692,6 +718,27 @@ describe('envio do lead ao corretor (task 63)', () => {
 
 			expect(await aceite).toBe('ENVIO_EXPIRADO')
 			expect((await db.select().from(lead).where(eq(lead.id, capturado.id)))[0]?.responsavelId).toBeNull()
+		})
+
+		/** C-2: a outra gerente aceita pelo modo corretor (papel efetivo CORRETOR, `papelReal` GERENTE, o mesmo id). */
+		it('a outra gerente aceita no modo corretor e o cliente passa a ela; fora do modo, não', async () => {
+			await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+			const { envioId, clienteId } = await enviado({ para: OUTRO_CORRETOR })
+			const comoGerente = { ...outro, papel: Papel.GERENTE }
+			const noModo = { ...outro, papel: Papel.CORRETOR, papelReal: Papel.GERENTE }
+
+			expect(await codigoDe(aceitar.execute({ id: envioId }, como(comoGerente)))).toBe('NAO_AUTORIZADO')
+			await aceitar.execute({ id: envioId }, como(noModo))
+
+			expect(await corretorDoCliente(clienteId)).toBe(OUTRO_CORRETOR)
+		})
+
+		it('a outra gerente desativada não aceita, nem no modo corretor', async () => {
+			await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+			const { envioId } = await enviado({ para: OUTRO_CORRETOR })
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+			const noModo = { ...outro, papel: Papel.CORRETOR, papelReal: Papel.GERENTE }
+			expect(await codigoDe(aceitar.execute({ id: envioId }, como(noModo)))).toBe('ENVIO_NAO_ENCONTRADO')
 		})
 
 		it('o corretor desativado não aceita', async () => {

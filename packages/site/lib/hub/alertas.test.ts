@@ -53,9 +53,9 @@ describe('hub · G04 com o envio do lead (task 63)', () => {
 })
 
 describe('hub · G04: o que cada papel recebe (review da #189)', () => {
-	it('o lead enviado só aparece para o corretor, o único que o recebe', () => {
+	it('o lead enviado aparece para o corretor e para a gerente, que recebe envio de outra (task 118)', () => {
 		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRETOR')).toBe(true)
-		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(true)
 		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRESPONDENTE')).toBe(false)
 		expect(tipoNaG04Do('LEAD_ENVIADO', undefined)).toBe(false)
 	})

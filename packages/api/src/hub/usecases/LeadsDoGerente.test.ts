@@ -29,7 +29,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { inArray, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { LeadsDoGerente } from './LeadsDoGerente'
 
@@ -664,11 +664,14 @@ describe('hub · A02 leads do Gerente', () => {
 			])
 		})
 
-		/** Task 118: a gerente também tem carteira; `voce` é ela, e o "Enviar" segue só com corretores. */
+		/**
+		 * Task 118: a gerente também tem carteira; `voce` é ela, e o "Enviar" traz também as outras gerentes, que aceitam
+		 * no modo corretor (pendência `118-envio-a-outra-gerente`, C-3).
+		 */
 		describe('a gerente com carteira (task 118)', () => {
 			const OUTRA_GERENTE = '7d1e5b30-4c92-4a8f-b6d3-0e9f2a1c8b47'
 
-			it('voce é a gerente que pede; paraEnviar são só os corretores ativos, sem a outra gerente', async () => {
+			it('voce é a gerente que pede; paraEnviar são os corretores e a outra gerente ativos, sem ela', async () => {
 				// o `auth.users` só existe onde há Supabase (o `semearContasDeAcesso` do suporte faz o mesmo)
 				await db.execute(sql`do $$ begin
 					if to_regclass('auth.users') is not null then
@@ -689,11 +692,16 @@ describe('hub · A02 leads do Gerente', () => {
 					nome: 'Admin Geral de Teste',
 					email: 'admin@dwimoveisjp.com.br',
 				})
-				expect(lidos.paraEnviar.map(p => p.id)).toEqual([CORRETOR_ID, OUTRO_CORRETOR])
+				expect(lidos.paraEnviar.map(p => p.id)).toEqual([CORRETOR_ID, OUTRA_GERENTE, OUTRO_CORRETOR])
 				const daOutra = {
 					usuario: { id: OUTRA_GERENTE, email: 'outra.gerente@dwimoveisjp.com.br', papel: Papel.GERENTE },
 				}
-				expect((await ler({}, daOutra)).voce?.id).toBe(OUTRA_GERENTE)
+				const lidosPelaOutra = await ler({}, daOutra)
+				expect(lidosPelaOutra.voce?.id).toBe(OUTRA_GERENTE)
+				expect(lidosPelaOutra.paraEnviar.map(p => p.id)).toEqual([ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR])
+
+				await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRA_GERENTE))
+				expect((await ler()).paraEnviar.map(p => p.id)).not.toContain(OUTRA_GERENTE)
 			})
 
 			it('a gerente responsável de um lead da fila aparece nas opções do filtro; sem lead, não', async () => {
@@ -733,6 +741,31 @@ describe('hub · A02 leads do Gerente', () => {
 				recusadaEm: dados.recusada ? new Date(enviadaEm.getTime() + MIN) : null,
 			})
 		}
+
+		/** Task 118 (C-4): os envios esperando o aceite da gerente que lê, o que vence primeiro antes. */
+		it('enviosParaVoce: o prazo de cada envio aguardando para ela; o aceito, o recusado e o vencido não', async () => {
+			expect((await ler()).enviosParaVoce).toEqual([])
+			const tarde = await lead('Tarde', 'NOVO', 6, { corretorId: null })
+			await envio(tarde.id, { corretorId: ADMIN_ID, enviadaHa: MIN })
+			const cedo = await lead('Cedo', 'NOVO', 5, { corretorId: null })
+			await envio(cedo.id, { corretorId: ADMIN_ID, enviadaHa: 3 * MIN })
+			const aceito = await lead('Aceito', 'NOVO', 4, { corretorId: null })
+			await envio(aceito.id, { corretorId: ADMIN_ID, aceita: true })
+			const recusado = await lead('Recusado', 'NOVO', 3, { corretorId: null })
+			await envio(recusado.id, { corretorId: ADMIN_ID, recusada: true })
+			const vencido = await lead('Vencido', 'NOVO', 2, { corretorId: null })
+			await envio(vencido.id, { corretorId: ADMIN_ID, enviadaHa: 10 * MIN })
+			const deOutro = await lead('De outro', 'NOVO', 1, { corretorId: null })
+			await envio(deOutro.id, { corretorId: OUTRO_CORRETOR })
+			// fora da fila: a B02 não o mostra, e o aceite o recusaria
+			const foraDaFila = await lead('Fora da fila', 'SEM_POSSIBILIDADE', 1, { corretorId: null })
+			await envio(foraDaFila.id, { corretorId: ADMIN_ID })
+
+			expect((await ler()).enviosParaVoce).toEqual([
+				new Date(AGORA.getTime() + 2 * MIN),
+				new Date(AGORA.getTime() + 4 * MIN),
+			])
+		})
 
 		it('"aceito", "expirado" e "recusado" são o estado do último envio; o respondido segue a janela de 24 h da linha', async () => {
 			const aceito = await lead('Aceito', 'NOVO', 6)

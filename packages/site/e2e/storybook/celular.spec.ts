@@ -71,6 +71,14 @@ for (const codigo of TELAS) {
 	}
 }
 
+// task 118: a ação "Atender como corretor" tinha `flex-shrink: 0` e deixava 53 px para o texto do cartão
+test('A02 a 390 px: o cartão dos envios para a gerente não espreme o texto', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 })
+	await abrir(page, 'hub-gerente-a02-leads-para-recuperar--envios-para-voce')
+	const copy = page.locator('[data-slot="envios-para-voce"] .dwhub-cartao-pre-aprovacoes-copy')
+	expect((await copy.boundingBox())?.width ?? 0).toBeGreaterThan(200)
+})
+
 /**
  * Task 91 (reunião de 08/10): toda lista do Hub vira cartões abaixo de 900 px. A medida acima é a da
  * página; a tabela rolava de lado por dentro dela (item 11) sem a página passar da janela. Aqui a régua

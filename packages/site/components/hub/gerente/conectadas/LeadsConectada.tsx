@@ -11,6 +11,7 @@ import {
 	avisoDoEnvio,
 	avisoDoEnvioASi,
 	avisoDoLote,
+	avisoDosEnviosParaVoce,
 	type CorretorParaEnviar,
 	corretoresDoEnvio,
 	type EnvioNaLinha,
@@ -58,6 +59,7 @@ import {
 	textoDoCampoDeBusca,
 	vazioDaFila,
 } from '@/lib/hub/leadsDoGerente'
+import { trocarDeModo } from '@/lib/hub/modo'
 import {
 	caminhoDaDelegacao,
 	linhaVelha,
@@ -128,10 +130,12 @@ interface LeadsLidos {
 		/** Task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão. */
 		mesmoWhatsApp?: { clienteId: string; nome: string } | null
 	}[]
-	/** Os corretores ativos para o "Enviar lead" (task 63); a API de antes não manda. */
+	/** Os corretores e as outras gerentes ativos para o "Enviar lead" (task 63 e 118); a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
 	/** A gerente que pede (task 118), para se escolher no "Enviar lead"; a API de antes não manda. */
 	voce?: VoceNoEnvio | null
+	/** O prazo de cada envio esperando o aceite dela (task 118), o que vence primeiro antes; a API de antes não manda. */
+	enviosParaVoce?: (string | Date)[]
 	/** O relógio da leitura (review da #189): o prazo do envio conta dele; a API de antes não manda. */
 	agora?: string | Date
 	/**
@@ -397,6 +401,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	/** A API de antes da task 118 não manda: ausente é `null`, e o diálogo fica como antes. */
 	const voce = leitura.dados.voce ?? null
 	const podeEscolher = temParaQuemEnviar(paraEnviar, voce)
+	const paraVoce = avisoDosEnviosParaVoce(leitura.dados.enviosParaVoce, agora)
 	/** A API de antes da 0054 não traz a triagem: sem ela, a coluna não oferece as ações. */
 	const temTriagem = correspondentes !== undefined
 	/**
@@ -597,6 +602,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsParaRecuperar
 				iniciais={iniciais}
+				enviosParaVoce={paraVoce && { ...paraVoce, aoAtender: () => trocarDeModo(true, '/dwhub/leads') }}
 				naFila={{ valor: indicadores.naFila, detalhe: detalhes.naFila }}
 				contatoPendente={{ valor: indicadores.contatoPendente, detalhe: detalhes.contatoPendente }}
 				recuperadosNoMes={{ valor: indicadores.recuperadosNoMes, detalhe: detalhes.recuperadosNoMes }}
@@ -764,7 +770,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 								escolhido: lote.escolhido,
 								semOpcoes: lote.busca.trim()
 									? semResultadoDaBusca(voceNoLote)
-									: 'Não há corretor ativo na equipe.',
+									: 'Ninguém na equipe pode receber os leads.',
 								enviando,
 								erro: lote.erro,
 								aoBuscar: busca =>
@@ -785,7 +791,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 									escolhido: envio.escolhido,
 									semOpcoes: envio.busca.trim()
 										? semResultadoDaBusca(voceNoEnvio)
-										: 'Não há outro corretor ativo na equipe.',
+										: 'Ninguém mais na equipe pode receber o lead.',
 									enviando,
 									erro: envio.erro,
 									aoBuscar: busca =>

@@ -365,6 +365,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
   nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
   `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
+  E o tipo de aviso que a API abre a um papel novo: o site tem listas com o papel fixo por tipo
+  (`SO_PARA` em `alertas.ts`, `DONO_DO_TIPO` em `notificacoes.ts`). O `LEAD_ENVIADO` passou a ir à
+  gerente, e a G04 dela escondia o interruptor do e-mail de um aviso que ela recebia, e o filtro "quem
+  age" a punha como corretor. Procure o tipo no site quando o destinatário muda. *#356, task 118.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -1047,7 +1051,7 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   fora da caixa antes de tirar uma allowlist e escreva a deriva na spec e na PR, não só no diário.
 - **Alvo da régua montado de uma story sem papel, numa tela que filtra por papel.** A story da G04 lista todos os tipos
   de alerta de todos os papéis; o pen redesenhado a partir dela (`ANxCt`) mostra uma combinação que nenhum papel vê
-  (o Gerente não recebe "Lead enviado"; o corretor lê outro texto na "Desistência avisada"). A régua passa porque mede a
+  (o Gerente só recebia "Lead enviado" depois da #356, de outra gerente; o corretor lê outro texto na "Desistência avisada"). A régua passa porque mede a
   story. Antes de redesenhar o pen a partir de uma story, confira o papel que ela representa. *Passada aberta da #348.*
 - **Export que lê uma fonte diferente da que a pessoa vê.** O export pelo MCP do app exportava o documento aberto no
   app, não o `.pen` pedido, e gravou um alvo velho dizendo "✓" (18/10). O export pela CLI lê o `.pen` salvo em disco:
