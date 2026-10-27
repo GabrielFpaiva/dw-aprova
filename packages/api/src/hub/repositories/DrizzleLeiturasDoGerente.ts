@@ -3,6 +3,7 @@ import { mascararCpf, mesCivil } from '@hub/objects'
 import { type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
+import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
 import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
@@ -247,7 +248,10 @@ export async function leadsDoGerente(
 		from usuario u
 		where (u.papel = 'CORRETOR' and u.ativo)
 			-- task 118: a gerente com carteira entra só quando é responsável de lead na fila
-			or (u.papel in ('CORRETOR', 'GERENTE') and exists (
+			or (u.papel in ('CORRETOR', ${sql.join(
+				GERENTE_NO_BANCO.map(p => sql`${p}`),
+				sql`, `,
+			)}) and exists (
 				select 1 from lead l left join cliente c on c.id = l.cliente_id
 				where ${responsavel} = u.id and ${NA_FILA_DO_GERENTE}
 			))
@@ -259,7 +263,10 @@ export async function leadsDoGerente(
 		rows: [voce],
 	} = await db.execute<{ id: string; nome: string; email: string }>(sql`
 		select u.id, u.nome, u.email from usuario u
-		where u.id = ${gerenteId} and u.papel = 'GERENTE' and u.ativo
+		where u.id = ${gerenteId} and u.papel in (${sql.join(
+			GERENTE_NO_BANCO.map(p => sql`${p}`),
+			sql`, `,
+		)}) and u.ativo
 	`)
 
 	/** Para quem o Gerente envia (task 63): só corretor ativo, o que o `EnviarLead` aceita. */
