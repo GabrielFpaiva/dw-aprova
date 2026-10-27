@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, Search, Send, Timer } from 'lucide-react'
+import { notaDoEnvio } from '@/lib/hub/envioDoLead'
 import { Campo } from '../Campo'
 import { Dialogo } from '../Dialogo'
 import { Nota } from '../Nota'
@@ -12,7 +13,9 @@ export interface DialogoDeEnvioProps {
 	subtitulo: string
 	busca: string
 	/** Os corretores que casam com a busca, sem o responsável de hoje (`corretoresQueCasam`). */
-	opcoes: readonly { id: string; nome: string; email: string }[]
+	opcoes: readonly { id: string; nome: string; email: string; voce?: boolean }[]
+	/** O envio em lote: o rodapé da gerente que se escolhe diz "Os leads passam a ser seus". */
+	emLote?: boolean
 	/** O id escolhido; `null` enquanto ninguém escolheu. */
 	escolhido: string | null
 	/** A busca não achou ninguém, ou a equipe não tem outro corretor ativo. */
@@ -90,7 +93,10 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				</fieldset>
 			)}
 			<Nota icone={Timer}>
-				O corretor recebe um aviso e tem 5 minutos para aceitar. Sem resposta, o lead volta para a sua fila.
+				{notaDoEnvio(
+					props.opcoes.some(c => c.voce && c.id === props.escolhido),
+					!!props.emLote,
+				)}
 			</Nota>
 		</Dialogo>
 	)

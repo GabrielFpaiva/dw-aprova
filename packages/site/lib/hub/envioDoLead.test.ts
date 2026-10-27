@@ -3,6 +3,9 @@ import { ErroDaApi } from './api'
 import {
 	agoraPeloServidor,
 	avisoDoEnvio,
+	avisoDoEnvioASi,
+	avisoDoLote,
+	corretoresDoEnvio,
 	corretoresQueCasam,
 	type EnvioNaLinha,
 	enviadosNoPrazo,
@@ -11,11 +14,13 @@ import {
 	linhaDoEnvioAberto,
 	mensagemDaResposta,
 	mensagemDoEnvio,
+	notaDoEnvio,
 	podeEnviarAgora,
 	prazoRestante,
 	rotuloDoEnvio,
 	seloDoEnvio,
 	situacaoNaTela,
+	temParaQuemEnviar,
 	textoDoEnvio,
 } from './envioDoLead'
 
@@ -129,6 +134,67 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 
 		it('o aviso de sucesso diz o prazo', () => {
 			expect(avisoDoEnvio('Rafael Lima')).toBe('Lead enviado a Rafael Lima. Ele tem 5 minutos para aceitar.')
+		})
+	})
+
+	/** Task 118: a gerente se escolhe, e o lead é dela na hora, sem os 5 minutos. */
+	describe('o envio da gerente a si mesma (task 118)', () => {
+		const equipe = [
+			{ id: 'a', nome: 'Rafael Lima', email: 'rafael@dw.com.br' },
+			{ id: 'b', nome: 'Márcia Souza', email: 'marcia@dw.com.br' },
+		]
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+
+		it('"Você (Nome)" é a primeira opção; sem `voce`, a lista é a de antes', () => {
+			const opcoes = corretoresDoEnvio(equipe, voce, '', null)
+			expect(opcoes.map(c => [c.id, c.nome, c.voce])).toEqual([
+				['g', 'Você (Gabriela Pires)', true],
+				['a', 'Rafael Lima', undefined],
+				['b', 'Márcia Souza', undefined],
+			])
+			expect(corretoresDoEnvio(equipe, null, '', null)).toEqual(equipe)
+			expect(corretoresDoEnvio(equipe, undefined, '', 'a').map(c => c.id)).toEqual(['b'])
+		})
+
+		it('a busca acha a própria pelo nome e pelo e-mail, sem acento e sem caixa', () => {
+			expect(corretoresDoEnvio(equipe, voce, 'gabriela', null).map(c => c.id)).toEqual(['g'])
+			expect(corretoresDoEnvio(equipe, voce, 'PIRES', null).map(c => c.id)).toEqual(['g'])
+			expect(corretoresDoEnvio(equipe, voce, 'gabriela@', null).map(c => c.id)).toEqual(['g'])
+			expect(corretoresDoEnvio(equipe, voce, 'ninguém', null)).toEqual([])
+		})
+
+		it('o lead que já é dela não a oferece (JA_E_O_RESPONSAVEL); a que já está na lista não repete', () => {
+			expect(corretoresDoEnvio(equipe, voce, '', 'g').map(c => c.id)).toEqual(['a', 'b'])
+			expect(corretoresDoEnvio([...equipe, voce], voce, '', null).map(c => c.id)).toEqual(['g', 'a', 'b'])
+		})
+
+		it('o "Enviar" existe com a própria gerente mesmo sem corretor ativo; sem ninguém, não', () => {
+			expect(temParaQuemEnviar([], voce)).toBe(true)
+			expect(temParaQuemEnviar(equipe, null)).toBe(true)
+			expect(temParaQuemEnviar([], null)).toBe(false)
+			expect(temParaQuemEnviar([], undefined)).toBe(false)
+		})
+
+		it('a nota do diálogo e o aviso de sucesso dizem que o lead é dela, sem o prazo', () => {
+			expect(notaDoEnvio(false, false)).toBe(
+				'O corretor recebe um aviso e tem 5 minutos para aceitar. Sem resposta, o lead volta para a sua fila.',
+			)
+			expect(notaDoEnvio(true, false)).toBe('O lead passa a ser seu na hora.')
+			expect(notaDoEnvio(true, true)).toBe('Os leads passam a ser seus na hora.')
+			expect(avisoDoEnvioASi(1)).toBe('O lead agora é seu.')
+			expect(avisoDoEnvioASi(3)).toBe('Os 3 leads agora são seus.')
+		})
+
+		it('o aviso do lote: os enviados e os que já eram do corretor, a si mesma ou a outro', () => {
+			expect(avisoDoLote(1, 0, 'Rafael Lima', false)).toBe(avisoDoEnvio('Rafael Lima'))
+			expect(avisoDoLote(2, 1, 'Rafael Lima', false)).toBe(
+				'2 leads enviados a Rafael Lima. 1 já era de Rafael Lima.',
+			)
+			expect(avisoDoLote(0, 2, 'Rafael Lima', false)).toBe('2 já eram de Rafael Lima.')
+			expect(avisoDoLote(1, 0, 'Gabriela Pires', true)).toBe('O lead agora é seu.')
+			expect(avisoDoLote(2, 0, 'Gabriela Pires', true)).toBe('Os 2 leads agora são seus.')
+			expect(avisoDoLote(2, 1, 'Gabriela Pires', true)).toBe('Os 2 leads agora são seus. 1 já era seu.')
+			expect(avisoDoLote(0, 2, 'Gabriela Pires', true)).toBe('2 já eram seus.')
 		})
 	})
 

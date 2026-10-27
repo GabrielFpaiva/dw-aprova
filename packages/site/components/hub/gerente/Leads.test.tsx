@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { corretoresDoEnvio } from '@/lib/hub/envioDoLead'
 import { espaco } from '@/lib/hub/escala'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
 
@@ -279,6 +280,64 @@ describe('hub · A02 · envio ao corretor', () => {
 		expect(escolhido).toContain('data-escolhida="true"')
 		const vazio = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [] }} />)
 		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
+	})
+
+	/** Task 118: a gerente se escolhe; o rodapé deixa de falar dos 5 minutos de um corretor. */
+	it('"Você (Nome)" em primeiro; escolhida, o rodapé diz que o lead é dela na hora (único e lote)', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			opcoes: [
+				{ id: 'g', nome: 'Você (Gabriela Pires)', email: 'gabriela@dw.com.br', voce: true },
+				{ id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' },
+			],
+			escolhido: null,
+			semOpcoes: 'Não há outro corretor ativo na equipe.',
+		}
+		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
+		expect(aberto.indexOf('Você (Gabriela Pires) · gabriela@dw.com.br')).toBeGreaterThan(-1)
+		expect(aberto.indexOf('Você (Gabriela Pires)')).toBeLessThan(aberto.indexOf('Rafael Lima · '))
+		expect(aberto).toContain('5 minutos para aceitar')
+
+		const aSi = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'g' }} />)
+		expect(aSi).toContain('O lead passa a ser seu na hora.')
+		expect(aSi).not.toContain('5 minutos')
+		const lote = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'g', emLote: true }} />,
+		)
+		expect(lote).toContain('Os leads passam a ser seus na hora.')
+		const outro = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'c1' }} />,
+		)
+		expect(outro).toContain('5 minutos para aceitar')
+	})
+
+	/** Task 118 (C-12): sem corretor ativo, a gerente vê só "Você"; o `semOpcoes` é de quando nem ela é opção. */
+	it('sem corretor ativo: só "Você (Nome)", sem o semOpcoes; com o lead já dela, o semOpcoes aparece', () => {
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			escolhido: null,
+			semOpcoes: 'Não há outro corretor ativo na equipe.',
+		}
+		const semCorretores = corretoresDoEnvio([], voce, '', null)
+		expect(semCorretores.map(c => c.nome)).toEqual(['Você (Gabriela Pires)'])
+		const soVoce = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: semCorretores }} />,
+		)
+		expect(soVoce).toContain('Você (Gabriela Pires) · gabriela@dw.com.br')
+		expect(soVoce).not.toContain('Não há outro corretor ativo na equipe.')
+
+		const jaDela = corretoresDoEnvio([], voce, '', 'g')
+		expect(jaDela).toEqual([])
+		const semNinguem = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: jaDela }} />,
+		)
+		expect(semNinguem).toContain('Não há outro corretor ativo na equipe.')
+		expect(semNinguem).not.toContain('Você (')
 	})
 })
 

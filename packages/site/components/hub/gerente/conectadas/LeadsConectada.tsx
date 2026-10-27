@@ -9,8 +9,10 @@ import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import {
 	avisoDoEnvio,
+	avisoDoEnvioASi,
+	avisoDoLote,
 	type CorretorParaEnviar,
-	corretoresQueCasam,
+	corretoresDoEnvio,
 	type EnvioNaLinha,
 	envioComLinhaAtual,
 	envioComLinhaVelha,
@@ -19,7 +21,9 @@ import {
 	podeEnviarAgora,
 	rotuloDoEnvio,
 	seloDoEnvio,
+	temParaQuemEnviar,
 	textoDoEnvio,
+	type VoceNoEnvio,
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
@@ -124,6 +128,8 @@ interface LeadsLidos {
 	}[]
 	/** Os corretores ativos para o "Enviar lead" (task 63); a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
+	/** A gerente que pede (task 118), para se escolher no "Enviar lead"; a API de antes não manda. */
+	voce?: VoceNoEnvio | null
 	/** O relógio da leitura (review da #189): o prazo do envio conta dele; a API de antes não manda. */
 	agora?: string | Date
 	/**
@@ -386,6 +392,9 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 
 	const { indicadores, contagem, corretores, leads, prazoDeContatoDias, correspondentes } = leitura.dados
 	const paraEnviar = leitura.dados.paraEnviar ?? []
+	/** A API de antes da task 118 não manda: ausente é `null`, e o diálogo fica como antes. */
+	const voce = leitura.dados.voce ?? null
+	const podeEscolher = temParaQuemEnviar(paraEnviar, voce)
 	/** A API de antes da 0054 não traz a triagem: sem ela, a coluna não oferece as ações. */
 	const temTriagem = correspondentes !== undefined
 	/**
@@ -474,6 +483,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	 */
 	const confirmarEnvio = async () => {
 		if (!envio?.escolhido || !doEnvio || emAndamento.current) return
+		const aSi = voce !== null && envio.escolhido === voce.id
 		const corretor = paraEnviar.find(c => c.id === envio.escolhido)
 		emAndamento.current = true
 		setEnviando(true)
@@ -492,7 +502,10 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			})
 			await leitura.recarregar()
 			setEnvio(null)
-			setAviso({ texto: avisoDoEnvio(corretor?.nome ?? 'o corretor'), chave: Date.now() })
+			setAviso({
+				texto: aSi ? avisoDoEnvioASi(1) : avisoDoEnvio(corretor?.nome ?? 'o corretor'),
+				chave: Date.now(),
+			})
 		} catch (falha) {
 			const texto = mensagemDoEnvio(falha)
 			await leitura.recarregar()
@@ -512,6 +525,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const confirmarLote = async () => {
 		if (!lote?.escolhido || emAndamento.current) return
 		const corretorId = lote.escolhido
+		const aSi = voce !== null && corretorId === voce.id
 		const corretor = paraEnviar.find(c => c.id === corretorId)
 		emAndamento.current = true
 		setEnviando(true)
@@ -561,18 +575,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			}
 			setLote(null)
 			const nome = corretor?.nome ?? 'o corretor'
-			const jaDele = jaEram === 0 ? '' : ` ${jaEram} já ${jaEram === 1 ? 'era' : 'eram'} de ${nome}.`
 			if (enviados > 0 || jaEram > 0)
-				setAviso({
-					texto: (
-						(enviados === 0
-							? ''
-							: enviados === 1
-								? avisoDoEnvio(nome)
-								: `${enviados} leads enviados a ${nome}.`) + jaDele
-					).trim(),
-					chave: Date.now(),
-				})
+				setAviso({ texto: avisoDoLote(enviados, jaEram, nome, aSi), chave: Date.now() })
 			if (mudaram > 0)
 				setErroNaTela(`${mudaram} de ${lote.ids.length} leads mudaram na fila e não foram enviados.`)
 		} finally {
@@ -669,7 +673,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					// a API de antes não diz se pode: sem o campo, sem a ação
 					acaoDeEnvio:
 						l.podeEnviar !== undefined &&
-						paraEnviar.length > 0 &&
+						podeEscolher &&
 						podeEnviarAgora({ podeEnviar: l.podeEnviar, envio: l.envio ?? null }, agora)
 							? rotuloDoEnvio(l.corretorId ?? null)
 							: null,
@@ -691,7 +695,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				}}
 				enviando={enviando && envio ? envio.leadId : null}
 				aoEnviarEmLote={
-					paraEnviar.length > 0
+					podeEscolher
 						? ids => {
 								if (trocando) return
 								setErroNaTela(undefined)
@@ -748,8 +752,10 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 								subtitulo: `${lote.ids.length} ${lote.ids.length === 1 ? 'lead marcado' : 'leads marcados'} · cada um vai ao corretor escolhido`,
 								busca: lote.busca,
 								// o responsável de todos os marcados sai, como no envio de um lead (review da #201)
-								opcoes: corretoresQueCasam(
+								emLote: true,
+								opcoes: corretoresDoEnvio(
 									paraEnviar,
+									voce,
 									lote.busca,
 									responsavelDeTodos(lote.ids.flatMap(id => porId(id) ?? [])),
 								),
@@ -773,7 +779,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 										? `${doEnvio.cliente} · hoje com ${doEnvio.corretor}`
 										: `${doEnvio.cliente} · sem corretor`,
 									busca: envio.busca,
-									opcoes: corretoresQueCasam(paraEnviar, envio.busca, doEnvio.corretorId ?? null),
+									opcoes: corretoresDoEnvio(paraEnviar, voce, envio.busca, doEnvio.corretorId ?? null),
 									escolhido: envio.escolhido,
 									semOpcoes: envio.busca.trim()
 										? 'Nenhum corretor ativo com esse nome ou e-mail.'
