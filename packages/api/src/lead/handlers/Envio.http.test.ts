@@ -127,7 +127,8 @@ describe('lead · envio ao corretor (rotas)', () => {
 	})
 
 	/** Task 118, D-2: a gerente se envia o lead e ele é dela na hora; a outra gerente continua recusada. */
-	it('a gerente a si mesma é 201 com a resposta de sempre; a outra gerente ativa é 422', async () => {
+	/** Pendência `118-envio-a-outra-gerente`: a outra gerente ativa recebe como um corretor e aceita no modo corretor. */
+	it('a gerente a si mesma e a outra gerente ativa são 201 com a resposta de sempre', async () => {
 		const lead = await criarLeadDaCaptura()
 		const proprio = await post(gerente, `/leads/${lead.id}/envios`, { corretorId: ADMIN_ID })
 		expect(proprio.status).toBe(201)
@@ -135,10 +136,9 @@ describe('lead · envio ao corretor (rotas)', () => {
 
 		const outroLead = await criarLeadDaCaptura()
 		await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
-		expect(await post(gerente, `/leads/${outroLead.id}/envios`, { corretorId: OUTRO_CORRETOR })).toEqual({
-			status: 422,
-			body: { error: 'CORRETOR_INVALIDO' },
-		})
+		const aOutra = await post(gerente, `/leads/${outroLead.id}/envios`, { corretorId: OUTRO_CORRETOR })
+		expect(aOutra.status).toBe(201)
+		expect(Object.keys(aOutra.body).sort()).toEqual(['envioId', 'expiraEm'])
 	})
 
 	/**

@@ -894,10 +894,14 @@ const leadEnviado: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx.select({ nome: lead.nome }).from(lead).where(eq(lead.id, evento.entidadeId))
 	if (!linha) return null
 	const nome = evento.clienteId ? await nomeDoCliente(evento.clienteId, tx) : (linha.nome ?? CLIENTE_SEM_NOME)
+	// a outra gerente (task 118) aceita no modo corretor: o link do aviso leva à A02 dela, que não aceita
+	const [destino] = await tx.select({ papel: usuario.papel }).from(usuario).where(eq(usuario.id, corretorId))
+	const ondeAceita =
+		destino && papelVigente(destino.papel) === Papel.GERENTE ? ' · aceite no modo corretor' : ''
 	return {
 		tipo: 'LEAD_ENVIADO',
 		titulo: 'Lead enviado a você · aceite em 5 minutos',
-		descricao: `${nome} · aceite em até 5 minutos, até ${hora(new Date(expiraEm))}`,
+		descricao: `${nome} · aceite em até 5 minutos, até ${hora(new Date(expiraEm))}${ondeAceita}`,
 		destinatarios: [corretorId],
 	}
 }

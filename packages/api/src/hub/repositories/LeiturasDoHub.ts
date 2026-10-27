@@ -1520,10 +1520,15 @@ export interface LeadsDoGerenteLidos {
 		/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 		triagemDelegadaA: { id: string; nome: string } | null
 	}[]
-	/** Os corretores ativos, para o "Enviar lead" (task 63): a tela busca por nome ou e-mail neles. */
+	/**
+	 * Os corretores e as outras gerentes ativos, para o "Enviar lead" (task 63; a gerente aceita no modo corretor, task
+	 * 118): a tela busca por nome ou e-mail neles.
+	 */
 	paraEnviar: { id: string; nome: string; email: string }[]
 	/** A gerente que pede (task 118), quando ativa: a que a tela oferece como "para mim" no envio. */
 	voce: { id: string; nome: string; email: string } | null
+	/** O prazo de cada envio esperando o aceite dela, o que vence primeiro antes (task 118): ela aceita no modo corretor. */
+	enviosParaVoce: Date[]
 }
 
 export const SITUACOES_DO_ENVIO_NA_FILA = ['AGUARDANDO', 'RECUSADO', 'EXPIRADO'] as const

@@ -48,7 +48,8 @@ export const EnviarLeadOutputSchema = z.object({
  *
  * A gerente que vende (task 118, D-2) envia o lead a si mesma: o envio nasce aceito e os efeitos do aceite
  * (`assumirOLead`) acontecem nesta transação, com as travas do `AceitarLead` (o cliente com `travarSemChave`
- * antes do lead). O destino gerente vale só para quem envia; a outra gerente continua `CORRETOR_INVALIDO`.
+ * antes do lead). A outra gerente ativa recebe como um corretor, com os 5 minutos, e aceita no modo corretor
+ * (pendência `118-envio-a-outra-gerente`).
  */
 @injectable()
 export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof EnviarLeadOutputSchema> {
@@ -72,9 +73,9 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const destino = await this.usuarios.findByIdCompartilhado(input.corretorId, tx)
-			/** A gerente só se envia a si mesma (task 118, D-2): a outra gerente não tem tela de aceite. */
-			const paraSiMesma = destino?.papel === Papel.GERENTE && input.corretorId === ctx.usuario!.id
-			if (!destino?.ativo || (destino.papel !== Papel.CORRETOR && !paraSiMesma)) {
+			const paraGerente = destino?.papel === Papel.GERENTE
+			const paraSiMesma = paraGerente && input.corretorId === ctx.usuario!.id
+			if (!destino?.ativo || (destino.papel !== Papel.CORRETOR && !paraGerente)) {
 				throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
 			}
 

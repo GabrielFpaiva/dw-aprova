@@ -102,8 +102,10 @@ export const LeadsDoGerenteOutputSchema = z.object({
 	),
 	/** Os corretores ativos, para a busca do "Enviar lead" (task 63). O CRECI entra com a task 64. */
 	paraEnviar: z.array(z.object({ id: z.string(), nome: z.string(), email: z.string() })),
-	/** A gerente que pede (task 118), quando ativa; fora do `paraEnviar`, que segue só com corretores. */
+	/** A gerente que pede (task 118), quando ativa; fora do `paraEnviar`, que tem os corretores e as outras gerentes. */
 	voce: z.object({ id: z.string(), nome: z.string(), email: z.string() }).nullable(),
+	/** O prazo de cada envio esperando o aceite dela (task 118), o que vence primeiro antes: a A02 diz onde aceitar. */
+	enviosParaVoce: z.array(z.date()),
 	/** O relógio desta leitura (review da #189): a tela conta o prazo do envio a partir dele, não do aparelho. */
 	agora: z.date(),
 	/**
