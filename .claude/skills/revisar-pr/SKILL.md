@@ -365,6 +365,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
   nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
   `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
+  E o tipo de aviso que a API abre a um papel novo: o site tem listas com o papel fixo por tipo
+  (`SO_PARA` em `alertas.ts`, `DONO_DO_TIPO` em `notificacoes.ts`). O `LEAD_ENVIADO` passou a ir à
+  gerente, e a G04 dela escondia o interruptor do e-mail de um aviso que ela recebia, e o filtro "quem
+  age" a punha como corretor. Procure o tipo no site quando o destinatário muda. *#356, task 118.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
