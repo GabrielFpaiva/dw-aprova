@@ -97,11 +97,11 @@ export function Capa({
 				className="story-hero-copy lp-capa-texto"
 				style={movimento ? { opacity: rolar.textoOpacidade, y: rolar.textoY } : { opacity: 1, y: 0 }}
 			>
-				<p className="lp-rotulo mv-sobe-carga" style={{ '--mv-atraso': '0.75s' } as CSSProperties}>
+				<p className="lp-rotulo mv-sobe-carga" style={{ '--mv-atraso': '0.45s' } as CSSProperties}>
 					{rotulo}
 				</p>
-				<RevelaLinhas texto={titulo} como="h1" className="lp-display-interna" id={id} carga atraso={0.85} />
-				<p className="lp-capa-frase mv-sobe-carga" style={{ '--mv-atraso': '1.25s' } as CSSProperties}>
+				<RevelaLinhas texto={titulo} como="h1" className="lp-display-interna" id={id} carga atraso={0.5} />
+				<p className="lp-capa-frase mv-sobe-carga" style={{ '--mv-atraso': '0.8s' } as CSSProperties}>
 					{frase}
 				</p>
 			</motion.div>

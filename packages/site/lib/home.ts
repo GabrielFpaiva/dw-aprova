@@ -30,8 +30,11 @@ export const HOME = {
 			'Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.',
 		acao: 'Falar com um corretor',
 		// foto real (BSN) sem marca de construtora legível; a de "Por que a DW" é outra (pergolado).
-		// O céu, as nuvens e o prédio recortado da abertura antiga ficam em public/hero para o pen
-		foto: '/empreendimentos/capa-piscina-e-blocos.jpg',
+		// O céu, as nuvens e o prédio recortado da abertura antiga ficam em public/hero para o pen.
+		// É a `capa-piscina-e-blocos.jpg` ampliada 2× (Real-ESRGAN, 27/10): a crua veio do Instagram em
+		// 1440 px e borrava esticada no desktop. Arquivo próprio para o /contato e a campanha seguirem
+		// pedindo a de 1440 (o otimizador não amplia, então lá o celular não passa a baixar mais).
+		foto: '/empreendimentos/hero-piscina-e-blocos.jpg',
 	},
 	porQue: {
 		rotulo: 'Por que a DW',
@@ -40,7 +43,8 @@ export const HOME = {
 			suave: 'A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.',
 		},
 		// o poster do vídeo da antiga dobra mostra "Porto Resort" legível; o site não nomeia construtora
-		foto: '/empreendimentos/capa-pergolado-e-fachada.jpg',
+		// ampliada 2× como a do hero; a `capa-pergolado-e-fachada.jpg` de 1440 segue no /contato
+		foto: '/empreendimentos/porque-pergolado-e-fachada.jpg',
 	},
 	empreendimentos: {
 		titulo: { forte: 'Empreendimentos', suave: 'em João Pessoa' },

@@ -65,7 +65,7 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 					className="lp-hero-texto"
 					style={movimento ? { opacity: rolar.textoOpacidade, y: rolar.textoY } : { opacity: 1, y: 0 }}
 				>
-					<RevelaLinhas texto={titulo} como="h1" className="lp-display" id="hero-titulo" carga atraso={0.9} />
+					<RevelaLinhas texto={titulo} como="h1" className="lp-display" id="hero-titulo" carga atraso={0.5} />
 					<div className="lp-hero-rodape">
 						<p className="lp-hero-sub mv-sobe-carga">{subtitulo}</p>
 						<span className="lp-hero-acao-caixa mv-sobe-carga">

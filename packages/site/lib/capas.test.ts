@@ -54,7 +54,7 @@ describe('capas · a foto de cada rota da barra', () => {
 		const candidatos = capa.srcSet.split(', ')
 		// o ` 100vw` do `sizes` faz o Next tirar do srcSet os candidatos menores que 640 w: sobram os
 		// `deviceSizes`. Fora do build eles são os do padrão do Next; no build, os do `next.config.ts`
-		// (até 1920 w, `next.config.test.ts`)
+		// (até 2560 w, `next.config.test.ts`)
 		expect(candidatos.map(c => Number(/ (\d+)w$/.exec(c)?.[1]))).toEqual(imageConfigDefault.deviceSizes)
 		for (const c of candidatos)
 			expect(c).toMatch(new RegExp(`^${otimizada.replace(/[?]/g, '\\?')}&w=\\d+&q=\\d+ \\d+w$`))
@@ -167,17 +167,19 @@ function larguraDoSizes(sizes: string, tela: Tela): number {
 	throw new Error('sizes sem entrada que valha')
 }
 
-/** O maior candidato no build: o teste roda fora dele, com os `deviceSizes` do padrão do Next. */
-const MAIOR_NO_BUILD = Math.max(...(configDoSite(undefined).images?.deviceSizes ?? []))
+/** Os `deviceSizes` do build: o teste roda fora dele, com os do padrão do Next. */
+const DEVICE_SIZES_DO_BUILD = configDoSite(undefined).images?.deviceSizes ?? []
 
 /** O candidato que o navegador pede: o menor `w` que cobre a largura × densidade (conferido no
- * WebKit e no Chromium em 22/10), entre os que o build gera. */
+ * WebKit e no Chromium em 22/10), entre os que o build gera. O `100vw` do `sizes` põe no `srcSet`
+ * todos os `deviceSizes`, os do padrão aqui e os do `next.config.ts` no build: troca uns pelos outros
+ * (filtrar pelo maior do build deixaria o 2048 w do padrão, que o build não gera, e tiraria o 2560 w). */
 function candidatoEscolhido(srcSet: string, largura: number): number {
-	const ws = srcSet
-		.split(', ')
-		.map(c => Number(/ (\d+)w$/.exec(c)?.[1]))
-		.filter(w => w <= MAIOR_NO_BUILD)
-	return ws.find(w => w >= largura) ?? Math.max(...ws)
+	const ws = srcSet.split(', ').map(c => Number(/ (\d+)w$/.exec(c)?.[1]))
+	const padrao = imageConfigDefault.deviceSizes
+	if (!padrao.every(w => ws.includes(w))) throw new Error(`srcSet sem os deviceSizes do padrão: ${srcSet}`)
+	const doBuild = [...ws.filter(w => !padrao.includes(w)), ...DEVICE_SIZES_DO_BUILD].sort((a, b) => a - b)
+	return doBuild.find(w => w >= largura) ?? Math.max(...doBuild)
 }
 
 /**
@@ -217,7 +219,7 @@ describe('capas · a foto no celular não fica mais borrada que a crua (achado d
 		for (const [nome, tela] of telas) {
 			if (caixa === 'hero') {
 				// F-8 (decisão interina do consultor, contestável pelo P.O.): com a foto inteira a home do
-				// celular foi a 3,9 s de LCP (meta 2,5), e o hero no celular tem teto no 828 w (102 KB) nas
+				// celular foi a 3,9 s de LCP (meta 2,5), e o hero no celular tem teto no 828 w (93 KB) nas
 				// densidades 2 e 3, mais borrado que a crua. Fica até a pendência `106-landing-meta-celular`.
 				it(`${sitio} · ${nome}: pede o 828 w, o teto do hero no celular (F-8)`, () => {
 					const { srcSet, sizes } = imagemDaFoto(elemento(), foto)
@@ -238,6 +240,30 @@ describe('capas · a foto no celular não fica mais borrada que a crua (achado d
 				expect(densidade).toBeGreaterThanOrEqual(meta - 0.005)
 			})
 		}
+	}
+})
+
+describe('capas · o hero no desktop não estica a foto (fotos ampliadas de 27/10)', () => {
+	// No quadro parado: na tela mais larga que a foto o `sizes` é `100vw`, sem o zoom de 1,15, que só
+	// dura os 1,6 s da abertura. A foto de 1440 px dava 0,75 px de foto por px CSS a 1920×1080 e 1 no
+	// retina de 1440×900: esticada no desktop comum e mole no retina.
+	const telas: [string, Tela, number][] = [
+		['1440×900 a 2x', { vw: 1440, vh: 900, dpr: 2 }, 1.5],
+		['1920×1080 a 1x', { vw: 1920, vh: 1080, dpr: 1 }, 1],
+		['1280×800 a 2x', { vw: 1280, vh: 800, dpr: 2 }, 1.5],
+	]
+	for (const [nome, tela, meta] of telas) {
+		it(`${nome}: ao menos ${meta} px de foto por px CSS no quadro parado`, () => {
+			const foto = CAPA_DA_ROTA['/']
+			const { srcSet, sizes } = imagemDaFoto(
+				createElement<{ movimento?: boolean }>(Hero, { movimento: false }),
+				foto,
+			)
+			const { width: largura = 0, height: altura = 1 } = imageSize(`public${foto}`)
+			const quadro = Math.max(tela.vw, (CAIXAS.hero.altura(tela) * largura) / altura)
+			const pedido = candidatoEscolhido(srcSet, larguraDoSizes(sizes, tela) * tela.dpr)
+			expect(Math.min(pedido, largura) / quadro).toBeGreaterThanOrEqual(meta)
+		})
 	}
 })
 
