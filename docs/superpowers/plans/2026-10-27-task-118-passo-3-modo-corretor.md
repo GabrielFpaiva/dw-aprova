@@ -2,7 +2,9 @@
 
 Spec: `docs/superpowers/specs/2026-10-27-task-118-passo-3-modo-corretor-design.md`. Uma PR (sem migration, sem flag; o site
 tolera a API velha pelo `podeAtuarComoCorretor`). Frente `dw-aprova-118-b` (worktree irmã), Postgres local da 5437 para a
-integração da API (`tests/setup.ts` recusa banco que não seja local). e2e na porta 3150.
+integração da API (`tests/setup.ts` recusa banco que não seja local). O schema por frente do `projeto.md` é do Railway
+(máquina do Pablo); aqui a 5437 é dividida com outras worktrees: as baterias desta frente rodam uma por vez, e uma falha de
+dado alheio se confere rodando de novo sozinha. e2e na porta 3150.
 
 ## T1 · API: o papel efetivo e o `/equipe/me`
 
@@ -25,7 +27,10 @@ integração da API (`tests/setup.ts` recusa banco que não seja local). e2e na 
 - **Files:** `src/followup/repositories/regras.ts` (`DONO_DO_FOLLOW_UP`: `u.papel in ('CORRETOR','GERENTE')`, comentário com
   a D-4); `src/jornada/repositories/DrizzleLeiturasDaPreAprovacao.ts:32-33,52-57` (D-5; comentário); os testes de integração
   dos dois (lista de follow-ups com dono gerente; fila e `ObterPreAprovacao` com cliente de gerente, `podeRevisar` no modo).
-  Comentário da #349 que diz "a pré-aprovação de gerente segue pedindo Atribuir corretor": achar e trocar pelo texto novo.
+  O teste que fixa o comportamento antigo da D-5, `jornada/usecases/PreAprovacao.test.ts:225-250`, e os comentários
+  `jornada/usecases/ObterPreAprovacao.ts:89` e `site/lib/hub/preAprovacao.ts:243` passam a dizer a regra nova. O teste da
+  C-5 cobre a lista, a fila do dia da B01 (`DrizzleLeiturasDoCorretor.ts:327`) e a rotina das 8 h (`regras.ts:746-760`,
+  aviso só a ela).
 - **Critérios:** C-5, C-6.
 
 ## T3 · Site: o modo no navegador e o cabeçalho
@@ -43,11 +48,12 @@ integração da API (`tests/setup.ts` recusa banco que não seja local). e2e na 
 
 - **Agente:** ts-implementador (tela). **Modelo:** sonnet.
 - **Portão:** `cd packages/site && bun test components/hub lib/hub && bun x tsc --noEmit && bun x biome check --diagnostic-level=error <tocados>`.
-- **Files:** `components/hub/MenuDePerfil.tsx` (botão do modo acima do "Sair", pelo `PerfilDoHubContext`; ícones
+- **Files:** `app/dwhub/sem-permissao/page.tsx` (C-12b) e `app/dwhub/conta-desativada/page.tsx:47` (`limparModo()`);
+  `components/hub/MenuDePerfil.tsx` (botão do modo acima do "Sair", pelo `PerfilDoHubContext`; ícones
   `BriefcaseBusiness`, `LayoutDashboard`) e o teste; `app/dwhub/(protegido)/layout.tsx` (descompasso: chave sem
   `noModoCorretor` → `limparModo()` e recarrega uma vez; evento `storage` da `CHAVE_DO_MODO` → recarrega) com a lógica num
   puro em `lib/hub/modo.ts` (`acaoDoModo(chave, perfil): 'nada' | 'limpar-e-recarregar'`) testado.
-- **Critérios:** C-11, C-12.
+- **Critérios:** C-11, C-12, C-12b.
 
 ## T5 · e2e e textos
 

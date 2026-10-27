@@ -54,14 +54,21 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   `autor_id` continua sendo ela e o nome sai do banco. Gravar o papel real exigiria tratar a anotação, que tem CHECK
   (`0049`, só CORRETOR e CORRESPONDENTE), numa migration `hold`. Leitores que veem o papel e seguem certos: A12 (mostra o
   papel da ação), `HistoricoDosDocumentos.ts:156` (anexo "do corretor"), `DrizzleTrilhaDosDocumentos.ts:43` (só cai no
-  papel do banco quando a linha não tem papel). **CONTESTÁVEL PELO P.O.** Decidido por: advisor.
+  papel do banco quando a linha não tem papel). Também: o acesso negado grava CORRETOR (`Router.ts:108-118,182`); o filtro
+  de papel da A12 (`DrizzleLeiturasDoHub.ts:1362`) por "Gerente" não mostra o que ela fez no modo (o filtro por autor
+  mostra); a cópia do titular (`DrizzleLeiturasDaCopia.ts:98,285`) diz "Corretor <nome dela>". **CONTESTÁVEL PELO P.O.**
+  Decidido por: advisor.
 - **D-4 · O follow-up do cliente dela é dela.** `DONO_DO_FOLLOW_UP` (`followup/repositories/regras.ts:17-22`) só aceita
   dono `CORRETOR` ativo; com a gerente em `corretor_id`, o follow-up fica "do Gerente" e não aparece na B01 dela. Passa a
   aceitar `CORRETOR` ou `GERENTE` ativo. Efeito no modo gerente: nenhum (o GERENTE lista todos, `ListarFollowUps.ts:67`);
-  a rotina das 8 h avisa a dona, e não mais todas as gerentes. Decidido por: advisor.
+  a rotina das 8 h avisa a dona, e não mais todas as gerentes. O cliente que ela cadastra no modo a tem como
+  `corretor_origem_id` (`CadastrarCliente.ts:117,128`, `CadastrarLeadPeloHub.ts:97,110`): se ela o passar a um corretor, o
+  follow-up continua dela, pela decisão 4 da supertask ("volta ao corretor de origem") — a mesma regra do corretor hoje.
+  Decidido por: advisor.
 - **D-5 · Ela confere a pré-aprovação dos clientes dela.** Muda uma decisão da #349 ("a pré-aprovação cujo dono é uma
   gerente segue pedindo Atribuir corretor"), tomada porque ela não tinha tela; o modo é a tela. `sem_corretor_que_confira` e
-  `ehCorretor` (`DrizzleLeiturasDaPreAprovacao.ts:32-33`, `:52-57`) passam a aceitar `CORRETOR` ou `GERENTE` ativo. No modo
+  `ehCorretor` (`DrizzleLeiturasDaPreAprovacao.ts:32-33`, `:52-57`) passam a usar o mesmo predicado: `CORRETOR` ou `GERENTE`
+  ativo (hoje nenhum dos dois confere `ativo`; pré-revisão, item 7). No modo
   gerente, o cartão do cliente dela não pede mais "Atribuir corretor" e fica só de leitura (`podeRevisar` exige papel
   CORRETOR, `ObterPreAprovacao.ts:109`); no modo corretor ela confere. Decidido por: advisor (L-26: decisão que muda ganha
   linha nova).
@@ -69,9 +76,17 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   "Metas" (`menuDoPerfil.ts:44-63`, "O pen não desenha o item"). A navbar que muda é a do corretor, que já existe. A régua
   passa o menu nas stories por `itens`, sem o contexto do perfil: o item novo não aparece nelas. Decidido por: orquestradora.
 - **D-7 · O modo mora no navegador (`localStorage`), e sai no login e no "Sair".** Chave `dwhub.modo`, valor `corretor`.
-  Trocar de modo grava a chave e recarrega em `/dwhub` (`location.assign`): o cache das leituras (SWR, chave = caminho) não
-  pode servir a tela de um modo no outro. Outra aba do mesmo navegador recarrega ao ver a chave mudar (evento `storage`).
-  `entrar()` e `sair()` apagam a chave: outra gerente no mesmo navegador não herda o modo. Decidido por: advisor.
+  Trocar de modo grava a chave e recarrega em `/dwhub` com `location.replace` (como o `sair.ts:10-14`): o cache das leituras
+  (SWR, chave = caminho) não pode servir a tela de um modo no outro, e o Voltar do navegador não pode restaurar do bfcache a
+  tela do outro modo (pré-revisão, item 5). Outra aba do mesmo navegador recarrega ao ver a chave mudar (evento `storage`).
+  `entrar()` apaga a chave **na primeira linha**, antes do `signInWithPassword` e da leitura do perfil (senão o login guarda no
+  cache um perfil CORRETOR lido com o cabeçalho, pré-revisão, item 1); `sair()` e a tela da conta desativada
+  (`conta-desativada/page.tsx:47`, que encerra a sessão sem o `sair()`) também. Decidido por: advisor.
+- **D-9 · Pedido "ao Gerente" feito por ela no modo.** `AbrirSolicitacao`, `AvisarDesistencia` e `PedirLiberacaoDeAcesso`
+  avisam as gerentes ativas e a derivação tira quem agiu (`regras.ts:438-466`): com uma gerente só, ninguém é avisado, e ela
+  decide o pedido no modo gerente (`AprovarSolicitacao.ts:180-193`). Fica assim: o pedido aparece na fila do Gerente
+  (`ListarSolicitacoes`, GERENTE vê todos), e quem pediu e quem decide são a mesma pessoa, como numa imobiliária de uma
+  gerente só. Nenhum aviso novo. **CONTESTÁVEL PELO P.O.** Decidido por: orquestradora (pré-revisão, item 4).
 - **D-8 · O texto.** Item no modo gerente: "Atender como corretor" (ícone `BriefcaseBusiness`). Item no modo corretor:
   "Voltar ao modo gerente" (ícone `LayoutDashboard`; o `ShieldUser` já é o do titular). No modo, a navbar e o menu são
   os do corretor; o item de volta é o sinal de que ela está no modo. **CONTESTÁVEL PELO P.O.** (um selo fixo na navbar seria
@@ -135,7 +150,8 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   recusa (`GET /hub/admin/equipe` 403); sem o modo, o contrário. Teste HTTP.
 - **C-5** `[lógica]` · `DONO_DO_FOLLOW_UP`: dono de origem ou responsável ativo com papel CORRETOR ou GERENTE; inativo,
   CORRESPONDENTE e FINANCEIRO continuam fora (follow-up "do Gerente"). Integração contra o Postgres: o follow-up de cliente da
-  gerente sai na lista dela no modo (`donoId` = ela). Função: `DONO_DO_FOLLOW_UP`.
+  gerente sai na lista dela no modo (`donoId` = ela), na fila do dia da B01 e no aviso da rotina das 8 h (só ela). Função:
+  `DONO_DO_FOLLOW_UP`.
 - **C-6** `[lógica]` · pré-aprovação: `sem_corretor_que_confira` = cliente sem corretor ou com dono que não é CORRETOR nem
   GERENTE ativo; `ehCorretor` = CORRETOR ou GERENTE. Integração: cliente da gerente na fila sai sem "Atribuir corretor" e,
   no modo, `podeRevisar` verdadeiro para ela. Funções: `DrizzleLeiturasDaPreAprovacao.fila`, `.ehCorretor`.
@@ -152,10 +168,14 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   (`noModoCorretor`), "Voltar ao modo gerente"; sem o campo, nenhum. É um `<button>` com o mesmo estilo dos itens
   (`dwhub-perfil-item`), acima do "Sair"; ao escolher, troca a chave e vai a `/dwhub` com `location.assign`. Funciona na gaveta
   do celular (o menu da gaveta é o mesmo componente). Testes do componente com o contexto do perfil.
-- **C-12** · descompasso: a chave diz modo mas a API não confirma (`noModoCorretor` falso com `podeAtuarComoCorretor`
-  verdadeiro, ou o campo ausente) → o layout apaga a chave e recarrega uma vez; a API diz modo e a chave não existe não
-  acontece (a API só diz modo com o cabeçalho). Outra aba muda a chave → esta recarrega (evento `storage` no layout).
-- **C-13** · `entrar()` e `sair()` apagam a chave. Teste de cada um.
+- **C-12** · descompasso: chave presente e `noModoCorretor !== true` (API velha, papel que deixou de ser GERENTE, conta
+  trocada) → o layout apaga a chave e recarrega uma vez. Outra aba muda a chave → esta recarrega (evento `storage` no
+  layout). Função: `acaoDoModo(chave, perfil)`.
+- **C-12b** · tela 05 (`sem-permissao`) no modo (`noModoCorretor`): além de "Voltar para a visão geral", "Voltar ao modo
+  gerente", que apaga a chave e recarrega no mesmo endereço (`location.replace(location.href)`) — é onde caem os links de
+  e-mail dela e os avisos do sino que levam a telas do Gerente. O texto "fale com o Gerente" não aparece para ela no modo.
+- **C-13** · `entrar()` apaga a chave antes de qualquer chamada (teste: com a chave gravada, a leitura do perfil do login sai
+  sem `X-Hub-Modo`); `sair()` e a conta desativada apagam. Teste de cada um.
 - **C-14** · e2e com API simulada: a gerente abre o menu, escolhe "Atender como corretor", a navbar passa a ser a do
   corretor e a chamada seguinte leva o cabeçalho; "Voltar ao modo gerente" volta à navbar do gerente.
 - **C-15** · texto: `docs/BACKLOG.md` (118 ✅ depois do merge), o `CLAUDE.md`/`contexto.md` não descrevem o modo e passam a
@@ -170,7 +190,8 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
 | | sucesso | `/dwhub` abre a B01 dela (o layout lê `/equipe/me` com o cabeçalho) | C-3, C-11 |
 | | sem armazenamento | a chave não grava: recarrega no modo gerente (sem erro); o item continua lá | C-8 |
 | Voltar ao modo gerente | sucesso | apaga a chave e vai a `/dwhub`, a visão do Gerente | C-11 |
-| No modo, página só do Gerente (favorito, link de e-mail) | ao abrir | `sem-permissao`, "Voltar para a visão geral" leva a `/dwhub`, onde o menu volta ao modo gerente | igual |
+| No modo, página só do Gerente (favorito, link de e-mail, sino) | ao abrir | `sem-permissao` com "Voltar ao modo gerente", que reabre o mesmo endereço no modo gerente | C-12b |
+| Trocar de modo e apertar Voltar | volta | `location.replace`: a tela do outro modo não está no histórico | C-11 |
 | Duas abas | a outra aba troca | esta recarrega ao ver a chave mudar | C-12 |
 | Chave sem confirmação da API | ao abrir | o layout apaga a chave e recarrega uma vez (API velha, ou o papel dela mudou) | C-12 |
 | Papel dela muda para CORRETOR ou é desativada no meio | próxima requisição | o middleware ignora o cabeçalho (papel do banco não é GERENTE); a conta desativada vai ao aviso, como hoje | C-1, C-12 |
@@ -184,4 +205,9 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
 
 ## Pré-revisão do plano
 
-(preenchida depois da rodada do `ts-revisor`)
+`ts-revisor` em modo plano, 27/10 (67 chamadas): 0 P1, 5 P2, 5 menores, todos tratados: P2 1 → D-7 e C-13 (a chave sai na
+primeira linha do `entrar()`, e na conta desativada); 2 → C-12 (`noModoCorretor !== true`); 3 → C-12b; 4 → D-9; 5 → D-7 e
+matriz (`location.replace`); menores 6 → `Files:` da T2; 7 → D-5 (mesmo predicado, com `ativo`); 8 → D-4 (origem) e C-5
+(rotina e fila do dia); 9 → D-3; 10 → plano (banco). Achado novo para a lista do `revisar-pr`, depois da PR ter número:
+pedido "ao Gerente" feito pela própria gerente num papel efetivo (D-9). Consumidores não conferidos por grafo (sem grafo
+nesta máquina); conferidos por grep.
