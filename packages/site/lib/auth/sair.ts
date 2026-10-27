@@ -1,3 +1,4 @@
+import { limparModo } from '../hub/modo'
 import { obterClienteAuth } from './cliente'
 import { comDestino } from './destino'
 
@@ -19,6 +20,8 @@ import { comDestino } from './destino'
  * depois do /logout, mesmo quando ele falha, então a sessão local já morreu quando chegamos aqui.
  */
 export async function sair(destino = '/dwhub/login'): Promise<void> {
+	// outra gerente neste navegador não herda o modo corretor (task 118, passo 3)
+	limparModo()
 	try {
 		await obterClienteAuth().auth.signOut()
 	} catch {
