@@ -193,6 +193,10 @@ export const DADOS_POR_ACAO = {
 		corretorId: z.string(),
 		corretorNome: z.string(),
 		expiraEm: z.string(),
+		/** A gerente que envia o lead a si mesma: o lead é dela na hora, sem aceite (task 118). */
+		aceitoNaHora: z.literal(true).optional(),
+		/** Só com `aceitoNaHora`: o responsável de antes, nulo quando não havia. */
+		deId: z.string().nullable().optional(),
 	}),
 	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
 	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
@@ -236,13 +240,19 @@ export const DADOS_POR_ACAO = {
 	}),
 	// interesse — o alvo: o empreendimento e a preferência de andar (task 93); a unidade, só o de antes
 	registrar_interesse: z.object({ ...ALVO, estado: z.string() }),
-	registrar_interesse_do_corretor: z.object({ ...ALVO, estado: z.string() }),
+	/** `clienteAssumido`: o cliente não tinha corretor e a gerente o assumiu ao registrar (task 118). */
+	registrar_interesse_do_corretor: z.object({
+		...ALVO,
+		estado: z.string(),
+		clienteAssumido: z.literal(true).optional(),
+	}),
 	abrir_negociacao_direta: z.object({ ...ALVO, estado: z.string() }),
 	avancar_interesse: z.object({ ...ALVO, estado: z.string() }),
 	encerrar_interesse: z.object({ ...ALVO, estado: z.string() }),
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
-	iniciar_negociacao: z.object(ALVO),
+	/** `clienteAssumido`: o cliente não tinha corretor e a gerente o assumiu ao iniciar (task 118). */
+	iniciar_negociacao: z.object({ ...ALVO, clienteAssumido: z.literal(true).optional() }),
 	/**
 	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
 	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
