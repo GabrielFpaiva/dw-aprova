@@ -91,6 +91,10 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   decide o pedido no modo gerente (`AprovarSolicitacao.ts:180-193`). Fica assim: o pedido aparece na fila do Gerente
   (`ListarSolicitacoes`, GERENTE vê todos), e quem pediu e quem decide são a mesma pessoa, como numa imobiliária de uma
   gerente só. Nenhum aviso novo. **CONTESTÁVEL PELO P.O.** Decidido por: orquestradora (pré-revisão, item 4).
+  - **Revisto em 27/10, na revisão da branch (2ª passada).** As telas dizem que o Gerente foi avisado ("Aviso enviado. O
+    Gerente decide o cancelamento.", "Pedido de acesso enviado ao Gerente.", o anexo com correspondente inativo), e com
+    uma gerente só ninguém era. Agora o aviso a inclui (`incluiAutor` pelo `daGerenteNoModo` em `regras.ts`, quando o
+    contexto tem `papelReal`): ela o recebe no sino e no e-mail, e decide no modo gerente. Decidido por: orquestradora.
 - **D-8 · O texto.** Item no modo gerente: "Atender como corretor" (ícone `BriefcaseBusiness`). Item no modo corretor:
   "Voltar ao modo gerente" (ícone `LayoutDashboard`; o `ShieldUser` já é o do titular). No modo, a navbar e o menu são
   os do corretor; o item de volta é o sinal de que ela está no modo. **CONTESTÁVEL PELO P.O.** (um selo fixo na navbar seria

@@ -37,6 +37,8 @@ export interface AutorDoEvento {
 	tipo: 'USUARIO' | 'CLIENTE' | 'SISTEMA'
 	id: string | null
 	nome: string | null
+	/** A gerente que agiu no modo corretor (task 118, passo 3; `papelReal` do contexto). */
+	noModoCorretor?: true
 }
 
 /** O que uma ação avisa, e a quem. Tirar o autor e os inativos é da derivação, não da regra. */
@@ -52,9 +54,19 @@ export interface Aviso {
 	alvo?: { entidade: string; entidadeId: string }
 	/**
 	 * Os destinatários recebem o aviso mesmo sendo quem agiu. Só para o aviso cujo próximo passo é do próprio autor:
-	 * o da órfã, em que o Gerente que a deixou é quem atribui (sem isto, com um Gerente só, ninguém era avisado).
+	 * o da órfã, em que o Gerente que a deixou é quem atribui (sem isto, com um Gerente só, ninguém era avisado), e o
+	 * pedido ao Gerente feito pela própria gerente no modo corretor (`daGerenteNoModo`).
 	 */
 	incluiAutor?: true
+}
+
+/**
+ * O que a gerente pede "ao Gerente" no modo corretor (task 118, passo 3) avisa a ela também: é ela quem decide no modo
+ * gerente, e com uma gerente só a derivação, que tira quem agiu, não avisava ninguém enquanto a tela dizia que o Gerente
+ * foi avisado. Do corretor, nada muda.
+ */
+function daGerenteNoModo(autor: AutorDoEvento): { incluiAutor?: true } {
+	return autor.noModoCorretor ? { incluiAutor: true } : {}
 }
 
 /**
@@ -212,6 +224,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 		// o personalizado (task 89) vai pelo nome que alguém deu a ele
 		descricao: `${linha.nomePersonalizado ?? rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
 		destinatarios: await responsavelOuGerentes(correspondenteId, tx),
+		...daGerenteNoModo(autor),
 	}
 }
 
@@ -442,6 +455,7 @@ const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 		titulo: 'Solicitação ao Gerente',
 		descricao: `${autor.nome ?? 'Um corretor'} pediu ${rotuloSolicitacao(tipo)} para ${await nomeDoCliente(evento.clienteId, tx)}`,
 		destinatarios: await gerentesAtivos(tx),
+		...daGerenteNoModo(autor),
 	}
 }
 
@@ -462,6 +476,7 @@ const desistenciaAvisada: Regra = async (evento, autor, tx) => {
 		titulo: 'Cliente quer desistir',
 		descricao: `${autor.nome ?? 'O corretor'} avisou que ${await nomeDoCliente(evento.clienteId, tx)} quer desistir: ${motivo}`,
 		destinatarios: await gerentesAtivos(tx),
+		...daGerenteNoModo(autor),
 	}
 }
 
