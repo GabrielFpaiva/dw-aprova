@@ -135,6 +135,7 @@ function ordemDaFila(ordem: OrdemDaFila | undefined, vencendo: SQL): SQL {
 export async function leadsDoGerente(
 	agora: Date,
 	filtro: FiltroDosLeadsDoGerente,
+	gerenteId: string,
 ): Promise<LeadsDoGerenteLidos> {
 	const { leadSemContatoDias } = await prazosVigentes()
 	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS).toISOString()
@@ -244,12 +245,21 @@ export async function leadsDoGerente(
 	const { rows: corretores } = await db.execute<{ id: string; nome: string }>(sql`
 		select u.id, u.nome
 		from usuario u
-		where u.papel = 'CORRETOR'
-			and (u.ativo or exists (
+		where (u.papel = 'CORRETOR' and u.ativo)
+			-- task 118: a gerente com carteira entra só quando é responsável de lead na fila
+			or (u.papel in ('CORRETOR', 'GERENTE') and exists (
 				select 1 from lead l left join cliente c on c.id = l.cliente_id
 				where ${responsavel} = u.id and ${NA_FILA_DO_GERENTE}
 			))
 		order by u.nome, u.id
+	`)
+
+	/** A gerente que pede, quando ativa (task 118). */
+	const {
+		rows: [voce],
+	} = await db.execute<{ id: string; nome: string; email: string }>(sql`
+		select u.id, u.nome, u.email from usuario u
+		where u.id = ${gerenteId} and u.papel = 'GERENTE' and u.ativo
 	`)
 
 	/** Para quem o Gerente envia (task 63): só corretor ativo, o que o `EnviarLead` aceita. */
@@ -322,6 +332,7 @@ export async function leadsDoGerente(
 				: null,
 		})),
 		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
+		voce: voce ? { id: voce.id, nome: voce.nome, email: voce.email } : null,
 	}
 }
 

@@ -335,8 +335,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doGerente.visaoGeralDoGerente(() => this.filaDePedidosDoTitular(agora, {}))
 	}
 
-	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
-		return doGerente.leadsDoGerente(agora, filtro)
+	leadsDoGerente(
+		agora: Date,
+		filtro: FiltroDosLeadsDoGerente,
+		gerenteId: string,
+	): Promise<LeadsDoGerenteLidos> {
+		return doGerente.leadsDoGerente(agora, filtro, gerenteId)
 	}
 
 	desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido> {

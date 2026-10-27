@@ -13,6 +13,7 @@ import {
 } from '@hub/repositories'
 import { TriagemDoLead } from '@lead/enums'
 import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -101,6 +102,8 @@ export const LeadsDoGerenteOutputSchema = z.object({
 	),
 	/** Os corretores ativos, para a busca do "Enviar lead" (task 63). O CRECI entra com a task 64. */
 	paraEnviar: z.array(z.object({ id: z.string(), nome: z.string(), email: z.string() })),
+	/** A gerente que pede (task 118), quando ativa; fora do `paraEnviar`, que segue só com corretores. */
+	voce: z.object({ id: z.string(), nome: z.string(), email: z.string() }).nullable(),
 	/** O relógio desta leitura (review da #189): a tela conta o prazo do envio a partir dele, não do aparelho. */
 	agora: z.date(),
 	/**
@@ -142,18 +145,22 @@ export class LeadsDoGerente extends Handler<
 		super()
 	}
 
-	protected async handle(input: this['input']): Promise<this['output']> {
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = this.relogio.agora()
-		const lidos = await this.leituras.leadsDoGerente(agora, {
-			estado: input.estado,
-			corretorId: input.corretor,
-			busca: input.busca,
-			triagem: input.triagem,
-			atribuicao: input.atribuicao,
-			origem: input.origem,
-			credito: input.credito,
-			ordem: input.ordem,
-		})
+		const lidos = await this.leituras.leadsDoGerente(
+			agora,
+			{
+				estado: input.estado,
+				corretorId: input.corretor,
+				busca: input.busca,
+				triagem: input.triagem,
+				atribuicao: input.atribuicao,
+				origem: input.origem,
+				credito: input.credito,
+				ordem: input.ordem,
+			},
+			ctx.usuario!.id,
+		)
 		return {
 			...lidos,
 			agora,

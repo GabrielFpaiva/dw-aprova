@@ -695,6 +695,27 @@ describe('VincularLeadAoCliente (task 75)', () => {
 		})
 	})
 
+	describe('responsável gerente (task 118)', () => {
+		it('lead da captura com a gerente ativa como responsável vincula, e o cliente fica com ela', async () => {
+			const capturado = await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+
+			const saida = await vincular.execute({ id: capturado.id, cpf: cpfValido() }, como(gerente))
+
+			expect(saida).toMatchObject({ leadId: capturado.id, clienteNovo: true, fundido: false })
+			expect(await linhaDoCliente(saida.clienteId)).toMatchObject({ corretorId: ADMIN_ID })
+		})
+
+		it('com a gerente inativa como responsável: RESPONSAVEL_MUDOU, e nada muda', async () => {
+			const capturado = await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+			await db.execute(sql`update usuario set ativo = false where id = ${ADMIN_ID}`)
+
+			expect(await codigoDe(vincular.execute({ id: capturado.id, cpf: cpfValido() }, como(gerente)))).toBe(
+				'RESPONSAVEL_MUDOU',
+			)
+			expect((await linhaDoLead(capturado.id))?.clienteId).toBeNull()
+		})
+	})
+
 	it('o correspondente não vincula', async () => {
 		const capturado = await criarLeadDaCaptura()
 		const correspondente: AuthenticatedUser = {
