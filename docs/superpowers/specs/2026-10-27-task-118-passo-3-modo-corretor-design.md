@@ -179,6 +179,9 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
   gerente", que apaga a chave e reabre a tela recusada: o `ExigePapel` passa a mandar `&destino=` (validado por
   `destinoDaBusca`), porque troca o endereço por `replace` e o `location.href` seria a própria recusa (achado na T4,
   27/10) — é onde caem os links de e-mail dela e os avisos do sino que levam a telas do Gerente. O texto "fale com o Gerente" não aparece para ela no modo.
+- **C-12c** · `EstadoDaTela` (as 38 telas que o usam): no modo (`noModoCorretor` do contexto do layout), a falha 404 ou
+  403 oferece "Voltar ao modo gerente", que apaga a chave e reabre a página (`voltarAoModoGerente`); fora do modo, ou na
+  falha passageira, não. Achado da revisão da branch (P2-1): a C-12b só cobria página só do Gerente.
 - **C-13** · `entrar()` apaga a chave antes de qualquer chamada (teste: com a chave gravada, a leitura do perfil do login sai
   sem `X-Hub-Modo`); `sair()` e a conta desativada apagam. Teste de cada um.
 - **C-14** · e2e com API simulada: a gerente abre o menu, escolhe "Atender como corretor", a navbar passa a ser a do
@@ -202,6 +205,8 @@ B filtradas pelo id dela, ou as ações de corretor dentro das telas D". **Decid
 | Papel dela muda para CORRETOR ou é desativada no meio | próxima requisição | o middleware ignora o cabeçalho (papel do banco não é GERENTE); a conta desativada vai ao aviso, como hoje | C-1, C-12 |
 | Ação no modo (qualquer usecase de corretor) | todos | os do corretor hoje, sobre a carteira dela | C-4 |
 | Sessão cai no modo | 401 | o login apaga a chave ao entrar de novo | C-13 |
+| No modo, link de gerente para página dos dois papéis (cliente, negociação de outro corretor) | ao abrir | a tela do corretor lê 404/403; o `EstadoDaTela` mostra "Voltar ao modo gerente", que reabre a mesma página (revisão da branch, P2-1) | C-12c |
+| Voltar do navegador para uma página do outro modo restaurada do bfcache | volta | o `pageshow` com `persisted` e a chave diferente da carga recarrega (revisão, P2-2; não medido: o `next dev` serve `no-store`) | C-12 |
 
 ## Produção
 

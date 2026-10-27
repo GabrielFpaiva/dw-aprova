@@ -259,7 +259,7 @@ describe('FollowUpRepository', () => {
 		})
 
 		/** Task 118, passo 3 (C-5, D-4): a gerente com carteira é dona do follow-up do cliente dela. */
-		it('a gerente ativa que é responsável, ou de origem, é a dona; desativada, não', async () => {
+		it('a gerente ativa responsável é a dona, também com o lead dela; desativada, não', async () => {
 			await db.update(cliente).set({ corretorId: ADMIN_ID }).where(eq(cliente.id, cenario.c.id))
 			const f = doCredito()
 			await drizzle.salvar(f)
