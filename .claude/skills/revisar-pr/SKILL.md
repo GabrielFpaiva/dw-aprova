@@ -413,6 +413,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação
   ao papel de quem agiu inclui o autor, de forma explícita na regra. Junto: o teste do aviso usava como
   autor um papel que a ação recusa, e por isso passava. *Task 106.5, E8.*
+  O mesmo vale para o **papel efetivo**: a gerente no modo corretor (`papelReal`) que avisa a desistência ou pede
+  acesso "ao Gerente" é ela mesma o Gerente, o filtro do autor a tirava, e com uma gerente só a tela dizia "o
+  Gerente foi avisado" sem ninguém avisado. Ação feita sob outro papel confere se o aviso volta a quem agiu
+  (`daGerenteNoModo`). *#355, task 118 passo 3.*
 
 - **Contador limitado pelo valor que outro papel muda.** Se o teto da contagem depende de algo que outra
   tela troca (a renda que o Hub declara), a confirmação que chega no meio da troca usa o teto errado e o
@@ -802,6 +806,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   E a rota certa para o papel só serve se o aviso aponta para ela: a regra que não devolve `alvo` fica
   com a entidade do evento, e o `processo_caixa` (a C02, do correspondente) mandava o corretor a
   `/dwhub`. Aviso a quem não abre a entidade do evento leva `alvo`. *Task 43, `retornoDaCaixa`.*
+  Com **papel efetivo** (a gerente no modo corretor), o link gravado para o papel real abre no papel de agora: na
+  página só do Gerente cai na recusa, e na página dos dois papéis (cliente, negociação) cai num 404 "pode ter sido
+  removido", sem saída. A recusa e o 404/403 da tela oferecem a volta ao papel real na mesma página, e a recusa leva
+  o `?destino=` (o `ExigePapel` troca o endereço por `replace`). *#355, task 118 passo 3.*
 - **"Tente de novo" no erro que se repete.** Um `catch` que trocou o texto único por um mapa precisa
   mapear também o código que a recusa permanente usa: na C03, o documento que passou a outro
   correspondente volta 404 `DOCUMENTO_NAO_ENCONTRADO` (`carregarNoAlcance`), e o novo mapa caía no
