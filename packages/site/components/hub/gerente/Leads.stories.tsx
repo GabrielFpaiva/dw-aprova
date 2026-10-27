@@ -261,7 +261,7 @@ export const EnvioASiMesma: StoryObj<typeof LeadsParaRecuperar> = {
 			busca: '',
 			opcoes: corretoresDoEnvio(PARA_ENVIAR, VOCE, '', null),
 			escolhido: VOCE.id,
-			semOpcoes: 'Não há outro corretor ativo na equipe.',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
 		},
 	},
 }

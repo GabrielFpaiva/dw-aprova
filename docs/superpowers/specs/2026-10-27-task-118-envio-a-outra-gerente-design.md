@@ -11,7 +11,7 @@ Pedido do Gabriel em 27/10: resolver a pendência. ClickUp da 118 (`86e3vgfjt`) 
   `leadEnviado` da notificação. Máquina do envio (`EnvioDoLead`) igual.
 - **Fora do lugar óbvio:** a notificação `LEAD_ENVIADO` (sino e e-mail, `TIPOS_SO_NA_HORA`) e o link dela
   (`caminhoNoHub('lead', GERENTE)` = `/dwhub/leads`, a A02); auditoria igual (`enviar_lead`, `aceitar_lead`).
-- **Repos e contratos:** um repo. Contrato API → site: `GET /hub/gerente/leads` ganha `enviosParaVoce` (opcional no
+- **Repos e contratos:** um repo. Contrato API → site: `GET /hub/dono/leads` ganha `enviosParaVoce` (opcional no
   site: ausente, sem aviso) e o `paraEnviar` passa a ter outras gerentes (o site já os mostra como opções). Sem
   migration: `envio_de_lead.corretor_id` não tem trigger de papel (0055), e o aceite grava `responsavel_id` e
   `corretor_id`, que a 0078 já aceita GERENTE.

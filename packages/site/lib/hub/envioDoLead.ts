@@ -275,3 +275,25 @@ export function prazoRestante(expiraEm: Date | string, agora: Date): string {
 	}
 	return `expira em ${Math.ceil(ms / 60_000)} min`
 }
+
+/**
+ * O aviso da A02 da gerente que recebeu o envio de outra gerente (task 118): ela aceita na B02, no modo corretor. Só o
+ * que ainda vive no relógio da tela conta; o prazo dito é o do primeiro a vencer. Sem o campo (a API de antes), nada.
+ */
+export function avisoDosEnviosParaVoce(
+	prazos: readonly (Date | string)[] | undefined,
+	agora: Date,
+): { titulo: string; detalhe: string } | null {
+	const vivos = (prazos ?? [])
+		.map(instante)
+		.filter(prazo => prazo.getTime() > agora.getTime())
+		.sort((a, b) => a.getTime() - b.getTime())
+	const [primeiro] = vivos
+	if (!primeiro) return null
+	if (vivos.length === 1)
+		return { titulo: 'Um lead foi enviado a você', detalhe: `Aceite até ${hora(primeiro)} no modo corretor.` }
+	return {
+		titulo: `${vivos.length} leads foram enviados a você`,
+		detalhe: `O primeiro vence às ${hora(primeiro)}. Aceite no modo corretor.`,
+	}
+}

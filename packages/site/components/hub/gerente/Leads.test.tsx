@@ -266,7 +266,7 @@ describe('hub · A02 · envio ao corretor', () => {
 				{ id: 'c2', nome: 'Márcia Souza', email: 'marcia@dw.com.br' },
 			],
 			escolhido: null,
-			semOpcoes: 'Não há outro corretor ativo na equipe.',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
 		}
 		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
 		expect(aberto).toContain('role="dialog"')
@@ -279,7 +279,7 @@ describe('hub · A02 · envio ao corretor', () => {
 		)
 		expect(escolhido).toContain('data-escolhida="true"')
 		const vazio = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [] }} />)
-		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
+		expect(vazio).toContain('Ninguém mais na equipe pode receber o lead.')
 	})
 
 	/** Task 118: a gerente se escolhe; o rodapé deixa de falar dos 5 minutos de um corretor. */
@@ -293,7 +293,7 @@ describe('hub · A02 · envio ao corretor', () => {
 				{ id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' },
 			],
 			escolhido: null,
-			semOpcoes: 'Não há outro corretor ativo na equipe.',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
 		}
 		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
 		expect(aberto.indexOf('Você (Gabriela Pires) · gabriela@dw.com.br')).toBeGreaterThan(-1)
@@ -322,7 +322,7 @@ describe('hub · A02 · envio ao corretor', () => {
 			titulo: 'Redistribuir lead',
 			subtitulo: 'Ana · hoje com Gabriela Pires',
 			busca: '',
-			semOpcoes: 'Não há outro corretor ativo na equipe.',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
 		}
 		const primario = (html: string) => /<button[^>]*disabled=""[^>]*>[\s\S]*?Enviar lead/.test(html)
 		const rafael = { id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' }
@@ -380,7 +380,7 @@ describe('hub · A02 · envio ao corretor', () => {
 			subtitulo: 'Ana · sem corretor',
 			busca: '',
 			escolhido: null,
-			semOpcoes: 'Não há outro corretor ativo na equipe.',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
 		}
 		const semCorretores = corretoresDoEnvio([], voce, '', null)
 		expect(semCorretores.map(c => c.nome)).toEqual(['Você (Gabriela Pires)'])
@@ -388,14 +388,14 @@ describe('hub · A02 · envio ao corretor', () => {
 			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: semCorretores }} />,
 		)
 		expect(soVoce).toContain('Você (Gabriela Pires) · gabriela@dw.com.br')
-		expect(soVoce).not.toContain('Não há outro corretor ativo na equipe.')
+		expect(soVoce).not.toContain('Ninguém mais na equipe pode receber o lead.')
 
 		const jaDela = corretoresDoEnvio([], voce, '', 'g')
 		expect(jaDela).toEqual([])
 		const semNinguem = renderToStaticMarkup(
 			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: jaDela }} />,
 		)
-		expect(semNinguem).toContain('Não há outro corretor ativo na equipe.')
+		expect(semNinguem).toContain('Ninguém mais na equipe pode receber o lead.')
 		expect(semNinguem).not.toContain('Você (')
 	})
 })
@@ -488,5 +488,25 @@ describe('hub · A02 · layout e ações', () => {
 		expect(linha).toMatch(/data-forma="botao"[^>]*>Vincular</)
 		// na coluna AÇÕES, um embaixo do outro (task 80)
 		expect(linha).toContain('class="dwhub-tabela-acoes" data-empilhadas')
+	})
+})
+
+/** Task 118 (C-6): o lead que outra gerente enviou a ela; o aceite é na B02, no modo corretor. */
+describe('A02 · o aviso dos envios para a gerente', () => {
+	it('com o aviso, um botão "Atender como corretor" acima dos indicadores; sem ele, nada', () => {
+		const comAviso = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				enviosParaVoce={{
+					titulo: 'Um lead foi enviado a você',
+					detalhe: 'Aceite até 14:03 no modo corretor.',
+					aoAtender: () => {},
+				}}
+			/>,
+		)
+		expect(comAviso).toMatch(
+			/<button type="button" class="dwhub-cartao-pre-aprovacoes" data-slot="envios-para-voce">.*Um lead foi enviado a você.*Atender como corretor.*<\/button>.*dwhub-indicadores/,
+		)
+		expect(html).not.toContain('envios-para-voce')
 	})
 })

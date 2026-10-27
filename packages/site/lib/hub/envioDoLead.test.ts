@@ -5,6 +5,7 @@ import {
 	avisoDoEnvio,
 	avisoDoEnvioASi,
 	avisoDoLote,
+	avisoDosEnviosParaVoce,
 	corretoresDoEnvio,
 	corretoresQueCasam,
 	type EnvioNaLinha,
@@ -336,5 +337,35 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			// a mesma linha não troca o objeto: a tela não re-renderiza à toa
 			expect(envioComLinhaAtual(depoisDaLeitura, [comCorretor])).toBe(depoisDaLeitura)
 		})
+	})
+})
+
+/**
+ * Task 118 (C-6): a A02 da gerente que recebeu um envio de outra gerente diz onde aceitar. Os prazos vêm da API, o que
+ * vence primeiro antes; o que venceu no relógio da tela sai da conta.
+ */
+describe('hub · o aviso dos envios para a gerente (task 118)', () => {
+	const MIN = 60 * 1000
+	it('um envio vivo: o prazo dele', () => {
+		expect(avisoDosEnviosParaVoce([depois(3 * MIN)], AGORA)).toEqual({
+			titulo: 'Um lead foi enviado a você',
+			detalhe: 'Aceite até 14:03 no modo corretor.',
+		})
+	})
+
+	it('dois ou mais: a contagem e o prazo do primeiro vivo; o vencido sai da conta', () => {
+		expect(avisoDosEnviosParaVoce([depois(-MIN), depois(2 * MIN), depois(4 * MIN)], AGORA)).toEqual({
+			titulo: '2 leads foram enviados a você',
+			detalhe: 'O primeiro vence às 14:02. Aceite no modo corretor.',
+		})
+	})
+
+	it('sem envio vivo, ou com a API de antes (sem o campo), nenhum aviso; o texto ISO do JSON vale', () => {
+		expect(avisoDosEnviosParaVoce([], AGORA)).toBeNull()
+		expect(avisoDosEnviosParaVoce(undefined, AGORA)).toBeNull()
+		expect(avisoDosEnviosParaVoce([AGORA, depois(-MIN)], AGORA)).toBeNull()
+		expect(avisoDosEnviosParaVoce([depois(MIN).toISOString()], AGORA)?.detalhe).toBe(
+			'Aceite até 14:01 no modo corretor.',
+		)
 	})
 })

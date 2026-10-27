@@ -32,17 +32,19 @@ export function limparModo(armazem?: Pick<Armazem, 'removeItem'>): void {
 }
 
 /**
- * O item do menu do avatar: grava ou apaga a chave e recarrega em `/dwhub`. Recarrega de verdade, e por `replace`: o cache
+ * O item do menu do avatar (e o aviso da A02 do envio para ela, que abre a B02): grava ou apaga a chave e recarrega em
+ * `destino`, o início do Hub por padrão. Recarrega de verdade, e por `replace`: o cache
  * das leituras (chave = caminho) não serve a tela de um modo no outro, e o Voltar não traz do bfcache a tela do outro modo.
  */
 export function trocarDeModo(
 	paraCorretor: boolean,
+	destino = '/dwhub',
 	armazem?: Armazem,
 	janela: Pick<Location, 'replace'> = window.location,
 ): void {
 	if (paraCorretor) entrarNoModoCorretor(armazem)
 	else limparModo(armazem)
-	janela.replace('/dwhub')
+	janela.replace(destino)
 }
 
 /**
