@@ -11,7 +11,7 @@ import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, interesse, lead, notificacao, usuario } from '@shared/db/drizzle/schema'
+import { cliente, interesse, lead, notificacao, usuario, visita } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import {
@@ -25,6 +25,7 @@ import {
 	criarLeadDaCaptura,
 	criarNegociacao,
 	criarUnidade,
+	criarVisita,
 	eventosDe,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
@@ -384,6 +385,160 @@ describe('envio do lead ao corretor (task 63)', () => {
 
 			expect(await segundo).toBe('ENVIO_EM_ANDAMENTO')
 			expect((await envios.ultimoDoLead(leadId))?.corretorId.value).toBe(CORRETOR_ID)
+		})
+
+		it('o envio a corretor não diz que foi aceito na hora (task 118)', async () => {
+			const { leadId } = await leadSemCorretor()
+			await enviar.execute({ id: leadId, corretorId: CORRETOR_ID }, como(gerente))
+			const [evento] = await eventosDe('enviar_lead')
+			expect(evento?.dados).not.toHaveProperty('aceitoNaHora')
+			expect(evento?.dados).not.toHaveProperty('deId')
+		})
+
+		/** Task 118, D-2: a gerente que vende envia o lead a si mesma, e ele é dela na hora, sem aceite. */
+		describe('a gerente a si mesma', () => {
+			const paraSi = (id: string, extra: { responsavelEsperadoId?: string | null } = {}) =>
+				enviar.execute({ id, corretorId: ADMIN_ID, ...extra }, como(gerente))
+
+			it('o envio nasce aceito e a resposta é a de sempre', async () => {
+				const { leadId } = await leadSemCorretor()
+
+				const { envioId, expiraEm } = await paraSi(leadId)
+
+				expect(expiraEm).toEqual(depois(PRAZO_DO_ACEITE_MS))
+				const envio = await envios.findById(envioId)
+				expect(envio?.situacao(AGORA)).toBe(SituacaoDoEnvio.ACEITO)
+				expect(envio?.aceitaEm).toEqual(AGORA)
+				expect(envio?.corretorId.value).toBe(ADMIN_ID)
+				expect(envio?.enviadoPor.value).toBe(ADMIN_ID)
+			})
+
+			it('a outra gerente ativa continua CORRETOR_INVALIDO, sem gravar', async () => {
+				const { leadId } = await leadSemCorretor()
+				await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+
+				expect(
+					await codigoDe(enviar.execute({ id: leadId, corretorId: OUTRO_CORRETOR }, como(gerente))),
+				).toBe('CORRETOR_INVALIDO')
+				expect(await envios.ultimoDoLead(leadId)).toBeNull()
+			})
+
+			it('a gerente desativada (o token ainda vale) não se envia', async () => {
+				const { leadId } = await leadSemCorretor()
+				await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, ADMIN_ID))
+				expect(await codigoDe(paraSi(leadId))).toBe('CORRETOR_INVALIDO')
+			})
+
+			it('o cliente e o vivo dele passam a ela, e o evento guarda de quem era', async () => {
+				const { leadId, clienteId } = await leadSemCorretor({ corretorId: OUTRO_CORRETOR })
+				const unidadeId = (await criarUnidade((await criarEmpreendimento()).id)).id
+				const vivo = await criarInteresse({
+					clienteId,
+					unidadeId,
+					corretorId: OUTRO_CORRETOR,
+					estado: 'CONTATO_REALIZADO',
+				})
+				const agendada = await criarVisita({
+					interesseId: vivo.id,
+					clienteId,
+					unidadeId,
+					corretorId: OUTRO_CORRETOR,
+					inicioEm: new Date('2026-10-02T13:00:00Z'),
+				})
+
+				const { envioId } = await paraSi(leadId)
+
+				expect(await corretorDoCliente(clienteId)).toBe(ADMIN_ID)
+				expect((await db.select().from(interesse).where(eq(interesse.id, vivo.id)))[0]?.corretorId).toBe(
+					ADMIN_ID,
+				)
+				expect((await db.select().from(visita).where(eq(visita.id, agendada.id)))[0]?.corretorId).toBe(
+					ADMIN_ID,
+				)
+				expect((await envios.findById(envioId))?.situacao(AGORA)).toBe(SituacaoDoEnvio.ACEITO)
+				expect((await eventosDe('enviar_lead'))[0]?.dados).toMatchObject({ deId: OUTRO_CORRETOR })
+			})
+
+			it('o lead da captura ganha a gerente como responsável', async () => {
+				const capturado = await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+
+				await paraSi(capturado.id)
+
+				const [linha] = await db.select().from(lead).where(eq(lead.id, capturado.id))
+				expect(linha?.responsavelId).toBe(ADMIN_ID)
+				expect(linha?.estado).toBe('NOVO')
+				expect((await eventosDe('enviar_lead'))[0]?.dados).toMatchObject({ deId: OUTRO_CORRETOR })
+			})
+
+			it('audita com aceitoNaHora e deId, e não avisa ninguém', async () => {
+				const { leadId, clienteId } = await leadSemCorretor()
+
+				const { envioId } = await paraSi(leadId)
+
+				const [evento] = await eventosDe('enviar_lead')
+				expect(evento).toMatchObject({
+					entidade: 'lead',
+					entidadeId: leadId,
+					clienteId,
+					autorId: ADMIN_ID,
+					dados: {
+						envioId,
+						corretorId: ADMIN_ID,
+						corretorNome: 'Admin Geral de Teste',
+						expiraEm: depois(PRAZO_DO_ACEITE_MS).toISOString(),
+						aceitoNaHora: true,
+						deId: null,
+					},
+				})
+				expect(await db.select().from(notificacao)).toHaveLength(0)
+			})
+
+			it('as recusas são as do envio a corretor, sem gravar', async () => {
+				const dela = await leadSemCorretor({ corretorId: ADMIN_ID })
+				expect(await codigoDe(paraSi(dela.leadId))).toBe('JA_E_O_RESPONSAVEL')
+				const capturadoDela = await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+				expect(await codigoDe(paraSi(capturadoDela.id))).toBe('JA_E_O_RESPONSAVEL')
+
+				const mudou = await leadSemCorretor({ corretorId: OUTRO_CORRETOR })
+				expect(await codigoDe(paraSi(mudou.leadId, { responsavelEsperadoId: null }))).toBe(
+					'RESPONSAVEL_MUDOU',
+				)
+				expect(await corretorDoCliente(mudou.clienteId)).toBe(OUTRO_CORRETOR)
+
+				const encerrado = await leadSemCorretor({ estado: 'SEM_POSSIBILIDADE' })
+				expect(await codigoDe(paraSi(encerrado.leadId))).toBe('LEAD_FORA_DA_FILA')
+
+				const emAndamento = await leadSemCorretor()
+				await enviar.execute({ id: emAndamento.leadId, corretorId: CORRETOR_ID }, como(gerente))
+				expect(await codigoDe(paraSi(emAndamento.leadId))).toBe('ENVIO_EM_ANDAMENTO')
+				expect(await corretorDoCliente(emAndamento.clienteId)).toBeNull()
+
+				for (const leadId of [dela.leadId, capturadoDela.id, mudou.leadId, encerrado.leadId]) {
+					expect(await envios.ultimoDoLead(leadId)).toBeNull()
+				}
+			})
+
+			/**
+			 * O cliente do lead é lido sem trava, para travar na ordem (cliente → lead), e conferido de novo com o
+			 * lead travado: o lead da captura que ganhou cliente enquanto o envio esperava não leva a gerente ao
+			 * lugar errado (como `AceitarLead`).
+			 */
+			it('o lead que ganhou cliente enquanto o envio esperava a trava dele é LEAD_FORA_DA_FILA', async () => {
+				const capturado = await criarLeadDaCaptura()
+				const c = await criarCliente({ cpf: cpfValido(), corretorId: OUTRO_CORRETOR })
+
+				let saida: Promise<string | null> = Promise.resolve(null)
+				await db.transaction(async tx => {
+					await tx.execute(sql`select id from lead where id = ${capturado.id} for update`)
+					saida = codigoDe(paraSi(capturado.id))
+					expect(await alguemEsperandoTrava()).toBe(true)
+					await tx.execute(sql`update lead set cliente_id = ${c.id} where id = ${capturado.id}`)
+				})
+
+				expect(await saida).toBe('LEAD_FORA_DA_FILA')
+				expect(await envios.ultimoDoLead(capturado.id)).toBeNull()
+				expect(await corretorDoCliente(c.id)).toBe(OUTRO_CORRETOR)
+			})
 		})
 	})
 

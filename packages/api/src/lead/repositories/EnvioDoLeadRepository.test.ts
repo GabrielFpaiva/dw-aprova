@@ -60,6 +60,18 @@ describe('EnvioDoLeadRepository', () => {
 		expect((await envios.findById(envio.id.value))?.situacao(SAIDA)).toBe(SituacaoDoEnvio.ACEITO)
 	})
 
+	it('grava o envio que a gerente assumiu já aceito, com o prazo depois da saída (task 118)', async () => {
+		const envio = EnvioDoLead.assumir({ leadId, gerenteId: ADMIN_ID, agora: SAIDA })
+		await envios.insert(envio)
+
+		const lido = await envios.findById(envio.id.value)
+		expect(lido?.aceitaEm).toEqual(SAIDA)
+		expect(lido?.enviadaEm).toEqual(SAIDA)
+		expect(lido?.expiraEm).toEqual(new Date(SAIDA.getTime() + 5 * 60_000))
+		expect(lido?.corretorId.value).toBe(ADMIN_ID)
+		expect(lido?.situacao(SAIDA)).toBe(SituacaoDoEnvio.ACEITO)
+	})
+
 	it('o último do lead é o mais recente', async () => {
 		expect(await envios.ultimoDoLead(leadId)).toBeNull()
 		await envios.insert(enviar(CORRETOR_ID, SAIDA))

@@ -13,6 +13,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { assumirOLead } from './assumirOLead'
 import { garantirNaFilaDoGerente } from './filaDoGerente'
 
 export const AceitarLeadInputSchema = z.object({
@@ -92,14 +93,7 @@ export class AceitarLead extends Handler<typeof AceitarLeadInputSchema, typeof A
 			await garantirNaFilaDoGerente(lead, this.negociacoes, tx)
 			await this.envios.save(envio, tx)
 
-			let deId: string | null
-			if (clienteId) {
-				deId = (await this.carteira.transferirCliente(clienteId, corretorId, tx)).deId
-			} else {
-				deId = lead.responsavelId?.value ?? null
-				lead.receberResponsavel(corretorId)
-				await this.leads.gravarResponsavel(lead, tx)
-			}
+			const { deId } = await assumirOLead(lead, clienteId, corretorId, this.carteira, this.leads, tx)
 
 			await this.auditar(tx, ctx, {
 				entidade: 'lead',

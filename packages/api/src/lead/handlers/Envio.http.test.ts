@@ -8,6 +8,8 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { usuario } from '@shared/db/drizzle/schema'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
@@ -21,6 +23,7 @@ import {
 	TABELAS,
 	truncar,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 import { rotasInternas } from './index'
@@ -120,6 +123,21 @@ describe('lead · envio ao corretor (rotas)', () => {
 		expect(await post(gerente, `/leads/${lead.id}/envios`, { corretorId: OUTRO_CORRETOR })).toEqual({
 			status: 409,
 			body: { error: 'ENVIO_EM_ANDAMENTO' },
+		})
+	})
+
+	/** Task 118, D-2: a gerente se envia o lead e ele é dela na hora; a outra gerente continua recusada. */
+	it('a gerente a si mesma é 201 com a resposta de sempre; a outra gerente ativa é 422', async () => {
+		const lead = await criarLeadDaCaptura()
+		const proprio = await post(gerente, `/leads/${lead.id}/envios`, { corretorId: ADMIN_ID })
+		expect(proprio.status).toBe(201)
+		expect(Object.keys(proprio.body).sort()).toEqual(['envioId', 'expiraEm'])
+
+		const outroLead = await criarLeadDaCaptura()
+		await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+		expect(await post(gerente, `/leads/${outroLead.id}/envios`, { corretorId: OUTRO_CORRETOR })).toEqual({
+			status: 422,
+			body: { error: 'CORRETOR_INVALIDO' },
 		})
 	})
 
