@@ -1567,6 +1567,11 @@ export interface DesempenhoDoCorretorLido {
 	id: string
 	nome: string
 	ativo: boolean
+	/**
+	 * O papel dele é CORRETOR, o único que `PUT /metas/:id/:mes` aceita. A venda da Gerente (negociação
+	 * que nasceu com ela, task 118) conta no total, mas a linha dela não recebe meta.
+	 */
+	recebeMeta: boolean
 	/** A meta do mês; nula quando o Gerente não definiu. */
 	meta: number | null
 	/** Negociações com contrato assinado no mês, sem as canceladas depois. */

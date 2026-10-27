@@ -29,6 +29,7 @@ export const DesempenhoDosCorretoresOutputSchema = z.object({
 			id: z.string(),
 			nome: z.string(),
 			ativo: z.boolean(),
+			recebeMeta: z.boolean(),
 			meta: z.number().nullable(),
 			vendas: z.number(),
 			vgv: dinheiro,

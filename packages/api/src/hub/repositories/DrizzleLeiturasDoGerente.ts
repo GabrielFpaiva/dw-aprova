@@ -451,6 +451,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 		id: string
 		nome: string
 		ativo: boolean
+		recebe_meta: boolean
 		meta: number | null
 		vendas: number
 		vgv: string
@@ -467,7 +468,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 				and n.vendedor_id is not null
 			group by n.vendedor_id
 		)
-		select u.id, u.nome, u.ativo, m.quantidade as meta, coalesce(v.vendas, 0) as vendas,
+		select u.id, u.nome, u.ativo, (u.papel = 'CORRETOR') as recebe_meta, m.quantidade as meta, coalesce(v.vendas, 0) as vendas,
 			coalesce(v.vgv, 0)::numeric(14, 2)::text as vgv,
 			coalesce(v.comissao, 0)::numeric(14, 2)::text as comissao,
 			coalesce(v.vendas_sem_comissao, 0) as vendas_sem_comissao
@@ -481,6 +482,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 		id: r.id,
 		nome: r.nome,
 		ativo: r.ativo,
+		recebeMeta: r.recebe_meta,
 		meta: r.meta,
 		vendas: r.vendas,
 		vgv: r.vgv,

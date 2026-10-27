@@ -16,6 +16,11 @@ export interface CorretorNoDesempenho {
 	nome: string
 	/** Desativado: aparece só no mês em que vendeu ou tinha meta, e não recebe meta nova. */
 	ativo: boolean
+	/**
+	 * Só o corretor recebe meta (`PUT /metas` recusa os outros papéis). A Gerente que vendeu (task 118)
+	 * aparece com a venda, sem ação. Ausente, como na API de antes: recebe.
+	 */
+	recebeMeta?: boolean
 	/** "3 de 4 · 75%" ou "2 · sem meta". */
 	progresso: string
 	metaBatida: boolean
@@ -119,7 +124,7 @@ export function Desempenho(props: DesempenhoProps) {
 							),
 							c.vgv,
 							c.comissao,
-							!props.podeDefinirMeta || (!c.ativo && !c.temMeta) ? (
+							!props.podeDefinirMeta || c.recebeMeta === false || (!c.ativo && !c.temMeta) ? (
 								'—'
 							) : (
 								<LinkDeAcao key="meta" aoClicar={() => props.aoDefinirMeta?.(c.id)}>

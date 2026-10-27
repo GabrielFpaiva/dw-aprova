@@ -9,6 +9,8 @@ export interface LinhaDaFila {
 	/**
 	 * O cliente do app que entrou sem o link do corretor (revisão do plano, J1): ninguém revisa até o Gerente atribuir
 	 * um corretor pelo envio do lead (task 63). Só a fila do Gerente o mostra.
+	 * Também é "sem corretor" o cliente cujo `corretor_id` é de uma Gerente (task 118): a conferência é do
+	 * CORRETOR, então falta um que confira.
 	 */
 	semCorretor: boolean
 	/** O lead do cliente sem corretor, para o "Atribuir corretor" do Hub; nulo com corretor. */
@@ -19,6 +21,8 @@ export interface LinhaDaFila {
 export abstract class LeiturasDaPreAprovacao {
 	/** `corretorId` nulo é o Gerente: todos, inclusive os sem corretor. */
 	abstract fila(corretorId: string | null): Promise<LinhaDaFila[]>
+	/** O papel de `usuarioId` é CORRETOR, o único que confere documento (a carteira da Gerente não confere). */
+	abstract ehCorretor(usuarioId: string): Promise<boolean>
 	/** O lead do cliente (o mais recente), para a atribuição do Gerente. */
 	abstract leadDoCliente(clienteId: string): Promise<string | null>
 	abstract ultimaRecusa(clienteId: string): Promise<{ em: Date; motivo: string } | null>

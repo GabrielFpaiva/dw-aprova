@@ -47,6 +47,8 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 		case 'documento':
 			if (papel === Papel.CORRESPONDENTE) return `/dwhub/documentos/${alvo.entidadeId}`
 			if (papel === Papel.CORRETOR && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}/documentos`
+			// a Gerente dona da carteira (task 118): a lista de documentos é só do corretor; a ficha abre para ela
+			if (papel === Papel.GERENTE && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}`
 			return '/dwhub'
 		// quem recebeu a carteira ou os processos de outra pessoa (task 98): a lista dele
 		case 'usuario':

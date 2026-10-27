@@ -35,6 +35,9 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub(alvo('processo_caixa'), Papel.CORRESPONDENTE)).toBe(`/dwhub/financiamentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRESPONDENTE)).toBe(`/dwhub/documentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
+		// Task 118: a Gerente dona da carteira recebe o aviso; a lista de documentos é só do corretor, então
+		// ela vai à ficha do cliente (`/clientes/:id`, aberta ao Gerente). Sem cliente no alvo, o início.
+		expect(caminhoNoHub(alvo('documento'), Papel.GERENTE)).toBe(`/dwhub/clientes/${CLIENTE}`)
 		// Task 71: o follow-up leva à lista, onde se registra o contato; o corretor de origem pode não ter o
 		// cliente na carteira, e a B16 não abriria.
 		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRETOR)).toBe('/dwhub/follow-ups')
