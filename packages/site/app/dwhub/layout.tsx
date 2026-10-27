@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 	title: 'DW Hub',
 	description: DESCRICAO,
 	// só o Hub instala: com o manifest na raiz (escopo `/`), o site instalado tomava os links do `/dwhub` no Android
-	manifest: '/dwhub/manifest.webmanifest',
+	manifest: '/brand/hub.webmanifest',
 	openGraph: {
 		title: 'DW Hub',
 		description: DESCRICAO,

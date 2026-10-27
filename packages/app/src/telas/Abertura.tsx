@@ -153,7 +153,7 @@ export function Abertura({
 						href={urlDoHub}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-center text-ink-mute text-nota leading-natural"
+						className="text-center text-ink-soft text-nota leading-natural"
 					>
 						Olá! Você é corretor ou correspondente e gostaria de acessar o DW Hub? Clique aqui →
 					</a>

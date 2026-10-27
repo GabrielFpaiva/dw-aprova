@@ -9,7 +9,8 @@ import { ROTAS_PUBLICAS } from './site'
  * diretório levava a pessoa para o `*.vercel.app` em vez de ficar no domínio da DW.
  */
 describe('public/ não sombreia rota pública', () => {
-	for (const rota of ROTAS_PUBLICAS.filter(r => r !== '/')) {
+	// o `/dwhub` também: é o `start_url` do Hub instalado (#351)
+	for (const rota of [...ROTAS_PUBLICAS.filter(r => r !== '/'), '/dwhub']) {
 		it(rota, () => expect(existsSync(join(import.meta.dir, '..', 'public', rota))).toBe(false))
 	}
 })
