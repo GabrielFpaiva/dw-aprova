@@ -9,10 +9,13 @@ describe('layoutDoEmail', () => {
 		const { html } = layoutDoEmail({ titulo: 'Seu acesso', paragrafos: ['Olá, Ana.'] })
 
 		expect(html).toContain('<table')
-		expect(html).toContain('max-width:600px')
+		// o Outlook do Windows ignora o max-width: a largura vem também do atributo
+		expect(html).toMatch(/<table[^>]* width="600"[^>]* style="width:100%;max-width:600px/)
 		expect(LOGO_DO_EMAIL).toBe('https://dwimoveisjp.com.br/brand/logo-aprova.png')
 		expect(html).toContain(`<img src="${LOGO_DO_EMAIL}"`)
 		expect(html).toContain('alt="DW Imóveis"')
+		// com a imagem bloqueada, o alt aparece em branco sobre o navy, e não em preto
+		expect(html).toMatch(/<img [^>]*style="[^"]*color:#ffffff;font-family:Arial[^"]*"/)
 		for (const cor of ['#1e9e5a', '#12284c', '#f4f1ec', '#14213a']) expect(html).toContain(cor)
 		expect(html).toContain('DW Imóveis · CRECI-PB 2067-J')
 		expect(html).toContain('Seu acesso')
@@ -32,6 +35,10 @@ describe('layoutDoEmail', () => {
 		})
 
 		expect(html).toMatch(/<a href="https:\/\/dw\.com\/dwhub"[^>]*>Abrir no DW Hub<\/a>/)
+		// o Outlook do Windows ignora padding e fundo num <a> inline: o botão é uma célula de tabela
+		expect(html).toMatch(
+			/<table role="presentation"[^>]*><tr><td bgcolor="#1e9e5a" style="[^"]*border-radius:8px;padding:14px 24px[^"]*"><a href="https:\/\/dw\.com\/dwhub"/,
+		)
 		expect(html).toMatch(/<ul[^>]*>[\s\S]*<li[^>]*>Primeiro<\/li>[\s\S]*<li[^>]*>Segundo<\/li>[\s\S]*<\/ul>/)
 		expect(html).toMatch(/<a href="https:\/\/dw\.com\/a\.pdf"[^>]*>Baixar o PDF<\/a>/)
 		expect(html).toMatch(/<a href="http:\/\/dw\.com\/a\.zip"[^>]*>Baixar o ZIP<\/a>/)
@@ -170,5 +177,12 @@ describe('urlDoApp', () => {
 		process.env.APP_URL = 'https://app.dwimoveisjp.com.br'
 
 		expect(urlDoApp()).toBe('https://app.dwimoveisjp.com.br')
+	})
+
+	it('APP_URL sem http(s) vale como ausente, e o e-mail cai na frase sem botão', () => {
+		for (const valor of ['app.dwimoveisjp.com.br', 'javascript:alert(1)', '//app.dwimoveisjp.com.br']) {
+			process.env.APP_URL = valor
+			expect(urlDoApp()).toBeNull()
+		}
 	})
 })

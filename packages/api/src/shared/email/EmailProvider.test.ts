@@ -116,4 +116,33 @@ describe('ResendEmailProvider', () => {
 
 		expect(JSON.parse(String(pedido?.body))).toMatchObject({ html: '<p>x</p>', text: 'x' })
 	})
+
+	it('não manda text vazio ao Resend', async () => {
+		const ambiente = { chave: process.env.RESEND_API_KEY, remetente: process.env.RESEND_FROM_EMAIL }
+		const fetchDeVerdade = globalThis.fetch
+		process.env.RESEND_API_KEY = 're_teste'
+		process.env.RESEND_FROM_EMAIL = 'hub@dw.com'
+		let pedido: RequestInit | undefined
+		globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+			pedido = init
+			return new Response('{}', { status: 200 })
+		}) as typeof fetch
+
+		try {
+			await new ResendEmailProvider().enviar({
+				para: 'ana@dw.com',
+				assunto: 'x',
+				html: '<p>x</p>',
+				texto: '',
+			})
+		} finally {
+			globalThis.fetch = fetchDeVerdade
+			if (ambiente.chave === undefined) delete process.env.RESEND_API_KEY
+			else process.env.RESEND_API_KEY = ambiente.chave
+			if (ambiente.remetente === undefined) delete process.env.RESEND_FROM_EMAIL
+			else process.env.RESEND_FROM_EMAIL = ambiente.remetente
+		}
+
+		expect(JSON.parse(String(pedido?.body))).not.toHaveProperty('text')
+	})
 })
