@@ -199,7 +199,9 @@ Checklist aplicada (lista `revisar-pr`), matriz e regras `[lógica]`:
   Funções: `IniciarNegociacao.handle`, `RegistrarInteresseDoCorretor.handle`.
 - **C-9b** · corridas da gerente: `AceitarLead(X) × RegistrarInteresseDoCorretor(G)` no mesmo cliente sem corretor termina
   com cliente e interesse de X ou de G, nunca misturados; `IniciarNegociacao` de duas gerentes, dois clientes sem corretor,
-  mesma unidade: um vence, o outro `UNIDADE_JA_EM_NEGOCIACAO`, sem deadlock (40P01) · lista §1 (#133).
+  mesma unidade: um vence, o outro `UNIDADE_JA_EM_NEGOCIACAO` ou `UNIDADE_INDISPONIVEL` (os dois árbitros de hoje, o índice
+  único e o compare-and-set da unidade; qual dispara depende do escalonamento, como no `IniciarNegociacao.corrida.test.ts:120`),
+  sem deadlock (40P01) · lista §1 (#133). Decidido por: orquestradora (conferência da T4).
 - **C-10** `[lógica]` · carteira de GERENTE nas saídas: `TransferirCarteira` aceita origem CORRETOR ou GERENTE (destino:
   só CORRETOR ativo ≠ origem); `DesativarUsuario` com GERENTE com carteira > 0 exige destino (`CARTEIRA_SEM_DESTINO`) e a
   passa; `EditarPermissoes` com GERENTE com carteira > 0 recusa a troca para qualquer papel (`CARTEIRA_NAO_VAZIA`), como o
@@ -231,11 +233,11 @@ Checklist aplicada (lista `revisar-pr`), matriz e regras `[lógica]`:
 
 | Ação | Momento | Comportamento | C-n |
 |---|---|---|---|
-| Enviar lead a si mesma (A02) | ao abrir | a lista vem da leitura; "Você" só se a API mandou `voce: true` | C-7, C-12 |
+| Enviar lead a si mesma (A02) | ao abrir | a lista vem da leitura; "Você" só se a API mandou o campo `voce` (objeto, não nulo) | C-7, C-12 |
 | | durante o envio | igual a hoje (`useAcao`, primário `carregando`, diálogo `bloqueado`) | igual |
 | | sucesso | relê a A02; a linha mostra a gerente como responsável, sem selo de envio; aviso C-12; foco como hoje | C-4, C-12 |
 | | recusa | `JA_E_O_RESPONSAVEL`, `RESPONSAVEL_MUDOU` fecham e relêem (linha velha); `CORRETOR_INVALIDO` relê e fica (como hoje) | igual |
-| | falha depois de gravar | 500 pós-commit não convida a repetir (como hoje) | igual |
+| | falha depois de gravar | 500 pós-commit não convida a repetir: a releitura tira a própria das opções e o primário fica desligado com a escolha que sumiu; um 2º envio a ela dá "Este lead já é seu." (revisão rolante da T6) | C-12 |
 | | sessão e rede | como hoje | igual |
 | Lote para si mesma | sucesso parcial | um POST por lead, como hoje; o aviso conta os que passaram | C-12 |
 | Desativar gerente com carteira (D03) | ao abrir | diálogo com destino (corretores ativos) | C-13 |
