@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 /**
@@ -94,7 +94,8 @@ describe('hub · rotas', () => {
 	it('nenhum destino /dwhub aponta para rota que não existe', () => {
 		const quebrados = codigo.flatMap(caminho =>
 			destinos(readFileSync(caminho, 'utf8'))
-				.filter(destino => !existe(destino, arvore))
+				// um arquivo de `public/` (o manifest do Hub) também é destino que existe
+				.filter(destino => !existe(destino, arvore) && !existsSync(join(RAIZ, 'public', destino)))
 				.map(destino => `${relative(RAIZ, caminho)}: ${destino}`),
 		)
 		expect(quebrados).toEqual([])
