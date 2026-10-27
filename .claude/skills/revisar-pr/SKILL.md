@@ -134,6 +134,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   mais fortes que a mesma transação pede depois na mesma linha: o `travarGerentesAtivos` ficou em
   `FOR UPDATE`, e a saída de um Gerente subia de modo depois do `NO KEY UPDATE`, com um `KEY SHARE` de
   aviso entrando no meio. *Task 106.5, 3ª rodada.*
+- **O trigger da carteira é uma trava escondida.** `exigir_corretor_ativo` e `exigir_responsavel_ativo`
+  (migrations 0038, 0055 e 0078) fazem `SELECT … FROM usuario … FOR SHARE` em todo `INSERT`/`UPDATE` de
+  `corretor_id` e `responsavel_id`. Quem trava o cliente antes de gravar o dono inverte a ordem usuário → cliente
+  da saída de carteira (`TransferirCarteira`, `DesativarUsuario` com destino) e dá 40P01. Trave a linha do usuário
+  que vai em `corretor_id` (`findByIdCompartilhado`) antes do cliente. Vale para o `RegistrarInteresseDoCorretor`
+  da gerente (novo) e, pelo `exigirCreditoLiberado`, para o `IniciarNegociacao` e o `AbrirNegociacaoDireta`
+  (antigos). *#349 (task 118), `RegistrarInteresseDoCorretor`, `IniciarNegociacao`, `AbrirNegociacaoDireta`.*
 - **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
   cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
   depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,
@@ -432,6 +439,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   assinatura, e a renda trocada ali abre vaga na primeira. O texto que nomeia o que falta deriva do que falta
   (`faltaSoASegundaLeva`, pela `levaDo` da API), não da etapa em que a falta aparece. *Codex na #297,
   `proximoPasso`.*
+- **Lista de opções tirada da leitura que a aba recortou.** Os destinos da carteira saíam de `pessoas`, a lista
+  da aba; quando o destino é de outro papel que a origem (a carteira da gerente vai a corretor), a aba
+  Administradores abria os diálogos vazios. Leia as opções de uma leitura própria, não da que a aba filtrou.
+  *#349 (task 118), tela Equipe, diálogos de destino da carteira.*
+- **Ação ou texto de corretor sobre algo cujo `corretor_id` pode ser de outro papel.** Com a gerente carregando
+  carteira, o painel de desempenho oferecia "Definir meta" (que `DefinirMeta` recusa a quem não é corretor) e a
+  pré-aprovação dizia "Revise" sem botões. Confira o papel do dono, não só a presença do `corretor_id`.
+  *#349 (task 118), painel de desempenho e pré-aprovação.*
+- **O mesmo alvo com dois destinos (e-mail e sino).** `caminhoNoHub` (`shared/notificacao/email.ts`) e
+  `destinoDaNotificacao` (`site/lib/hub/notificacoes.ts`) são cópias: corrigir um pede o outro, com o mesmo
+  teste de papel nos dois. *#349 (task 118), aviso de documento.*
 
 ### 3. Estado assíncrono na tela
 
@@ -681,6 +699,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   faixa do dia), sorteado no `useState` da rota, usa a hora em que a pessoa chega à tela: quem abre às 11h58 e passa
   pela entrada ou por outra aba até o meio-dia ganha a frase da tarde. O que é da abertura se calcula no `main.tsx`,
   ao subir o app, e a tela só reaproveita. *Codex na #333, `fraseDestaAbertura`.*
+- **Escolha não conferida contra as opções depois de uma releitura.** No diálogo de envio, um 500 pós-commit com
+  a própria gerente escolhida relia, tirava-a das opções, e o `escolhido` continuava armado no primário; o mesmo
+  com `CORRETOR_INVALIDO`. O primário desliga quando `escolhido ∉ opcoes`. *#349 (task 118), diálogo "Enviar lead".*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -1124,6 +1145,13 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **"Relê antes de navegar" provado por um contador.** A tela de destino lê a mesma rota ao montar, então `leituras > 0`
   passa sem a releitura. Anote a URL da página em cada GET (ou atrase o GET) e afirme que a primeira leitura saiu da
   tela de origem. *Review da #322, B10 no 500 pós-commit.*
+- **Harness de corrida que imita a escrita concorrente pela metade.** O `comSaidaDeCarteira` fazia só `update
+  cliente`; a saída real (`CarteiraDoCorretor.transferir`) muda negociação, interesse, visita e lead, e o teste
+  exigia um resultado exato que era um estado impossível (negociação aberta em nome do corretor antigo). Chame a
+  escrita real. *#349 (task 118), `IniciarNegociacao.corrida`.*
+- **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
+  `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
+  exato de cada lado. *#349 (task 118), corridas da gerente.*
 
 ### 11. Script local, banco e segredo
 
