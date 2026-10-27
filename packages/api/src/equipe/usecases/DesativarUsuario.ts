@@ -1,5 +1,6 @@
 import type { Usuario } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
+import { carregaCarteira } from '@equipe/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import {
 	CarteiraDoCorretor,
@@ -175,7 +176,7 @@ export class DesativarUsuario extends Handler<
 	}
 
 	/**
-	 * O corretor que ainda atende alguém só sai passando a carteira, na mesma transação. Devolve o
+	 * O corretor, ou a gerente, que ainda atende alguém só sai passando a carteira, na mesma transação. Devolve o
 	 * destino quando houve transferência — é o que a auditoria da desativação registra.
 	 */
 	private async levarACarteira(
@@ -183,7 +184,7 @@ export class DesativarUsuario extends Handler<
 		destinoId: string | undefined,
 		transaction: Transaction,
 	): Promise<{ destinoId: string; destinoNome: string } | null> {
-		if (alvo.papel !== Papel.CORRETOR) return null
+		if (!carregaCarteira(alvo.papel)) return null
 		if ((await this.carteira.tamanho(alvo.id.value, transaction)) === 0) return null
 		if (!destinoId) throw new BaseError<ApplicationErrors>('CARTEIRA_SEM_DESTINO')
 		const { destinoNome } = await transferirCarteira(

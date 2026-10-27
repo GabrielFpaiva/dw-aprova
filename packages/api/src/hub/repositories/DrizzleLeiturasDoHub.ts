@@ -1087,7 +1087,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			with carga as (
 				select u.id,
 					case
-						when u.papel = 'CORRETOR' then (select count(*) from cliente c where c.corretor_id = u.id)
+						when u.papel in ('CORRETOR', 'GERENTE', 'DONO') then (select count(*) from cliente c where c.corretor_id = u.id)
 						when u.papel = 'CORRESPONDENTE' then (
 							select count(*) from processo_caixa p
 							join negociacao n on n.id = p.negociacao_id
@@ -1182,12 +1182,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		 * a mesma do `listarAbertosDe` que o "Redistribuir" move). Sem nada, a linha não oferece o botão.
 		 */
 		const ativosDo = (papel: string) => linhas.filter(l => l.ativo && l.papel === papel).map(l => l.id)
+		// a gerente também carrega carteira (task 118): a mesma régua do corretor
 		const [carteiras, processosAbertos] = await Promise.all([
-			new DrizzleCarteiraDoCorretor().tamanhosPorCorretor(ativosDo('CORRETOR')),
+			new DrizzleCarteiraDoCorretor().tamanhosPorCorretor([...ativosDo('CORRETOR'), ...ativosDo('GERENTE')]),
 			new DrizzleProcessosDoCorrespondente().contarAbertosPorCorrespondente(ativosDo('CORRESPONDENTE')),
 		])
 		const temOQuePassar = (l: { id: string; papel: string }) =>
-			((l.papel === 'CORRETOR' ? carteiras : processosAbertos).get(l.id) ?? 0) > 0
+			((l.papel === 'CORRETOR' || l.papel === 'GERENTE' ? carteiras : processosAbertos).get(l.id) ?? 0) > 0
 
 		const pessoas: EquipeLida['pessoas'] = [
 			...linhas.map(l => {
@@ -1197,7 +1198,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					nome: l.nome,
 					email: l.email,
 					papel: l.papel,
-					carga: l.carga ?? null,
+					// a gerente só mostra carga quando carrega carteira: sem ela a coluna segue vazia
+					carga: l.papel === 'GERENTE' && !temOQuePassar(l) ? null : (l.carga ?? null),
 					ultimaAtividadeEm: data(l.ultima_atividade),
 					whatsapp: l.whatsapp,
 					situacao: (!l.ativo
@@ -1207,7 +1209,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 							: 'ATIVO') as EquipeLida['pessoas'][number]['situacao'],
 					acoes: !l.ativo
 						? (['REATIVAR'] as const)
-						: (l.papel === 'CORRETOR' || l.papel === 'CORRESPONDENTE') && temOQuePassar(l)
+						: (l.papel === 'CORRETOR' || l.papel === 'GERENTE' || l.papel === 'CORRESPONDENTE') &&
+								temOQuePassar(l)
 							? (['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'] as const)
 							: (['PERMISSOES', 'DESATIVAR'] as const),
 				}

@@ -1,4 +1,5 @@
 import type { ApplicationErrors } from '@equipe/errors'
+import { carregaCarteira } from '@equipe/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import {
 	CarteiraDoCorretor,
@@ -77,14 +78,11 @@ export class EditarPermissoes extends Handler<
 			}
 
 			/**
-			 * Corretor que deixa de ser corretor não alcança mais a carteira, e ninguém mais a alcança
-			 * (plano da fase 2B, decisão 3): o Gerente transfere antes (`POST /equipe/:id/carteira`).
+			 * Quem carrega carteira (corretor, e a gerente desde a task 118) não troca de papel com ela, para
+			 * nenhum papel: a carteira ficaria com quem não a alcança (plano da fase 2B, decisão 3). O Gerente
+			 * transfere antes (`POST /equipe/:id/carteira`).
 			 */
-			if (
-				alvo.papel === Papel.CORRETOR &&
-				input.papel !== Papel.CORRETOR &&
-				(await this.carteira.tamanho(alvo.id.value, transaction)) > 0
-			) {
+			if (carregaCarteira(alvo.papel) && (await this.carteira.tamanho(alvo.id.value, transaction)) > 0) {
 				throw new BaseError<ApplicationErrors>('CARTEIRA_NAO_VAZIA')
 			}
 

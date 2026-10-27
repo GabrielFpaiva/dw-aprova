@@ -514,6 +514,81 @@ describe('administração da equipe', () => {
 		})
 	})
 
+	/** Task 118, C-10 (D-7): a gerente que carrega carteira tem as mesmas travas de saída do corretor. */
+	describe('gerente com carteira (task 118)', () => {
+		const carteira = () => testBed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor)
+
+		it('desativar sem destino é recusado, e nada muda', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
+			await criarCliente({ corretorId: gerente.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute({ id: gerente.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE)),
+			)
+
+			expect((error as BaseError).code).toBe('CARTEIRA_SEM_DESTINO')
+			expect((await usuarios.findById(gerente.id.value))?.ativo).toBe(true)
+			expect(await carteira().tamanho(gerente.id.value)).toBe(1)
+		})
+
+		it('com destino corretor, a carteira vai e a conta fica inativa', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
+			const destino = await criar(Papel.CORRETOR, 'destino')
+			await criarCliente({ corretorId: gerente.id.value })
+			await criarCliente({ corretorId: gerente.id.value })
+
+			await desativar.execute(
+				{ id: gerente.id.value, ativo: false, destinoId: destino.id.value },
+				como(admin.id.value, Papel.GERENTE),
+			)
+
+			expect((await usuarios.findById(gerente.id.value))?.ativo).toBe(false)
+			expect(await carteira().tamanho(gerente.id.value)).toBe(0)
+			expect(await carteira().tamanho(destino.id.value)).toBe(2)
+		})
+
+		it('trocar de papel com carteira é CARTEIRA_NAO_VAZIA, para qualquer papel', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
+			await criarCliente({ corretorId: gerente.id.value })
+
+			for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.FINANCEIRO]) {
+				const { error } = await tryCatchAsync(() =>
+					editar.execute({ id: gerente.id.value, papel }, como(admin.id.value, Papel.GERENTE)),
+				)
+				expect((error as BaseError).code).toBe('CARTEIRA_NAO_VAZIA')
+			}
+			expect((await usuarios.findById(gerente.id.value))?.papel).toBe(Papel.GERENTE)
+		})
+
+		it('o corretor com carteira também não vira gerente', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				editar.execute({ id: corretor.id.value, papel: Papel.GERENTE }, como(admin.id.value, Papel.GERENTE)),
+			)
+
+			expect((error as BaseError).code).toBe('CARTEIRA_NAO_VAZIA')
+			expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+		})
+
+		it('sem carteira, a gerente troca de papel e sai sem destino', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
+
+			await editar.execute(
+				{ id: gerente.id.value, papel: Papel.FINANCEIRO },
+				como(admin.id.value, Papel.GERENTE),
+			)
+
+			expect((await usuarios.findById(gerente.id.value))?.papel).toBe(Papel.FINANCEIRO)
+		})
+	})
+
 	/**
 	 * Task 106.5, E-11 (C-E13): o correspondente que sai (desativado ou sem o papel) deixa as pré-análises abertas
 	 * dele sem correspondente, e a trilha diz de quais clientes. Indisponível não tira: os documentos esperam por ele.

@@ -15,6 +15,7 @@ import {
 	criarConvite,
 	criarEmpreendimento,
 	criarEvento,
+	criarLeadDaCaptura,
 	criarNegociacao,
 	criarProcesso,
 	criarUnidade,
@@ -295,6 +296,18 @@ describe('hub · A11 equipe', () => {
 		const corretor = (await ler()).pessoas.find(p => p.nome === 'Corretor de Teste')
 		expect(corretor?.carga).toBe(0)
 		expect(corretor?.acoes).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
+	})
+
+	/** Task 118, C-11: a gerente que carrega carteira mostra a carga e oferece o "Redistribuir", como o corretor. */
+	it('a gerente com carteira tem carga e as três ações; sem carteira, carga nula e as ações de hoje', async () => {
+		const gerenteDe = async () => (await ler()).pessoas.find(p => p.id === ADMIN_ID)
+		expect(await gerenteDe()).toMatchObject({ carga: null, acoes: ['PERMISSOES', 'DESATIVAR'] })
+
+		await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+		expect(await gerenteDe()).toMatchObject({ carga: 0, acoes: ['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'] })
+
+		await criarCliente({ corretorId: ADMIN_ID })
+		expect(await gerenteDe()).toMatchObject({ carga: 1, acoes: ['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'] })
 	})
 
 	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, e a A11 o põe à vista para o Gerente. */
