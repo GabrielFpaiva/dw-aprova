@@ -90,8 +90,10 @@ O cartão traz três passos. Esta frente faz os passos 1 e 2 (D-1):
   `:73-79` triggers do `lead`. Nenhuma migration posterior redefine as duas.
 - Último do journal: `idx 77`, `0077_pre_analise`, `when 1792674873623`.
 - Outros `CORRETOR` no banco, que **não** mudam: `0049` CHECK `anotacao_da_negociacao_papel` (anotação é do passo 3);
-  `0051` CHECK do convite (CRECI só de corretor); `0062` vendedor da venda por `autor_papel = 'CORRETOR'` (a venda da
-  gerente não conta no desempenho: passo 3).
+  `0051` CHECK do convite (CRECI só de corretor); `0062` (só o preenchimento retroativo do vendedor por `autor_papel`).
+  Correção da revisão (passada aberta): a regra viva do vendedor é `Negociacao.ts:323` (`vendedorId = corretorId`), então
+  a venda da gerente **conta** no desempenho, e conta certo; o que estava errado era o painel oferecer "Definir meta" na
+  linha dela (`DefinirMeta` só aceita corretor) — corrigido: a linha da gerente não oferece meta.
 - O erro do trigger não tem tradução: vira 500 `ERRO_INESPERADO` (`App.ts:51-54`; `UniqueViolation.ts` só 23505).
 
 ### API
@@ -125,7 +127,10 @@ O cartão traz três passos. Esta frente faz os passos 1 e 2 (D-1):
   (tira o autor sem `incluiAutor`). No caso próprio, ninguém recebe: correto, porque ela mesma escolheu.
 - Leituras que **não** mudam, e por quê:
   - `followup/repositories/regras.ts:17-22` — dono do follow-up é o corretor ativo; com a gerente em `corretor_id`, o
-    follow-up cai em "do Gerente", que é ela.
+    follow-up cai em "do Gerente", visível a todas as gerentes (não só a ela; correção da revisão). Fica assim até o
+    passo 3: é o mesmo caminho do cliente sem corretor de hoje.
+  - `jornada/usecases/ObterPreAprovacao.ts` — corrigido na revisão: com o cliente de uma gerente, a pré-aprovação segue
+    pedindo "Atribuir corretor" (quem confere documento continua sendo o corretor; a gerente conferir é do passo 3).
   - `meta/usecases/DefinirMeta.ts:62-67` — meta só de corretor (passo 3).
   - `shared/notificacao/regras.ts:87-96` (`responsavelOuGerentes`) — a gerente em `corretor_id` recebe os avisos do
     responsável; com o `derivar` tirando o autor, a ação dela mesma não a avisa, como acontece com o corretor hoje.
