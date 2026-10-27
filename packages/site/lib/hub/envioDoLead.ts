@@ -176,7 +176,19 @@ function pelo(mapa: Record<string, string>, generica: string) {
 		mensagemDaAcao(erro, e => (e instanceof ErroDaApi && e.codigo ? (mapa[e.codigo] ?? generica) : generica))
 }
 
-export const mensagemDoEnvio = pelo(DO_ENVIO, 'Não foi possível enviar o lead agora. Tente de novo.')
+const FALHA_DO_ENVIO = 'Não foi possível enviar o lead agora. Tente de novo.'
+const doEnvioComum = pelo(DO_ENVIO, FALHA_DO_ENVIO)
+const doEnvioASi = pelo({ ...DO_ENVIO, JA_E_O_RESPONSAVEL: 'Este lead já é seu.' }, FALHA_DO_ENVIO)
+/** `aSi`: a escolha era a própria gerente (task 118), e o "responsável" da recusa é ela. */
+export const mensagemDoEnvio = (erro: unknown, aSi = false) => (aSi ? doEnvioASi(erro) : doEnvioComum(erro))
+
+/** A busca do "Enviar lead" sem resultado; sem "corretor" quando a própria gerente é opção (task 118). */
+export const semResultadoDaBusca = (comVoce: boolean) =>
+	comVoce ? 'Ninguém com esse nome ou e-mail.' : 'Nenhum corretor ativo com esse nome ou e-mail.'
+
+/** O subtítulo do envio em lote; sem "corretor" quando a própria gerente é opção (task 118). */
+export const subtituloDoLote = (quantos: number, comVoce: boolean) =>
+	`${quantos} ${quantos === 1 ? 'lead marcado' : 'leads marcados'} · ${comVoce ? 'cada um vai a quem você escolher' : 'cada um vai ao corretor escolhido'}`
 /** O aceite e a recusa: toda recusa deles é de envio que mudou, e a B02 relê. */
 export const mensagemDaResposta = pelo(
 	DA_RESPOSTA,

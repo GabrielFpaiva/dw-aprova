@@ -19,7 +19,9 @@ import {
 	prazoRestante,
 	rotuloDoEnvio,
 	seloDoEnvio,
+	semResultadoDaBusca,
 	situacaoNaTela,
+	subtituloDoLote,
 	temParaQuemEnviar,
 	textoDoEnvio,
 } from './envioDoLead'
@@ -173,6 +175,25 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(temParaQuemEnviar(equipe, null)).toBe(true)
 			expect(temParaQuemEnviar([], null)).toBe(false)
 			expect(temParaQuemEnviar([], undefined)).toBe(false)
+		})
+
+		it('a recusa JA_E_O_RESPONSAVEL da própria diz "Este lead já é seu."; as outras e os outros corretores, como antes', () => {
+			expect(mensagemDoEnvio(erro('JA_E_O_RESPONSAVEL'), true)).toBe('Este lead já é seu.')
+			expect(mensagemDoEnvio(erro('JA_E_O_RESPONSAVEL'), false)).toBe(
+				'Este corretor já é o responsável pelo lead.',
+			)
+			expect(mensagemDoEnvio(erro('JA_E_O_RESPONSAVEL'))).toBe('Este corretor já é o responsável pelo lead.')
+			expect(mensagemDoEnvio(erro('CORRETOR_INVALIDO'), true)).toBe(
+				'Este corretor não está mais ativo. Escolha outro.',
+			)
+		})
+
+		it('os textos do diálogo sem "corretor" só quando a gerente é opção', () => {
+			expect(semResultadoDaBusca(true)).toBe('Ninguém com esse nome ou e-mail.')
+			expect(semResultadoDaBusca(false)).toBe('Nenhum corretor ativo com esse nome ou e-mail.')
+			expect(subtituloDoLote(2, true)).toBe('2 leads marcados · cada um vai a quem você escolher')
+			expect(subtituloDoLote(1, true)).toBe('1 lead marcado · cada um vai a quem você escolher')
+			expect(subtituloDoLote(2, false)).toBe('2 leads marcados · cada um vai ao corretor escolhido')
 		})
 
 		it('a nota do diálogo e o aviso de sucesso dizem que o lead é dela, sem o prazo', () => {

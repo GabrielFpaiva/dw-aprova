@@ -21,6 +21,8 @@ import {
 	podeEnviarAgora,
 	rotuloDoEnvio,
 	seloDoEnvio,
+	semResultadoDaBusca,
+	subtituloDoLote,
 	temParaQuemEnviar,
 	textoDoEnvio,
 	type VoceNoEnvio,
@@ -507,7 +509,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				chave: Date.now(),
 			})
 		} catch (falha) {
-			const texto = mensagemDoEnvio(falha)
+			const texto = mensagemDoEnvio(falha, aSi)
 			await leitura.recarregar()
 			if (envioComLinhaVelha(falha)) {
 				setEnvio(null)
@@ -570,7 +572,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 			if (recusa !== undefined) {
 				// o corretor inativo: o que já foi enviado sai do lote, e a escolha volta ao vazio
-				setLote({ ids: sobraram, busca: '', escolhido: null, erro: mensagemDoEnvio(recusa) })
+				setLote({ ids: sobraram, busca: '', escolhido: null, erro: mensagemDoEnvio(recusa, aSi) })
 				return
 			}
 			setLote(null)
@@ -585,6 +587,11 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			setEnviando(false)
 		}
 	}
+
+	// "Você" é opção quando não é a responsável (de todos os marcados, no lote): só então os textos largam "corretor"
+	const responsavelDoLote = lote ? responsavelDeTodos(lote.ids.flatMap(id => porId(id) ?? [])) : null
+	const voceNoLote = voce !== null && voce.id !== responsavelDoLote
+	const voceNoEnvio = voce !== null && voce.id !== (doEnvio?.corretorId ?? null)
 
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
@@ -749,19 +756,14 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					lote
 						? {
 								titulo: 'Enviar leads',
-								subtitulo: `${lote.ids.length} ${lote.ids.length === 1 ? 'lead marcado' : 'leads marcados'} · cada um vai ao corretor escolhido`,
+								subtitulo: subtituloDoLote(lote.ids.length, voceNoLote),
 								busca: lote.busca,
 								// o responsável de todos os marcados sai, como no envio de um lead (review da #201)
 								emLote: true,
-								opcoes: corretoresDoEnvio(
-									paraEnviar,
-									voce,
-									lote.busca,
-									responsavelDeTodos(lote.ids.flatMap(id => porId(id) ?? [])),
-								),
+								opcoes: corretoresDoEnvio(paraEnviar, voce, lote.busca, responsavelDoLote),
 								escolhido: lote.escolhido,
 								semOpcoes: lote.busca.trim()
-									? 'Nenhum corretor ativo com esse nome ou e-mail.'
+									? semResultadoDaBusca(voceNoLote)
 									: 'Não há corretor ativo na equipe.',
 								enviando,
 								erro: lote.erro,
@@ -782,7 +784,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 									opcoes: corretoresDoEnvio(paraEnviar, voce, envio.busca, doEnvio.corretorId ?? null),
 									escolhido: envio.escolhido,
 									semOpcoes: envio.busca.trim()
-										? 'Nenhum corretor ativo com esse nome ou e-mail.'
+										? semResultadoDaBusca(voceNoEnvio)
 										: 'Não há outro corretor ativo na equipe.',
 									enviando,
 									erro: envio.erro,

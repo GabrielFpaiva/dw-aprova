@@ -313,6 +313,65 @@ describe('hub · A02 · envio ao corretor', () => {
 		expect(outro).toContain('5 minutos para aceitar')
 	})
 
+	/**
+	 * Review da task 118: a escolha que saiu das opções numa releitura (500 pós-commit com a própria, que já é a
+	 * responsável; `CORRETOR_INVALIDO` com o corretor que sumiu) não deixa o primário armado.
+	 */
+	it('escolhido fora das opções: o primário fica desligado, nos dois casos', () => {
+		const base = {
+			titulo: 'Redistribuir lead',
+			subtitulo: 'Ana · hoje com Gabriela Pires',
+			busca: '',
+			semOpcoes: 'Não há outro corretor ativo na equipe.',
+		}
+		const primario = (html: string) => /<button[^>]*disabled=""[^>]*>[\s\S]*?Enviar lead/.test(html)
+		const rafael = { id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' }
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+		// 500 pós-commit: o lead já é dela, "Você" saiu das opções e o `escolhido` segue com o id dela
+		const aPropria = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				envio={{ ...base, opcoes: corretoresDoEnvio([rafael], voce, '', 'g'), escolhido: 'g' }}
+			/>,
+		)
+		expect(primario(aPropria)).toBe(true)
+		// CORRETOR_INVALIDO: o corretor sumiu da lista relida
+		const sumiu = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...base, opcoes: [rafael], escolhido: 'c2' }} />,
+		)
+		expect(primario(sumiu)).toBe(true)
+		const valido = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...base, opcoes: [rafael], escolhido: 'c1' }} />,
+		)
+		expect(primario(valido)).toBe(false)
+	})
+
+	it('com "Você" nas opções: "Quem recebe" e "Escolha quem recebe o lead."; sem, "Corretor" e "Escolha um corretor."', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			escolhido: null,
+			semOpcoes: 'x',
+		}
+		const rafael = { id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' }
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+		const comVoce = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				envio={{ ...dialogo, opcoes: corretoresDoEnvio([rafael], voce, '', null) }}
+			/>,
+		)
+		expect(comVoce).toContain('<legend>Quem recebe</legend>')
+		expect(comVoce).toContain('Escolha quem recebe o lead.')
+		expect(comVoce).not.toContain('Escolha um corretor.')
+		const semVoce = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [rafael] }} />,
+		)
+		expect(semVoce).toContain('<legend>Corretor</legend>')
+		expect(semVoce).toContain('Escolha um corretor.')
+	})
+
 	/** Task 118 (C-12): sem corretor ativo, a gerente vê só "Você"; o `semOpcoes` é de quando nem ela é opção. */
 	it('sem corretor ativo: só "Você (Nome)", sem o semOpcoes; com o lead já dela, o semOpcoes aparece', () => {
 		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
