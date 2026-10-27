@@ -325,10 +325,10 @@
 	font-size: 18px;
 	line-height: 1.5;
 	color: #fff;
-	--mv-atraso: 1.3s;
+	--mv-atraso: 0.8s;
 }
 .lp-hero-acao-caixa {
-	--mv-atraso: 1.42s;
+	--mv-atraso: 0.9s;
 	flex-wrap: wrap;
 	gap: 12px;
 }
