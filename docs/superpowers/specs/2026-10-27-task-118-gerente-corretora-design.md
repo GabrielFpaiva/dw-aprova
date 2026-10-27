@@ -211,8 +211,10 @@ Checklist aplicada (lista `revisar-pr`), matriz e regras `[lógica]`:
   nula e as ações de hoje (a D03 não passa a mostrar "0 clientes" em toda gerente — pré-revisão, item 12).
 - **C-12** · A02, diálogo de envio (único e lote): a própria gerente aparece como "Você (Nome)" em primeiro; escolhida, o
   texto do rodapé diz "O lead passa a ser seu na hora." (lote: "Os leads passam a ser seus na hora.") em vez dos 5
-  minutos; o aviso de sucesso diz "O lead agora é seu." / "Os N leads agora são seus."; `semOpcoes` não conta a própria
-  gerente como "corretor ativo" · lista §4 (texto que mente no caso novo).
+  minutos; o aviso de sucesso diz "O lead agora é seu." / "Os N leads agora são seus."; sem corretor ativo na equipe, o
+  diálogo mostra só "Você (Nome)" e não o `semOpcoes` (ela tem para quem enviar: a si mesma); o `semOpcoes` aparece só
+  quando nem ela é opção (o lead já é dela e não há corretor) · lista §4 (texto que mente no caso novo). O "Você" sai do
+  campo `voce` (objeto ou nulo), não de uma marca no `paraEnviar`.
 - **C-13** · D03: linha de GERENTE com carga > 0: "Desativar" abre o diálogo com destino (`exigeDestino`), "Redistribuir"
   abre o "Passar a carteira" com destinos = corretores ativos (`destinosDaCarteira` de quem carrega carteira = corretores),
   "Trocar papel" bloqueia com "X tem N clientes na carteira. …" (`quemSegueATrocaDePapel`). Gerente com `carga` 0 e
