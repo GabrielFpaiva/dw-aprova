@@ -88,6 +88,42 @@ describe('hub · destino da carteira ao desativar um corretor (A11)', () => {
 	})
 })
 
+/** Task 118 (D-5, C-13): a gerente que carrega carteira se comporta como o corretor com carteira. */
+describe('hub · desativar uma gerente com carteira (D03, task 118)', () => {
+	const equipe = [
+		pessoa('g', 'Sérgio Prado', 'GERENTE', 'ATIVO', 5),
+		pessoa('h', 'Helena Dias', 'GERENTE', 'ATIVO', 2),
+		pessoa('m', 'Marina Souza', 'CORRETOR', 'ATIVO', 32),
+		pessoa('d', 'Diego Barros', 'CORRETOR', 'SOBRECARREGADO', 27),
+		pessoa('p', 'Paulo Nunes', 'CORRETOR', 'CONVITE_PENDENTE', 0),
+		pessoa('r', 'Rodrigo Caldas', 'CORRESPONDENTE', 'ATIVO', 23),
+		pessoa('l', 'Lívia Reis', 'GERENTE', 'ATIVO', null),
+	]
+
+	it('os destinos da carteira da gerente são os corretores ativos, nunca outras gerentes, por nome', () => {
+		expect(destinosDaCarteira(equipe, 'g')).toEqual([
+			{ valor: 'd', rotulo: 'Diego Barros' },
+			{ valor: 'm', rotulo: 'Marina Souza' },
+		])
+	})
+
+	it('pede destino à gerente com clientes na carteira; com carga 0 ou nula, não', () => {
+		expect(exigeDestino(equipe[0])).toBe(true)
+		expect(exigeDestino(pessoa('z', 'Zélia', 'GERENTE', 'ATIVO', 0))).toBe(false)
+		expect(exigeDestino(equipe[6])).toBe(false)
+	})
+
+	it('a carteira só de leads: a recusa da API abre o diálogo de destino e bloqueia a troca de papel', () => {
+		expect(pedeDestino(new ErroDaApi(422, 'CARTEIRA_SEM_DESTINO'))).toBe(true)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'CARTEIRA_NAO_VAZIA'), 'Lívia Reis')).toBe(
+			'Lívia Reis ainda tem carteira (clientes, negociações ou visitas). Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'DESTINO_INVALIDO'), 'Marina Souza')).toBe(
+			'Marina Souza não é mais corretor ativo. Escolha outro corretor.',
+		)
+	})
+})
+
 /** Anexo B, item 43: o correspondente saía em um clique, com os processos presos à conta inativa. */
 describe('hub · destino dos processos ao desativar um correspondente (A11)', () => {
 	const equipe = [
@@ -324,7 +360,17 @@ describe('hub · trocar o papel de alguém da equipe (D03.6)', () => {
 		)
 	})
 
-	it('sem carga, e o Gerente e o financeiro, trocam', () => {
+	it('a gerente com carteira não troca, com o texto do corretor (task 118)', () => {
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', 4))).toBe(
+			'Diego Barros tem 4 clientes na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', 1))).toBe(
+			'Diego Barros tem 1 cliente na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', 0))).toBeNull()
+	})
+
+	it('sem carga, e o Gerente sem carteira e o financeiro, trocam', () => {
 		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 0))).toBeNull()
 		expect(quemSegueATrocaDePapel(pessoa('CORRESPONDENTE', null))).toBeNull()
 		expect(quemSegueATrocaDePapel(pessoa('GERENTE', null))).toBeNull()

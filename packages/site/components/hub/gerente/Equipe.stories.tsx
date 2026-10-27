@@ -104,6 +104,28 @@ export const DesativarCorrespondenteComProcessos: StoryObj<typeof Equipe> = {
 	},
 }
 
+/**
+ * Task 118 (D-5): a Gerente que carrega carteira se comporta como o corretor — o "Redistribuir" aparece na
+ * linha dela e desativar pede o destino, que é sempre um corretor ativo. Sem nó no pen.
+ */
+export const DesativarGerenteComCarteira: StoryObj<typeof Equipe> = {
+	name: 'D03 · Desativar Gerente com carteira',
+	args: {
+		...args,
+		pessoas: args.pessoas.map(p =>
+			p.id === '5' ? { ...p, carga: '5 clientes', acoes: args.pessoas[0].acoes } : p,
+		),
+		sobreposicao: (
+			<DesativarCorretor
+				nome="Sérgio Prado"
+				subtitulo="Gerente · 5 clientes na carteira"
+				destinos={destinos}
+				destinoId="2"
+			/>
+		),
+	},
+}
+
 /** Anexo B, item 43: quem não tem nada a passar adiante sai com uma confirmação, não em um clique. */
 export const ConfirmarDesativacaoSemCarga: StoryObj<typeof Equipe> = {
 	name: 'D03 · Confirmar desativação',

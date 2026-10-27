@@ -54,14 +54,16 @@ const ATIVO = ['ATIVO', 'SOBRECARREGADO']
 
 /**
  * Para quem vai o trabalho de quem sai (A11, D03.1): a carteira do corretor vai a outro corretor
- * ativo, e os processos do correspondente a outro correspondente ativo (anexo B, item 43) — sempre
- * do mesmo papel de quem sai, e sem ele mesmo. A API confere de novo e recusa com `DESTINO_INVALIDO`.
+ * ativo, e os processos do correspondente a outro correspondente ativo (anexo B, item 43). A carteira
+ * da gerente (task 118) também vai a corretor ativo, nunca a outra gerente. Sempre sem ele mesmo.
+ * A API confere de novo e recusa com `DESTINO_INVALIDO`.
  */
 export function destinosDaCarteira(
 	pessoas: PessoaDaEquipe[],
 	alvoId: string,
 ): { valor: string; rotulo: string }[] {
-	const papel = pessoas.find(p => p.id === alvoId)?.papel ?? 'CORRETOR'
+	const alvo = pessoas.find(p => p.id === alvoId)?.papel
+	const papel = alvo === 'CORRESPONDENTE' ? 'CORRESPONDENTE' : 'CORRETOR'
 	return pessoas
 		.filter(p => p.papel === papel && ATIVO.includes(p.situacao) && p.id !== alvoId)
 		.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -69,11 +71,13 @@ export function destinosDaCarteira(
 }
 
 /**
- * Precisa de destino o corretor com cliente na carteira e o correspondente com processo aberto; os
- * outros desativam com uma confirmação.
+ * Precisa de destino o corretor e a gerente com cliente na carteira (task 118) e o correspondente com
+ * processo aberto; os outros desativam com uma confirmação.
  */
 export function exigeDestino(p: PessoaDaEquipe): boolean {
-	return (p.papel === 'CORRETOR' || p.papel === 'CORRESPONDENTE') && (p.carga ?? 0) > 0
+	return (
+		(p.papel === 'CORRETOR' || p.papel === 'GERENTE' || p.papel === 'CORRESPONDENTE') && (p.carga ?? 0) > 0
+	)
 }
 
 /**
@@ -124,8 +128,9 @@ const PASSE_A_CARTEIRA = 'Passe a carteira pelo "Redistribuir" da linha antes de
 const PASSE_OS_PROCESSOS = 'Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.'
 
 /**
- * Task 25 (D03.6): o que impede a troca de papel, pela carga que a linha mostra. O corretor com carteira
- * e o correspondente com processo aberto só podem sair do papel depois de passar o que têm (a API recusa
+ * Task 25 (D03.6): o que impede a troca de papel, pela carga que a linha mostra. O corretor e a gerente
+ * com carteira (task 118, D-7: ela não troca para nenhum papel) e o correspondente com processo aberto só
+ * podem sair do papel depois de passar o que têm (a API recusa
  * com `CARTEIRA_NAO_VAZIA`/`PROCESSOS_NAO_VAZIOS`); como qualquer troca tira a pessoa do papel, o
  * diálogo abre com o botão desligado e diz o que fazer antes. `null`: pode trocar.
  */
@@ -136,7 +141,7 @@ export function quemSegueATrocaDePapel(p: {
 }): string | null {
 	const n = p.carga ?? 0
 	if (n <= 0) return null
-	if (p.papel === 'CORRETOR')
+	if (p.papel === 'CORRETOR' || p.papel === 'GERENTE')
 		return `${p.nome} tem ${n} ${n === 1 ? 'cliente' : 'clientes'} na carteira. ${PASSE_A_CARTEIRA}`
 	if (p.papel === 'CORRESPONDENTE')
 		return `${p.nome} tem ${n} ${n === 1 ? 'processo aberto' : 'processos abertos'}. ${PASSE_OS_PROCESSOS}`
