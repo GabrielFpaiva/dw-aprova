@@ -1522,6 +1522,8 @@ export interface LeadsDoGerenteLidos {
 	}[]
 	/** Os corretores ativos, para o "Enviar lead" (task 63): a tela busca por nome ou e-mail neles. */
 	paraEnviar: { id: string; nome: string; email: string }[]
+	/** A gerente que pede (task 118), quando ativa: a que a tela oferece como "para mim" no envio. */
+	voce: { id: string; nome: string; email: string } | null
 }
 
 export const SITUACOES_DO_ENVIO_NA_FILA = ['AGUARDANDO', 'RECUSADO', 'EXPIRADO'] as const
@@ -1565,6 +1567,11 @@ export interface DesempenhoDoCorretorLido {
 	id: string
 	nome: string
 	ativo: boolean
+	/**
+	 * O papel dele é CORRETOR, o único que `PUT /metas/:id/:mes` aceita. A venda da Gerente (negociação
+	 * que nasceu com ela, task 118) conta no total, mas a linha dela não recebe meta.
+	 */
+	recebeMeta: boolean
 	/** A meta do mês; nula quando o Gerente não definiu. */
 	meta: number | null
 	/** Negociações com contrato assinado no mês, sem as canceladas depois. */
@@ -1593,7 +1600,11 @@ export abstract class LeiturasDoHub {
 	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
 	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
 	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
-	abstract leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos>
+	abstract leadsDoGerente(
+		agora: Date,
+		filtro: FiltroDosLeadsDoGerente,
+		gerenteId: string,
+	): Promise<LeadsDoGerenteLidos>
 	/** Os leads delegados a este correspondente para triar (task 62), na régua da fila do Gerente. */
 	abstract triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */

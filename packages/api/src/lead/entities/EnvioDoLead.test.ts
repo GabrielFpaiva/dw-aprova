@@ -72,6 +72,20 @@ describe('EnvioDoLead', () => {
 		expect(codigo(() => aceito.recusar(depois(PRAZO_DO_ACEITE_MS * 2)))).toBe('ENVIO_JA_RESPONDIDO')
 	})
 
+	it('a gerente que assume o lead: o envio nasce aceito, dela, com o prazo que o banco pede (task 118)', () => {
+		const envio = EnvioDoLead.assumir({ leadId: LEAD_ID, gerenteId: GERENTE_ID, agora: SAIDA })
+		expect(envio.corretorId.value).toBe(GERENTE_ID)
+		expect(envio.enviadoPor.value).toBe(GERENTE_ID)
+		expect(envio.enviadaEm).toEqual(SAIDA)
+		expect(envio.aceitaEm).toEqual(SAIDA)
+		expect(envio.recusadaEm).toBeNull()
+		expect(envio.expiraEm).toEqual(depois(PRAZO_DO_ACEITE_MS))
+		expect(envio.situacao(SAIDA)).toBe(SituacaoDoEnvio.ACEITO)
+		expect(envio.aguardando(SAIDA)).toBe(false)
+		expect(codigo(() => envio.aceitar(depois(1)))).toBe('ENVIO_JA_RESPONDIDO')
+		expect(codigo(() => envio.recusar(depois(1)))).toBe('ENVIO_JA_RESPONDIDO')
+	})
+
 	it('restaura o que foi gravado', () => {
 		const envio = EnvioDoLead.restore({
 			id: '7e6d5c4b-3a29-4817-9f6e-5d4c3b2a1908',

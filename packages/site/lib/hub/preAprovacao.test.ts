@@ -150,11 +150,15 @@ describe('a fila das pré-aprovações (task 29, frente 4, UDoEj)', () => {
 		expect(subtituloDasPreAprovacoes(2, 'GERENTE')).toBe('2 clientes do app em pré-aprovação')
 	})
 
-	it('o "Atribuir corretor" leva aos leads sem corretor, pelo nome do cliente (task 63)', () => {
-		expect(destinoDeAtribuirCorretor('Ana Paula')).toBe(
-			'/dwhub/leads?busca=Ana+Paula&atribuicao=SEM_CORRETOR',
-		)
-		expect(destinoDeAtribuirCorretor(null)).toBe('/dwhub/leads?atribuicao=SEM_CORRETOR')
+	/**
+	 * Task 63 + 118: o destino busca o lead pelo nome, sem o recorte `SEM_CORRETOR`. A API lê esse recorte como
+	 * `coalesce(cliente.corretor_id, lead.responsavel_id) is null`: o lead do cliente cuja carteira é de uma
+	 * Gerente (que a ficha também chama de "sem corretor") tem responsável e ficaria de fora, em lista vazia.
+	 */
+	it('o "Atribuir corretor" leva aos leads pelo nome do cliente, sem o recorte "sem corretor"', () => {
+		expect(destinoDeAtribuirCorretor('Ana Paula')).toBe('/dwhub/leads?busca=Ana+Paula')
+		expect(destinoDeAtribuirCorretor(null)).toBe('/dwhub/leads')
+		expect(destinoDeAtribuirCorretor('Ana Paula')).not.toContain('SEM_CORRETOR')
 	})
 })
 

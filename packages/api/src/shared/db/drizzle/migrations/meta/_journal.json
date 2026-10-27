@@ -533,6 +533,13 @@
       "when": 1792674873623,
       "tag": "0077_pre_analise",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1793096003360,
+      "tag": "0078_carteira_de_gerente",
+      "breakpoints": true
     }
   ]
 }

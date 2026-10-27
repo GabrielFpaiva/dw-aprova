@@ -251,6 +251,9 @@ export function leituraDaAcao(
 	// só a saída de CPF_INFORMADO é a liberação; o resto é o passo sem mudança (review da #177)
 	if (acao === 'liberar_jornada_sem_consulta' && dados.de === 'CPF_INFORMADO' && dados.para !== dados.de)
 		return { ...leitura, titulo: 'Jornada liberada no app' }
+	// o Gerente que se escolhe no "Enviar lead" assume o lead na hora, sem aceite (task 118)
+	if (acao === 'enviar_lead' && dados.aceitoNaHora === true)
+		return { ...leitura, titulo: 'Lead assumido pelo Gerente' }
 	// desde a task 29, frente 3, a jornada nasce na verificação do código, e não há mais `iniciar_jornada`
 	if (acao === 'verificar_codigo' && dados.jornadaIniciada === true)
 		return { ...leitura, titulo: 'Jornada iniciada no app' }
@@ -567,7 +570,9 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
 		evento.acao === 'redistribuir_processos' ? processosRedistribuidos(evento.dados) : undefined,
-		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
+		evento.acao === 'enviar_lead' && texto(dados.corretorNome) && evento.dados.aceitoNaHora !== true
+			? `para ${dados.corretorNome}`
+			: undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,
@@ -596,6 +601,11 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		triagensDevolvidas(evento.dados),
 		preAnalisesOrfas(evento.dados),
 		doFollowUp(evento.acao, evento.dados),
+		// task 118: o registro da gerente em cliente sem corretor o deixou com ela
+		(evento.acao === 'iniciar_negociacao' || evento.acao === 'registrar_interesse_do_corretor') &&
+		evento.dados.clienteAssumido === true
+			? 'o cliente passou a ser de quem registrou'
+			: undefined,
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
 }
@@ -642,6 +652,10 @@ const ROTULO_DO_DADO: Record<string, string> = {
 	processoId: 'Processo (id)',
 	processoIds: 'Processos (ids)',
 	leadId: 'Lead (id)',
+	// task 118: o Gerente que assume o lead (`enviar_lead`) e o cliente que o registro dele deixou com ele
+	deId: 'De (id)',
+	aceitoNaHora: 'Assumido na hora',
+	clienteAssumido: 'Cliente assumido',
 	clientes: 'Clientes',
 	negociacoes: 'Negociações',
 	interesses: 'Interesses',

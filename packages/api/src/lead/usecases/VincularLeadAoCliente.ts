@@ -118,7 +118,10 @@ export class VincularLeadAoCliente extends Handler<
 
 			if (responsavelId) {
 				const responsavel = await this.usuarios.findByIdCompartilhado(responsavelId, tx)
-				if (!responsavel?.ativo || responsavel.papel !== Papel.CORRETOR) {
+				if (
+					!responsavel?.ativo ||
+					(responsavel.papel !== Papel.CORRETOR && responsavel.papel !== Papel.GERENTE)
+				) {
 					throw new BaseError<ApplicationErrors>('RESPONSAVEL_MUDOU')
 				}
 			}

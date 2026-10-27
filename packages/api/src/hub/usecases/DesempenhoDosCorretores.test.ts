@@ -92,6 +92,7 @@ describe('hub · desempenho dos corretores', () => {
 				id: CORRETOR_ID,
 				nome: 'Corretor de Teste',
 				ativo: true,
+				recebeMeta: true,
 				meta: null,
 				vendas: 0,
 				vgv: '0.00',
@@ -102,6 +103,7 @@ describe('hub · desempenho dos corretores', () => {
 				id: OUTRO_CORRETOR,
 				nome: 'Outro Corretor',
 				ativo: true,
+				recebeMeta: true,
 				meta: null,
 				vendas: 0,
 				vgv: '0.00',
@@ -260,6 +262,25 @@ describe('hub · desempenho dos corretores', () => {
 		const { totais } = await ler('2026-09')
 
 		expect([totais.vendas, totais.vgv]).toEqual([0, '0.00'])
+	})
+
+	/**
+	 * Task 118: a negociação pode nascer com `corretor_id` de uma Gerente (envio a si mesma). A venda dela
+	 * conta no total e a linha aparece, mas `PUT /metas/:id/:mes` só aceita CORRETOR: a linha traz
+	 * `recebeMeta: false` para a tela não oferecer "Definir meta".
+	 */
+	it('a venda da gerente conta e a linha dela vem com recebeMeta falso; a do corretor, verdadeiro', async () => {
+		await venda(ADMIN_ID, '2026-09-10T10:00:00-03:00', '300000.00', { percentual: '5.00', valor: '15000.00' })
+		await venda(CORRETOR_ID, '2026-09-11T10:00:00-03:00', '100000.00')
+
+		const { corretores, totais } = await ler('2026-09')
+
+		expect(corretores.map(c => [c.id, c.vendas, c.recebeMeta])).toEqual([
+			[ADMIN_ID, 1, false],
+			[CORRETOR_ID, 1, true],
+			[OUTRO_CORRETOR, 0, true],
+		])
+		expect([totais.vendas, totais.vgv]).toEqual([2, '400000.00'])
 	})
 
 	it('só o Gerente lê; o mês fora do formato é recusado', async () => {

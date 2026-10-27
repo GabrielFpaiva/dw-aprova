@@ -54,26 +54,71 @@ const ATIVO = ['ATIVO', 'SOBRECARREGADO']
 
 /**
  * Para quem vai o trabalho de quem sai (A11, D03.1): a carteira do corretor vai a outro corretor
- * ativo, e os processos do correspondente a outro correspondente ativo (anexo B, item 43) — sempre
- * do mesmo papel de quem sai, e sem ele mesmo. A API confere de novo e recusa com `DESTINO_INVALIDO`.
+ * ativo, e os processos do correspondente a outro correspondente ativo (anexo B, item 43). A carteira
+ * da gerente (task 118) também vai a corretor ativo, nunca a outra gerente. Sempre sem ele mesmo.
+ * A API confere de novo e recusa com `DESTINO_INVALIDO`.
  */
 export function destinosDaCarteira(
 	pessoas: PessoaDaEquipe[],
 	alvoId: string,
 ): { valor: string; rotulo: string }[] {
-	const papel = pessoas.find(p => p.id === alvoId)?.papel ?? 'CORRETOR'
+	const alvo = pessoas.find(p => p.id === alvoId)?.papel
+	const papel = alvo === 'CORRESPONDENTE' ? 'CORRESPONDENTE' : 'CORRETOR'
 	return pessoas
 		.filter(p => p.papel === papel && ATIVO.includes(p.situacao) && p.id !== alvoId)
 		.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 		.map(p => ({ valor: p.id, rotulo: p.nome }))
 }
 
+/** A leitura dos corretores, como o conectado a vê: só o que `destinosDaOrigem` precisa dela. */
+export type LeituraDosCorretores =
+	| { estado: 'carregando' }
+	| { estado: 'erro'; erro: unknown }
+	| { estado: 'pronta'; pessoas: PessoaDaEquipe[] }
+
+/** Os destinos do diálogo de quem sai, e o que dizer enquanto não há lista. */
+export type DestinosDaOrigem =
+	| { estado: 'pronto'; destinos: { valor: string; rotulo: string }[] }
+	| { estado: 'carregando'; destinos: [] }
+	| { estado: 'erro'; destinos: []; erro: unknown }
+
 /**
- * Precisa de destino o corretor com cliente na carteira e o correspondente com processo aberto; os
- * outros desativam com uma confirmação.
+ * O texto do diálogo quando a leitura dos corretores falha (task 118). A tela atrás carregou, então o
+ * texto de tela inteira ("carregar esta tela", com "Tentar de novo") não serve: a saída é voltar e abrir
+ * de novo. `motivoDaFalha` não separa a falta de rede, então o texto é um só.
+ */
+export const FALHA_DOS_CORRETORES = 'Não foi possível carregar os corretores. Volte e abra de novo.'
+
+/** A carteira da gerente vai a corretor: o destino é de outro papel, e a aba aberta pode não o trazer. */
+export function origemPedeOsCorretores(origem: { papel: string } | null): boolean {
+	return origem?.papel === 'GERENTE'
+}
+
+/**
+ * O universo dos destinos (task 118): corretor e correspondente têm destino do mesmo papel, que a lista
+ * da aba aberta traz. A gerente passa a carteira a corretor, e a aba Administradores só traz gerentes:
+ * os destinos dela vêm da leitura dos corretores, independente da aba.
+ */
+export function destinosDaOrigem(
+	origem: { id: string; papel: string },
+	daAba: PessoaDaEquipe[],
+	corretores: LeituraDosCorretores,
+): DestinosDaOrigem {
+	if (!origemPedeOsCorretores(origem))
+		return { estado: 'pronto', destinos: destinosDaCarteira(daAba, origem.id) }
+	if (corretores.estado === 'carregando') return { estado: 'carregando', destinos: [] }
+	if (corretores.estado === 'erro') return { estado: 'erro', destinos: [], erro: corretores.erro }
+	return { estado: 'pronto', destinos: destinosDaCarteira(corretores.pessoas, origem.id) }
+}
+
+/**
+ * Precisa de destino o corretor e a gerente com cliente na carteira (task 118) e o correspondente com
+ * processo aberto; os outros desativam com uma confirmação.
  */
 export function exigeDestino(p: PessoaDaEquipe): boolean {
-	return (p.papel === 'CORRETOR' || p.papel === 'CORRESPONDENTE') && (p.carga ?? 0) > 0
+	return (
+		(p.papel === 'CORRETOR' || p.papel === 'GERENTE' || p.papel === 'CORRESPONDENTE') && (p.carga ?? 0) > 0
+	)
 }
 
 /**
@@ -92,7 +137,7 @@ const GENERICA = 'Não foi possível concluir. Tente de novo.'
 
 /**
  * O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. `papel` é o de quem
- * sai, que é o mesmo do destino.
+ * sai: o destino é do mesmo papel, menos na gerente, que passa a carteira a corretor (task 118).
  */
 export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 'CORRETOR'): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
@@ -124,8 +169,9 @@ const PASSE_A_CARTEIRA = 'Passe a carteira pelo "Redistribuir" da linha antes de
 const PASSE_OS_PROCESSOS = 'Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.'
 
 /**
- * Task 25 (D03.6): o que impede a troca de papel, pela carga que a linha mostra. O corretor com carteira
- * e o correspondente com processo aberto só podem sair do papel depois de passar o que têm (a API recusa
+ * Task 25 (D03.6): o que impede a troca de papel, pela carga que a linha mostra. O corretor e a gerente
+ * com carteira (task 118, D-7: ela não troca para nenhum papel) e o correspondente com processo aberto só
+ * podem sair do papel depois de passar o que têm (a API recusa
  * com `CARTEIRA_NAO_VAZIA`/`PROCESSOS_NAO_VAZIOS`); como qualquer troca tira a pessoa do papel, o
  * diálogo abre com o botão desligado e diz o que fazer antes. `null`: pode trocar.
  */
@@ -136,7 +182,7 @@ export function quemSegueATrocaDePapel(p: {
 }): string | null {
 	const n = p.carga ?? 0
 	if (n <= 0) return null
-	if (p.papel === 'CORRETOR')
+	if (p.papel === 'CORRETOR' || p.papel === 'GERENTE')
 		return `${p.nome} tem ${n} ${n === 1 ? 'cliente' : 'clientes'} na carteira. ${PASSE_A_CARTEIRA}`
 	if (p.papel === 'CORRESPONDENTE')
 		return `${p.nome} tem ${n} ${n === 1 ? 'processo aberto' : 'processos abertos'}. ${PASSE_OS_PROCESSOS}`

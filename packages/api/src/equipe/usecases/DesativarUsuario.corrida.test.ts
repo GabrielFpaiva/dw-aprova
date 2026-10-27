@@ -106,7 +106,7 @@ describe('carteira e saída do corretor · Postgres', () => {
 
 		const { error } = await tryCatchAsync(() => criarCliente({ corretorId: CORRETOR_ID }))
 
-		expect(String((error as Error)?.cause ?? error)).toMatch(/corretor inativo/)
+		expect(String((error as Error)?.cause ?? error)).toMatch(/inativo ou que não pode ter carteira/)
 	})
 
 	it('a transferência trava o destino: uma saída do destino em andamento espera, e depois vê a carteira', async () => {

@@ -2,6 +2,8 @@ import type { ApplicationErrors as ClienteErrors } from '@cliente/errors'
 import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UsuarioRepository } from '@equipe/repositories'
 import type { PreferenciaAndar } from '@estoque/enums'
 import type { Interesse } from '@interesse/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -83,6 +85,7 @@ export class AbrirNegociacaoDireta extends Handler<
 		private readonly registrarInteresse: RegistrarInteresseDoCorretor,
 		private readonly iniciarNegociacao: IniciarNegociacao,
 		private readonly provaDeVida: ProvaDeVidaProvider,
+		private readonly usuarios: UsuarioRepository,
 	) {
 		super()
 	}
@@ -98,8 +101,22 @@ export class AbrirNegociacaoDireta extends Handler<
 				) {
 					throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
 				}
+				return cliente
 			}
-			await exigirNoAlcance()
+			const visto = await exigirNoAlcance()
+
+			/**
+			 * Quem vai em `corretor_id`, travado antes do cliente (`FOR SHARE`, revisão da task 118): a trava de crédito logo
+			 * abaixo pega o cliente, e o trigger da carteira trava essa linha no INSERT do interesse e da negociação que
+			 * este usecase compõe. A saída de carteira trava o usuário e depois reescreve os clientes dele; travar o usuário
+			 * só no INSERT fechava o círculo (40P01). O corretor do cliente, lido sem trava, ou quem chama (a gerente que o
+			 * assume). Se uma transferência mudar o dono entre esta leitura e a trava do cliente, o trigger trava o novo
+			 * depois, como antes desta correção.
+			 */
+			await this.usuarios.findByIdCompartilhado(
+				visto.corretorId?.value ?? (ctx.usuario as AuthenticatedUser).id,
+				tx,
+			)
 
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
 			await exigirCreditoLiberado(

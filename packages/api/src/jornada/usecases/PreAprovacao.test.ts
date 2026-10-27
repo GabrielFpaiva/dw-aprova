@@ -14,7 +14,7 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import {
@@ -22,6 +22,7 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
+	semearContaDeAcesso,
 	semearCorretores,
 	TABELAS,
 	TestBed,
@@ -220,6 +221,34 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 			await db.execute(sql`update lead set estado = 'SEM_POSSIBILIDADE' where id = ${lead.id.value}`)
 			expect((await listar.execute({}, gerente)).itens[0]?.leadId).toBeNull()
 			expect((await obter.execute({ clienteId: CLIENTE_ID }, gerente)).leadId).toBeNull()
+		})
+
+		/**
+		 * Task 118: o `corretor_id` pode ser de uma Gerente (envio a si mesma, D-4). A conferência é do
+		 * CORRETOR (D-1: a dela espera o passo 3), então ninguém revisa: ficha e fila seguem dizendo
+		 * "Atribuir corretor", e o "Atribuir corretor" leva à A02, onde ela envia a um corretor.
+		 */
+		it('o cliente da carteira da Gerente conta como sem corretor na fila e no detalhe', async () => {
+			await semearContaDeAcesso(ADMIN_ID)
+			await db.insert(usuario).values({
+				id: ADMIN_ID,
+				nome: 'Gerente de Teste',
+				email: 'gerente@dwimoveisjp.com.br',
+				papel: Papel.GERENTE,
+			})
+			await semearEmAnalise(ADMIN_ID)
+			const lead = Lead.create({ clienteId: CLIENTE_ID })
+			await bed.resolve<LeadRepository>(LeadRepository).save(lead)
+
+			expect((await listar.execute({}, gerente)).itens).toEqual([
+				expect.objectContaining({ clienteId: CLIENTE_ID, semCorretor: true, leadId: lead.id.value }),
+			])
+			expect(await obter.execute({ clienteId: CLIENTE_ID }, gerente)).toMatchObject({
+				semCorretor: true,
+				leadId: lead.id.value,
+				podeRevisar: false,
+				podeRecusar: true,
+			})
 		})
 
 		it('com o corretor atribuído, sai da conta do "sem corretor" e o corretor revisa', async () => {

@@ -115,6 +115,7 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 						id: c.id,
 						nome: c.nome,
 						ativo: c.ativo,
+						recebeMeta: c.recebeMeta,
 						progresso: progresso.texto,
 						metaBatida: progresso.batida,
 						temMeta: c.meta !== null,

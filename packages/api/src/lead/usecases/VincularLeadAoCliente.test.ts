@@ -695,6 +695,41 @@ describe('VincularLeadAoCliente (task 75)', () => {
 		})
 	})
 
+	describe('responsável gerente (task 118)', () => {
+		it('lead da captura com a gerente ativa como responsável vincula, e o cliente fica com ela', async () => {
+			const capturado = await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+
+			const saida = await vincular.execute({ id: capturado.id, cpf: cpfValido() }, como(gerente))
+
+			expect(saida).toMatchObject({ leadId: capturado.id, clienteNovo: true, fundido: false })
+			expect(await linhaDoCliente(saida.clienteId)).toMatchObject({ corretorId: ADMIN_ID })
+		})
+
+		it('cliente existente sem corretor: a carteira e o interesse vivo passam à gerente responsável', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: null })
+			const unidadeId = (await criarUnidade((await criarEmpreendimento()).id)).id
+			const vivo = await criarInteresse({ clienteId: existente.id, unidadeId })
+			const capturado = await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+
+			const saida = await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(saida).toMatchObject({ clienteId: existente.id, clienteNovo: false, fundido: false })
+			expect((await linhaDoCliente(existente.id))?.corretorId).toBe(ADMIN_ID)
+			const [linha] = await db.select().from(interesse).where(eq(interesse.id, vivo.id))
+			expect(linha?.corretorId).toBe(ADMIN_ID)
+		})
+
+		it('com a gerente inativa como responsável: RESPONSAVEL_MUDOU, e nada muda', async () => {
+			const capturado = await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
+			await db.execute(sql`update usuario set ativo = false where id = ${ADMIN_ID}`)
+
+			expect(await codigoDe(vincular.execute({ id: capturado.id, cpf: cpfValido() }, como(gerente)))).toBe(
+				'RESPONSAVEL_MUDOU',
+			)
+			expect((await linhaDoLead(capturado.id))?.clienteId).toBeNull()
+		})
+	})
+
 	it('o correspondente não vincula', async () => {
 		const capturado = await criarLeadDaCaptura()
 		const correspondente: AuthenticatedUser = {

@@ -112,6 +112,30 @@ describe('TransferirCarteira', () => {
 		expect(await carteira.tamanho(origem.id.value)).toBe(2)
 	})
 
+	/** Task 118, C-10: a gerente que carrega carteira a passa como o corretor; o destino segue só corretor. */
+	it('a gerente com carteira a passa a corretor ativo, e gerente não recebe', async () => {
+		const origem = await criar(Papel.GERENTE, 'gerente-origem')
+		const destino = await criar(Papel.CORRETOR, 'destino')
+		const outraGerente = await criar(Papel.GERENTE, 'outra-gerente')
+		carteira.definir(origem.id.value, 2)
+
+		expect(
+			await erro(() =>
+				transferir.execute({ id: origem.id.value, destinoId: outraGerente.id.value }, como(Papel.GERENTE)),
+			),
+		).toBe('DESTINO_INVALIDO')
+		expect(await carteira.tamanho(origem.id.value)).toBe(2)
+
+		const saida = await transferir.execute(
+			{ id: origem.id.value, destinoId: destino.id.value },
+			como(Papel.GERENTE),
+		)
+
+		expect(saida.movidos.clientes).toBe(2)
+		expect(await carteira.tamanho(origem.id.value)).toBe(0)
+		expect(await carteira.tamanho(destino.id.value)).toBe(2)
+	})
+
 	it('a origem precisa ser corretor', async () => {
 		const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
 		const destino = await criar(Papel.CORRETOR, 'destino')

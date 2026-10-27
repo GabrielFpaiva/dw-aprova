@@ -13,12 +13,15 @@ import {
 	avisoDoProprioPapel,
 	type CarteiraMovida,
 	conviteNestaOrigem,
-	destinosDaCarteira,
+	destinosDaOrigem,
 	exigeDestino,
+	FALHA_DOS_CORRETORES,
+	type LeituraDosCorretores,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaRedistribuicao,
 	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoConvite,
+	origemPedeOsCorretores,
 	pedeDestino,
 	quemSegueATrocaDePapel,
 	redistribuicaoEmTelaVelha,
@@ -184,6 +187,17 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [redistribuindo, setRedistribuindo] = useState<EquipeLida['pessoas'][number] | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
+	/**
+	 * A gerente passa a carteira a corretor, e a aba aberta (Administradores) só traz gerentes: os destinos
+	 * dela vêm de uma leitura própria dos corretores, ligada só enquanto o diálogo dela está aberto (task 118).
+	 * Uma leitura a mais, e não a troca da aba: a lista atrás do diálogo não muda.
+	 */
+	const origemDoDialogo = desativando ?? redistribuindo
+	const corretoresLidos = useLeitura<EquipeLida>(
+		origemPedeOsCorretores(origemDoDialogo)
+			? caminhoComFiltros('/hub/admin/equipe', { aba: 'CORRETORES' })
+			: null,
+	)
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
@@ -201,6 +215,18 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 
 	const { indicadores: i, contagem, pessoas } = leitura.dados
 	const agora = new Date()
+	const leituraDosCorretores: LeituraDosCorretores =
+		corretoresLidos.estado === 'pronta'
+			? { estado: 'pronta', pessoas: corretoresLidos.dados.pessoas }
+			: corretoresLidos.estado === 'erro'
+				? { estado: 'erro', erro: corretoresLidos.erro }
+				: { estado: 'carregando' }
+	const destinosDoDialogo = origemDoDialogo
+		? destinosDaOrigem(origemDoDialogo, pessoas, leituraDosCorretores)
+		: null
+	/** O aviso e a recusa citam o destino pelo nome: ele pode não estar na lista da aba. */
+	const nomeDoDestino = (id: string) => destinosDoDialogo?.destinos.find(d => d.valor === id)?.rotulo
+	const erroDosDestinos = destinosDoDialogo?.estado === 'erro' ? FALHA_DOS_CORRETORES : undefined
 
 	async function agir(pessoaId: string, acaoId: string) {
 		setErro(undefined)
@@ -272,9 +298,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 			setDesativando(null)
 		} catch (e) {
-			setErroDoDialogo(
-				mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome, desativando.papel),
-			)
+			setErroDoDialogo(mensagemDoErroDaEquipe(e, nomeDoDestino(destinoId), desativando.papel))
 		} finally {
 			setEnviando(false)
 		}
@@ -287,7 +311,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	async function redistribuir() {
 		if (!redistribuindo) return
 		const origem = redistribuindo
-		const destino = pessoas.find(p => p.id === destinoId)?.nome ?? ''
+		const destino = nomeDoDestino(destinoId) ?? ''
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
@@ -510,10 +534,11 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 								nome={desativando.nome}
 								doCorrespondente={desativando.papel === 'CORRESPONDENTE'}
 								subtitulo={subtituloDeQuemSai(desativando)}
-								destinos={destinosDaCarteira(pessoas, desativando.id)}
+								destinos={destinosDoDialogo?.destinos ?? []}
+								carregandoDestinos={destinosDoDialogo?.estado === 'carregando'}
 								destinoId={destinoId}
 								enviando={enviando}
-								erro={erroDoDialogo}
+								erro={erroDoDialogo ?? erroDosDestinos}
 								aoEscolherDestino={setDestinoId}
 								aoVoltar={() => setDesativando(null)}
 								aoConfirmar={desativarComDestino}
@@ -547,10 +572,11 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 								nome={redistribuindo.nome}
 								doCorrespondente={redistribuindo.papel === 'CORRESPONDENTE'}
 								subtitulo={subtituloDeQuemSai(redistribuindo)}
-								destinos={destinosDaCarteira(pessoas, redistribuindo.id)}
+								destinos={destinosDoDialogo?.destinos ?? []}
+								carregandoDestinos={destinosDoDialogo?.estado === 'carregando'}
 								destinoId={destinoId}
 								enviando={enviando}
-								erro={erroDoDialogo}
+								erro={erroDoDialogo ?? erroDosDestinos}
 								aoEscolherDestino={setDestinoId}
 								aoVoltar={() => setRedistribuindo(null)}
 								aoConfirmar={redistribuir}

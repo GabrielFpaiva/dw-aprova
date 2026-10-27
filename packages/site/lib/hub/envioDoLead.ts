@@ -176,7 +176,19 @@ function pelo(mapa: Record<string, string>, generica: string) {
 		mensagemDaAcao(erro, e => (e instanceof ErroDaApi && e.codigo ? (mapa[e.codigo] ?? generica) : generica))
 }
 
-export const mensagemDoEnvio = pelo(DO_ENVIO, 'Não foi possível enviar o lead agora. Tente de novo.')
+const FALHA_DO_ENVIO = 'Não foi possível enviar o lead agora. Tente de novo.'
+const doEnvioComum = pelo(DO_ENVIO, FALHA_DO_ENVIO)
+const doEnvioASi = pelo({ ...DO_ENVIO, JA_E_O_RESPONSAVEL: 'Este lead já é seu.' }, FALHA_DO_ENVIO)
+/** `aSi`: a escolha era a própria gerente (task 118), e o "responsável" da recusa é ela. */
+export const mensagemDoEnvio = (erro: unknown, aSi = false) => (aSi ? doEnvioASi(erro) : doEnvioComum(erro))
+
+/** A busca do "Enviar lead" sem resultado; sem "corretor" quando a própria gerente é opção (task 118). */
+export const semResultadoDaBusca = (comVoce: boolean) =>
+	comVoce ? 'Ninguém com esse nome ou e-mail.' : 'Nenhum corretor ativo com esse nome ou e-mail.'
+
+/** O subtítulo do envio em lote; sem "corretor" quando a própria gerente é opção (task 118). */
+export const subtituloDoLote = (quantos: number, comVoce: boolean) =>
+	`${quantos} ${quantos === 1 ? 'lead marcado' : 'leads marcados'} · ${comVoce ? 'cada um vai a quem você escolher' : 'cada um vai ao corretor escolhido'}`
 /** O aceite e a recusa: toda recusa deles é de envio que mudou, e a B02 relê. */
 export const mensagemDaResposta = pelo(
 	DA_RESPOSTA,
@@ -185,6 +197,65 @@ export const mensagemDaResposta = pelo(
 
 export const avisoDoEnvio = (corretor: string) =>
 	`Lead enviado a ${corretor}. Ele tem 5 minutos para aceitar.`
+
+/** A gerente logada na leitura da A02 (task 118); a API de antes não manda, e a leitura trata como `null`. */
+export interface VoceNoEnvio {
+	id: string
+	nome: string
+	email: string
+}
+
+type OpcaoDoEnvio<C extends CorretorParaEnviar = CorretorParaEnviar> = C & { voce?: true }
+
+/**
+ * As opções do "Enviar lead": a própria gerente primeiro, como "Você (Nome)", e os corretores depois. A busca
+ * e o responsável de hoje valem sobre o nome e o e-mail de verdade; só o rótulo ganha o "Você".
+ */
+export function corretoresDoEnvio<C extends CorretorParaEnviar>(
+	lista: readonly C[],
+	voce: VoceNoEnvio | null | undefined,
+	texto: string,
+	responsavelId?: string | null,
+): OpcaoDoEnvio<C | VoceNoEnvio>[] {
+	const todos: (C | VoceNoEnvio)[] = voce ? [voce, ...lista.filter(c => c.id !== voce.id)] : [...lista]
+	return corretoresQueCasam(todos, texto, responsavelId).map(c =>
+		voce && c.id === voce.id ? { ...c, nome: `Você (${voce.nome})`, voce: true as const } : c,
+	)
+}
+
+/** O "Enviar" da linha e do lote só existe com para quem enviar: um corretor ativo ou a própria gerente. */
+export const temParaQuemEnviar = (
+	paraEnviar: readonly CorretorParaEnviar[],
+	voce: VoceNoEnvio | null | undefined,
+): boolean => paraEnviar.length > 0 || !!voce
+
+/** O rodapé do "Enviar lead": o prazo do corretor, ou o lead que passa a ser da gerente na hora. */
+export const notaDoEnvio = (aSi: boolean, emLote: boolean) =>
+	aSi
+		? emLote
+			? 'Os leads passam a ser seus na hora.'
+			: 'O lead passa a ser seu na hora.'
+		: 'O corretor recebe um aviso e tem 5 minutos para aceitar. Sem resposta, o lead volta para a sua fila.'
+
+export const avisoDoEnvioASi = (quantos: number) =>
+	quantos === 1 ? 'O lead agora é seu.' : `Os ${quantos} leads agora são seus.`
+
+/** O aviso do envio em lote: os enviados e os que já eram do corretor (ou da própria gerente, `aSi`). */
+export function avisoDoLote(enviados: number, jaEram: number, nome: string, aSi: boolean): string {
+	const era = jaEram === 1 ? 'era' : 'eram'
+	const jaDele =
+		jaEram === 0 ? '' : ` ${jaEram} já ${era} ${aSi ? (jaEram === 1 ? 'seu' : 'seus') : `de ${nome}`}.`
+	const dos = aSi
+		? enviados === 0
+			? ''
+			: avisoDoEnvioASi(enviados)
+		: enviados === 0
+			? ''
+			: enviados === 1
+				? avisoDoEnvio(nome)
+				: `${enviados} leads enviados a ${nome}.`
+	return (dos + jaDele).trim()
+}
 
 /** Os envios que a B02 mostra: os que ainda estão no prazo pelo relógio da tela (o do servidor). */
 export function enviadosNoPrazo<E extends { expiraEm: Date | string }>(

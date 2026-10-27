@@ -29,7 +29,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { inArray } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { LeadsDoGerente } from './LeadsDoGerente'
 
@@ -662,6 +662,47 @@ describe('hub · A02 leads do Gerente', () => {
 			expect((await ler()).paraEnviar).toEqual([
 				{ id: CORRETOR_ID, nome: 'Corretor de Teste', email: 'corretor@dwimoveisjp.com.br' },
 			])
+		})
+
+		/** Task 118: a gerente também tem carteira; `voce` é ela, e o "Enviar" segue só com corretores. */
+		describe('a gerente com carteira (task 118)', () => {
+			const OUTRA_GERENTE = '7d1e5b30-4c92-4a8f-b6d3-0e9f2a1c8b47'
+
+			it('voce é a gerente que pede; paraEnviar são só os corretores ativos, sem a outra gerente', async () => {
+				// o `auth.users` só existe onde há Supabase (o `semearContasDeAcesso` do suporte faz o mesmo)
+				await db.execute(sql`do $$ begin
+					if to_regclass('auth.users') is not null then
+						insert into auth.users (id) values (${sql.raw(`'${OUTRA_GERENTE}'`)}) on conflict (id) do nothing;
+					end if;
+				end $$`)
+				await db.insert(usuario).values({
+					id: OUTRA_GERENTE,
+					nome: 'Outra Gerente',
+					email: 'outra.gerente@dwimoveisjp.com.br',
+					papel: Papel.GERENTE,
+				})
+
+				const lidos = await ler()
+
+				expect(lidos.voce).toEqual({
+					id: ADMIN_ID,
+					nome: 'Admin Geral de Teste',
+					email: 'admin@dwimoveisjp.com.br',
+				})
+				expect(lidos.paraEnviar.map(p => p.id)).toEqual([CORRETOR_ID, OUTRO_CORRETOR])
+				const daOutra = {
+					usuario: { id: OUTRA_GERENTE, email: 'outra.gerente@dwimoveisjp.com.br', papel: Papel.GERENTE },
+				}
+				expect((await ler({}, daOutra)).voce?.id).toBe(OUTRA_GERENTE)
+			})
+
+			it('a gerente responsável de um lead da fila aparece nas opções do filtro; sem lead, não', async () => {
+				expect((await ler()).corretores.map(c => c.id)).not.toContain(ADMIN_ID)
+
+				await criarLeadDaCaptura({ nome: 'Da gerente', responsavelId: ADMIN_ID })
+
+				expect((await ler()).corretores).toContainEqual({ id: ADMIN_ID, nome: 'Admin Geral de Teste' })
+			})
 		})
 	})
 	/**

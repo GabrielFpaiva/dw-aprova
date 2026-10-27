@@ -18,6 +18,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import {
 	ADMIN_ID,
+	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
 	criarEmpreendimento,
@@ -298,7 +299,9 @@ describe('AceitarLead · só corretor (review da #189)', () => {
 	it('o banco recusa responsável do lead da captura que não é corretor ativo', async () => {
 		const capturado = await criarLeadDaCaptura()
 		expect(
-			await codigoDe(db.update(lead).set({ responsavelId: ADMIN_ID }).where(eq(lead.id, capturado.id))),
+			await codigoDe(
+				db.update(lead).set({ responsavelId: CORRESPONDENTE_ID }).where(eq(lead.id, capturado.id)),
+			),
 		).toBe('23514')
 
 		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))

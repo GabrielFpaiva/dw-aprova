@@ -240,6 +240,31 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 				),
 			),
 		).toBe('para Rafael')
+		// task 118: a gerente que envia o lead a si mesma o assume na hora, sem o "para X"
+		const assumido = {
+			envioId: 'e1',
+			corretorId: 'g1',
+			corretorNome: 'Gabriela',
+			aceitoNaHora: true,
+			deId: 'c9',
+		}
+		expect(leituraDaAcao('enviar_lead', assumido).titulo).toBe('Lead assumido pelo Gerente')
+		expect(leituraDaAcao('enviar_lead', { ...assumido, aceitoNaHora: false }).titulo).toBe(
+			'Lead enviado a um corretor',
+		)
+		expect(alvoDoEvento(evento('enviar_lead', assumido, null, 'lead'))).toBe('lead')
+		expect(alvoDoEvento(evento('enviar_lead', assumido, 'Ana Paula', 'lead'))).toBe('Ana Paula')
+		expect(
+			alvoDoEvento(evento('enviar_lead', { ...assumido, aceitoNaHora: undefined }, 'Ana Paula', 'lead')),
+		).toBe('para Gabriela · Ana Paula')
+		// o cliente que passou a ser de quem registrou (a gerente, task 118)
+		for (const acao of ['iniciar_negociacao', 'registrar_interesse_do_corretor']) {
+			expect(alvoDoEvento(evento(acao, { clienteAssumido: true }, 'Ana Paula'))).toBe(
+				'Ana Paula · o cliente passou a ser de quem registrou',
+			)
+			expect(alvoDoEvento(evento(acao, { clienteAssumido: false }, 'Ana Paula'))).toBe('Ana Paula')
+			expect(alvoDoEvento(evento(acao, {}, 'Ana Paula'))).toBe('Ana Paula')
+		}
 		const transferir = (dados: Record<string, unknown>) =>
 			alvoDoEvento(
 				evento(
@@ -587,6 +612,21 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 			{ rotulo: 'Protocolo', valor: '8.7654.3210' },
 			{ rotulo: 'chaveNova', valor: 'x' },
 		])
+	})
+
+	it('as chaves da task 118 saem com rótulo em português, nenhuma com o nome cru', () => {
+		const pares = paresDoEvento({
+			entidade: 'lead',
+			dados: { corretorId: 'c1', deId: 'c9', aceitoNaHora: true, clienteAssumido: false },
+		})
+		expect(pares).toEqual([
+			{ rotulo: 'Corretor (id)', valor: 'c1' },
+			{ rotulo: 'De (id)', valor: 'c9' },
+			{ rotulo: 'Assumido na hora', valor: 'Sim' },
+			{ rotulo: 'Cliente assumido', valor: 'Não' },
+		])
+		for (const chave of ['deId', 'aceitoNaHora', 'clienteAssumido'])
+			expect(pares.map(p => p.rotulo)).not.toContain(chave)
 	})
 
 	it('os valores saem legíveis: código pelo rótulo da tela, sim e não, vazio como travessão, lista', () => {

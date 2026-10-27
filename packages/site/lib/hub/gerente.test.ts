@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
+import { textoDaFalhaDeLeitura } from './falhas'
 import {
 	avisoDaRedistribuicao,
 	avisoDoProprioPapel,
@@ -7,13 +8,16 @@ import {
 	conviteCompleto,
 	conviteNestaOrigem,
 	destinosDaCarteira,
+	destinosDaOrigem,
 	exigeDestino,
+	FALHA_DOS_CORRETORES,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
 	mensagemDoErroDaRedistribuicao,
 	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
+	origemPedeOsCorretores,
 	papelDoFiltroNaApi,
 	pedeDestino,
 	prazoDoPedido,
@@ -85,6 +89,86 @@ describe('hub · destino da carteira ao desativar um corretor (A11)', () => {
 		expect(exigeDestino(equipe[0])).toBe(true)
 		expect(exigeDestino(pessoa('z', 'Zé', 'CORRETOR', 'ATIVO', 0))).toBe(false)
 		expect(exigeDestino(equipe[6])).toBe(false)
+	})
+})
+
+/** Task 118 (D-5, C-13): a gerente que carrega carteira se comporta como o corretor com carteira. */
+describe('hub · desativar uma gerente com carteira (D03, task 118)', () => {
+	const equipe = [
+		pessoa('g', 'Sérgio Prado', 'GERENTE', 'ATIVO', 5),
+		pessoa('h', 'Helena Dias', 'GERENTE', 'ATIVO', 2),
+		pessoa('m', 'Marina Souza', 'CORRETOR', 'ATIVO', 32),
+		pessoa('d', 'Diego Barros', 'CORRETOR', 'SOBRECARREGADO', 27),
+		pessoa('p', 'Paulo Nunes', 'CORRETOR', 'CONVITE_PENDENTE', 0),
+		pessoa('r', 'Rodrigo Caldas', 'CORRESPONDENTE', 'ATIVO', 23),
+		pessoa('l', 'Lívia Reis', 'GERENTE', 'ATIVO', null),
+	]
+
+	it('os destinos da carteira da gerente são os corretores ativos, nunca outras gerentes, por nome', () => {
+		expect(destinosDaCarteira(equipe, 'g')).toEqual([
+			{ valor: 'd', rotulo: 'Diego Barros' },
+			{ valor: 'm', rotulo: 'Marina Souza' },
+		])
+	})
+
+	it('pede destino à gerente com clientes na carteira; com carga 0 ou nula, não', () => {
+		expect(exigeDestino(equipe[0])).toBe(true)
+		expect(exigeDestino(pessoa('z', 'Zélia', 'GERENTE', 'ATIVO', 0))).toBe(false)
+		expect(exigeDestino(equipe[6])).toBe(false)
+	})
+
+	/** A aba Administradores traz só gerentes: o universo dos destinos da gerente é a leitura dos corretores. */
+	it('na aba Administradores (só gerentes na lista), os destinos vêm da leitura dos corretores', () => {
+		const daAba = [equipe[0], equipe[1], equipe[6]]
+		const corretores = { estado: 'pronta' as const, pessoas: [equipe[2], equipe[3], equipe[4]] }
+		expect(destinosDaOrigem(equipe[0], daAba, corretores)).toEqual({
+			estado: 'pronto',
+			destinos: [
+				{ valor: 'd', rotulo: 'Diego Barros' },
+				{ valor: 'm', rotulo: 'Marina Souza' },
+			],
+		})
+	})
+
+	it('enquanto a leitura dos corretores carrega ou falha, não há destinos e o estado diz qual', () => {
+		const daAba = [equipe[0], equipe[1]]
+		expect(destinosDaOrigem(equipe[0], daAba, { estado: 'carregando' })).toEqual({
+			estado: 'carregando',
+			destinos: [],
+		})
+		const erro = new Error('rede')
+		expect(destinosDaOrigem(equipe[0], daAba, { estado: 'erro', erro })).toEqual({
+			estado: 'erro',
+			destinos: [],
+			erro,
+		})
+	})
+
+	/** A tela atrás carregou: o diálogo não diz "carregar esta tela" nem oferece "Tentar de novo". */
+	it('a falha da leitura dos corretores tem texto de diálogo, não o de tela inteira', () => {
+		expect(FALHA_DOS_CORRETORES).toBe('Não foi possível carregar os corretores. Volte e abra de novo.')
+		expect(FALHA_DOS_CORRETORES).not.toBe(textoDaFalhaDeLeitura('falha').texto)
+	})
+
+	it('só a gerente pede a leitura dos corretores; o corretor e o correspondente seguem pela lista da aba', () => {
+		expect(origemPedeOsCorretores(equipe[0])).toBe(true)
+		expect(origemPedeOsCorretores(equipe[2])).toBe(false)
+		expect(origemPedeOsCorretores(equipe[5])).toBe(false)
+		expect(origemPedeOsCorretores(null)).toBe(false)
+		expect(destinosDaOrigem(equipe[2], equipe, { estado: 'carregando' })).toEqual({
+			estado: 'pronto',
+			destinos: [{ valor: 'd', rotulo: 'Diego Barros' }],
+		})
+	})
+
+	it('a carteira só de leads: a recusa da API abre o diálogo de destino e bloqueia a troca de papel', () => {
+		expect(pedeDestino(new ErroDaApi(422, 'CARTEIRA_SEM_DESTINO'))).toBe(true)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'CARTEIRA_NAO_VAZIA'), 'Lívia Reis')).toBe(
+			'Lívia Reis ainda tem carteira (clientes, negociações ou visitas). Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'DESTINO_INVALIDO'), 'Marina Souza')).toBe(
+			'Marina Souza não é mais corretor ativo. Escolha outro corretor.',
+		)
 	})
 })
 
@@ -324,7 +408,17 @@ describe('hub · trocar o papel de alguém da equipe (D03.6)', () => {
 		)
 	})
 
-	it('sem carga, e o Gerente e o financeiro, trocam', () => {
+	it('a gerente com carteira não troca, com o texto do corretor (task 118)', () => {
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', 4))).toBe(
+			'Diego Barros tem 4 clientes na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', 1))).toBe(
+			'Diego Barros tem 1 cliente na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', 0))).toBeNull()
+	})
+
+	it('sem carga, e o Gerente sem carteira e o financeiro, trocam', () => {
 		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 0))).toBeNull()
 		expect(quemSegueATrocaDePapel(pessoa('CORRESPONDENTE', null))).toBeNull()
 		expect(quemSegueATrocaDePapel(pessoa('GERENTE', null))).toBeNull()
