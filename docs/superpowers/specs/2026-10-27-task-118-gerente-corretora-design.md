@@ -14,8 +14,9 @@ Frente `dw-aprova-118-a`, branch `feat/task-118-a-gerente-corretora`, de `origin
 3. **Módulos:** `lead` (`EnviarLead`, `EnvioDoLead`, `AceitarLead`, `VincularLeadAoCliente`), `hub` (`LeadsDoGerente`,
    `EquipeComCarga`), `equipe` (`DesativarUsuario`, `EditarPermissoes`, `TransferirCarteira`), `negociacao`
    (`IniciarNegociacao`), `interesse` (`RegistrarInteresseDoCorretor`); migration nova 0078 sobre os triggers da 0038 e da 0055.
-4. **Fora do lugar óbvio:** a migration é `hold` (função de trigger): o Gabriel a aplica em produção antes do merge
-   (`bun scripts/release/manual.ts`, `CLAUDE.md`); auditoria (o `enviar_lead` ganha o caso "ficou com o lead"); aviso
+4. **Fora do lugar óbvio:** a migration é `hold` (função de trigger): o `manual.ts` nunca aplica `hold` (para e sai 1); o ensaio
+   (`DRY_RUN=true`, `CLAUDE.md`) confirma a 0078 como a única pendente, o Gabriel a aplica à mão em produção antes do
+   merge (como a 0063, com o registro no journal do banco) e roda o `manual.ts` de novo (saída 0); auditoria (o `enviar_lead` ganha o caso "ficou com o lead"); aviso
    `LEAD_ENVIADO` (não sai no caso próprio, porque o `derivar` tira o autor: é o que se quer); as travas de saída da equipe.
 5. **Repos e contratos:** um repo. Contratos API → site que mudam: `GET /hub/gerente/leads` (campo novo `voce: { id, nome,
    email } | null`, a própria gerente, fora do `paraEnviar`; `corretores[]` ganha a gerente que é responsável na fila) e
@@ -257,7 +258,9 @@ Checklist aplicada (lista `revisar-pr`), matriz e regras `[lógica]`:
 
 ## Produção
 
-- Migration 0078 `hold` (função): **antes do merge**, o Gabriel roda `bun scripts/release/manual.ts` (`CLAUDE.md`). Ordem
+- Migration 0078 `hold` (função): o `manual.ts` não aplica `hold`: **antes do merge**, o ensaio (`DRY_RUN=true`, `CLAUDE.md`) deve listar a 0078 como a única
+  pendente, o Gabriel a aplica à mão numa transação (como a 0063, com o registro em `drizzle.__drizzle_migrations`) e roda
+  o `manual.ts` de novo: mesclar só com saída 0. Ordem
   errada: API nova com o banco velho → gerente se escolhendo na triagem, ou iniciando negociação de cliente sem corretor,
   recebe 500 `ERRO_INESPERADO` (o mesmo de hoje). Banco novo com API velha (a janela entre a migration e o deploy): o
   buraco da #343 passa a gravar negociação ou interesse com `corretor_id` da gerente e o cliente sem corretor; depois do
