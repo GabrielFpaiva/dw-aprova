@@ -18,6 +18,14 @@ describe('MockEmailProvider', () => {
 		expect(provider.enviados[0]?.para).toBe('corretor@dw.com')
 	})
 
+	it('guarda a versão em texto do e-mail', async () => {
+		const provider = new MockEmailProvider()
+
+		await provider.enviar({ para: 'corretor@dw.com', assunto: 'x', html: '<p>oi</p>', texto: 'oi' })
+
+		expect(provider.enviados[0]?.texto).toBe('oi')
+	})
+
 	it('recusa destinatário inválido', async () => {
 		const provider = new MockEmailProvider()
 
@@ -77,5 +85,35 @@ describe('ResendEmailProvider', () => {
 		const cabecalhos = (pedido?.headers ?? {}) as Record<string, string>
 		expect(cabecalhos['idempotency-key']).toBe('titular/p1/resposta/abc')
 		expect(pedido?.signal).toBe(controle.signal)
+		expect(JSON.parse(String(pedido?.body))).not.toHaveProperty('text')
+	})
+
+	it('manda a versão em texto ao Resend quando o envio a tem', async () => {
+		const ambiente = { chave: process.env.RESEND_API_KEY, remetente: process.env.RESEND_FROM_EMAIL }
+		const fetchDeVerdade = globalThis.fetch
+		process.env.RESEND_API_KEY = 're_teste'
+		process.env.RESEND_FROM_EMAIL = 'hub@dw.com'
+		let pedido: RequestInit | undefined
+		globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+			pedido = init
+			return new Response('{}', { status: 200 })
+		}) as typeof fetch
+
+		try {
+			await new ResendEmailProvider().enviar({
+				para: 'ana@dw.com',
+				assunto: 'x',
+				html: '<p>x</p>',
+				texto: 'x',
+			})
+		} finally {
+			globalThis.fetch = fetchDeVerdade
+			if (ambiente.chave === undefined) delete process.env.RESEND_API_KEY
+			else process.env.RESEND_API_KEY = ambiente.chave
+			if (ambiente.remetente === undefined) delete process.env.RESEND_FROM_EMAIL
+			else process.env.RESEND_FROM_EMAIL = ambiente.remetente
+		}
+
+		expect(JSON.parse(String(pedido?.body))).toMatchObject({ html: '<p>x</p>', text: 'x' })
 	})
 })
