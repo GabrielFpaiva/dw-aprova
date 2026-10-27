@@ -37,4 +37,11 @@ describe('01 · Abertura com o carrossel (task 113)', () => {
 	it('a sessão que terminou continua com o aviso em cima do carrossel', () => {
 		expect(html({ aviso: 'Sua sessão terminou.' })).toContain('Sua sessão terminou.')
 	})
+
+	it('com o endereço do Hub, mostra o link discreto para o corretor ou o correspondente', () => {
+		expect(html()).not.toContain('DW Hub')
+		const markup = html({ urlDoHub: 'https://x.test/dwhub/login' })
+		expect(markup).toContain('href="https://x.test/dwhub/login"')
+		expect(markup).toContain('Você é corretor ou correspondente e gostaria de acessar o DW Hub?')
+	})
 })
