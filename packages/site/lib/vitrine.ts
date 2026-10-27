@@ -73,7 +73,7 @@ function imovelDaVitrine(e: unknown): Imovel | null {
 	return {
 		id,
 		nome,
-		bairro: `${bairro}, ${cidade}`,
+		bairro: [bairro.trim(), cidade.trim()].filter(Boolean).join(', '),
 		detalhe: quartos ? detalhe.join(', ') : null,
 		situacao: null,
 		parcela: null,

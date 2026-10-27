@@ -93,6 +93,10 @@ describe('IMOVEIS na grade da home', () => {
 
 describe('conversaSobreImovel', () => {
 	const [imovel] = IMOVEIS
+	it('sem localização, omite também o trecho da mensagem', () => {
+		const url = new URL(conversaSobreImovel({ ...imovel, bairro: ' ' }))
+		expect(url.searchParams.get('text')).toBe(`Olá! Tenho interesse no ${imovel.nome}. Pode me contar mais?`)
+	})
 
 	it('abre o WhatsApp da DW com o nome e o bairro do imóvel já escritos', () => {
 		const url = new URL(conversaSobreImovel(imovel))
