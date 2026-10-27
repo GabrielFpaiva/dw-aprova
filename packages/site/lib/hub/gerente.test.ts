@@ -7,6 +7,7 @@ import {
 	conviteCompleto,
 	conviteNestaOrigem,
 	destinosDaCarteira,
+	destinosDaOrigem,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
@@ -14,6 +15,7 @@ import {
 	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
+	origemPedeOsCorretores,
 	papelDoFiltroNaApi,
 	pedeDestino,
 	prazoDoPedido,
@@ -111,6 +113,44 @@ describe('hub · desativar uma gerente com carteira (D03, task 118)', () => {
 		expect(exigeDestino(equipe[0])).toBe(true)
 		expect(exigeDestino(pessoa('z', 'Zélia', 'GERENTE', 'ATIVO', 0))).toBe(false)
 		expect(exigeDestino(equipe[6])).toBe(false)
+	})
+
+	/** A aba Administradores traz só gerentes: o universo dos destinos da gerente é a leitura dos corretores. */
+	it('na aba Administradores (só gerentes na lista), os destinos vêm da leitura dos corretores', () => {
+		const daAba = [equipe[0], equipe[1], equipe[6]]
+		const corretores = { estado: 'pronta' as const, pessoas: [equipe[2], equipe[3], equipe[4]] }
+		expect(destinosDaOrigem(equipe[0], daAba, corretores)).toEqual({
+			estado: 'pronto',
+			destinos: [
+				{ valor: 'd', rotulo: 'Diego Barros' },
+				{ valor: 'm', rotulo: 'Marina Souza' },
+			],
+		})
+	})
+
+	it('enquanto a leitura dos corretores carrega ou falha, não há destinos e o estado diz qual', () => {
+		const daAba = [equipe[0], equipe[1]]
+		expect(destinosDaOrigem(equipe[0], daAba, { estado: 'carregando' })).toEqual({
+			estado: 'carregando',
+			destinos: [],
+		})
+		const erro = new Error('rede')
+		expect(destinosDaOrigem(equipe[0], daAba, { estado: 'erro', erro })).toEqual({
+			estado: 'erro',
+			destinos: [],
+			erro,
+		})
+	})
+
+	it('só a gerente pede a leitura dos corretores; o corretor e o correspondente seguem pela lista da aba', () => {
+		expect(origemPedeOsCorretores(equipe[0])).toBe(true)
+		expect(origemPedeOsCorretores(equipe[2])).toBe(false)
+		expect(origemPedeOsCorretores(equipe[5])).toBe(false)
+		expect(origemPedeOsCorretores(null)).toBe(false)
+		expect(destinosDaOrigem(equipe[2], equipe, { estado: 'carregando' })).toEqual({
+			estado: 'pronto',
+			destinos: [{ valor: 'd', rotulo: 'Diego Barros' }],
+		})
 	})
 
 	it('a carteira só de leads: a recusa da API abre o diálogo de destino e bloqueia a troca de papel', () => {

@@ -70,6 +70,40 @@ export function destinosDaCarteira(
 		.map(p => ({ valor: p.id, rotulo: p.nome }))
 }
 
+/** A leitura dos corretores, como o conectado a vê: só o que `destinosDaOrigem` precisa dela. */
+export type LeituraDosCorretores =
+	| { estado: 'carregando' }
+	| { estado: 'erro'; erro: unknown }
+	| { estado: 'pronta'; pessoas: PessoaDaEquipe[] }
+
+/** Os destinos do diálogo de quem sai, e o que dizer enquanto não há lista. */
+export type DestinosDaOrigem =
+	| { estado: 'pronto'; destinos: { valor: string; rotulo: string }[] }
+	| { estado: 'carregando'; destinos: [] }
+	| { estado: 'erro'; destinos: []; erro: unknown }
+
+/** A carteira da gerente vai a corretor: o destino é de outro papel, e a aba aberta pode não o trazer. */
+export function origemPedeOsCorretores(origem: { papel: string } | null): boolean {
+	return origem?.papel === 'GERENTE'
+}
+
+/**
+ * O universo dos destinos (task 118): corretor e correspondente têm destino do mesmo papel, que a lista
+ * da aba aberta traz. A gerente passa a carteira a corretor, e a aba Administradores só traz gerentes:
+ * os destinos dela vêm da leitura dos corretores, independente da aba.
+ */
+export function destinosDaOrigem(
+	origem: { id: string; papel: string },
+	daAba: PessoaDaEquipe[],
+	corretores: LeituraDosCorretores,
+): DestinosDaOrigem {
+	if (!origemPedeOsCorretores(origem))
+		return { estado: 'pronto', destinos: destinosDaCarteira(daAba, origem.id) }
+	if (corretores.estado === 'carregando') return { estado: 'carregando', destinos: [] }
+	if (corretores.estado === 'erro') return { estado: 'erro', destinos: [], erro: corretores.erro }
+	return { estado: 'pronto', destinos: destinosDaCarteira(corretores.pessoas, origem.id) }
+}
+
 /**
  * Precisa de destino o corretor e a gerente com cliente na carteira (task 118) e o correspondente com
  * processo aberto; os outros desativam com uma confirmação.
@@ -96,7 +130,7 @@ const GENERICA = 'Não foi possível concluir. Tente de novo.'
 
 /**
  * O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. `papel` é o de quem
- * sai, que é o mesmo do destino.
+ * sai: o destino é do mesmo papel, menos na gerente, que passa a carteira a corretor (task 118).
  */
 export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 'CORRETOR'): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
