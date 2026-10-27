@@ -80,7 +80,8 @@ export function Abertura({
 					<Aviso>{aviso}</Aviso>
 				</div>
 			)}
-			<img src="/marca/logo-aprova.png" alt="DW Aprova" className="size-24 object-contain" />
+			{/* mt-4: a folga sob a barra de status; no iPhone de 47 px a logo cai nos 62 px que o pen desenha (task 119). `mt` no filho: o `.topo-seguro` do pai vence um `pt` da utility. */}
+			<img src="/marca/logo-aprova.png" alt="DW Aprova" className="mt-4 size-24 object-contain" />
 			<section
 				aria-roledescription="carrossel"
 				aria-label="Conheça a DW"

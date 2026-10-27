@@ -5,6 +5,20 @@
 // token/variante nomeada) e SAI quando o resíduo some. Nascem vazias: allowlist que nasce povoada
 // é dívida que ninguém mediu. A chave é sempre o id do nó do pen.
 
+/**
+ * Task 119 A1: a caixa da logo da 01 · Abertura está medida no pen (96x96, 16 px abaixo da barra), mas a ARTE do pen
+ * continua a antiga (`logo-dw-claro.png`); o código usa o lockup `logo-aprova.png` desde a 5d5e55e3 (23/10), e o Gabriel
+ * decidiu em 21/10 não redesenhá-la. Só os tiles dentro da caixa (x 147-243, y 78-174 na vHulV) entram.
+ */
+const LOGO_DA_ABERTURA = [
+	[180, 60],
+	[240, 60],
+	[120, 120],
+	[180, 120],
+	[240, 120],
+]
+const PORQUE_DA_LOGO = '27/10: caixa da logo medida no pen; a arte é o lockup (5d5e55e3) só no código, o Gabriel decidiu não redesenhar'
+
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
 	/**
@@ -37,16 +51,22 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 	 * decidiu não redesenhá-la no pen: o tile da logo diverge por isso, e só ele. Na variante com o aviso da sessão
 	 * (`qBToN`) a logo desce e ocupa as linhas de y=120 e y=180. Sai se a logo nova entrar no pen.
 	 */
-	vHulV: [
-		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
-	],
+	vHulV: LOGO_DA_ABERTURA.map(([x, y]) => ({ x, y, why: PORQUE_DA_LOGO })),
 	qBToN: [
+		...[
+			[120, 120],
+			[180, 120],
+			[120, 180],
+			[180, 180],
+			[240, 180],
+			[120, 240],
+			[180, 240],
+		].map(([x, y]) => ({ x, y, why: PORQUE_DA_LOGO })),
 		{
-			x: 180,
-			y: 120,
-			why: '21/10: logo nova da #310 só no código e deriva de antialias do alvo reexportado (CLI do Pen 0.3.12) na task 106; cobre o pé do aviso',
+			x: 120,
+			y: 840,
+			why: '27/10: o pen desenha o botão e o link 2 px abaixo do código com o conteúdo estourando a tela (a faixa do aviso); o link é cortado na borda (task 119 A1)',
 		},
-		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 	/**
 	 * 2026-10-21 · task 106 (tela 05.1 · Conta desativada), decisão do consultor, registrada pela orquestradora. A lateral
@@ -101,12 +121,8 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		})),
 	],
 	/** Task 113: as páginas 2 e 3 do carrossel da 01 são cópias da `vHulV`, com a mesma logo antiga no pen. */
-	pRSFT: [
-		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
-	],
-	w6Bdw: [
-		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
-	],
+	pRSFT: LOGO_DA_ABERTURA.map(([x, y]) => ({ x, y, why: PORQUE_DA_LOGO })),
+	w6Bdw: LOGO_DA_ABERTURA.map(([x, y]) => ({ x, y, why: PORQUE_DA_LOGO })),
 }
 
 /** Aceite integral da pista de região — decisão explícita do dono do produto. */

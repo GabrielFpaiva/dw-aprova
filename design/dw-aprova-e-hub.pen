@@ -1478,16 +1478,31 @@
           "fill": "$bg-warm"
         },
         {
-          "type": "rectangle",
-          "id": "Tu22Q",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "B58ru",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "p5AGOf",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -27972,7 +27987,6 @@
       "height": 844,
       "fill": "$bg-warm",
       "layout": "vertical",
-      "justifyContent": "center",
       "alignItems": "center",
       "children": [
         {
@@ -28018,16 +28032,31 @@
           ]
         },
         {
-          "type": "rectangle",
-          "id": "QVVk2",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "S8W58h",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "C9rqeW",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -32175,16 +32204,31 @@
           "fill": "$bg-warm"
         },
         {
-          "type": "rectangle",
-          "id": "PcvSA",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "Py4H3",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "zhdDD",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -32371,16 +32415,31 @@
           "fill": "$bg-warm"
         },
         {
-          "type": "rectangle",
-          "id": "lEtTT",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "YpoNY",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "g7BHNr",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
