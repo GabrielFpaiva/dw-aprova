@@ -59,9 +59,12 @@ O cartão traz três passos. Esta frente faz os passos 1 e 2 (D-1):
   (`DrizzleClienteRepository.ts:198`, compare-and-set, leva junto os interesses vivos e as visitas agendadas com corretor
   nulo); quem perdeu a corrida (um corretor aceitou o lead no meio) grava em nome do corretor que ganhou. O caminho do
   interesse vivo reaproveitado (`RegistrarInteresseDoCorretor.ts:87-104`) também atribui. Se um envio a corretor está
-  aguardando no lead do cliente e ele aceita depois, **o aceite vence** e leva o cliente (o envio foi da própria gerência
-  minutos antes; `IniciarNegociacao` já faz o aceite dar `LEAD_FORA_DA_FILA`). Decidido por: orquestradora (pré-revisão,
-  itens 2, 3, 11, 20).
+  aguardando no lead do cliente e ele aceita depois: se a gerente só registrou interesse, **o aceite vence** e leva o
+  cliente com o interesse novo (o envio foi da própria gerência minutos antes); se ela iniciou negociação, o aceite dá
+  `LEAD_FORA_DA_FILA` (a negociação viva tira o lead da fila, como hoje) e o cliente fica com ela. Só o ator GERENTE muda:
+  o corretor não alcança cliente sem corretor, e para ele nada muda. As recusas e a ordem delas são as de hoje em todos os
+  usecases tocados; esta spec não cria precedência nova. Decidido por: orquestradora (pré-revisão, itens 2, 3, 11, 20;
+  ambiguidades 1, 2–6 e 8 do `ts-logico`, 27/10).
 - **D-7 · Gerente com carteira não troca de papel, para nenhum papel** (nem para CORRETOR), como o corretor com carteira
   hoje não troca para nenhum (nem para GERENTE). Motivo: a D03 bloqueia a troca antes da escolha do papel
   (`quemSegueATrocaDePapel` não recebe o papel escolhido), e a regra única "passe a carteira antes" é a que a tela já diz.
