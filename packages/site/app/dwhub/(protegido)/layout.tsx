@@ -130,13 +130,23 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 		window.location.replace(window.location.href)
 	}, [perfil.perfil])
 
-	// Outra aba trocou de modo: esta recarrega, senão mandaria o cabeçalho do outro modo com a tela deste.
+	// Outra aba trocou de modo: esta recarrega, senão mandaria o cabeçalho do outro modo com a tela deste. O Voltar
+	// que traz do bfcache uma página do outro modo também (o `replace` da troca só tira a entrada atual, e o evento
+	// `storage` não chega a uma página no bfcache).
 	useEffect(() => {
+		const modoDaCarga = noModoCorretor()
 		function aoMudar(evento: StorageEvent) {
 			if (evento.key === CHAVE_DO_MODO || evento.key === null) window.location.reload()
 		}
+		function aoVoltar(evento: PageTransitionEvent) {
+			if (evento.persisted && noModoCorretor() !== modoDaCarga) window.location.reload()
+		}
 		window.addEventListener('storage', aoMudar)
-		return () => window.removeEventListener('storage', aoMudar)
+		window.addEventListener('pageshow', aoVoltar)
+		return () => {
+			window.removeEventListener('storage', aoMudar)
+			window.removeEventListener('pageshow', aoVoltar)
+		}
 	}, [])
 
 	useEffect(() => {

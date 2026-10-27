@@ -80,3 +80,27 @@ test('no modo, a tela do Gerente recusa e o "Voltar ao modo gerente" reabre a me
 	await expect(page).toHaveURL(/\/dwhub\/equipe$/, { timeout: 30_000 })
 	expect(await page.evaluate(() => localStorage.getItem('dwhub.modo'))).toBeNull()
 })
+
+/** Review da task 118 (P2-1): no modo, o link de gerente para o cliente de outro corretor dá 404; o botão reabre a tela. */
+test('no modo, o cliente de outro corretor dá "não encontrado" com "Voltar ao modo gerente"', async ({
+	page,
+}) => {
+	await montarApi(page)
+	await page.route(new RegExp(`^${API}/.*clientes/c-de-outro`), route =>
+		route.request().headers()['x-hub-modo'] === 'corretor'
+			? json(route, { error: 'CLIENTE_NAO_ENCONTRADO' }, 404)
+			: route.fulfill({ status: 500, body: '' }),
+	)
+	await entrar(page)
+	await page.evaluate(() => localStorage.setItem('dwhub.modo', 'corretor'))
+
+	await page.goto('/dwhub/clientes/c-de-outro')
+	await expect(page.getByText('Não encontramos o que você procura.')).toBeVisible({ timeout: 30_000 })
+	await page.getByRole('button', { name: 'Voltar ao modo gerente' }).click()
+
+	await expect(page).toHaveURL(/\/dwhub\/clientes\/c-de-outro$/)
+	await expect(page.getByRole('navigation').first().getByRole('link', { name: 'Equipe' })).toBeVisible({
+		timeout: 30_000,
+	})
+	expect(await page.evaluate(() => localStorage.getItem('dwhub.modo'))).toBeNull()
+})

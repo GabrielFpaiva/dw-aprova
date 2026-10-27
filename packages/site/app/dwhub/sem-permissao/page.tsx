@@ -4,6 +4,7 @@ import { ArrowLeft, LayoutDashboard, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
+import { destinoDaBusca } from '../../../lib/auth/destino'
 import { lerPerfilSemCache, levarAoAvisoDaContaDesativada } from '../../../lib/hub/api'
 import { voltarAoModoGerente } from '../../../lib/hub/modo'
 import { AuthLayout } from '../components/AuthLayout'
@@ -108,9 +109,12 @@ function SemPermissaoConteudo() {
 		minute: '2-digit',
 	})
 
-	const subtitulo = papel
-		? `Seu perfil é ${papelLegivel(papel)}, que não abre ${pagina ? `dados de ${pagina}` : 'esta área'}.`
-		: null
+	const area = pagina ? `dados de ${pagina}` : 'esta área'
+	const subtitulo = !papel
+		? null
+		: noModo
+			? `No modo corretor, você não abre ${area}.`
+			: `Seu perfil é ${papelLegivel(papel)}, que não abre ${area}.`
 
 	return (
 		<AuthLayout
@@ -145,7 +149,7 @@ function SemPermissaoConteudo() {
 						<button
 							type="button"
 							className="sp-botao"
-							onClick={() => voltarAoModoGerente(window.location.search)}
+							onClick={() => voltarAoModoGerente(destinoDaBusca(window.location.search))}
 						>
 							<LayoutDashboard size={18} />
 							Voltar ao modo gerente

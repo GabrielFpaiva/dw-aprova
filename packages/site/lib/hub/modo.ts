@@ -1,4 +1,4 @@
-import { destinoDaBusca } from '../auth/destino'
+import { destinoDepoisDoLogin } from '../auth/destino'
 
 /**
  * O modo corretor da gerente (task 118, passo 3): ela atende como corretor, nas telas do corretor, só a carteira dela.
@@ -46,16 +46,17 @@ export function trocarDeModo(
 }
 
 /**
- * O "Voltar ao modo gerente" da tela de recusa (`sem-permissao`), onde caem no modo o favorito, o link do e-mail e o
- * aviso do sino que levam a uma tela do Gerente: sai do modo e reabre a tela recusada (o `destino` do `ExigePapel`).
+ * O "Voltar ao modo gerente" de onde o modo recusa o link de gerente (o favorito, o e-mail, o sino): a tela de recusa
+ * (`sem-permissao`, com o `destino` do `ExigePapel`) e o 404/403 da tela do corretor (`EstadoDaTela`). Sai do modo e
+ * reabre a tela; o destino passa por `destinoDepoisDoLogin`, porque o da recusa vem da URL.
  */
 export function voltarAoModoGerente(
-	busca: string,
+	destino: string,
 	armazem?: Armazem,
 	janela: Pick<Location, 'replace'> = window.location,
 ): void {
 	limparModo(armazem)
-	janela.replace(destinoDaBusca(busca))
+	janela.replace(destinoDepoisDoLogin(destino))
 }
 
 /** O cabeçalho de toda chamada à API no modo; fora dele, nenhum. */

@@ -1,10 +1,11 @@
 'use client'
 
-import { LogOut, type LucideIcon, RotateCw } from 'lucide-react'
+import { LayoutDashboard, LogOut, type LucideIcon, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { relerAsLeituras } from '@/lib/hub/api'
 import type { DesenhoDoEsqueleto, FormaDaTela } from '@/lib/hub/esqueleto'
 import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
+import { voltarAoModoGerente } from '@/lib/hub/modo'
 import { usePerfil } from '@/lib/hub/perfil'
 import { Botao } from './Botao'
 import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
@@ -97,11 +98,27 @@ export function EstadoNaAba({ erro }: { erro?: Error }) {
  * novo o que vai falhar igual.
  */
 function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
-	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivoDaFalha(erro))
+	const motivo = motivoDaFalha(erro)
+	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivo)
+	/*
+	 * No modo corretor (task 118, passo 3), o link de gerente (e-mail, sino) para o cliente ou a negociação de outro
+	 * corretor dá 404 ou 403 na tela do corretor: a saída é reabrir a mesma página no modo gerente.
+	 */
+	const noModo = usePerfil().perfil?.noModoCorretor === true
+	const doModo = noModo && (motivo === 'nao-encontrado' || motivo === 'sem-permissao')
 	return (
 		<div className="dwhub-estado-erro" role="alert">
 			<p className={classe}>{texto}</p>
 			{tentarDeNovo ? <TentarDeNovo /> : null}
+			{doModo ? (
+				<Botao
+					variante="secundario"
+					icone={LayoutDashboard}
+					aoClicar={() => voltarAoModoGerente(`${window.location.pathname}${window.location.search}`)}
+				>
+					Voltar ao modo gerente
+				</Botao>
+			) : null}
 		</div>
 	)
 }
