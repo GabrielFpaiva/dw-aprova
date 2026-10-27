@@ -82,6 +82,24 @@ export function documentosNoApp(dados: DadosDaLista): ItemDoApp[] {
 	return vagasDoApp(dados).map(paraOApp)
 }
 
+/**
+ * A consulta da pré-aprovação (task 119, D-5): para o cliente que nunca teve negociação, o que ele mandou pelo app na
+ * primeira leva (sem negociação, origem APP), por vaga da mesma régua do `primeiraLevaDoApp` (`exigencias('PRIMEIRA')`
+ * montada por `montarChecklist`, então o contracheque tem duas vagas). Só `AGUARDANDO_REVISAO`, `APROVADO` e
+ * `DEVOLVIDO`, filtrados antes da escolha: o `ENVIANDO` mais novo não esconde o `APROVADO` anterior. A vaga em `FALTA`
+ * não aparece. Cada vaga fica com o mais recente, e o empate de instante se desfaz pelo maior id. Só leitura: o app
+ * não envia daqui (`enviaPeloApp: false`).
+ */
+export function documentosDaConsulta(documentos: readonly Documento[], renda: TipoRenda | null): ItemDoApp[] {
+	const doApp = documentos
+		.filter(d => d.negociacaoId === null && d.origem === OrigemDocumento.APP && d.situacao in SITUACAO)
+		.sort((a, b) => b.enviadoEm.getTime() - a.enviadoEm.getTime() || (a.id.value < b.id.value ? 1 : -1))
+	const abertas = new Set(doApp.filter(d => d.situacao === SituacaoDocumento.DEVOLVIDO).map(d => d.id.value))
+	return montarChecklist(exigencias('PRIMEIRA', { renda, estadoCivil: null }), doApp, null, abertas)
+		.filter(vaga => vaga.documento)
+		.map(vaga => ({ ...paraOApp(vaga), enviaPeloApp: false }))
+}
+
 /** O que o cliente ainda deve: o que falta e o devolvido. Se é ele quem manda, diz o `enviaPeloApp`. */
 export const pendente = (item: ItemDoApp): boolean =>
 	item.situacao === SituacaoDoDocumentoNoApp.FALTA || item.situacao === SituacaoDoDocumentoNoApp.DEVOLVIDO

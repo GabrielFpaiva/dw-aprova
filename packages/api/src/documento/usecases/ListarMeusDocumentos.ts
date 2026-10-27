@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { TipoDocumento } from '@documento/enums'
-import { documentosNoApp, SituacaoDoDocumentoNoApp } from '@documento/objects'
+import { documentosDaConsulta, documentosNoApp, SituacaoDoDocumentoNoApp } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 import type { ApplicationErrors as NegociacaoErrors } from '@negociacao/errors'
@@ -25,11 +25,15 @@ export const ListarMeusDocumentosOutputSchema = z.object({
 			enviaPeloApp: z.boolean(),
 		}),
 	),
+	/** Verdadeiro quando o cliente nunca teve negociação: a lista é a consulta da pré-aprovação, sem envio (task 119). */
+	consulta: z.boolean(),
 })
 
 /**
  * Meus documentos (task 31, decisão 1): o que o cliente pode fazer na negociação ativa, pela regra de
- * `documentosNoApp`. Sem o motivo da devolução, sem revisor, sem quem anexou.
+ * `documentosNoApp`. Sem o motivo da devolução, sem revisor, sem quem anexou. Quem nunca teve negociação recebe a
+ * consulta do que mandou na pré-aprovação (`documentosDaConsulta`, `consulta: true`); só quem teve negociação e todas
+ * foram canceladas recebe 404.
  */
 @injectable()
 export class ListarMeusDocumentos extends Handler<
@@ -56,9 +60,13 @@ export class ListarMeusDocumentos extends Handler<
 		const clienteId = ctx.clienteId
 		// a mesma regra do `/negociacao`: a última não cancelada, também a do imóvel entregue (review da #302)
 		const ativa = await this.negociacoes.findUltimaNaoCanceladaDoCliente(clienteId, ctx.tx)
-		if (!ativa) throw new BaseError<NegociacaoErrors>('NEGOCIACAO_NAO_ENCONTRADA')
+		// o 404 é de quem teve negociação e todas acabaram canceladas; quem nunca teve consulta a pré-aprovação (task 119)
+		if (!ativa && (await this.negociacoes.existeDoCliente(clienteId, ctx.tx)))
+			throw new BaseError<NegociacaoErrors>('NEGOCIACAO_NAO_ENCONTRADA')
 		const cliente = await this.clientes.findById(clienteId, ctx.tx)
 		const documentos = await this.documentos.findDoCliente(clienteId, ctx.tx)
+		if (!ativa)
+			return { itens: documentosDaConsulta(documentos, cliente?.renda?.tipo ?? null), consulta: true }
 		const abertas = await abertasDoCliente(this.documentos, clienteId, documentos, ctx.tx)
 		return {
 			itens: documentosNoApp({
@@ -69,6 +77,7 @@ export class ListarMeusDocumentos extends Handler<
 				negociacaoId: ativa.id.value,
 				abertas,
 			}),
+			consulta: false,
 		}
 	}
 }

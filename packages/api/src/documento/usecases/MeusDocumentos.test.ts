@@ -79,33 +79,65 @@ describe('GET /meus-documentos', () => {
 					enviaPeloApp: true,
 				},
 			],
+			consulta: false,
 		})
 	})
 
 	it('renda não declarada: a lista vazia, sem erro', async () => {
 		m = await montar(null)
-		expect(await listar()).toEqual({ itens: [] })
+		expect(await listar()).toEqual({ itens: [], consulta: false })
 	})
 
-	it('sem negociação ativa: NEGOCIACAO_NAO_ENCONTRADA', async () => {
-		m = await montar(TipoRenda.INFORMAL, false)
-		expect(await erroDe(listar())).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
+	/** Task 119 (D-4): quem nunca teve negociação consulta o que mandou na pré-aprovação. */
+	it('nunca teve negociação: 200 com os documentos da pré-aprovação, em consulta', async () => {
+		m = await montar(TipoRenda.FORMAL, false)
+		const enviado = Documento.criar({
+			clienteId: CLIENTE,
+			negociacaoId: null,
+			tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+			origem: OrigemDocumento.APP,
+			nomeArquivo: 'conta.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 10,
+			anexadoPor: null,
+			tentativa: 1,
+		})
+		enviado.confirmarEnvio()
+		await m.documentos.save(enviado)
+		expect(await listar()).toEqual({
+			itens: [
+				{
+					tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+					situacao: SituacaoDoDocumentoNoApp.EM_REVISAO,
+					documentoId: enviado.id.value,
+					enviaPeloApp: false,
+				},
+			],
+			consulta: true,
+		})
+	})
+
+	it('nunca teve negociação e não mandou nada: 200 com a lista vazia, em consulta', async () => {
+		m = await montar(TipoRenda.FORMAL, false)
+		expect(await listar()).toEqual({ itens: [], consulta: true })
 	})
 
 	/** Review da #302: o `/meus-documentos` segue a mesma regra do `/negociacao`, a última não cancelada. */
-	it('a negociação com o imóvel entregue segue com a lista; a cancelada, não', async () => {
+	it('a negociação com o imóvel entregue segue com a lista, sem consulta', async () => {
 		const n = (await m.negociacoes.findById(m.negociacaoId))!
 		n.avancar(30)
 		n.assinarContrato({ vgv: '180000', comissaoPercentual: null, em: new Date() })
 		n.avancar(30)
 		await m.negociacoes.save(n)
-		expect((await listar()).itens.length).toBeGreaterThan(0)
+		const saida = await listar()
+		expect(saida.itens.length).toBeGreaterThan(0)
+		expect(saida.consulta).toBe(false)
+	})
 
-		const c = await montar()
-		const cancelada = (await c.negociacoes.findById(c.negociacaoId))!
+	it('só negociação cancelada: NEGOCIACAO_NAO_ENCONTRADA, e não a consulta', async () => {
+		const cancelada = (await m.negociacoes.findById(m.negociacaoId))!
 		cancelada.cancelar('cliente desistiu', 30)
-		await c.negociacoes.save(cancelada)
-		m = c
+		await m.negociacoes.save(cancelada)
 		expect(await erroDe(listar())).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
 	})
 

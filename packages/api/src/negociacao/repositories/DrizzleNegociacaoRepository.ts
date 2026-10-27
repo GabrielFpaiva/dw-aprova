@@ -81,6 +81,15 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async existeDoCliente(clienteId: string, tx?: Transaction): Promise<boolean> {
+		const [row] = await (tx ?? db)
+			.select({ id: negociacaoTable.id })
+			.from(negociacaoTable)
+			.where(eq(negociacaoTable.clienteId, clienteId))
+			.limit(1)
+		return row !== undefined
+	}
+
 	async findAtivaDaUnidade(unidadeId: string, tx?: Transaction): Promise<Negociacao | null> {
 		return this.ativa(eq(negociacaoTable.unidadeId, unidadeId), tx)
 	}
