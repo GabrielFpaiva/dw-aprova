@@ -527,6 +527,15 @@ describe('hub · B01 visão geral do corretor', () => {
 			expect(doOutro.fila.map(i => [i.tipo, i.clienteId])).toEqual([['FOLLOW_UP', c.id]])
 		})
 
+		/** Task 118, passo 3 (C-5): a gerente no modo corretor tem a própria fila do dia, com o follow-up dela. */
+		it('a gerente no modo corretor vê na fila o follow-up do cliente dela', async () => {
+			const c = await semearFollowUp(ADMIN_ID, hoje)
+			const noModo = { usuario: { ...gerente.usuario, papel: Papel.CORRETOR, papelReal: Papel.GERENTE } }
+
+			expect((await ler(noModo)).fila.map(i => [i.tipo, i.clienteId])).toEqual([['FOLLOW_UP', c.id]])
+			expect((await ler()).fila.filter(i => i.tipo === 'FOLLOW_UP')).toHaveLength(0)
+		})
+
 		it('o cliente que voltou a negociar sai da fila do follow-up', async () => {
 			const c = await semearFollowUp(CORRETOR_ID, hoje)
 			await criarNegociacao({ clienteId: c.id, unidadeId, corretorId: CORRETOR_ID })

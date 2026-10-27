@@ -49,6 +49,10 @@ const correspondente: ExecutionContext = {
 const admin: ExecutionContext = {
 	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.GERENTE },
 }
+/** A gerente no modo corretor (task 118, passo 3): o papel efetivo é CORRETOR, e o real, GERENTE. */
+const gerenteNoModo: ExecutionContext = {
+	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.CORRETOR, papelReal: Papel.GERENTE },
+}
 
 /** A troca da pré-análise de quem não tinha nem ficou com acesso (task 106.5): não avisa ninguém. */
 const SEM_PRE_ANALISE = { correspondenteAntes: null, correspondenteDepois: null }
@@ -1397,6 +1401,60 @@ describe('notificação · derivada do evento de auditoria', () => {
 				corretor,
 			)
 			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	/**
+	 * Review da task 118 (passo 3): o que ela pede "ao Gerente" no modo corretor também a avisa. Com uma gerente só, a
+	 * derivação, que tira quem agiu, não avisava ninguém, e a tela dizia que o Gerente foi avisado.
+	 */
+	describe('a gerente que age no modo corretor', () => {
+		it('é avisada do pedido de acesso, do aviso de desistência e do documento sem correspondente ativo', async () => {
+			await gravar(
+				'abrir_solicitacao',
+				'solicitacao',
+				randomUUID(),
+				{ tipo: 'CANCELAMENTO', estado: 'PENDENTE' },
+				gerenteNoModo,
+			)
+			await gravar(
+				'avisar_desistencia',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'cliente perdeu o emprego' },
+				gerenteNoModo,
+			)
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar(
+				'confirmar_anexo',
+				'documento',
+				doc,
+				{ tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'AGUARDANDO_REVISAO' },
+				gerenteNoModo,
+			)
+
+			expect((await notificacoes()).map(l => [l.destinatarioId, l.tipo]).sort()).toEqual(
+				[
+					[ADMIN_ID, 'DESISTENCIA_AVISADA'],
+					[ADMIN_ID, 'DOCUMENTO_PARA_REVISAR'],
+					[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA'],
+				].sort(),
+			)
+		})
+
+		it('o aviso que vai a outro (o correspondente ativo) não a avisa', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar(
+				'confirmar_anexo',
+				'documento',
+				doc,
+				{ tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'AGUARDANDO_REVISAO' },
+				gerenteNoModo,
+			)
+			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([CORRESPONDENTE_ID])
 		})
 	})
 

@@ -1,9 +1,17 @@
 'use client'
 
-import { ChevronDown, LogOut, type LucideIcon, UserRound } from 'lucide-react'
+import {
+	BriefcaseBusiness,
+	ChevronDown,
+	LayoutDashboard,
+	LogOut,
+	type LucideIcon,
+	UserRound,
+} from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState } from 'react'
-import type { Perfil } from '@/lib/hub/perfil'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { trocarDeModo } from '@/lib/hub/modo'
+import { type Perfil, PerfilDoHubContext } from '@/lib/hub/perfil'
 import { Avatar } from './Avatar'
 import { itensDoMenuDePerfil } from './menuDoPerfil'
 
@@ -113,6 +121,23 @@ export function BotaoSair({
 	)
 }
 
+/**
+ * A troca de modo da gerente (task 118, passo 3), pelo perfil do layout: fora do modo, "Atender como corretor"; no modo,
+ * "Voltar ao modo gerente", que é também o sinal de que ela está nele. A API de antes não manda os campos: nenhum item.
+ */
+function ItemDoModo({ perfil }: { perfil: Perfil | null | undefined }) {
+	if (!perfil) return null
+	const noModo = perfil.noModoCorretor === true
+	if (!noModo && perfil.podeAtuarComoCorretor !== true) return null
+	const Icone = noModo ? LayoutDashboard : BriefcaseBusiness
+	return (
+		<button type="button" className="dwhub-perfil-item" onClick={() => trocarDeModo(!noModo)}>
+			<Icone size={17} />
+			{noModo ? 'Voltar ao modo gerente' : 'Atender como corretor'}
+		</button>
+	)
+}
+
 export function MenuDePerfil({
 	iniciais,
 	perfilHref,
@@ -139,7 +164,9 @@ export function MenuDePerfil({
 	const [pedido, setPedido] = useState(false)
 	const [doPapel, setDoPapel] = useState<readonly ItemDoMenuDePerfil[]>([])
 	const lista = itens ?? (papel ? itensDoMenuDePerfil(papel) : doPapel)
-	const vazio = lista.length === 0 && !perfilHref
+	const perfilDoHub = useContext(PerfilDoHubContext)?.perfil
+	const comModo = perfilDoHub?.noModoCorretor === true || perfilDoHub?.podeAtuarComoCorretor === true
+	const vazio = lista.length === 0 && !perfilHref && !comModo
 	/*
 	 * Na gaveta, o submenu sem item seria só o "Sair", que lá é o direto: não há menu. O avatar não se diz
 	 * aberto (review da frente A, P2-A2); o toque busca os itens e abre o menu quando eles chegam.
@@ -241,6 +268,7 @@ export function MenuDePerfil({
 								{perfilRotulo}
 							</Link>
 						) : null}
+						<ItemDoModo perfil={perfilDoHub} />
 						<BotaoSair saindo={saindo} aoSair={aoSair} />
 					</div>
 				) : null}

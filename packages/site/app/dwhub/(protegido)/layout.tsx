@@ -7,6 +7,7 @@ import { AvisoDoHub } from '@/components/hub/AvisoDoHub'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
 import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { levaAoAvisoDaContaDesativada } from '@/lib/hub/api'
+import { acaoDoModo, CHAVE_DO_MODO, limparModo, noModoCorretor } from '@/lib/hub/modo'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDoPerfil, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { rumoDoHub, telaDoRumo } from '../../../lib/auth/login'
@@ -120,6 +121,33 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 		if (erroVelho) recarregar()
 	}, [erroVelho, recarregar])
 	const valorDoPerfil = erroVelho ? { ...perfil, carregando: true, erro: false } : perfil
+
+	// A chave do modo corretor que a API não confirma (API de antes, papel que mudou) sai, e a página relê sem o
+	// cabeçalho (task 118, passo 3). Recarrega uma vez: sem a chave, a próxima carga dá "nada".
+	useEffect(() => {
+		if (acaoDoModo(noModoCorretor(), perfil.perfil) === 'nada') return
+		limparModo()
+		window.location.replace(window.location.href)
+	}, [perfil.perfil])
+
+	// Outra aba trocou de modo: esta recarrega, senão mandaria o cabeçalho do outro modo com a tela deste. O Voltar
+	// que traz do bfcache uma página do outro modo também (o `replace` da troca só tira a entrada atual, e o evento
+	// `storage` não chega a uma página no bfcache).
+	useEffect(() => {
+		const modoDaCarga = noModoCorretor()
+		function aoMudar(evento: StorageEvent) {
+			if (evento.key === CHAVE_DO_MODO || evento.key === null) window.location.reload()
+		}
+		function aoVoltar(evento: PageTransitionEvent) {
+			if (evento.persisted && noModoCorretor() !== modoDaCarga) window.location.reload()
+		}
+		window.addEventListener('storage', aoMudar)
+		window.addEventListener('pageshow', aoVoltar)
+		return () => {
+			window.removeEventListener('storage', aoMudar)
+			window.removeEventListener('pageshow', aoVoltar)
+		}
+	}, [])
 
 	useEffect(() => {
 		if (!pronto) return

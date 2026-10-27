@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lerPerfilSemCache, type PerfilSemCache, sessaoDoNavegador } from '../hub/api'
+import { limparModo } from '../hub/modo'
 import { guardarPerfilDoLogin } from '../hub/perfil'
 import { obterClienteAuth } from './cliente'
 import { EXIGIR_2FA } from './config'
@@ -78,6 +79,8 @@ export async function entrar(
 	{ email, senha }: { email: string; senha: string },
 	{ cliente, exigir2fa = EXIGIR_2FA, lerPerfil }: Dependencias = {},
 ): Promise<ResultadoEntrar> {
+	// antes de tudo: com o modo corretor da sessão anterior, o perfil do login viria no papel do modo (task 118)
+	limparModo()
 	const supabase = cliente ?? obterClienteAuth()
 	const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
 

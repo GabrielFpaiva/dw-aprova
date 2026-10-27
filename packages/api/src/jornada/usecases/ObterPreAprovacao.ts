@@ -86,7 +86,7 @@ export class ObterPreAprovacao extends Handler<
 		)
 		const emAnalise = jornada.estado === EstadoJornada.EM_ANALISE
 		const recusada = jornada.estado === EstadoJornada.RECUSADA
-		// a carteira da Gerente (task 118) não confere documento: para a ficha falta um corretor, como no J1
+		// sem dono ativo que confira (corretor, ou a Gerente no modo corretor, task 118 D-5), falta um corretor, como no J1
 		const semCorretorQueConfira = corretorId === null || !(await this.leituras.ehCorretor(corretorId))
 		return {
 			clienteId: cliente.id.value,

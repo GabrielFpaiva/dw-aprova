@@ -5,6 +5,7 @@ import { obterClienteAuth } from '../../../lib/auth/cliente'
 import { destinoDaBusca } from '../../../lib/auth/destino'
 import { sair } from '../../../lib/auth/sair'
 import { lerPerfilSemCache } from '../../../lib/hub/api'
+import { limparModo } from '../../../lib/hub/modo'
 import {
 	type AcaoDoAviso,
 	abrirAviso,
@@ -44,7 +45,11 @@ export default function ContaDesativadaPage() {
 		const destino = destinoDaBusca(window.location.search)
 		abrirAviso(destino, {
 			ler: () => lerPerfilSemCache(),
-			encerrarSessaoLocal: () => obterClienteAuth().auth.signOut({ scope: 'local' }),
+			encerrarSessaoLocal: () => {
+				// a sessão sai sem o `sair()`: o modo corretor sai junto (task 118, passo 3)
+				limparModo()
+				return obterClienteAuth().auth.signOut({ scope: 'local' })
+			},
 		}).then(rumo => {
 			// quem já clicou em "Sair" vai ao login: a leitura que chega depois não o leva a outro lugar
 			if (cancelado || emVoo.current === 'sair') return

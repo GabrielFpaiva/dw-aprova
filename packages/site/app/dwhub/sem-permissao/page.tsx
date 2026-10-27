@@ -1,10 +1,12 @@
 'use client'
 
-import { ArrowLeft, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, LayoutDashboard, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
+import { destinoDaBusca } from '../../../lib/auth/destino'
 import { lerPerfilSemCache, levarAoAvisoDaContaDesativada } from '../../../lib/hub/api'
+import { voltarAoModoGerente } from '../../../lib/hub/modo'
 import { AuthLayout } from '../components/AuthLayout'
 import './sem-permissao.css'
 import { papelLegivel } from './mapaPapeis'
@@ -63,6 +65,8 @@ function SemPermissaoConteudo() {
 	const pagina = searchParams.get('pagina')
 
 	const [papel, setPapel] = useState<string | null>(null)
+	// a gerente no modo corretor (task 118, passo 3): a recusa é do modo, e ela mesma pode sair dele
+	const [noModo, setNoModo] = useState(false)
 	const [carregando, setCarregando] = useState(true)
 	const [falhou, setFalhou] = useState(false)
 
@@ -70,15 +74,17 @@ function SemPermissaoConteudo() {
 		let cancelado = false
 
 		async function buscarPerfil() {
-			const lido = await lerPerfilSemCache<{ papel: string }>()
+			const lido = await lerPerfilSemCache<{ papel: string; noModoCorretor?: boolean }>()
 			if (cancelado) return
 			// a conta desativada não é papel sem permissão: vai ao aviso dela (task 106.9)
 			if (lido.tipo === 'conta-desativada') {
 				levarAoAvisoDaContaDesativada()
 				return
 			}
-			if (lido.tipo === 'perfil') setPapel(lido.perfil.papel)
-			else setFalhou(true)
+			if (lido.tipo === 'perfil') {
+				setPapel(lido.perfil.papel)
+				setNoModo(lido.perfil.noModoCorretor === true)
+			} else setFalhou(true)
 			setCarregando(false)
 		}
 
@@ -103,9 +109,12 @@ function SemPermissaoConteudo() {
 		minute: '2-digit',
 	})
 
-	const subtitulo = papel
-		? `Seu perfil é ${papelLegivel(papel)}, que não abre ${pagina ? `dados de ${pagina}` : 'esta área'}.`
-		: null
+	const area = pagina ? `dados de ${pagina}` : 'esta área'
+	const subtitulo = !papel
+		? null
+		: noModo
+			? `No modo corretor, você não abre ${area}.`
+			: `Seu perfil é ${papelLegivel(papel)}, que não abre ${area}.`
 
 	return (
 		<AuthLayout
@@ -125,14 +134,27 @@ function SemPermissaoConteudo() {
 					<div className="sp-aviso-texto">
 						<strong>Tentativas de acesso ficam registradas</strong>
 						<p>
-							Os acessos que o Hub recusa ficam registrados com o seu usuário. Se o seu trabalho pede esta
-							área, fale com o Gerente. {agora}
+							Os acessos que o Hub recusa ficam registrados com o seu usuário.
+							{noModo
+								? ' Esta área é do modo gerente.'
+								: ' Se o seu trabalho pede esta área, fale com o Gerente.'}{' '}
+							{agora}
 							{pagina ? ` · página ${pagina}` : ''}.
 						</p>
 					</div>
 				</div>
 
 				<div className="sp-botoes">
+					{noModo ? (
+						<button
+							type="button"
+							className="sp-botao"
+							onClick={() => voltarAoModoGerente(destinoDaBusca(window.location.search))}
+						>
+							<LayoutDashboard size={18} />
+							Voltar ao modo gerente
+						</button>
+					) : null}
 					<Link href="/dwhub" className="sp-botao">
 						<ArrowLeft size={18} />
 						Voltar para a visão geral

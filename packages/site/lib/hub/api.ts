@@ -8,6 +8,7 @@ import { obterClienteAuth } from '../auth/cliente'
 import { comDestino } from '../auth/destino'
 import { loginComSessaoEncerrada, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
+import { cabecalhosDoModo } from './modo'
 import { acompanharReleituraDaEscrita, relerSemRepetir } from './releituraDaEscrita'
 
 /**
@@ -224,7 +225,7 @@ export async function lerPerfilSemCache<T>(
 	if (!base) return falha
 	try {
 		const resposta = await buscar(`${base}/equipe/me`, {
-			headers: { Authorization: `Bearer ${daSessao.token}` },
+			headers: { Authorization: `Bearer ${daSessao.token}`, ...cabecalhosDoModo() },
 			// o prazo vale também para o corpo: o `text()` abaixo rejeita com o mesmo sinal
 			signal: AbortSignal.timeout(prazoMs),
 		})
@@ -279,6 +280,8 @@ export async function chamarApi<T>(
 		headers: {
 			Authorization: `Bearer ${token}`,
 			...(init.corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+			// o modo corretor da gerente (task 118, passo 3): a API decide o papel por ele
+			...cabecalhosDoModo(),
 		},
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 		signal: init.sinal,
@@ -357,7 +360,7 @@ async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> 
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		...init,
-		headers: { ...init.headers, Authorization: `Bearer ${token}` },
+		headers: { ...init.headers, Authorization: `Bearer ${token}`, ...cabecalhosDoModo() },
 	})
 	if (!resposta.ok) {
 		const codigo = codigoDoErro(await resposta.json().catch(() => null))

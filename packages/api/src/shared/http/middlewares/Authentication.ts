@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { buscarPerfilNoBanco } from '@shared/auth/buscarPerfilNoBanco'
 import { PAPEIS_INTERNOS, type Papel } from '@shared/auth/Papel'
+import { papelEfetivo } from '@shared/auth/papelEfetivo'
 import type { BuscarPerfilDeAcesso } from '@shared/auth/PerfilDeAcesso'
 import { verifyToken } from '@shared/auth/verifyToken'
 import { BaseError } from '@shared/types/BaseError'
@@ -14,6 +15,9 @@ export interface AutenticacaoOptions {
 	verificar?: (token: string) => Promise<AuthenticatedUser>
 	buscarPerfil?: BuscarPerfilDeAcesso
 }
+
+/** O cabeçalho com que o site pede o modo corretor da gerente (`papelEfetivo`). */
+export const CABECALHO_DO_MODO = 'x-hub-modo'
 
 function tokenDoHeader(header: string | undefined): string | null {
 	if (!header) return null
@@ -83,7 +87,8 @@ export function criarAutenticacao(opcoes: AutenticacaoOptions = {}) {
 			if (!perfil.ativo) return { contaDesativada: { id: doToken.id, papel: perfil.papel } }
 			if (exigeAal2() && operaOHub(perfil.papel) && doToken.aal !== 'aal2') return null
 
-			return { usuario: { ...doToken, papel: perfil.papel } }
+			// task 118, passo 3: o modo corretor da gerente sai depois das travas, que olham o papel do banco
+			return { usuario: { ...doToken, ...papelEfetivo(perfil.papel, c.req.header(CABECALHO_DO_MODO)) } }
 		})
 
 		if (resultado.error) {

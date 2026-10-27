@@ -1,11 +1,12 @@
 'use client'
 
-import { LogOut, type LucideIcon, RotateCw } from 'lucide-react'
-import { useState } from 'react'
+import { LayoutDashboard, LogOut, type LucideIcon, RotateCw } from 'lucide-react'
+import { useContext, useState } from 'react'
 import { relerAsLeituras } from '@/lib/hub/api'
 import type { DesenhoDoEsqueleto, FormaDaTela } from '@/lib/hub/esqueleto'
 import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
-import { usePerfil } from '@/lib/hub/perfil'
+import { voltarAoModoGerente } from '@/lib/hub/modo'
+import { PerfilDoHubContext, usePerfil } from '@/lib/hub/perfil'
 import { Botao } from './Botao'
 import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
 import type { NavbarProps } from './Navbar'
@@ -97,11 +98,30 @@ export function EstadoNaAba({ erro }: { erro?: Error }) {
  * novo o que vai falhar igual.
  */
 function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
-	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivoDaFalha(erro))
+	const motivo = motivoDaFalha(erro)
+	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivo)
+	/*
+	 * No modo corretor (task 118, passo 3), o link de gerente (e-mail, sino) para o cliente ou a negociação de outro
+	 * corretor dá 404 ou 403 na tela do corretor: a saída é reabrir a mesma página no modo gerente.
+	 */
+	// o contexto, e não `usePerfil`: fora do layout (as stories) ele leria `/equipe/me` por conta própria
+	const noModo = useContext(PerfilDoHubContext)?.perfil?.noModoCorretor === true
+	const doModo = noModo && (motivo === 'nao-encontrado' || motivo === 'sem-permissao')
 	return (
 		<div className="dwhub-estado-erro" role="alert">
-			<p className={classe}>{texto}</p>
+			<p className={classe}>
+				{doModo && motivo === 'nao-encontrado' ? 'No modo corretor, você vê só a sua carteira.' : texto}
+			</p>
 			{tentarDeNovo ? <TentarDeNovo /> : null}
+			{doModo ? (
+				<Botao
+					variante="secundario"
+					icone={LayoutDashboard}
+					aoClicar={() => voltarAoModoGerente(`${window.location.pathname}${window.location.search}`)}
+				>
+					Voltar ao modo gerente
+				</Botao>
+			) : null}
 		</div>
 	)
 }
