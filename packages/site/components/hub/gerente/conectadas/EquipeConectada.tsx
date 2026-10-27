@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { corpoDoConvite } from '@/lib/hub/conviteDeCorretor'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
 import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import {
@@ -16,6 +15,7 @@ import {
 	conviteNestaOrigem,
 	destinosDaOrigem,
 	exigeDestino,
+	FALHA_DOS_CORRETORES,
 	type LeituraDosCorretores,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaRedistribuicao,
@@ -226,10 +226,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		: null
 	/** O aviso e a recusa citam o destino pelo nome: ele pode não estar na lista da aba. */
 	const nomeDoDestino = (id: string) => destinosDoDialogo?.destinos.find(d => d.valor === id)?.rotulo
-	const erroDosDestinos =
-		destinosDoDialogo?.estado === 'erro'
-			? textoDaFalhaDeLeitura(motivoDaFalha(destinosDoDialogo.erro)).texto
-			: undefined
+	const erroDosDestinos = destinosDoDialogo?.estado === 'erro' ? FALHA_DOS_CORRETORES : undefined
 
 	async function agir(pessoaId: string, acaoId: string) {
 		setErro(undefined)

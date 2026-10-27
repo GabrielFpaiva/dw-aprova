@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
+import { textoDaFalhaDeLeitura } from './falhas'
 import {
 	avisoDaRedistribuicao,
 	avisoDoProprioPapel,
@@ -9,6 +10,7 @@ import {
 	destinosDaCarteira,
 	destinosDaOrigem,
 	exigeDestino,
+	FALHA_DOS_CORRETORES,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
 	mensagemDoErroDaRedistribuicao,
@@ -140,6 +142,12 @@ describe('hub · desativar uma gerente com carteira (D03, task 118)', () => {
 			destinos: [],
 			erro,
 		})
+	})
+
+	/** A tela atrás carregou: o diálogo não diz "carregar esta tela" nem oferece "Tentar de novo". */
+	it('a falha da leitura dos corretores tem texto de diálogo, não o de tela inteira', () => {
+		expect(FALHA_DOS_CORRETORES).toBe('Não foi possível carregar os corretores. Volte e abra de novo.')
+		expect(FALHA_DOS_CORRETORES).not.toBe(textoDaFalhaDeLeitura('falha').texto)
 	})
 
 	it('só a gerente pede a leitura dos corretores; o corretor e o correspondente seguem pela lista da aba', () => {

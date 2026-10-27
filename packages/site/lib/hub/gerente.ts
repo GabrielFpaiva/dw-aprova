@@ -82,6 +82,13 @@ export type DestinosDaOrigem =
 	| { estado: 'carregando'; destinos: [] }
 	| { estado: 'erro'; destinos: []; erro: unknown }
 
+/**
+ * O texto do diálogo quando a leitura dos corretores falha (task 118). A tela atrás carregou, então o
+ * texto de tela inteira ("carregar esta tela", com "Tentar de novo") não serve: a saída é voltar e abrir
+ * de novo. `motivoDaFalha` não separa a falta de rede, então o texto é um só.
+ */
+export const FALHA_DOS_CORRETORES = 'Não foi possível carregar os corretores. Volte e abra de novo.'
+
 /** A carteira da gerente vai a corretor: o destino é de outro papel, e a aba aberta pode não o trazer. */
 export function origemPedeOsCorretores(origem: { papel: string } | null): boolean {
 	return origem?.papel === 'GERENTE'
