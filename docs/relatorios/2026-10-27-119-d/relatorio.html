@@ -59,14 +59,13 @@ Fonte: a spec <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabrie
     O cliente cadastrado pelo Hub, que já tem os dois, nunca vê a tela.</li>
   <li><strong>O passo só preenche o que falta e trava o que o cadastro já tem.</strong> Contato completo não é regravado e
     não é auditado de novo; o campo que já veio do cadastro aparece somente leitura, com "Para mudar, fale com a DW.".</li>
-  <li><strong>O passo nunca recusa por WhatsApp de outro lead</strong> (decisão do P.O.): o número é gravado no cliente sempre; a
-    cópia no lead só quando nenhum outro lead tem o número.</li>
+  <li><strong>O passo nunca recusa por WhatsApp de outro lead</strong> (decisão do P.O.): o WhatsApp que falta é gravado no cliente mesmo que outro lead tenha o número; a
+    cópia no lead só quando nenhum outro lead o tem.</li>
   <li><strong>A 05H vai direto ao Explorar</strong> (print 2): o botão agora é "Ver apartamentos" e chama a conta sem corpo.
     Na 06 e na 07 (prints 3 e 4) o botão é "Continuar".</li>
   <li><strong>A faixa "Complete seus dados"</strong> aparece no app para quem ainda não completou o contato.</li>
   <li><strong>WhatsApp do cliente na pré-aprovação do Hub (B16)</strong> (print 5): botão "WhatsApp" ao lado de "Enviada em …".</li>
-  <li><strong>Auditoria <code>contato_informado</code></strong>: cada gravação do passo deixa o evento "Nome e WhatsApp
-    informados no app"; a linha do histórico da A12 diz "Contato completado no app" (D9).</li>
+  <li><strong>Auditoria <code>contato_informado</code></strong>: cada chamada do passo deixa um evento; na A12, a que gravou se lê "Contato completado no app" (D9), e a que não gravou nada (contato já completo, <code>{ repetida: true }</code>), "Dados de contato conferidos no app (nada mudou)" (D8).</li>
 </ul>
 
 <h2>As telas</h2>
@@ -106,7 +105,7 @@ Fonte: a spec <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabrie
 <p class="contestavel"><strong>Contestável:</strong> o passo <strong>só preenche o que falta e trava o que o cadastro já tem</strong> — decidido pela
   orquestradora, 27/10 (diário 22:02 e 22:16), depois da revisão achar que ele reescrevia contato completo e depois campo presente de contato parcial.</p>
 <p class="contestavel"><strong>Contestável:</strong> o botão <strong>"Continuar" na 06 e na 07</strong> — escolha do executor, aceita pela orquestradora (diário 21:45).</p>
-<p class="contestavel"><strong>Contestável:</strong> o contato completo, ao ser reenviado, grava o evento <code>{ repetida: true }</code> em vez de
+<p class="contestavel"><strong>Decidido pela orquestradora:</strong> o contato completo, ao ser reenviado, grava o evento <code>{ repetida: true }</code> em vez de
   gravar de novo — aceito pela orquestradora (diário 22:13). A A12 lê esse evento com título neutro, não como gravação (D8).</p>
 <ul>
   <li>A tela do contato é uma regra sobre o dado, não um estado novo da jornada (D-2) — orquestradora, com o advisor, 27/10 (diário 19:52).</li>
@@ -126,13 +125,13 @@ Fonte: a spec <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabrie
 <p class="parte">Como foi feito</p>
 
 <h2>Tempo por fase</h2>
-<p class="sub">Horas do diário (linhas do hook, no horário local), não das horas escritas à mão. Frente D dividida em 9 correções e tasks (D1 a D9) mais D5b. Houve um limite de uso (429, reset 21:20) que parou a D3 no meio; não medi a duração da espera.</p>
+<p class="sub">Horas do diário (linhas do hook, no horário local), não das horas escritas à mão. As fases se sobrepõem. Frente D dividida em 9 correções e tasks (D1 a D9) mais D5b. Houve um limite de uso (429, reset 21:20) que parou a D3 no meio; não medi a duração da espera.</p>
 <table>
   <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
-  <tr><td>Inventário, spec e plano</td><td>19:39 → 20:17</td><td class="n">38 min</td><td><div class="barra" style="width:49%"></div></td><td>diário 19:39 a 20:17; commit <code>ff52151a</code></td></tr>
-  <tr><td>Implementação com conferência (D1 a D5)</td><td>20:41 → 21:59</td><td class="n">78 min</td><td><div class="barra" style="width:100%"></div></td><td>diário, D4 a conferente D5</td></tr>
-  <tr><td>Revisão e correção (D6 a D9)</td><td>22:01 → 22:36</td><td class="n">35 min</td><td><div class="barra" style="width:45%"></div></td><td>diário, revisão D a conferente D9</td></tr>
-  <tr><td>Portões finais e e2e</td><td>22:39 → 22:58</td><td class="n">19 min</td><td><div class="barra" style="width:24%"></div></td><td>diário, verificador a D5b</td></tr>
+  <tr><td>Inventário</td><td>19:35 → 20:17</td><td class="n">42 min</td><td><div class="barra" style="width:41%"></div></td><td>diário 19:35</td></tr>
+  <tr><td>Implementação</td><td>20:17 → 21:59</td><td class="n">102 min</td><td><div class="barra" style="width:100%"></div></td><td>diário 20:41 com 24m04</td></tr>
+  <tr><td>Revisão e correção</td><td>21:46 → 22:36</td><td class="n">50 min</td><td><div class="barra" style="width:49%"></div></td><td>diário 22:01 com 14m32</td></tr>
+  <tr><td>Portões finais e e2e</td><td>22:20 → 22:58</td><td class="n">38 min</td><td><div class="barra" style="width:37%"></div></td><td>diário 22:39 com 18m46</td></tr>
 </table>
 
 <h2>Agentes</h2>
@@ -141,13 +140,13 @@ Fonte: a spec <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabrie
   <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
   <tr><td>implementador (D4, D2, D3, D6, D7, D8, D9)</td><td>sonnet</td><td class="n">7</td><td class="n">528.129</td></tr>
   <tr><td>implementador (D1)</td><td>opus</td><td class="n">1</td><td class="n">174.609</td></tr>
-  <tr><td>testador e2e (D5)</td><td>sonnet</td><td class="n">2</td><td class="n">132.552</td></tr>
+  <tr><td>testador e2e (D5, D5b, prova na base)</td><td>sonnet</td><td class="n">4</td><td class="n">233.660</td></tr>
   <tr><td>conferente (D1 a D9, D5b)</td><td>haiku</td><td class="n">9</td><td class="n">377.507</td></tr>
   <tr><td>lógico (C-D1, C-D3)</td><td>sonnet</td><td class="n">3</td><td class="n">76.677</td></tr>
   <tr><td>revisor (rolante, aberta, lista, 2ª, 3ª)</td><td>opus</td><td class="n">5</td><td class="n">715.958</td></tr>
   <tr><td>verificador (portões finais)</td><td>haiku</td><td class="n">2</td><td class="n">70.405</td></tr>
 </table>
-<p>O e2e da D5b (retomada, 22:52) não traz tokens nas linhas que li; não entra na soma. Agentes em paralelo: não medido nesta entrega.</p>
+<p>Agentes em paralelo: não medido nesta entrega.</p>
 
 <h2>Conferência e revisão</h2>
 <table>
@@ -185,12 +184,12 @@ reescrito, Continuar e Sair sem trava), 2ª 2, 3ª 1; um 4º menor por rodada n�
   <tr><td>Régua <code>hub-preaprovacao</code></td><td class="ok">0 reprovando</td><td><code>efbbb3a8</code>, diário 22:39</td></tr>
   <tr><td>Régua <code>app-preaprovacao</code> e <code>app-explorar</code></td><td>só as conhecidas da main</td><td>diário 21:48 e 22:39, provadas na base</td></tr>
   <tr><td>Conflito com a main</td><td class="ok">nenhum</td><td>merge-tree, diário 22:40</td></tr>
-  <tr><td>e2e, os 6 specs da D</td><td class="ok">passam</td><td>Postgres local 5440, schema <code>dw_aprova_119_d_e2e</code>, base 3340, diário 22:52</td></tr>
-  <tr><td>e2e, bateria inteira do app</td><td>60 pass, 2 fail (<code>desktop.spec.ts:164</code>, <code>transicoes.spec.ts:77</code>)</td><td>diário 22:52; as duas falham na main também (52 pass, 2 fail na <code>ff52151a</code>, diário 22:58)</td></tr>
-  <tr><td>ts-logico</td><td class="ok">CONFERE: C-D1 com 2.430 + 500 casos; C-D3 com 450 + 450 casos</td><td>diário 20:55 (<code>3a79b6ae</code>) e 21:40 (<code>e8c80da9</code>)</td></tr>
+  <tr><td>e2e, os 6 specs da D</td><td class="ok">passam</td><td>Postgres local 5440, schema <code>dw_aprova_119_d_e2e</code>, base 3340, <code>b9d92865</code>, diário 22:52; o <code>identidade.spec.ts:40</code> falhou uma vez e não reproduziu</td></tr>
+  <tr><td>e2e, bateria inteira do app</td><td>60 pass, 2 fail (<code>desktop.spec.ts:164</code>, <code>transicoes.spec.ts:77</code>)</td><td><code>b9d92865</code>, diário 22:52; as duas falham na main também (52 pass, 2 fail na <code>ff52151a</code>, diário 22:58)</td></tr>
+  <tr><td>ts-logico</td><td class="ok">CONFERE: C-D1 com 2.430 + 500 casos; C-D3 com 450 + 450 casos</td><td>diário 20:55 (<code>3a79b6ae</code>) e 21:40 (<code>e8c80da9</code>). O oráculo é anterior à D6 e à D8, que mudaram o <code>InformarContatoDaJornada</code>; essa parte é provada pelos testes do usecase e pela 2ª e 3ª rodadas.</td></tr>
 </table>
 <p class="sub">O último commit de código, <code>e512f21e</code> (D9), <strong>não passou por revisão</strong>: a 3ª rodada o originou. O <code>b9d92865</code> é só e2e e seed.
-As quatro baterias de código acima rodaram em <code>efbbb3a8</code>; só o app foi refeito em <code>e512f21e</code> (a D9 só mexeu no app). Uma rodada anterior do app deu 550/7 por corrida com a D9 em edição na mesma worktree (diário 22:39); refeita, 556/1.</p>
+As quatro baterias de código acima rodaram em <code>efbbb3a8</code>; só o app foi refeito em <code>e512f21e</code> (a D9 mexeu no app e num título do Hub, <code>leituraDaAuditoria.ts</code> e o teste dele): o app foi refeito em <code>e512f21e</code> (556/1) e, na <code>387de603</code>, o consultor refez esse teste do site (42/0), o tsc dos três pacotes (0) e o lint dos 7 arquivos mudados depois de <code>efbbb3a8</code> (0). Uma rodada anterior do app deu 550/7 por corrida com a D9 em edição na mesma worktree (diário 22:39); refeita, 556/1.</p>
 
 <h2>O que ficou</h2>
 <ul>

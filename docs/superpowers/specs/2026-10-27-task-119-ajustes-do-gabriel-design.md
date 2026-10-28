@@ -139,11 +139,11 @@ página) → solta sem gesto (C-A5); depois do gesto, relógio do zero e a troca
 
 | Momento | Fica |
 |---|---|
-| ao abrir | a tela abre para quem não tem nome ou telefone, em qualquer estado (C-D1); vem preenchida com o que o cadastro já tem (nome sem telefone, por exemplo); se o `GET /cliente` falhar, abre vazia (leitura opcional) — C-D4 |
+| ao abrir | a tela abre para quem não tem nome ou telefone, em qualquer estado (C-D1); vem preenchida com o que o cadastro já tem (nome sem telefone, por exemplo), e o campo que veio do cadastro fica `readOnly`, com "Para mudar, fale com a DW." (a API não o troca; D9); se o `GET /cliente` falhar, abre vazia (leitura opcional) — C-D4 |
 | durante o envio | o botão em `carregando`, os campos `readOnly` (nunca `disabled`); o segundo toque não manda de novo — C-D4 |
 | sucesso | relê a jornada e vai a `/`, que segue a `telaAtual` (a do estado, agora sem a regra do contato) — C-D4 |
 | recusa | só a de formato (400): texto no campo; o telefone de outro lead não recusa (D-13) — C-D2, C-D4 |
-| falha depois de gravar | não há (sem efeito externo); repetir grava o mesmo valor — C-D2 |
+| falha depois de gravar | não há (sem efeito externo); repetir com o contato já completo não grava nada (evento `{ repetida: true }`) — C-D2 |
 | sessão e rede | "Sair" na tela (D-13, o encerramento de sessão de hoje do Perfil); sessão caída: o 401 do app de hoje (volta ao CPF); sem rede: o texto genérico com "Tentar de novo" |
 | ida e volta | o telefone volta ao campo na máscara de hoje (`formatarWhatsapp`), a partir dos dígitos sem DDI que a API guarda — C-D4 |
 
@@ -236,10 +236,7 @@ sem nome) — C-D3.
 - **C-D2** · `POST /jornada/contato` (novo, `portaDoApp`, usecase `InformarContatoDaJornada` com `name =
   'contato_informado'` — o `InformarContato` da `identificacao` já existe com `informar_contato`, e a ação auditada é o
   `name`): `{ nome: z.string().trim().min(2).max(120), whatsapp: TelefoneComDdiSchema }`, em qualquer estado; na
-  transação, cliente `findByIdForUpdate` e lead `findByClienteIdForUpdate` (as travas do `CriarConta`); grava
-  `cliente.informarDados` sempre e a cópia no lead só quando nenhum outro lead tem o número (D-13, nunca 409); audita
-  `contato_informado` (no catálogo `acoes.ts`, `dados: {}`; título próprio na A12, `site/lib/hub/leituraDaAuditoria.ts:89`,
-  "Nome e WhatsApp informados no app"); devolve `{ estado, telaAtual }` pela regra do C-D1.
+  transação, cliente `findByIdForUpdate` e lead `findByClienteIdForUpdate` (as travas do `CriarConta`); ~~grava `cliente.informarDados` sempre~~ **mudou na revisão (D6, D8; decidido por: orquestradora): só preenche o que falta.** Com o contato completo, não grava nada; com ele parcial, grava só o campo ausente (o presente fica, mesmo que o corpo traga outro). O "sempre" da D-13 vale para o telefone que falta: vai ao cliente mesmo que outro lead tenha o número; a cópia no lead só quando nenhum outro lead o tem (D-13, nunca 409). Audita `contato_informado` com `dados: { repetida }` (`true` quando não gravou nada; no catálogo `acoes.ts`); na A12 (`site/lib/hub/leituraDaAuditoria.ts`), a gravação é "Contato completado no app" e a repetida "Dados de contato conferidos no app (nada mudou)"; devolve `{ estado, telaAtual }` pela regra do C-D1.
 - **C-D3** · `POST /jornada/conta`: o corpo é tudo ou nada (`z.union([z.object({}).strict(), z.object({ nome, whatsapp
   })])`; `{ nome }` sozinho → 400). Sem corpo, em `CONTA_LIBERADA` e com o contato no cadastro → `contaCriada()`; sem o
   contato → 409 `CONTATO_NAO_INFORMADO` (mapeado na rota e no `erros.ts` do app). Com corpo, igual a hoje (o 409
