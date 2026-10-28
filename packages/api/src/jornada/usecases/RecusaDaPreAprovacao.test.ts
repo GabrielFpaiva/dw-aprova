@@ -108,6 +108,8 @@ describe('recusar a pré-aprovação e liberar depois da conversa (task 29, fren
 		expect(email.enviados.map(e => [e.para, e.assunto])).toEqual([
 			['cliente@exemplo.com', 'Sobre a sua pré-aprovação'],
 		])
+		expect(email.enviados[0]?.html).toContain('CRECI-PB 2067-J')
+		expect(email.enviados[0]?.texto).toContain('Sua corretora vai falar com você.')
 		const [evento] = await eventosDe('recusar_pre_aprovacao')
 		expect(evento?.dados).toEqual({
 			motivo: 'Renda incompatível',
@@ -121,6 +123,7 @@ describe('recusar a pré-aprovação e liberar depois da conversa (task 29, fren
 			await liberar.execute({ clienteId: CLIENTE_ID, motivo: 'Conversou com a corretora' }, gerente),
 		).toEqual({ estado: EstadoJornada.CONTA_LIBERADA })
 		expect(email.enviados.at(-1)?.assunto).toBe('Sua conta está liberada')
+		expect(email.enviados.at(-1)?.texto).toContain('Abra o aplicativo da DW Imóveis para ver o resultado.')
 	})
 
 	it('o corretor não libera', async () => {

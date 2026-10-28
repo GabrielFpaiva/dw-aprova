@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { PAPEIS_INTERNOS, Papel } from '@shared/auth/Papel'
-import { caminhoNoHub, emailDaNotificacao, emailDoResumo } from './email'
+import { LOGO_DO_EMAIL } from '@shared/email'
+import { caminhoNoHub, emailDaNotificacao, emailDoLembrete, emailDoResumo, TITULOS_NO_RESUMO } from './email'
 
 const ID = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -173,6 +174,92 @@ describe('o link do e-mail bate com as rotas do site', () => {
 					expect(exige?.[1], `${caminho} sem ExigePapel`).toBeDefined()
 					expect(exige?.[1]).toContain(`'${papel}'`)
 				})
+})
+
+/** Task 119 (B3): resumo, notificação e lembrete no layout da DW, com a versão em texto e nada cru. */
+describe('o layout da DW nos e-mails de notificação', () => {
+	const hubUrl = process.env.HUB_URL
+	const CRU = '<img src=x onerror=alert(1)>'
+
+	beforeEach(() => {
+		process.env.HUB_URL = 'https://dwaprova.com.br'
+	})
+
+	afterEach(() => {
+		if (hubUrl === undefined) delete process.env.HUB_URL
+		else process.env.HUB_URL = hubUrl
+	})
+
+	it('o resumo lista os títulos escapados, com o botão "Abrir no DW Hub" e o texto por extenso', () => {
+		const { html, texto } = emailDoResumo('corretor@dw.com', ['Nova pendência', CRU])
+
+		expect(html).toContain(LOGO_DO_EMAIL)
+		expect(html).toContain('<li style="margin:0 0 8px">Nova pendência</li>')
+		expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+		expect(html).not.toContain(CRU)
+		expect(html).toContain('2 notificações desde o último resumo')
+		expect(html).toContain('href="https://dwaprova.com.br/dwhub"')
+		expect(html).toContain('>Abrir no DW Hub</a>')
+		expect(texto).toContain(`- Nova pendência\n- ${CRU}`)
+		expect(texto).toContain('Abrir no DW Hub: https://dwaprova.com.br/dwhub')
+	})
+
+	it('o resumo com mais títulos que o teto diz "e mais N"', () => {
+		const titulos = Array.from({ length: TITULOS_NO_RESUMO + 3 }, (_, i) => `Aviso ${i}`)
+		const { html, texto } = emailDoResumo('corretor@dw.com', titulos)
+
+		expect(html).toContain('e mais 3.')
+		expect(texto).toContain('e mais 3.')
+		expect(texto).not.toContain(`Aviso ${TITULOS_NO_RESUMO}`)
+	})
+
+	it('a notificação escapa o título uma vez só, e leva o botão e o texto', () => {
+		const { html, texto } = emailDaNotificacao('corretor@dw.com', `${CRU} & cia`, '/dwhub/clientes?a=1&b=2')
+
+		expect(html).not.toContain(CRU)
+		expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; cia</h1>')
+		expect(html).toContain('href="https://dwaprova.com.br/dwhub/clientes?a=1&amp;b=2"')
+		expect(html).not.toContain('&amp;amp;')
+		expect(texto).toContain('Abrir no DW Hub: https://dwaprova.com.br/dwhub/clientes?a=1&b=2')
+		expect(html).toContain('>Abrir no DW Hub</a>')
+		expect(html).toContain('Você tem uma nova notificação no DW Hub.')
+		expect(texto).toContain(CRU)
+		expect(texto).toContain('Você tem uma nova notificação no DW Hub.')
+		expect(texto).toContain('Abrir no DW Hub: ')
+	})
+
+	it('o assunto continua "DW Hub · título" no resumo e na notificação', () => {
+		expect(emailDaNotificacao('a@dw.com', 'Interesse novo').assunto).toBe('DW Hub · Interesse novo')
+		expect(emailDoResumo('a@dw.com', ['x']).assunto).toBe('DW Hub · Resumo do dia')
+	})
+
+	it('o lembrete vai sem botão e sem link, com "fale com seu corretor" no html e no texto', () => {
+		const envio = emailDoLembrete(
+			'ana@dw.com',
+			{ titulo: 'Sua visita é amanhã', corpo: `Às 10h. ${CRU}` },
+			'l1',
+		)
+
+		expect(envio.assunto).toBe('Sua visita é amanhã')
+		expect(envio.idempotencia).toBe('lembrete-l1')
+		expect(envio.html).toContain(LOGO_DO_EMAIL)
+		expect(envio.html).not.toContain('href')
+		expect(envio.html).not.toContain(CRU)
+		expect(envio.html).toContain('Qualquer dúvida, fale com seu corretor.')
+		expect(envio.texto).toContain('Qualquer dúvida, fale com seu corretor.')
+		expect(envio.texto).not.toContain('http://')
+	})
+
+	it('o lembrete cujo corpo já manda falar com o corretor não repete a frase', () => {
+		const envio = emailDoLembrete(
+			'ana@dw.com',
+			{ titulo: 'Sua visita é hoje', corpo: 'Chegue cedo. Qualquer dúvida, fale com seu corretor.' },
+			'l2',
+		)
+
+		expect(envio.html.match(/fale com seu corretor/gi)).toHaveLength(1)
+		expect(envio.texto?.match(/fale com seu corretor/gi)).toHaveLength(1)
+	})
 })
 
 /**

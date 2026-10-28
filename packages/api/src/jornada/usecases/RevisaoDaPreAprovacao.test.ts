@@ -1,5 +1,5 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
@@ -10,6 +10,7 @@ import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
+import { DESFECHOS_DA_PRE_APROVACAO, type DesfechoDaPreAprovacao } from '@jornada/objects'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
@@ -18,7 +19,7 @@ import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { cliente, documento, preAnalise } from '@shared/db/drizzle/schema'
-import { EmailProvider, type MockEmailProvider } from '@shared/email'
+import { EmailProvider, MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import {
@@ -36,6 +37,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { eq, inArray } from 'drizzle-orm'
+import { AvisoDaPreAprovacao } from './AvisoDaPreAprovacao'
 import { ConferirDocumentoDaPreAprovacao } from './ConferirDocumentoDaPreAprovacao'
 import { DevolverDocumentoDaPreAprovacao } from './DevolverDocumentoDaPreAprovacao'
 
@@ -235,6 +237,59 @@ describe('a revisão da pré-aprovação pelo corretor', () => {
 		} finally {
 			email.enviar = enviar
 		}
+	})
+
+	/** Task 119 (C-B3, C-B4, D-8): os cinco desfechos saem no layout da DW, com texto, e o botão com o `APP_URL` (padrão do app sem ele). */
+	describe('o aviso da pré-aprovação ao cliente (task 119)', () => {
+		const FRASE = 'Abra o aplicativo da DW Imóveis para ver o resultado.'
+		const enviar = async (desfecho: DesfechoDaPreAprovacao) => {
+			const mock = new MockEmailProvider()
+			await new AvisoDaPreAprovacao(mock).enviar('cliente@exemplo.com', desfecho)
+			return mock.enviados[0]
+		}
+		const appUrl = process.env.APP_URL
+		afterEach(() => {
+			if (appUrl === undefined) delete process.env.APP_URL
+			else process.env.APP_URL = appUrl
+		})
+
+		for (const desfecho of DESFECHOS_DA_PRE_APROVACAO) {
+			it(`${desfecho} com APP_URL: layout da DW, texto e o botão "Abrir o app"`, async () => {
+				process.env.APP_URL = 'https://app.dwimoveisjp.com.br'
+				const envio = await enviar(desfecho)
+				expect(envio?.html).toContain('CRECI-PB 2067-J')
+				expect(envio?.html).toContain('href="https://app.dwimoveisjp.com.br"')
+				expect(envio?.texto).toContain('Abrir o app: https://app.dwimoveisjp.com.br')
+			})
+
+			it(`${desfecho} sem APP_URL: o botão abre o endereço padrão do app`, async () => {
+				delete process.env.APP_URL
+				const envio = await enviar(desfecho)
+				expect(envio?.html).toContain('href="https://dw-aprova-app.vercel.app"')
+				expect(envio?.texto).toContain('Abrir o app: https://dw-aprova-app.vercel.app')
+			})
+
+			it(`${desfecho} com APP_URL sem http(s): sem botão, com texto`, async () => {
+				process.env.APP_URL = 'app.dwimoveisjp.com.br'
+				const envio = await enviar(desfecho)
+				expect(envio?.html).toContain('CRECI-PB 2067-J')
+				expect(envio?.html).not.toContain('Abrir o app')
+				expect(envio?.texto).toBeTruthy()
+				expect(envio?.texto).not.toContain('Abrir o app')
+			})
+		}
+
+		it('APROVADA e LIBERADA dizem a frase do resultado, com e sem APP_URL', async () => {
+			for (const url of ['https://app.dwimoveisjp.com.br', undefined, 'sem-esquema.com']) {
+				if (url === undefined) delete process.env.APP_URL
+				else process.env.APP_URL = url
+				for (const desfecho of ['APROVADA', 'LIBERADA'] as const) {
+					const envio = await enviar(desfecho)
+					expect(envio?.html).toContain(FRASE)
+					expect(envio?.texto).toContain(FRASE)
+				}
+			}
+		})
 	})
 
 	/**
