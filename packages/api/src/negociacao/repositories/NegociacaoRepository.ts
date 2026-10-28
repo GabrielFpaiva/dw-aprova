@@ -33,12 +33,6 @@ export abstract class NegociacaoRepository {
 	 */
 	abstract findUltimaNaoCanceladaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null>
 
-	/**
-	 * Se o cliente já teve negociação, em qualquer etapa (a cancelada também). Task 119: o app só dá 404 em Meus
-	 * documentos a quem teve negociação e todas acabaram canceladas; quem nunca teve vê a consulta da pré-aprovação.
-	 */
-	abstract existeDoCliente(clienteId: string, tx?: Transaction): Promise<boolean>
-
 	/** Quem está com a unidade agora. `AbrirSolicitacao` usa para recusar troca por unidade ocupada. */
 	abstract findAtivaDaUnidade(unidadeId: string, tx?: Transaction): Promise<Negociacao | null>
 

@@ -63,10 +63,6 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 		return achada ? copiar(achada) : null
 	}
 
-	async existeDoCliente(clienteId: string): Promise<boolean> {
-		return [...this.registros.values()].some(n => n.clienteId.value === clienteId)
-	}
-
 	async findAtivaDaUnidade(unidadeId: string): Promise<Negociacao | null> {
 		return this.ativa(n => n.unidadeId?.value === unidadeId)
 	}

@@ -75,7 +75,7 @@ só chega pelo WhatsApp. Esta task fecha o resto da 31: o acompanhamento da comp
   `{ tipo, situacao, documentoId | null }`, com `situacao` em `FALTA`, `EM_REVISAO`, `APROVADO` ou `DEVOLVIDO`.
   Entram as vagas da segunda leva (`exigencias('SEGUNDA', renda)`, hoje só o extrato de quem tem renda informal),
   as devoluções em aberto de qualquer leva e os documentos que o próprio cliente mandou por aqui. Monta com
-  `montarChecklist`, a mesma regra do Hub. Sem negociação: 200 com a consulta da pré-aprovação; negociação cancelada: 404 `NEGOCIACAO_NAO_ENCONTRADA`.
+  `montarChecklist`, a mesma regra do Hub. Sem negociação não cancelada: 200 com a consulta da pré-aprovação.
 - `POST /meus-documentos { tipo, nomeArquivo, contentType, tamanhoBytes }` e `POST /meus-documentos/:id/confirmar`:
   o upload em duas etapas, igual ao da entrada (URL assinada, depois a confirmação que confere o arquivo). Regras:
   - só com negociação ativa; o documento nasce preso a ela, com origem `APP` e `anexadoPor` nulo;
@@ -172,7 +172,7 @@ se houver token guardado), encerra a sessão (`POST /clientes/sessao/encerrar`),
 | Código | Onde | O que a tela faz |
 |---|---|---|
 | `NEGOCIACAO_NAO_ENCONTRADA` | Minha compra | segue para o `GET /interesse` |
-| `NEGOCIACAO_NAO_ENCONTRADA` | Meus documentos (negociação cancelada; sem negociação é 200 com a consulta da pré-aprovação) | volta para a Minha compra |
+| `NEGOCIACAO_NAO_ENCONTRADA` | Meus documentos (só o POST: o GET sem negociação não cancelada é 200 com a consulta da pré-aprovação) | volta para a Minha compra |
 | `INTERESSE_NAO_ENCONTRADO` | Minha compra | mostra a 19 |
 | `PROCESSO_NAO_ENCONTRADO` | Minha compra | "ainda não começou" na análise |
 | `TIPO_NAO_EXIGIDO` | Meus documentos | "Esse documento não é mais pedido" e recarrega a lista |

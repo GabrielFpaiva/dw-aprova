@@ -117,6 +117,41 @@ describe('GET /meus-documentos', () => {
 		})
 	})
 
+	it('nunca teve negociação: o contracheque devolvido e já reenviado aparece só como o reenvio, em revisão', async () => {
+		m = await montar(TipoRenda.FORMAL, false)
+		const novo = () =>
+			Documento.criar({
+				clienteId: CLIENTE,
+				negociacaoId: null,
+				tipo: TipoDocumento.CONTRACHEQUE,
+				origem: OrigemDocumento.APP,
+				nomeArquivo: 'holerite.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 10,
+				anexadoPor: null,
+				tentativa: 1,
+			})
+		const devolvido = novo()
+		devolvido.confirmarEnvio()
+		devolvido.devolver(REVISOR, 'ilegível')
+		await m.documentos.save(devolvido)
+		await Bun.sleep(5)
+		const reenvio = novo()
+		reenvio.confirmarEnvio()
+		await m.documentos.save(reenvio)
+		expect(await listar()).toEqual({
+			itens: [
+				{
+					tipo: TipoDocumento.CONTRACHEQUE,
+					situacao: SituacaoDoDocumentoNoApp.EM_REVISAO,
+					documentoId: reenvio.id.value,
+					enviaPeloApp: false,
+				},
+			],
+			consulta: true,
+		})
+	})
+
 	it('nunca teve negociação e não mandou nada: 200 com a lista vazia, em consulta', async () => {
 		m = await montar(TipoRenda.FORMAL, false)
 		expect(await listar()).toEqual({ itens: [], consulta: true })
@@ -134,11 +169,12 @@ describe('GET /meus-documentos', () => {
 		expect(saida.consulta).toBe(false)
 	})
 
-	it('só negociação cancelada: NEGOCIACAO_NAO_ENCONTRADA, e não a consulta', async () => {
+	/** Task 119, D-14 (opção b do P.O.): a cancelada também vê a consulta, e não o 404. */
+	it('só negociação cancelada: 200 com a consulta da pré-aprovação', async () => {
 		const cancelada = (await m.negociacoes.findById(m.negociacaoId))!
 		cancelada.cancelar('cliente desistiu', 30)
 		await m.negociacoes.save(cancelada)
-		expect(await erroDe(listar())).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
+		expect(await listar()).toEqual({ itens: [], consulta: true })
 	})
 
 	it('sem token de cliente: NAO_AUTENTICADO', async () => {

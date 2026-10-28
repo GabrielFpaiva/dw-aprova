@@ -90,11 +90,21 @@ export function documentosNoApp(dados: DadosDaLista): ItemDoApp[] {
  * não aparece. Cada vaga fica com o mais recente, e o empate de instante se desfaz pelo maior id. Só leitura: o app
  * não envia daqui (`enviaPeloApp: false`).
  */
-export function documentosDaConsulta(documentos: readonly Documento[], renda: TipoRenda | null): ItemDoApp[] {
+export function documentosDaConsulta(
+	documentos: readonly Documento[],
+	renda: TipoRenda | null,
+	/** As devoluções em aberto (`abertasDoCliente`): o devolvido que um reenvio fechou não aparece. */
+	abertas: ReadonlySet<string>,
+): ItemDoApp[] {
 	const doApp = documentos
-		.filter(d => d.negociacaoId === null && d.origem === OrigemDocumento.APP && d.situacao in SITUACAO)
+		.filter(
+			d =>
+				d.negociacaoId === null &&
+				d.origem === OrigemDocumento.APP &&
+				d.situacao in SITUACAO &&
+				(d.situacao !== SituacaoDocumento.DEVOLVIDO || abertas.has(d.id.value)),
+		)
 		.sort((a, b) => b.enviadoEm.getTime() - a.enviadoEm.getTime() || (a.id.value < b.id.value ? 1 : -1))
-	const abertas = new Set(doApp.filter(d => d.situacao === SituacaoDocumento.DEVOLVIDO).map(d => d.id.value))
 	return montarChecklist(exigencias('PRIMEIRA', { renda, estadoCivil: null }), doApp, null, abertas)
 		.filter(vaga => vaga.documento)
 		.map(vaga => ({ ...paraOApp(vaga), enviaPeloApp: false }))

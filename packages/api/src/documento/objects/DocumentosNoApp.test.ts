@@ -415,8 +415,14 @@ describe('documentosDaConsulta', () => {
 		documentoId: ID(n),
 		enviaPeloApp: false,
 	})
-	const consulta = (documentos: Documento[], renda: TipoRenda | null = TipoRenda.FORMAL) =>
-		documentosDaConsulta(documentos, renda)
+	/** Sem `abertas`, todo devolvido da lista conta como em aberto (a devolução que nenhum reenvio fechou). */
+	const consulta = (
+		documentos: Documento[],
+		renda: TipoRenda | null = TipoRenda.FORMAL,
+		abertas: ReadonlySet<string> = new Set(
+			documentos.filter(d => d.situacao === 'DEVOLVIDO').map(d => d.id.value),
+		),
+	) => documentosDaConsulta(documentos, renda, abertas)
 	const { AGUARDANDO_REVISAO, APROVADO, DEVOLVIDO, ENVIANDO, ABANDONADO } = SituacaoDocumento
 
 	it('as duas vagas do contracheque aparecem, cada uma com o seu documento; a vaga em FALTA não', () => {
@@ -437,6 +443,19 @@ describe('documentosDaConsulta', () => {
 			item(1, TipoDocumento.COMPROVANTE_RESIDENCIA, SituacaoDoDocumentoNoApp.DEVOLVIDO),
 		])
 		expect(consulta([])).toEqual([])
+	})
+
+	it('o devolvido que um reenvio já fechou não aparece: só o reenvio, em revisão; o ainda em aberto continua', () => {
+		const devolvido = doApp(1, TipoDocumento.CONTRACHEQUE, DEVOLVIDO, { minuto: 1 })
+		const reenvio = doApp(2, TipoDocumento.CONTRACHEQUE, AGUARDANDO_REVISAO, { minuto: 2 })
+		// a devolução do 1 foi fechada pelo reenvio 2: `abertas` vem vazio
+		expect(consulta([reenvio, devolvido], TipoRenda.FORMAL, new Set())).toEqual([
+			item(2, TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.EM_REVISAO),
+		])
+		// sem reenvio, a devolução segue em aberto
+		expect(consulta([devolvido], TipoRenda.FORMAL, new Set([ID(1)]))).toEqual([
+			item(1, TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.DEVOLVIDO),
+		])
 	})
 
 	it('ENVIANDO e ABANDONADO saem antes da escolha: o mais novo não esconde o aprovado anterior', () => {

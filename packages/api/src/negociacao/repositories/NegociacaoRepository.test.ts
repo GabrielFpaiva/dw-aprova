@@ -157,35 +157,6 @@ describe('NegociacaoRepository', () => {
 			expect(await repository.findUltimaNaoCanceladaDoCliente(CLIENTE_ID)).toBeNull()
 		})
 
-		/** Task 119: o 404 do app é só de quem teve negociação e todas acabaram canceladas. */
-		it('existeDoCliente: qualquer etapa conta, a cancelada e a entregue também; outro cliente, não', async () => {
-			expect(await repository.existeDoCliente(CLIENTE_ID)).toBe(false)
-
-			const cancelada = await nova(UNIDADE_A)
-			await repository.save(cancelada)
-			cancelada.cancelar('cliente desistiu', 30)
-			await repository.save(cancelada)
-			expect(await repository.existeDoCliente(CLIENTE_ID)).toBe(true)
-
-			const outroCliente = await semearCliente(randomUUID(), '15350946056')
-			expect(await repository.existeDoCliente(outroCliente)).toBe(false)
-
-			const entregue = await assinada('5', UNIDADE_B)
-			entregue.avancar(30)
-			await repository.save(entregue)
-			expect(await repository.existeDoCliente(CLIENTE_ID)).toBe(true)
-		})
-
-		it('existeDoCliente no Mock: o mesmo', async () => {
-			const mock = new MockNegociacaoRepository()
-			expect(await mock.existeDoCliente(CLIENTE_ID)).toBe(false)
-			const cancelada = await nova(UNIDADE_A)
-			cancelada.cancelar('cliente desistiu', 30)
-			await mock.save(cancelada)
-			expect(await mock.existeDoCliente(CLIENTE_ID)).toBe(true)
-			expect(await mock.existeDoCliente(randomUUID())).toBe(false)
-		})
-
 		it('o Mock faz o mesmo: a entregue fica, a cancelada não', async () => {
 			const mock = new MockNegociacaoRepository()
 			const entregue = await assinada('5')
