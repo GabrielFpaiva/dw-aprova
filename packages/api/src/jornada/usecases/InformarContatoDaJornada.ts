@@ -2,7 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
-import { telaNoApp } from '@jornada/objects'
+import { contatoCompleto, telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -28,9 +28,10 @@ export const InformarContatoDaJornadaOutputSchema = z.object({
 
 /**
  * O passo "Dados de contato" do app (task 119, D-3): o nome e o WhatsApp entram em qualquer estado da jornada, para
- * alcançar também quem já passou do começo sem eles. Grava sempre no cadastro; a cópia do telefone no lead do cliente
- * só vai quando nenhum outro lead tem o número, e nunca recusa por isso (D-13): o WhatsApp de outro lead é problema do
- * Hub, não da pessoa que digita no app. O "Editar contato" do Hub segue recusando.
+ * alcançar também quem já passou do começo sem eles. Só preenche o que falta: com o contato já completo no cadastro não
+ * grava nem audita e devolve a resposta (trocar o contato é do "Editar contato" do Hub, que trava e registra). Com ele
+ * incompleto, grava no cadastro; a cópia do telefone no lead do cliente só vai quando nenhum outro lead tem o número, e
+ * nunca recusa por isso (D-13): o WhatsApp de outro lead é problema do Hub, não da pessoa que digita no app.
  *
  * Travas: o cliente e depois o lead dele, como o `CriarConta`. A jornada só é lida, para a tela da resposta.
  */
@@ -61,6 +62,21 @@ export class InformarContatoDaJornada extends Handler<
 			const cliente = await this.clientes.findByIdForUpdate(clienteId, tx)
 			const jornada = await this.jornadas.findByClienteId(clienteId, tx)
 			if (!cliente || !jornada) throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
+			const resposta = () => ({
+				estado: jornada.estado,
+				telaAtual: telaNoApp(jornada, this.provaDeVida.configurado, cliente),
+			})
+			// só preenche o que falta: trocar um contato completo é do "Editar contato" do Hub, que trava e registra
+			if (contatoCompleto(cliente)) {
+				// o `Handler` que registra exige um evento por execução: o que não gravou nada sai como `repetida`
+				await this.auditar(tx, ctx, {
+					entidade: 'cliente',
+					entidadeId: cliente.id.value,
+					clienteId,
+					dados: { repetida: true },
+				})
+				return resposta()
+			}
 			const lead = await this.leads.findByClienteIdForUpdate(clienteId, tx)
 			const naCopia = lead ? lead.corrigirCopiaDoContato({ telefone: input.whatsapp }) : []
 			cliente.informarDados({ nome: input.nome, telefone: input.whatsapp })
@@ -77,9 +93,9 @@ export class InformarContatoDaJornada extends Handler<
 				entidade: 'cliente',
 				entidadeId: cliente.id.value,
 				clienteId,
-				dados: {},
+				dados: { repetida: false },
 			})
-			return { estado: jornada.estado, telaAtual: telaNoApp(jornada, this.provaDeVida.configurado, cliente) }
+			return resposta()
 		})
 	}
 }

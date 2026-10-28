@@ -2,7 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors, DomainErrors } from '@jornada/errors'
-import { telaNoApp } from '@jornada/objects'
+import { contatoCompleto, telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { ApplicationErrors as ErrosDoLead } from '@lead/errors'
@@ -86,7 +86,7 @@ export class CriarConta extends Handler<typeof CriarContaInputSchema, typeof Cri
 					if (lead && naCopia.length > 0) await this.leads.gravarContato(lead, tx)
 				} else {
 					// a 05H: o contato vem do cadastro (a tela do contato o grava antes), nunca do corpo
-					if (!cliente.nome?.trim() || !cliente.telefone?.trim()) {
+					if (!contatoCompleto(cliente)) {
 						throw new BaseError<ApplicationErrors>('CONTATO_NAO_INFORMADO')
 					}
 					jornada.contaCriada()

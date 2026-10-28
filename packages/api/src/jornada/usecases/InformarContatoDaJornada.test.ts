@@ -9,6 +9,7 @@ import { JornadaRepository } from '@jornada/repositories'
 import { Lead } from '@lead/entities'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -22,6 +23,7 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 	let clientes: ClienteRepository
 	let jornadas: JornadaRepository
 	let leads: LeadRepository
+	let didit: MockProvaDeVidaProvider
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
@@ -32,6 +34,7 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 		clientes = bed.resolve(ClienteRepository)
 		jornadas = bed.resolve(JornadaRepository)
 		leads = bed.resolve(LeadRepository)
+		didit = bed.resolve(ProvaDeVidaProvider)
 	})
 
 	beforeEach(async () => {
@@ -66,12 +69,43 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 		expect([c?.nome, c?.telefone]).toEqual(['Maria da Silva', '83998765432'])
 	})
 
-	it('a tela devolvida é a mesma que o GET /jornada dá com o contato novo', async () => {
-		const r = await informar.execute({ nome: 'Maria', whatsapp: '83998765432' }, CTX)
+	it('a tela vem da telaNoApp, não da jornada: em PODE_CONTINUAR com a Didit desligada, depois do contato, é EXPLORAR', async () => {
+		await semearJornadaEm(EstadoJornada.PODE_CONTINUAR)
+		didit.configurado = false
+		try {
+			const r = await informar.execute({ nome: 'Maria', whatsapp: '83998765432' }, CTX)
+			const jornada = await jornadas.findByClienteId(CLIENTE_ID)
+			expect(jornada?.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)
+			expect(r).toEqual({ estado: EstadoJornada.PODE_CONTINUAR, telaAtual: TelaId.EXPLORAR })
+		} finally {
+			didit.configurado = true
+		}
+	})
+
+	// a porta só preenche o que falta: trocar um contato completo é do "Editar contato" do Hub, que trava e registra
+	it('com o contato já completo no cadastro: não grava (o evento sai como repetida) e devolve estado e tela', async () => {
 		const cliente = await clientes.findById(CLIENTE_ID)
-		const jornada = await jornadas.findByClienteId(CLIENTE_ID)
-		expect(cliente?.nome).toBe('Maria')
-		expect(r.telaAtual).toBe(jornada?.telaAtual() as TelaId)
+		cliente?.informarDados({ nome: 'Maria da Silva', telefone: '83998765432' })
+		if (cliente) await clientes.save(cliente)
+		await leads.save(Lead.capturar({ nome: 'Outra Pessoa', telefone: '83911112222' }))
+
+		const r = await informar.execute({ nome: 'Outro Nome', whatsapp: '83911112222' }, CTX)
+
+		expect(r.estado).toBe(EstadoJornada.CONTA_LIBERADA)
+		expect(r.telaAtual).not.toBe(TelaId.DADOS_DE_CONTATO)
+		const c = await clientes.findById(CLIENTE_ID)
+		expect([c?.nome, c?.telefone]).toEqual(['Maria da Silva', '83998765432'])
+		// o Handler que registra exige um evento: o que não gravou sai como `repetida`, sem o contato
+		expect((await eventosDe('contato_informado')).map(e => e.dados)).toEqual([{ repetida: true }])
+	})
+
+	it('com só um dos dois no cadastro: grava o que a pessoa mandou e audita', async () => {
+		const cliente = await clientes.findById(CLIENTE_ID)
+		cliente?.informarDados({ nome: 'Maria da Silva' })
+		if (cliente) await clientes.save(cliente)
+		await informar.execute({ nome: 'Maria da Silva', whatsapp: '83998765432' }, CTX)
+		expect((await clientes.findById(CLIENTE_ID))?.telefone).toBe('83998765432')
+		expect(await eventosDe('contato_informado')).toHaveLength(1)
 	})
 
 	it('o WhatsApp vai também à cópia do lead do cliente', async () => {
@@ -106,7 +140,7 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 		await informar.execute({ nome: 'Maria da Silva', whatsapp: '83998765432' }, CTX)
 		const [evento, ...resto] = await eventosDe('contato_informado')
 		expect(resto).toEqual([])
-		expect(evento?.dados).toEqual({})
+		expect(evento?.dados).toEqual({ repetida: false })
 		expect(JSON.stringify(evento)).not.toContain('Maria da Silva')
 		expect(JSON.stringify(evento)).not.toContain('83998765432')
 	})
