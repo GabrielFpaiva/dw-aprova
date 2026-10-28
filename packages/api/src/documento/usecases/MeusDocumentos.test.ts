@@ -152,6 +152,43 @@ describe('GET /meus-documentos', () => {
 		})
 	})
 
+	/** O reenvio só fecha a devolução quando chega à revisão (`REENVIO` de `devolucoesEmAberto`): o envio não confirmado e o abandonado não. */
+	for (const fim of ['ENVIANDO', 'ABANDONADO'] as const)
+		it(`nunca teve negociação: o reenvio ${fim} não fecha a devolução, e o devolvido segue na vaga`, async () => {
+			m = await montar(TipoRenda.FORMAL, false)
+			const novo = () =>
+				Documento.criar({
+					clienteId: CLIENTE,
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					nomeArquivo: 'holerite.pdf',
+					contentType: 'application/pdf',
+					tamanhoBytes: 10,
+					anexadoPor: null,
+					tentativa: 1,
+				})
+			const devolvido = novo()
+			devolvido.confirmarEnvio()
+			devolvido.devolver(REVISOR, 'ilegível')
+			await m.documentos.save(devolvido)
+			await Bun.sleep(5)
+			const reenvio = novo()
+			if (fim === 'ABANDONADO') reenvio.abandonar()
+			await m.documentos.save(reenvio)
+			expect(await listar()).toEqual({
+				itens: [
+					{
+						tipo: TipoDocumento.CONTRACHEQUE,
+						situacao: SituacaoDoDocumentoNoApp.DEVOLVIDO,
+						documentoId: devolvido.id.value,
+						enviaPeloApp: false,
+					},
+				],
+				consulta: true,
+			})
+		})
+
 	it('nunca teve negociação e não mandou nada: 200 com a lista vazia, em consulta', async () => {
 		m = await montar(TipoRenda.FORMAL, false)
 		expect(await listar()).toEqual({ itens: [], consulta: true })
