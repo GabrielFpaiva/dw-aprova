@@ -71,6 +71,11 @@ export const Consulta: StoryObj<typeof MeusDocumentos> = {
 	},
 }
 
+/** A consulta com a jornada fora de uma tela de reenvio: o devolvido diz que o corretor combina, sem botão. */
+export const ConsultaSemReenvio: StoryObj<typeof MeusDocumentos> = {
+	args: { ...Consulta.args, consulta: {} },
+}
+
 /** Depois da #297 (task 105), a segunda leva pede a certidão e o FGTS: a tela só lê o tipo que vem. */
 export const CertidaoEFgts: StoryObj<typeof MeusDocumentos> = {
 	args: {

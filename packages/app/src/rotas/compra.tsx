@@ -11,6 +11,7 @@ import { TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO } from '../lib/estadoCivil'
 import { estadoDaLeitura } from '../lib/estadoDaLeitura'
 import { abrirDocumentos, irParaAba, voltarAMinhaCompra } from '../lib/navegacao'
 import { sair } from '../lib/sair'
+import { rotaDaTela } from '../lib/telas'
 import { MeusDocumentos } from '../telas/MeusDocumentos'
 import { MinhaCompraInteresse, MinhaCompraNegociacao, MinhaCompraVazia } from '../telas/MinhaCompra'
 import { Perfil } from '../telas/Perfil'
@@ -49,7 +50,7 @@ export function RotaDaMinhaCompra(): JSX.Element {
 }
 
 /**
- * As recusas do envio que a lista explica (I4 e I2 da revisão do plano; o 404 da lista é só a negociação cancelada): o tipo que deixou de ser pedido, o que o
+ * As recusas do envio que a lista explica (I4 e I2 da revisão do plano; o 404 da lista só vem da API de antes, com a negociação cancelada; a nova responde 200 com a consulta): o tipo que deixou de ser pedido, o que o
  * corretor está anexando, o envio que o Hub substituiu e o que vai pelo corretor. Repetir dá o mesmo 409; relida, a
  * lista mostra o que mudou.
  */
@@ -147,6 +148,12 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	const faltaOEstadoCivil =
 		jornada.data !== undefined && 'estadoCivil' in jornada.data && jornada.data.estadoCivil === null
+	// a rota de reenvio da consulta: a da jornada lida, se for a do envio ou a da identidade; carregando ou em erro, nenhuma
+	const rotaDaJornada = jornada.data ? rotaDaTela(jornada.data.telaAtual) : undefined
+	const rotaDoReenvio =
+		rotaDaJornada === '/pre-aprovacao/documentos' || rotaDaJornada === '/identidade'
+			? rotaDaJornada
+			: undefined
 	// a escolha de agora, ainda sem salvar: o cartão só some quando a jornada diz que o estado civil foi declarado
 	const [escolhido, setEscolhido] = useState<EstadoCivil | null>(null)
 	const [erroDoEstadoCivil, setErroDoEstadoCivil] = useState<string>()
@@ -214,7 +221,7 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			return setErroDoEstadoCivil(mensagemDoErro(new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')))
 		setErroDoEstadoCivil(mensagemDoErro(falha))
 	})
-	// a negociação cancelada (o 404 é só ela; sem negociação nenhuma a lista é a consulta): a Minha compra diz o que há (I4)
+	// o 404 só vem da API de antes (negociação cancelada; a nova responde 200 com a consulta): a Minha compra diz o que há (I4)
 	const voltarSemNegociacao = () => {
 		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
 		void voltarAMinhaCompra(router)
@@ -307,10 +314,11 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			anuncio={anuncio}
 			semSituacao={semSituacao}
 			// a consulta da pré-aprovação (sem negociação, C-C3): a chave pode faltar (a API de antes) e vale como falso. O
-			// "Reenviar" vai à `/`, e a guarda leva à tela da pré-aprovação
+			// "Reenviar" só com a jornada lida numa tela de reenvio, e vai direto a ela: de `/`, em qualquer outro estado, a
+			// guarda levaria ao explorar ou à conta, onde não há envio (revisão da C, P1)
 			consulta={
 				lista.data?.consulta === true && !semNegociacao
-					? { aoReenviar: () => void router.navigate({ to: '/' }) }
+					? { aoReenviar: rotaDoReenvio ? () => void router.navigate({ to: rotaDoReenvio }) : undefined }
 					: undefined
 			}
 			contato={
