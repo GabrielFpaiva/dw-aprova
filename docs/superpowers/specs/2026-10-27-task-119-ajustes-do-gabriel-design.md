@@ -106,7 +106,9 @@ do cliente além de `ObterPreAprovacao` (#349) e `notificacao/regras.ts`.
     fica o de hoje, aceitável no intervalo do deploy; app novo com a API velha recebe o 404 e volta à Minha compra, como
     hoje.
   - `telaAtual: DADOS_DE_CONTATO`: o app de hoje não conhece a tela e cai no `/explorar` do `rotaDaTela`
-    (`lib/telas.ts:27-28`), como hoje para um cliente sem conta. O app novo com a API velha nunca a recebe.
+    (`lib/telas.ts:27-28`). Para o cliente novo isso não é "como hoje" (revisão rolante do D1): em `CPF_INFORMADO` ele
+    sai do `/analisando`, e o crédito não roda até o app atualizar (recarregar a aba resolve: o app não tem service
+    worker de cache; o APK de teste precisa ser gerado de novo). A PR diz isso. O app novo com a API velha nunca a recebe.
   - `telefone` novo na leitura da B16: o site só mostra a linha do WhatsApp com `'telefone' in resposta`; com a API
     velha (o site publica antes), a B16 fica como hoje, sem dizer "sem telefone cadastrado".
   - O app de hoje com a API nova, para o cliente sem contato: a faixa "Continue" do Explorar leva a
