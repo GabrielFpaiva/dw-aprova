@@ -13,7 +13,7 @@ export function ResultadoPrecisaAvaliar({ aoVer }: { aoVer: () => void }) {
 					<p className="w-full text-center text-ink-mute text-legenda">
 						Enquanto isso, você já pode ver os apartamentos.
 					</p>
-					<Botao onClick={aoVer}>Ver apartamentos</Botao>
+					<Botao onClick={aoVer}>Continuar</Botao>
 				</>
 			}
 		>

@@ -103,8 +103,11 @@ export function criarApi(c: Cliente) {
 				post({}),
 			),
 		enviarParaAnalise: () => c.pedir<RespostaDaJornada>('/jornada/analise', post({})),
-		criarConta: (p: { nome: string; whatsapp: string }) =>
-			c.pedir<RespostaDaJornada>('/jornada/conta', post(p)),
+		/** Task 119 (D-2): o nome e o WhatsApp do cadastro, em qualquer estado. Repetir grava o mesmo valor. */
+		informarContatoDaJornada: (p: { nome: string; whatsapp: string }) =>
+			c.pedir<RespostaDaJornada>('/jornada/contato', post(p)),
+		/** Task 119 (D-3): sem corpo; o contato já está no cadastro (senão, 409 `CONTATO_NAO_INFORMADO`). */
+		criarConta: () => c.pedir<RespostaDaJornada>('/jornada/conta', post({})),
 	}
 }
 

@@ -2884,47 +2884,254 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		await esperarAte(() => naTela('Isso não é o fim'))
 	})
 
-	it('05H → 05K: o acesso sai com o nome e o WhatsApp em dígitos, um pedido só, e vai ao explorar', async () => {
-		const pedidos: unknown[] = []
+	it('05H: "Ver apartamentos" cria a conta sem corpo, num pedido só, e vai ao explorar (task 119, D-3)', async () => {
+		const pedidos: unknown[][] = []
 		let criada = false
 		const router = await montarCom('/conta', {
 			obterJornada: async () =>
 				criada
 					? { ...pendente(), estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
 					: { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-conta-liberada' },
-			criarConta: async (p: unknown) => {
-				pedidos.push(p)
+			criarConta: async (...args: unknown[]) => {
+				pedidos.push(args)
 				await new Promise(r => setTimeout(r, 30))
 				criada = true
 				return { estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
 			},
 		})
-		;(await esperarAte(() => botaoPorNome('Criar meu acesso'))).click()
-		const [nome, whatsapp] = await esperarAte(() => {
-			const campos = [...document.querySelectorAll('input')] as HTMLInputElement[]
-			return campos.length === 2 ? campos : null
+		await esperarAte(() => naTela('Agora é só escolher o seu apartamento.'))
+		expect(naTela('Criar meu acesso')).toBe(false)
+		const ver = await esperarAte(() => botaoPorNome('Ver apartamentos'))
+		ver.click()
+		ver.click()
+		await esperarAte(() => botaoPorNome('Ver apartamentos')?.getAttribute('aria-busy') === 'true', 1_000)
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(pedidos).toEqual([[]])
+	})
+
+	it('05H: a conta que não saiu mostra o texto do erro e deixa tentar de novo', async () => {
+		let chamadas = 0
+		await montarCom('/conta', {
+			obterJornada: async () => ({
+				...pendente(),
+				estado: 'CONTA_LIBERADA',
+				telaAtual: '05K-conta-liberada',
+			}),
+			criarConta: async () => {
+				chamadas++
+				throw new ErroDaApi(409, 'CONTATO_NAO_INFORMADO')
+			},
 		})
-		const digitar = (campo: HTMLInputElement, valor: string) => {
-			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-			setter?.call(campo, valor)
-			campo.dispatchEvent(new Event('input', { bubbles: true }))
-		}
-		digitar(nome as HTMLInputElement, 'Maria da Silva')
-		digitar(whatsapp as HTMLInputElement, '(83) 9 9876-1234')
-		await esperarAte(() => (whatsapp as HTMLInputElement).value === '(83) 9 9876-1234')
-		const criar = await esperarAte(() => {
-			const b = botaoPorNome('Criar meu acesso')
-			return b && !b.getAttribute('aria-disabled') ? b : null
-		})
-		criar.click()
-		criar.click()
-		// com o pedido em voo, o que se vê é o que foi enviado (revisar-pr §3)
-		await esperarAte(
-			() => (nome as HTMLInputElement).readOnly && (whatsapp as HTMLInputElement).readOnly,
-			1_000,
+		;(await esperarAte(() => botaoPorNome('Ver apartamentos'))).click()
+		await esperarAte(() => naTela('Complete o seu nome e o seu WhatsApp para continuar.'))
+		botaoPorNome('Ver apartamentos')?.click()
+		await esperarAte(() => chamadas === 2)
+	})
+})
+
+describe('os dados de contato (task 119, 119.5)', () => {
+	let desmontar: (() => Promise<void>) | undefined
+	afterEach(async () => {
+		await desmontar?.()
+		desmontar = undefined
+	})
+	const semContato = (estado = 'EM_ANALISE') => ({
+		estado,
+		telaAtual: '05K-dados-de-contato',
+		tipoRenda: 'FORMAL',
+		documentosEnviados: 2,
+		documentosExigidos: 2,
+		comprovanteEnviado: true,
+		devolvidos: [],
+		faltamDaRenda: [],
+	})
+	const dados = (extra: object = {}) => ({
+		nome: null,
+		cpfMascarado: '***.982.247-**',
+		email: null,
+		telefone: null,
+		renda: null,
+		...extra,
+	})
+	async function montarCom(
+		caminho: string,
+		api: Partial<Record<keyof Api, unknown>>,
+		extra: Partial<Contexto> = {},
+	) {
+		const montado = await montar(
+			{ vitrine: async () => ({ empreendimentos: [] }), ...api } as unknown as Api,
+			caminho,
+			extra,
 		)
+		desmontar = montado.desmontar
+		return montado.router
+	}
+	const campos = () =>
+		esperarAte(() => {
+			const lista = [...document.querySelectorAll('input')] as HTMLInputElement[]
+			return lista.length === 2 ? (lista as [HTMLInputElement, HTMLInputElement]) : null
+		})
+	const digitar = (campo: HTMLInputElement, valor: string) => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+		setter?.call(campo, valor)
+		campo.dispatchEvent(new Event('input', { bubbles: true }))
+	}
+
+	it('a guarda leva à tela do contato quando a jornada diz DADOS_DE_CONTATO, até para quem já está em análise', async () => {
+		const router = await montarCom('/', {
+			obterJornada: async () => semContato('EM_ANALISE'),
+			obterMeusDados: async () => dados(),
+		})
+		await esperarAte(() => naTela('Seus dados de contato'))
+		expect(router.state.location.pathname).toBe('/contato')
+		expect(naTela('Confira o seu nome e o seu WhatsApp. O e-mail você já confirmou.')).toBe(true)
+		expect(botaoPorNome('Continuar')).toBeDefined()
+		expect(botaoPorNome('Sair')).toBeDefined()
+	})
+
+	it('a faixa do explorar diz "Complete seus dados" e leva à tela do contato', async () => {
+		const router = await montarCom('/explorar', {
+			obterJornada: async () => semContato('CONTA_CRIADA'),
+			obterMeusDados: async () => dados(),
+		})
+		await abrirFaixa()
+		await esperarAte(() => naTela('Complete seus dados'))
+		;(await esperarAte(() => botaoPorNome('Completar dados'))).click()
+		await esperarAte(() => naTela('Seus dados de contato'))
+		expect(router.state.location.pathname).toBe('/contato')
+	})
+
+	it('vem preenchida pelo cadastro, o telefone na máscara; o envio sai com os dígitos, num pedido só, e vai à tela da jornada', async () => {
+		const pedidos: unknown[] = []
+		let informado = false
+		const router = await montarCom('/contato', {
+			obterJornada: async () =>
+				informado ? { estado: 'EM_ANALISE', telaAtual: '13-explorar' } : semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				await new Promise(r => setTimeout(r, 30))
+				informado = true
+				return { estado: 'EM_ANALISE', telaAtual: '13-explorar' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		await esperarAte(() => nome.value === 'Maria' && whatsapp.value === '(83) 9 9876-1234')
+		digitar(nome, 'Maria da Silva')
+		await esperarAte(() => nome.value === 'Maria da Silva')
+		const continuar = await esperarAte(() => botaoPorNome('Continuar'))
+		continuar.click()
+		continuar.click()
+		// com o pedido em voo, o que se vê é o que foi enviado (revisar-pr §3)
+		await esperarAte(() => nome.readOnly && whatsapp.readOnly, 1_000)
+		expect(continuar.getAttribute('aria-busy')).toBe('true')
 		await esperarAte(() => router.state.location.pathname === '/explorar')
 		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
+	})
+
+	it('o GET /cliente que falha abre a tela vazia, e o que a pessoa digita basta para enviar', async () => {
+		const pedidos: unknown[] = []
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => {
+				throw new ErroDeRede()
+			},
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		expect([nome.value, whatsapp.value]).toEqual(['', ''])
+		const continuar = await esperarAte(() => botaoPorNome('Continuar'))
+		continuar.click()
+		// vazio: o botão está bloqueado e nada sai
+		await new Promise(r => setTimeout(r, 50))
+		expect(pedidos).toEqual([])
+		digitar(nome, 'Joana')
+		digitar(whatsapp, '8332225555')
+		await esperarAte(() => whatsapp.value === '(83) 3222-5555')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Joana', whatsapp: '8332225555' }])
+	})
+
+	it('o nome de um caractere ou o WhatsApp curto não saem (a régua do Zod)', async () => {
+		const pedidos: unknown[] = []
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados(),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(nome, 'M')
+		digitar(whatsapp, '839987612')
+		await esperarAte(() => whatsapp.value === '(83) 9987-612')
+		botaoPorNome('Continuar')?.click()
+		digitar(nome, 'Ma')
+		await esperarAte(() => nome.value === 'Ma')
+		botaoPorNome('Continuar')?.click()
+		await new Promise(r => setTimeout(r, 50))
+		expect(pedidos).toEqual([])
+	})
+
+	it('a recusa de formato (400) mostra o texto e libera os campos; a rede que cai também, e repetir manda de novo', async () => {
+		let chamadas = 0
+		const falhas: unknown[] = [new ErroDaApi(400, 'ENTRADA_INVALIDA'), new ErroDeRede()]
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: async () => {
+				chamadas++
+				const falha = falhas.shift()
+				if (falha) throw falha
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		await esperarAte(() => nome.value === 'Maria')
+		;(await esperarAte(() => botaoPorNome('Continuar'))).click()
+		await esperarAte(() => naTela('Confira os dados e tente de novo.'))
+		expect(nome.readOnly || whatsapp.readOnly).toBe(false)
+		digitar(nome, 'Maria S')
+		await esperarAte(() => !naTela('Confira os dados e tente de novo.'))
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => naTela('Sem conexão. Confira a internet e tente de novo.'))
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => chamadas === 3)
+	})
+
+	it('"Sair" encerra a sessão com o refresh do cofre e volta à abertura', async () => {
+		let guardado: string | null = 'r-do-cofre'
+		const cofre: Cofre = {
+			ler: async () => guardado,
+			gravar: async v => {
+				guardado = v
+			},
+			apagar: async () => {
+				guardado = null
+			},
+		}
+		const encerrados: string[] = []
+		const router = await montarCom(
+			'/contato',
+			{
+				obterJornada: async () => semContato(),
+				obterMeusDados: async () => dados(),
+				encerrarSessao: async (r: string) => {
+					encerrados.push(r)
+					return { encerrada: true }
+				},
+			},
+			{ sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r' })) },
+		)
+		;(await esperarAte(() => botaoPorNome('Sair'))).click()
+		await esperarAte(() => router.state.location.pathname === '/abertura')
+		expect(encerrados).toEqual(['r-do-cofre'])
+		expect(guardado).toBeNull()
 	})
 })
 

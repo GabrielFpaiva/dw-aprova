@@ -8,8 +8,10 @@ export type FaixaDoExplorar =
 	| 'CONTINUE_A_PREAPROVACAO'
 	| 'EM_ANALISE'
 	| 'RECUSADA'
+	| 'COMPLETE_OS_DADOS'
 
 export const TEXTO_DA_FAIXA: Record<FaixaDoExplorar, string> = {
+	COMPLETE_OS_DADOS: 'Complete seus dados',
 	IDENTIDADE_EM_BREVE: 'Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.',
 	CONFIRME_A_IDENTIDADE: 'Confirme sua identidade para continuar.',
 	CONTINUE_A_PREAPROVACAO: 'Continue sua pré-aprovação.',
@@ -37,6 +39,8 @@ const ESPERAM_IDENTIDADE = new Set<string>([
  *   (ruling do coordenador de 20/10).
  */
 export function faixaDoExplorar(j: { estado: string; telaAtual: string }): FaixaDoExplorar | null {
+	// antes de tudo: sem nome ou WhatsApp a tela é a do contato em qualquer estado (task 119, D-2), e a faixa chama a ela
+	if (j.telaAtual === TelaId.DADOS_DE_CONTATO) return 'COMPLETE_OS_DADOS'
 	if (ESPERAM_IDENTIDADE.has(j.estado))
 		return j.telaAtual === TelaId.EXPLORAR ? 'IDENTIDADE_EM_BREVE' : 'CONFIRME_A_IDENTIDADE'
 	// a seta da 05A leva aos imóveis: a faixa traz de volta ao passo de agora (o Gabriel, 20/10, `t29Pre`)

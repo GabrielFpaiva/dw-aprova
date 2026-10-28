@@ -19,9 +19,10 @@ import {
 	progressoDosDocumentos,
 	vagasDaRenda,
 } from '../lib/passos'
+import { sair } from '../lib/sair'
 import { whatsappValido } from '../lib/whatsapp'
 import { Comprovante } from '../telas/Comprovante'
-import { CriarConta } from '../telas/CriarConta'
+import { DadosDeContato } from '../telas/DadosDeContato'
 import { DocumentoDevolvido } from '../telas/DocumentoDevolvido'
 import { DocumentosDaRenda } from '../telas/DocumentosDaRenda'
 import { PreAprovacaoAprovada } from '../telas/PreAprovacaoAprovada'
@@ -395,32 +396,73 @@ export function RotaDosDocumentos(): JSX.Element {
 }
 
 /**
- * `/conta`: a 05H (a pré-aprovação saiu; a API diz `CONTA_LIBERADA`) e a 05K, sem senha (decisão 6). A conta criada
- * vai à guarda, que leva ao explorar. Repetido em `CONTA_CRIADA`, a API devolve o estado sem erro.
+ * `/conta`: a 05H (a pré-aprovação saiu; a API diz `CONTA_LIBERADA`). O "Ver apartamentos" cria a conta sem corpo (o
+ * nome e o WhatsApp já estão no cadastro, task 119) e vai à guarda, que leva ao explorar. Repetido em `CONTA_CRIADA`, a
+ * API devolve o estado sem erro.
  */
 export function RotaDaConta(): JSX.Element {
 	const { api, queryClient } = useContexto()
 	const navegar = useNavigate()
-	const [passo, setPasso] = useState<'aprovada' | 'conta'>('aprovada')
-	const [nome, setNome] = useState('')
-	const [whatsapp, setWhatsapp] = useState('')
 	const { erro, setErro, tratar } = useErroDaAcao()
-	const conta = useMutation({ mutationFn: (p: { nome: string; whatsapp: string }) => api.criarConta(p) })
-	const podeCriar = nome.trim().length >= 2 && whatsappValido(whatsapp)
+	const conta = useMutation({ mutationFn: () => api.criarConta() })
 	const criar = useAcaoUnica(async () => {
-		if (!podeCriar) return
 		setErro(undefined)
 		try {
-			await conta.mutateAsync({ nome: nome.trim(), whatsapp })
+			await conta.mutateAsync()
 		} catch (e) {
 			return void (await tratar(e))
 		}
 		await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
 		await navegar({ to: '/', replace: true })
 	})
-	if (passo === 'aprovada') return <PreAprovacaoAprovada aoCriar={() => setPasso('conta')} />
+	return <PreAprovacaoAprovada aoVer={() => void criar.executar()} ocupado={criar.ocupado} erro={erro} />
+}
+
+/**
+ * `/contato`: o nome e o WhatsApp, em qualquer estado da jornada (task 119, D-2). Vem preenchida pelo `GET /cliente`
+ * (a leitura que falha deixa a tela vazia, sem derrubá-la); o que a pessoa digitou vale mais que o que chegou depois.
+ * O sucesso relê a jornada e a guarda segue a `telaAtual`. O "Sair" é o do Perfil (`lib/sair.ts`).
+ */
+export function RotaDoContato(): JSX.Element {
+	const { api, sessao, queryClient, push } = useContexto()
+	const router = useRouter()
+	const navegar = useNavigate()
+	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
+	const [nomeDigitado, setNome] = useState<string>()
+	const [whatsappDigitado, setWhatsapp] = useState<string>()
+	const nome = nomeDigitado ?? dados.data?.nome ?? ''
+	const whatsapp = whatsappDigitado ?? dados.data?.telefone ?? ''
+	const { erro, setErro, tratar } = useErroDaAcao()
+	const contato = useMutation({
+		mutationFn: (p: { nome: string; whatsapp: string }) => api.informarContatoDaJornada(p),
+	})
+	const podeContinuar = nome.trim().length >= 2 && whatsappValido(whatsapp)
+	const continuar = useAcaoUnica(async () => {
+		if (!podeContinuar) return
+		setErro(undefined)
+		try {
+			await contato.mutateAsync({ nome: nome.trim(), whatsapp: whatsapp.replace(/\D/g, '') })
+		} catch (e) {
+			return void (await tratar(e))
+		}
+		await Promise.all([
+			queryClient.invalidateQueries({ queryKey: CHAVES.jornada }),
+			queryClient.invalidateQueries({ queryKey: CHAVES.meusDados }),
+		])
+		await navegar({ to: '/', replace: true })
+	})
+	const sairAgora = useAcaoUnica(async () => {
+		await sair({
+			removerAparelho: () => push?.remover() ?? Promise.resolve(),
+			refresh: () => sessao.refreshParaSair(),
+			encerrarNaApi: r => api.encerrarSessao(r),
+			apagar: () => sessao.sair(),
+		})
+		queryClient.clear()
+		await router.navigate({ to: '/abertura', replace: true })
+	})
 	return (
-		<CriarConta
+		<DadosDeContato
 			nome={nome}
 			whatsapp={whatsapp}
 			aoMudarNome={n => {
@@ -431,10 +473,12 @@ export function RotaDaConta(): JSX.Element {
 				setWhatsapp(w)
 				setErro(undefined)
 			}}
-			podeCriar={podeCriar}
-			aoCriar={() => void criar.executar()}
-			ocupado={criar.ocupado}
+			podeContinuar={podeContinuar}
+			aoContinuar={() => void continuar.executar()}
+			ocupado={continuar.ocupado}
 			erro={erro}
+			aoSair={() => void sairAgora.executar()}
+			saindo={sairAgora.ocupado}
 		/>
 	)
 }

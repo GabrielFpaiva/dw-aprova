@@ -4,40 +4,50 @@ import { Campo } from '../ui/Campo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
 
-/** 05K · Criar meu acesso (`aQA7X`): sem senha (decisão 6), só o nome e o WhatsApp; o e-mail veio na 04.1. */
-export function CriarConta({
+/**
+ * 05K · Seus dados de contato (`aQA7X`, task 119): o nome e o WhatsApp, logo depois do código; sem senha (decisão 6),
+ * e o e-mail veio na 04.1. Quem não quer dar os dados sai pelo "Sair".
+ */
+export function DadosDeContato({
 	nome,
 	whatsapp,
 	aoMudarNome,
 	aoMudarWhatsapp,
-	podeCriar,
-	aoCriar,
+	podeContinuar,
+	aoContinuar,
 	ocupado = false,
 	erro,
+	aoSair,
+	saindo = false,
 }: {
 	nome: string
 	whatsapp: string
 	aoMudarNome: (nome: string) => void
 	aoMudarWhatsapp: (whatsapp: string) => void
-	podeCriar: boolean
-	aoCriar: () => void
+	podeContinuar: boolean
+	aoContinuar: () => void
 	ocupado?: boolean
 	erro?: string
+	aoSair: () => void
+	saindo?: boolean
 }) {
 	return (
 		<Tela
 			acoes={
 				<>
 					{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
-					<Botao variante={podeCriar ? 'primario' : 'bloqueado'} ocupado={ocupado} onClick={aoCriar}>
-						Criar meu acesso
+					<Botao variante={podeContinuar ? 'primario' : 'bloqueado'} ocupado={ocupado} onClick={aoContinuar}>
+						Continuar
+					</Botao>
+					<Botao variante="secundario" ocupado={saindo} onClick={aoSair}>
+						Sair
 					</Botao>
 				</>
 			}
 		>
-			<div className="flex flex-col gap-4.5 px-6 pt-14.5">
+			<div className="flex flex-col gap-4.5 px-6 pt-10">
 				<img src="/mascote/pode-continuar.png" alt="" width={342} height={220} className="h-auto w-full" />
-				<Titulo>Falta pouco para criar seu acesso</Titulo>
+				<Titulo>Seus dados de contato</Titulo>
 				<Apoio>Confira o seu nome e o seu WhatsApp. O e-mail você já confirmou.</Apoio>
 				<div className="flex flex-col gap-4">
 					<Campo

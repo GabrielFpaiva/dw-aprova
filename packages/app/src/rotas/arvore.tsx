@@ -29,7 +29,13 @@ import {
 } from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
 import { RotaDaEspera, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
-import { RotaDaConta, RotaDaPreAprovacao, RotaDaRecusa, RotaDosDocumentos } from './preaprovacao'
+import {
+	RotaDaConta,
+	RotaDaPreAprovacao,
+	RotaDaRecusa,
+	RotaDoContato,
+	RotaDosDocumentos,
+} from './preaprovacao'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -209,6 +215,7 @@ export const rotas = {
 	documentos: protegida('/pre-aprovacao/documentos', RotaDosDocumentos),
 	recusa: protegida('/pre-aprovacao/recusada', RotaDaRecusa),
 	conta: protegida('/conta', RotaDaConta),
+	contato: protegida('/contato', RotaDoContato),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */
