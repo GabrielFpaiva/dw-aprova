@@ -44,7 +44,8 @@ test('com o nome curto ou o WhatsApp incompleto o "Continuar" fica bloqueado e n
 	await expect(continuar(page)).toHaveAttribute('aria-disabled', 'true')
 	await preencherContato(page, { nome: 'Ana', whatsapp: '8399876' })
 	await expect(continuar(page)).toHaveAttribute('aria-disabled', 'true')
-	await continuar(page).click()
+	// o toque num botão `aria-disabled` o Playwright não faz sem `force`: é o toque de quem não vê que está bloqueado
+	await continuar(page).click({ force: true })
 	await expect(page.getByRole('heading', { name: 'Seus dados de contato' })).toBeVisible()
 	expect(envios).toBe(0)
 	await preencherContato(page, { nome: 'Ana', whatsapp: '83998761234' })
@@ -80,10 +81,10 @@ test('erro da API mostra a mensagem, mantém o que foi digitado, e o segundo toq
 	await ateOContatoDoClienteNovo(page, CONTATO.erro)
 	await preencherContato(page, { nome: 'Maria da Silva', whatsapp: '83998761234' })
 	await page.route('**/jornada/contato', rota =>
-		rota.fulfill({ status: 409, json: { error: 'CONTATO_NAO_INFORMADO' } }),
+		rota.fulfill({ status: 500, json: { error: 'ERRO_INESPERADO' } }),
 	)
 	await continuar(page).click()
-	await expect(page.getByRole('alert')).toHaveText('Complete o seu nome e o seu WhatsApp para continuar.')
+	await expect(page.getByRole('alert')).toHaveText('Não foi possível agora. Tente de novo.')
 	await expect(page).toHaveURL(/\/contato$/)
 	await expect(page.getByLabel('Seu nome')).toHaveValue('Maria da Silva')
 	await expect(page.getByLabel('Seu WhatsApp')).toHaveValue('(83) 9 9876-1234')

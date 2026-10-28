@@ -127,7 +127,8 @@ await db.insert(jornada).values({
 	id: randomUUID(),
 	clienteId: CONTATO.emAnalise.id,
 	estado: 'EM_ANALISE',
-	documentosEnviados: 4,
+	// 0: a entrada confere o número contra o máximo da renda (`JORNADA_CORROMPIDA`), e este cliente não enviou nada
+	documentosEnviados: 0,
 })
 await criarLeadDaCaptura({ ...LEAD_DA_CAPTURA })
 
