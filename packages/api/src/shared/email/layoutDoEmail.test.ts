@@ -11,11 +11,15 @@ describe('layoutDoEmail', () => {
 		expect(html).toContain('<table')
 		// o Outlook do Windows ignora o max-width: a largura vem também do atributo
 		expect(html).toMatch(/<table[^>]* width="600"[^>]* style="width:100%;max-width:600px/)
-		expect(LOGO_DO_EMAIL).toBe('https://dwimoveisjp.com.br/brand/logo-aprova.png')
+		// com `www`: sem ele o site responde 308, e cliente de e-mail que não segue o redirecionamento perde a logo
+		expect(LOGO_DO_EMAIL).toBe('https://www.dwimoveisjp.com.br/brand/logo-aprova.png')
 		expect(html).toContain(`<img src="${LOGO_DO_EMAIL}"`)
 		expect(html).toContain('alt="DW Imóveis"')
 		// com a imagem bloqueada, o alt aparece em branco sobre o navy, e não em preto
 		expect(html).toMatch(/<img [^>]*style="[^"]*color:#ffffff;font-family:Arial[^"]*"/)
+		// o Outlook do Windows ignora o fundo no style: o cartão e o cabeçalho levam também o bgcolor, como o botão
+		expect(html).toMatch(/<table[^>]* width="600"[^>]* bgcolor="#ffffff" style="[^"]*background:#ffffff/)
+		expect(html).toMatch(/<td bgcolor="#12284c" style="[^"]*background:#12284c[^"]*">\n<img /)
 		for (const cor of ['#1e9e5a', '#12284c', '#f4f1ec', '#14213a']) expect(html).toContain(cor)
 		expect(html).toContain('DW Imóveis · CRECI-PB 2067-J')
 		expect(html).toContain('Seu acesso')

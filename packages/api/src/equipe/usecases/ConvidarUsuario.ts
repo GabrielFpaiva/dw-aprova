@@ -42,7 +42,7 @@ export function emailDoConvite(nome: string, link: string, expiraEm: Date): { ht
 		titulo: 'Você foi convidado para o DW Hub',
 		paragrafos: [
 			`Olá, ${nome}.`,
-			'Você foi convidado para a equipe do DW Hub. Clique no botão abaixo para criar sua senha e ativar a verificação em duas etapas.',
+			'Você foi convidado para a equipe do DW Hub. Use o link abaixo para criar sua senha e ativar a verificação em duas etapas:',
 			`Válido até ${VALIDO_ATE.format(expiraEm)}.`,
 		],
 		acao: { texto: 'Aceitar o convite', url: link },

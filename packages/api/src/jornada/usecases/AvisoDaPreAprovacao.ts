@@ -50,8 +50,9 @@ const TEXTOS: Record<DesfechoDaPreAprovacao, { assunto: string; titulo: string; 
 
 /**
  * O e-mail do resultado da pré-aprovação ao cliente (task 29, frente 4, R7: a 05G promete "a gente avisa"). Sai
- * depois do commit e nunca lança: e-mail que falha vai para o log, e a decisão fica. No layout da DW; o botão
- * "Abrir o app" só sai quando a API sabe o endereço do app (`APP_URL`, D-8 da task 119): sem ele a frase do corpo basta.
+ * depois do commit e nunca lança: e-mail que falha vai para o log, e a decisão fica. No layout da DW, com o botão
+ * "Abrir o app" (`urlDoApp`, decisão do P.O. na task 119): aponta para o app publicado (`URL_PADRAO_DO_APP`), o
+ * `APP_URL` opcional sobrescreve, e um `APP_URL` sem `http(s)://` tira o botão; a frase do corpo basta sozinha.
  */
 @injectable()
 export class AvisoDaPreAprovacao {
