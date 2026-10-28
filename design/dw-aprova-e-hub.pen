@@ -2158,10 +2158,15 @@
           "justifyContent": "center",
           "children": [
             {
-              "id": "QOPIc",
-              "type": "ref",
-              "ref": "YKr8J",
-              "name": "Mascote análise — pose concentrada",
+              "type": "rectangle",
+              "id": "IDt2o",
+              "name": "Mascote — notebook",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-notebook.png",
+                "mode": "contain"
+              },
               "width": 326,
               "height": 220
             },
@@ -2270,10 +2275,15 @@
           ],
           "children": [
             {
-              "id": "fihL5",
-              "type": "ref",
-              "ref": "t2lFnG",
-              "name": "Mascote aprovado — braços conectados",
+              "type": "rectangle",
+              "id": "CRqUk",
+              "name": "Mascote — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -2377,10 +2387,15 @@
           ],
           "children": [
             {
-              "id": "XDJHU",
-              "type": "ref",
-              "ref": "GbyQp",
-              "name": "Mascote avaliação — pose acolhedora",
+              "type": "rectangle",
+              "id": "VeYgG",
+              "name": "Mascote — correspondente",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/correspondente-papeis.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -21474,10 +21489,15 @@
           ],
           "children": [
             {
-              "id": "oFmpE",
-              "type": "ref",
-              "ref": "uLbYO",
-              "name": "Mascote — pose escudo",
+              "type": "rectangle",
+              "id": "GfGYk",
+              "name": "Mascote — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 186
             },
@@ -22577,10 +22597,15 @@
           ],
           "children": [
             {
-              "id": "z3ydRL",
-              "type": "ref",
-              "ref": "T47T87",
-              "name": "Mascote — pose comemorando",
+              "type": "rectangle",
+              "id": "rJRmS",
+              "name": "Mascote — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -22833,10 +22858,15 @@
           ],
           "children": [
             {
-              "id": "e0TOct",
-              "type": "ref",
-              "ref": "oeAXC",
-              "name": "Mascote — pose apresentando",
+              "type": "rectangle",
+              "id": "TZYQC",
+              "name": "Mascote — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 160
             },
@@ -23012,12 +23042,17 @@
           ],
           "children": [
             {
-              "id": "EsDB9",
-              "type": "ref",
-              "ref": "FGAGQ",
-              "name": "Mascote — pose renda",
+              "type": "rectangle",
+              "id": "BvXjP",
+              "name": "Mascote — prancheta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-prancheta.png",
+                "mode": "contain"
+              },
               "width": 342,
-              "height": 84
+              "height": 160
             },
             {
               "type": "text",
@@ -23043,7 +23078,7 @@
               "content": "Isso muda só os documentos que vamos pedir.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 20,
+              "fontSize": 17,
               "fontWeight": "normal"
             },
             {
@@ -24134,10 +24169,15 @@
           "justifyContent": "center",
           "children": [
             {
-              "id": "I32mjQ",
-              "type": "ref",
-              "ref": "YKr8J",
-              "name": "Mascote — pose análise",
+              "type": "rectangle",
+              "id": "uxWdC",
+              "name": "Mascote — notebook",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-notebook.png",
+                "mode": "contain"
+              },
               "width": 326,
               "height": 220
             },
@@ -24289,10 +24329,15 @@
           ],
           "children": [
             {
-              "id": "H6roN",
-              "type": "ref",
-              "ref": "w2LbQ2",
-              "name": "Mascote — pose chave",
+              "type": "rectangle",
+              "id": "Z0Vl2",
+              "name": "Mascote — aperto de mão",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/aperto-de-mao.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24462,10 +24507,15 @@
           ],
           "children": [
             {
-              "id": "UBl1l",
-              "type": "ref",
-              "ref": "ItjRS",
-              "name": "Mascote — pose acenando",
+              "type": "rectangle",
+              "id": "P4nmuT",
+              "name": "Mascote — correspondente",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/correspondente-papeis.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24621,10 +24671,15 @@
           ],
           "children": [
             {
-              "id": "ag6iV",
-              "type": "ref",
-              "ref": "GbyQp",
-              "name": "Mascote — pose acolhedora",
+              "type": "rectangle",
+              "id": "OSccq",
+              "name": "Mascote — correspondente",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/correspondente-papeis.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24728,10 +24783,15 @@
           ],
           "children": [
             {
-              "id": "GLPU2",
-              "type": "ref",
-              "ref": "t2lFnG",
-              "name": "Mascote — pose comemorando com chave",
+              "type": "rectangle",
+              "id": "a16lzT",
+              "name": "Mascote — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -28794,10 +28854,15 @@
           ],
           "children": [
             {
-              "id": "VfUZR",
-              "type": "ref",
-              "ref": "uLbYO",
-              "name": "Mascote — pose escudo",
+              "type": "rectangle",
+              "id": "BMLqB",
+              "name": "Mascote — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 186
             },
