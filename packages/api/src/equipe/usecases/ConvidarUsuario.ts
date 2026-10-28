@@ -29,7 +29,7 @@ export function linkDoConvite(token: string, email: string, nome: string, papel:
 	return `${origemDoHub()}/dwhub/convite/${token}?${query.toString()}`
 }
 
-const VALIDO_ATE = new Intl.DateTimeFormat('pt-BR', {
+export const VALIDO_ATE = new Intl.DateTimeFormat('pt-BR', {
 	timeZone: 'America/Fortaleza',
 	dateStyle: 'short',
 	timeStyle: 'short',
@@ -42,7 +42,7 @@ export function emailDoConvite(nome: string, link: string, expiraEm: Date): { ht
 		titulo: 'Você foi convidado para o DW Hub',
 		paragrafos: [
 			`Olá, ${nome}.`,
-			'Você foi convidado para a equipe do DW Hub. Use o link abaixo para criar sua senha e ativar a verificação em duas etapas:',
+			'Você foi convidado para a equipe do DW Hub. Use o link abaixo para criar sua senha e ativar a verificação em duas etapas.',
 			`Válido até ${VALIDO_ATE.format(expiraEm)}.`,
 		],
 		acao: { texto: 'Aceitar o convite', url: link },

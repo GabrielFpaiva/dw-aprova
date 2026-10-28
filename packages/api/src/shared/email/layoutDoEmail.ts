@@ -64,8 +64,9 @@ function htmlDoEmail(conteudo: ConteudoDoEmail, acao: LinkDoEmail | undefined, l
 	}
 
 	if (conteudo.codigo !== undefined) {
+		// o fundo numa célula, como o do botão: o Outlook do Windows ignora o fundo de um <p>
 		linhas.push(
-			`<p style="margin:8px 0 24px;padding:16px;background:${BEGE};border-radius:8px;text-align:center;${FONTE};font-size:32px;font-weight:bold;letter-spacing:8px;color:${NAVY}">${escaparHtml(conteudo.codigo)}</p>`,
+			`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="${BEGE}" style="padding:16px;background:${BEGE};border-radius:8px;text-align:center;${FONTE};font-size:32px;font-weight:bold;letter-spacing:8px;color:${NAVY}">${escaparHtml(conteudo.codigo)}</td></tr></table>`,
 		)
 	}
 
@@ -83,7 +84,7 @@ function htmlDoEmail(conteudo: ConteudoDoEmail, acao: LinkDoEmail | undefined, l
 	}
 
 	return [
-		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${BEGE}">`,
+		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BEGE}" style="background:${BEGE}">`,
 		'<tr><td align="center" style="padding:24px 12px">',
 		// o Outlook do Windows ignora o max-width: sem o atributo, o cartão ocupa a janela inteira
 		`<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px">`,

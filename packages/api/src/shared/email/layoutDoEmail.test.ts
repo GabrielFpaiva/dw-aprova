@@ -20,6 +20,9 @@ describe('layoutDoEmail', () => {
 		// o Outlook do Windows ignora o fundo no style: o cartão e o cabeçalho levam também o bgcolor, como o botão
 		expect(html).toMatch(/<table[^>]* width="600"[^>]* bgcolor="#ffffff" style="[^"]*background:#ffffff/)
 		expect(html).toMatch(/<td bgcolor="#12284c" style="[^"]*background:#12284c[^"]*">\n<img /)
+		expect(html).toMatch(
+			/^<table role="presentation" width="100%"[^>]* bgcolor="#f4f1ec" style="background:#f4f1ec"/,
+		)
 		for (const cor of ['#1e9e5a', '#12284c', '#f4f1ec', '#14213a']) expect(html).toContain(cor)
 		expect(html).toContain('DW Imóveis · CRECI-PB 2067-J')
 		expect(html).toContain('Seu acesso')
@@ -135,6 +138,11 @@ describe('layoutDoEmail', () => {
 		expect(/(\d{6})/.exec(html)?.[1]).toBe('048213')
 		expect(html.match(/\d{6}/g)).toHaveLength(1)
 		expect(html).toMatch(/font-size:3\dpx[^"]*"[^>]*>048213</)
+		// o fundo bege do código numa célula com bgcolor: o Outlook do Windows ignora o fundo de um <p>
+		expect(html).toMatch(
+			/<td bgcolor="#f4f1ec" style="[^"]*background:#f4f1ec[^"]*font-size:32px[^"]*">048213<\/td>/,
+		)
+		expect(html).not.toMatch(/<p [^>]*background/)
 	})
 
 	it('sem código, o HTML não tem sequência de 6 dígitos', () => {

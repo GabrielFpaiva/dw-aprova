@@ -1,22 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { emailDoConvite } from './ConvidarUsuario'
+import { describe, expect, it } from 'bun:test'
+import { emailDoConvite, VALIDO_ATE } from './ConvidarUsuario'
 
 const LINK = 'https://hub.dw.com.br/dwhub/convite/tok?email=a%40b.com&nome=Maria&papel=CORRETOR'
 const EXPIRA_EM = new Date('2026-11-03T15:00:00.000Z')
 
 describe('e-mail do convite', () => {
-	// O processo em UTC: numa máquina em UTC-3, um `toLocaleString` sem fuso também daria 12:00 e o teste não pegaria
-	// a volta do bug (revisão da frente B da task 119).
-	let fusoAnterior: string | undefined
-
-	beforeAll(() => {
-		fusoAnterior = process.env.TZ
-		process.env.TZ = 'UTC'
-	})
-
-	afterAll(() => {
-		if (fusoAnterior === undefined) delete process.env.TZ
-		else process.env.TZ = fusoAnterior
+	/**
+	 * O fuso vem da constante, não do processo: numa máquina em UTC-3, um formatador sem `timeZone` também daria 12:00
+	 * e o texto sozinho não pegaria a volta do bug (revisão da frente B da task 119).
+	 */
+	it('o "Válido até" é formatado no fuso de Fortaleza, seja qual for o fuso da máquina', () => {
+		expect(VALIDO_ATE.resolvedOptions().timeZone).toBe('America/Fortaleza')
 	})
 
 	it('escapa o nome do convidado, sem deixar tag no html', () => {
@@ -42,9 +36,9 @@ describe('e-mail do convite', () => {
 		expect(texto).toContain('Válido até 03/11/2026, 12:00')
 	})
 
-	it('manda usar o link, e não um botão: sem HUB_URL válido o botão some, e o texto puro não tem botão', () => {
+	it('a frase manda usar o link e não promete um botão, no html e no texto', () => {
 		const { html, texto } = emailDoConvite('Maria', LINK, EXPIRA_EM)
-		const frase = 'Use o link abaixo para criar sua senha e ativar a verificação em duas etapas:'
+		const frase = 'Use o link abaixo para criar sua senha e ativar a verificação em duas etapas.'
 
 		expect(html).toContain(frase)
 		expect(texto).toContain(frase)
