@@ -129,7 +129,6 @@ página) → solta sem gesto (C-A5); depois do gesto, relógio do zero e a troca
 | Momento | Fica |
 |---|---|
 | ao abrir | a lista da pré-aprovação, só consulta; o pedido do estado civil no topo quando falta (como hoje) — C-C3 |
-| vazio | o cliente sem negociação e sem documento mandado lê "Você ainda não mandou documentos." (não "Nada para enviar agora") — C-C4 |
 | erro da leitura | igual a hoje (`estadoDaLeitura`, "Tentar de novo") |
 | 404 | não vem mais da API nova (D-14); o da API velha continua voltando à Minha compra (I4) — C-C2 |
 | envio | não existe no modo consulta (sem botão de envio, sem link do corretor por item) — C-C3 |
@@ -216,7 +215,7 @@ sem nome) — C-D3.
   entregue → 200 sem consulta); o `existeDoCliente` sai do repositório.
 - **C-C3** · App, 20.1 (`compra.tsx`, `MeusDocumentos.tsx`): com `consulta === true`, a tela fica, mostra cada documento
   com a situação, sem botão de envio nem link do corretor, e com o subtítulo "Os documentos que você mandou na
-  pré-aprovação."; o devolvido da consulta com "Reenvie pela pré-aprovação." e "Reenviar" → `/` (o `acaoDoItem` de
+  pré-aprovação."; o devolvido da consulta com "Reenvie pela pré-aprovação." e "Reenviar" → a rota da jornada, só quando ela é de reenvio (matriz, linha "devolvido") (o `acaoDoItem` de
   `lib/documentos.ts:54-58`, que hoje devolve `'CORRETOR'` para `enviaPeloApp: false`, ganha o caso da consulta); o
   pedido do estado civil continua quando falta; o 404 continua voltando (I4). Story `Consulta` com o
   nó novo do pen (script `pen-119-c-consulta.txt`) e o alvo na régua `app-compra`.
