@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Relatório da task 119, frente A (119.1 e 119.2). Números do diário (task-119.md), dos commits e da saída dos portões da frente
-  (dw-aprova-119-a, HEAD 1a2b959d). Prints: capturas da régua (Storybook estático da frente, dado fixo), sem banco nem produção.
+  (dw-aprova-119-a; portões finais em 1a2b959d, e2e em c666ae8c). Prints: capturas da régua (Storybook estático da frente, dado fixo), sem banco nem produção.
 -->
 <html lang="pt-BR">
 <head>
@@ -48,14 +48,15 @@ a cada 3 segundos, e a pessoa pode tocar para avançar e arrastar para os dois l
 
 <h2>O que entrega</h2>
 <ul>
-  <li><strong>Topo no iPhone (119.1).</strong> As duas metas do iOS ficam no <code>index.html</code> (barra de status sobre a tela e cor do tema),
+  <li><strong>Topo no iPhone (119.1).</strong> Duas metas do iOS entram no <code>index.html</code>: <code>apple-mobile-web-app-capable</code> (o ícone da tela de início abre como app) e <code>apple-mobile-web-app-status-bar-style</code> = <code>black-translucent</code> (a barra de status fica sobre a tela; a <code>theme-color</code> já existia),
   e a logo da abertura ganha 16 px de folga acima, abaixo da área da barra. A barra do iPhone deixa de comer a logo.</li>
+  <li><strong>Android (C-A3), nada muda:</strong> o <code>--safe-area-inset-top</code> vem do Capacitor 8, <code>@capacitor/android</code> 8.5.3, <code>capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java:266</code> (dentro de <code>injectSafeAreaCSS</code>, <code>:242</code>).</li>
   <li><strong>Carrossel em 3 s (119.2).</strong> A cada 3 segundos passa para a página seguinte, e da terceira volta à primeira.</li>
   <li><strong>Toque passa a página.</strong> Toque é o dedo que anda menos de 10 px e fica menos de 500 ms na tela; ele avança uma página.</li>
   <li><strong>Arrasto vai e volta.</strong> Arrastar para um lado avança, arrastar para o outro volta.</li>
   <li><strong>Dedo na tela segura.</strong> Enquanto o dedo está na tela o carrossel não troca sozinho, para a pessoa ler.</li>
   <li><strong>Segurar e soltar só libera.</strong> Segurar mais de 500 ms e soltar não conta como toque: só devolve o giro automático, sem passar página.</li>
-  <li><strong>Pinça liberada.</strong> O zoom por pinça continua com o navegador (<code>touch-pan-y touch-pinch-zoom</code>).</li>
+  <li><strong>Pinça liberada.</strong> O zoom por pinça continua com o navegador: o <code>pan-y</code> é da pré-revisão (o dedo segura até soltar) e o <code>touch-pinch-zoom</code> veio com a revisão aberta (<code>touch-pan-y touch-pinch-zoom</code>).</li>
   <li><strong>Um dedo só conta.</strong> O gesto segue apenas o dedo que pousou primeiro; um segundo dedo não o muda.</li>
   <li><strong>Mouse: só o botão esquerdo.</strong> Clique com o botão direito ou do meio não passa página.</li>
 </ul>
@@ -79,17 +80,17 @@ a cada 3 segundos, e a pessoa pode tocar para avançar e arrastar para os dois l
 <p class="contestavel"><strong>Contestável pelo P.O.:</strong> o toque tem de durar menos de 500 ms para passar a página. É a convenção das plataformas;
 sem isso, segurar para ler e soltar passava a página, ao contrário do "dedo segura para ler" da task 113. A D-7 da spec não dava o tempo.
 Decidido pela orquestradora na revisão aberta, 27/10.</p>
+<p class="contestavel"><strong>Contestável pelo P.O.:</strong> a folga de 16 px acima da logo (<code>mt-4</code>, token da escala). Segue a geometria do pen sob o entalhe, mas só o iPhone do Gabriel diz se a logo respira o bastante sob a barra <code>black-translucent</code>; mais ar é trocar o mesmo valor em três lugares (<code>mt-4</code> na <code>Abertura.tsx</code>, os 47 + 16 do e2e e o <code>padding</code> do script do pen). Decidido pelo ts-consultor na A1, 27/10.</p>
 <ul>
   <li><strong>D-6 (barra do iPhone), resposta a:</strong> confirmada pelo P.O. (Gabriel), 27/10, pelo painel (<code>119-barra-do-iphone</code>).</li>
   <li><strong>D-16:</strong> o dedo segura o carrossel até soltar, e o gesto usa <code>touch-action: pan-y</code> (depois <code>touch-pan-y touch-pinch-zoom</code>) — decidido pela orquestradora, 27/10 (pré-revisão do plano).</li>
   <li>Toque = menos de 10 px; o gesto segue só o <code>pointerId</code> do pouso; só o botão esquerdo do mouse — decidido pela orquestradora na revisão aberta.</li>
-  <li>Folga de 16 px acima da logo: valor de token da escala (<code>pt-16</code> do Tailwind), nunca valor arbitrário; decidido com o ts-consultor na A1 e a regra da casa.</li>
 </ul>
 
 <h2>O que espera alguém</h2>
 <ul>
-  <li><strong>O Gabriel conferir no iPhone, pelo ícone</strong> (o app na tela de início). Se a barra de status não mudar, remover o ícone e pôr de novo: o iOS guarda as metas na hora de adicionar.</li>
-  <li><strong>O e2e oficial</strong> (<code>rodar.ts</code>) quando o Postgres 5437 voltar: aqui só rodou a versão sem API (ver Portões).</li>
+  <li><strong>O Gabriel conferir no iPhone, pelo ícone</strong> (o app na tela de início): a barra de status e se a folga de 16 px basta. Se a barra de status não mudar, remover o ícone e pôr de novo: o iOS guarda as metas na hora de adicionar.</li>
+  <li><strong>O Gabriel: o merge</strong>, por "Create a merge commit".</li>
   <li><strong>Ordem de merge:</strong> o .pen do app é binário e cada frente reaplica o seu script. A ordem é A, C, D, E; esta é a primeira. Sem migration.</li>
 </ul>
 
@@ -112,20 +113,22 @@ Decidido pela orquestradora na revisão aberta, 27/10.</p>
   <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens (hook, diário)</th></tr>
   <tr><td>explorador (inventário 119.1 e 119.2)</td><td>haiku</td><td class="n">1</td><td class="n">70.556</td></tr>
   <tr><td>ts-logico (fase 1: oráculo; fase 2: compara com <code>d10119cc</code>)</td><td>sonnet</td><td class="n">2</td><td class="n">36.065 + 7.914</td></tr>
-  <tr><td>implementador A1, retomado para A4 e A5</td><td>sonnet</td><td class="n">3</td><td class="n">119.511 + 33.480 + 19.535</td></tr>
+  <tr><td>implementador A1, retomado para A5</td><td>sonnet</td><td class="n">2</td><td class="n">119.511 + 19.535</td></tr>
+  <tr><td>implementador A2 (parado pelo 429 e retomado), retomado para A4</td><td>sonnet</td><td class="n">3</td><td class="n">103.611 + 33.480</td></tr>
+  <tr><td>ts-consultor da A1 (a folga e o escopo do pen), chamado pelo implementador</td><td>opus</td><td class="n">1</td><td class="n">fora do hook</td></tr>
   <tr><td>testador e2e (A3)</td><td>sonnet</td><td class="n">1</td><td class="n">102.716</td></tr>
   <tr><td>conferente (A1, A2, A3, A4+A5)</td><td>haiku</td><td class="n">4</td><td class="n">35.513 + 50.691 + 50.769 + 40.458</td></tr>
   <tr><td>revisor (aberta, lista, pontual 2ª rodada)</td><td>opus</td><td class="n">3</td><td class="n">147.871 + 175.402 + 68.091</td></tr>
   <tr><td>verificador (portões finais, duas vezes)</td><td>haiku</td><td class="n">2</td><td class="n">48.419 + 35.799</td></tr>
 </table>
-<p class="sub">O diário não tem linha do implementador da A2; o commit <code>d10119cc</code> e o conferente MATCH dela estão lá.</p>
+<p class="sub">A linha do implementador da A2 no diário é a das 21:21 ("retomada: resume after usage limit", 103.611): o limite de uso das 21:20 o parou no meio. O ts-consultor da A1 não tem linha no diário.</p>
 
 <h2>Conferência e revisão</h2>
 <table>
   <tr><th></th><th class="n">Valor</th></tr>
   <tr><td>Conferente: MATCH de primeira</td><td class="n">5 de 5 (A1, A2, A3, A4, A5)</td></tr>
-  <tr><td>ts-logico</td><td class="n">CONFERE, 6.701 verificações (fase 2, <code>d10119cc</code>)</td></tr>
-  <tr><td>Revisão final (lista + aberta)</td><td class="n">sem P1; 4 P2 de cada lado, consolidados</td></tr>
+  <tr><td>ts-logico</td><td class="n">CONFERE, 6.701 verificações (fase 2, <code>d10119cc</code>, A2; anterior à A4)</td></tr>
+  <tr><td>Revisão final (lista + aberta)</td><td class="n">sem P1; aberta: 2 P2 e 5 menores; lista: 4 P2 e 4 menores (o toque longo nas duas)</td></tr>
   <tr><td>2ª rodada (pontual)</td><td class="n ok">LIMPA: fecha os 7 achados, sem P1 nem P2 novo</td></tr>
 </table>
 <h3>Achados e como foram corrigidos</h3>
@@ -137,28 +140,31 @@ Decidido pela orquestradora na revisão aberta, 27/10.</p>
   <li><strong>P2</strong> allowlist da régua com causa de estilo e deriva não declarada: corrigido na A5 (o tile da logo entra por causa, a deriva vem abaixo).</li>
   <li><strong>Lint</strong> formatação de <code>scripts/fidelity/allowlists.ts:20</code> (<code>PORQUE_DA_LOGO</code>): corrigido na A5, lint 0.</li>
   <li>Só o botão esquerdo do mouse conta: decidido na revisão aberta junto do multitoque; entra na A4.</li>
+  <li><strong>Menor</strong> o comentário da linha da logo (63 px = 47 + 16). Corrigido na A4.</li>
 </ul>
-<p class="sub">Fonte: diário (21:59, 22:02, 22:16). A revisão deu 4 P2 de cada lado (lista e aberta), consolidados em 7 correções (A4 e A5), todas fechadas pela 2ª rodada. O diário não numera os 7 um a um; a lista acima é a dos achados que ele cita.</p>
+<p class="sub">Fonte: diário (21:59, 22:02, 22:16). As 7 correções que a 2ª rodada fechou são os 5 P2, o botão esquerdo do mouse e o comentário dos 63 px (menores); o erro de lint veio dos portões, não da revisão. O diário não numera os 7 um a um; a lista acima é a dos achados que ele cita.</p>
 
 <h2>Portões</h2>
 <table>
   <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Testes do app (<code>packages/app</code>), tsc, lint, régua <code>app-entrada</code> e conflito: verificador final em <code>1a2b959d</code> (22:20); as outras linhas dizem de onde vêm.</td><td></td></tr>
   <tr><td>Testes do app (<code>packages/app</code>)</td><td>572 pass, 1 fail <span class="alerta">[conhecida: <code>icones.test.ts</code>, caminho do Windows]</span></td></tr>
   <tr><td>tsc</td><td class="ok">0</td></tr>
   <tr><td>lint</td><td class="ok">0</td></tr>
   <tr><td>Régua <code>app-entrada</code></td><td class="ok">12 de 12 (os 4 nós da Abertura que reprovavam na <code>main</code> <code>f5c5b307</code> agora passam)</td></tr>
-  <tr><td>Régua <code>app-explorar</code></td><td class="alerta">6 reprovando, todos vindos da <code>main</code> (provados na base)</td></tr>
+  <tr><td>Régua <code>app-explorar</code></td><td class="alerta">6 reprovando, os mesmos 6 da <code>main</code> (provados na base); medido em <code>f44e7521</code> (21:56), a A4 e a A5 não mexem no Explorar</td></tr>
   <tr><td>Conflito com a <code>main</code></td><td class="ok">nenhum</td></tr>
-  <tr><td>e2e <code>abertura.spec.ts</code></td><td class="ok">10 passed, com config só de vite na porta 3320</td></tr>
+  <tr><td>e2e (portão oficial) <code>abertura.spec.ts</code> + <code>entrada.spec.ts</code></td><td class="ok">19 passed no HEAD <code>c666ae8c</code> (mesmo código do app que <code>1a2b959d</code>)</td></tr>
+  <tr><td>ts-logico</td><td class="ok">CONFERE, 6.701 verificações (fase 2 em <code>d10119cc</code>, A2); anterior à A4: o limite de 500 ms e a regra do <code>pointerId</code> foram conferidos pelos testes de unidade e pela 2ª rodada de revisão, não pelo oráculo</td></tr>
 </table>
-<p class="sub">De <code>dw-aprova-119-a</code>, HEAD <code>1a2b959d</code>. O e2e oficial (<code>rodar.ts</code>) não roda aqui: o trava dele vive em <code>/tmp</code> e a semente da API precisa do Postgres 5437 no Docker, que está fora. Por isso a rodada foi a de vite apenas, sem API.</p>
+<p class="sub">De <code>dw-aprova-119-a</code>. O e2e rodou pelo <code>e2e/rodar.ts</code> com o Postgres local 5440 (<code>APP_E2E_DATABASE_URL</code>, schema <code>dw_aprova_119_a_e2e</code>, apagado depois) e uma config temporária com <code>channel: 'chrome'</code> (a config do app não lê <code>PLAYWRIGHT_CHANNEL</code>, e o headless shell do Playwright que ela espera não está instalado). O Docker não roda nesta máquina, então o caminho antigo da 5437 não existe mais.</p>
 
 <h2>O que ficou</h2>
 <ul>
-  <li><strong>Deriva do alvo da régua:</strong> nas quatro capturas-alvo há 128 px na faixa da barra de status (y 0 a 60). Vem da exportação pela CLI (antialias); não confirmada. O conteúdo desce 35 px de propósito (a folga nova), e o rodapé da <code>qBToN</code> agora fica alinhado ao topo.</li>
+  <li><strong>Deriva do alvo da régua:</strong> nas quatro capturas-alvo, 128 pixels diferem (mais de 24 por canal) na faixa da barra de status (y 0 a 60), medido na A5; causa provável: antialias do texto na exportação pela CLI, não confirmada. O conteúdo desce 35 px de propósito: 16 px de folga e 19 px da caixa da logo (77 → 96 px no pen). E o rodapé da <code>qBToN</code> agora fica alinhado ao topo.</li>
   <li><strong>Dois dedos:</strong> um toque com dois dedos, um na imagem e outro no pontinho, em menos de 500 ms, leva a página k+1. O gesto não fecha esse pouso duplo. Menor, sem correção.</li>
   <li><strong>Rolagem sob a barra:</strong> nas telas em que o respiro do topo rola com o conteúdo, o conteúdo passa por baixo da barra do iPhone. O Gabriel confere no aparelho. Fora deste diff.</li>
-  <li><strong><code>pt-16</code> sem efeito em Erro e Provisória:</strong> as duas telas ficam fora deste diff.</li>
+  <li><strong>Erro e Provisória:</strong> em Erro (<code>pt-16</code>) e Provisória (<code>p-6</code>) o <code>.topo-seguro</code> vence o padding de topo da utilidade, então nenhuma ganha respiro abaixo da barra (por isso a logo daqui usa <code>mt-4</code>). As duas telas ficam fora deste diff.</li>
   <li>Sem migration. Nenhuma flag.</li>
 </ul>
 </main>
