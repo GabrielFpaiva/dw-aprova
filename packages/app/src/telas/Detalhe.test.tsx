@@ -44,7 +44,14 @@ describe('16 · Detalhe', () => {
 		const h = html(empreendimento(null))
 		expect(h).toContain('Falar com a assistente da DW no WhatsApp')
 		expect(h).toContain(WHATSAPP_DA_DW)
-		expect(h).toContain('/assistente-dw.png')
+	})
+
+	it('o balão do assistente é um círculo com o rosto do corretor-celular', () => {
+		const h = html(empreendimento(null))
+		expect(h).toContain('src="/mascote/corretor-celular.png"')
+		expect(h).toContain('rounded-full')
+		expect(h).toContain('object-cover')
+		expect(h).toContain('object-top')
 	})
 
 	it('o "A partir de" vem do valor do empreendimento (task 93, I2)', () => {

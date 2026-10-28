@@ -12,11 +12,11 @@ export function IdentidadeConfirmada({ aoContinuar }: { aoContinuar: () => void 
 		<Tela acoes={<Botao onClick={aoContinuar}>Continuar para pré-aprovação</Botao>}>
 			<div className="flex flex-col gap-4.5 px-6 pt-15.5">
 				<img
-					src="/mascote/identidade-confirmada.png"
+					src="/mascote/corretor-celular.png"
 					alt=""
 					width={342}
 					height={220}
-					className="h-auto w-full"
+					className="h-55 w-full object-contain"
 				/>
 				<Titulo>Identidade confirmada!</Titulo>
 				<Apoio>

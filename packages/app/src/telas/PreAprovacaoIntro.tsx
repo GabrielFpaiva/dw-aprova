@@ -22,7 +22,13 @@ export function PreAprovacaoIntro({
 			acoes={<Botao onClick={aoContinuar}>Começar a enviar</Botao>}
 		>
 			<div className="flex flex-col gap-4 px-6 pt-2">
-				<img src="/mascote/pre-aprovacao.png" alt="" width={342} height={160} className="h-auto w-full" />
+				<img
+					src="/mascote/corretor-pasta.png"
+					alt=""
+					width={342}
+					height={160}
+					className="h-40 w-full object-contain"
+				/>
 				<Titulo>Falta pouco para a pré-aprovação</Titulo>
 				<Apoio>
 					Agora vamos olhar a sua renda e onde você mora. Com isso a sua corretora já segue com a sua compra.

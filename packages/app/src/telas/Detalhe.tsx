@@ -123,7 +123,11 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 							aria-label="Falar com a assistente da DW no WhatsApp"
 							className="block size-18 self-end overflow-hidden rounded-full bg-green-soft shadow-cartao"
 						>
-							<img src="/assistente-dw.png" alt="" className="h-full w-full object-contain" />
+							<img
+								src="/mascote/corretor-celular.png"
+								alt=""
+								className="size-full origin-top -translate-x-2.5 scale-200 object-cover object-top"
+							/>
 						</a>
 						<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
 					</div>
