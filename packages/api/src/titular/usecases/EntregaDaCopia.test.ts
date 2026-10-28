@@ -149,6 +149,16 @@ describe('titular · a cópia chega ao titular', () => {
 		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
 		const html = email.enviados[0]?.html ?? ''
 		expect(html.match(/href="https:\/\/storage\.local\/copias\/copia\//g)).toHaveLength(2)
+		expect(html).toContain('>Baixar seus dados (PDF)</a>')
+		expect(html).toContain('>Baixar seus documentos (.zip)</a>')
+		expect(html).toContain('>Os links valem até ')
+		const texto = email.enviados[0]?.texto ?? ''
+		expect(
+			texto.match(
+				/Baixar seus (dados \(PDF\)|documentos \(\.zip\)): https:\/\/storage\.local\/copias\/copia\//g,
+			),
+		).toHaveLength(2)
+		expect(texto).toContain('Os links valem até ')
 		const respondido = (await pedidos.eventos(id)).find(e => e.tipo === TipoEventoPedido.RESPONDIDO)
 		expect(respondido?.texto).toBe('Segue a cópia.')
 		expect(JSON.stringify(await pedidos.eventos(id))).not.toContain('storage.local')

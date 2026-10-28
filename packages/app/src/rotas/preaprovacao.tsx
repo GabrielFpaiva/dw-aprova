@@ -423,7 +423,7 @@ export function RotaDaConta(): JSX.Element {
 
 /**
  * `/contato`: o nome e o WhatsApp, em qualquer estado da jornada (task 119, D-2). Vem preenchida pelo `GET /cliente`
- * (a leitura que falha deixa a tela vazia, sem derrubá-la); o que a pessoa digitou vale mais que o que chegou depois.
+ * (a leitura que falha deixa a tela vazia, sem derrubá-la); vale o que a pessoa digitou, salvo no campo que o cadastro já tem (esse mostra e manda o do cadastro).
  * O sucesso relê a jornada e a guarda segue a `telaAtual`. O "Sair" é o do Perfil (`lib/sair.ts`).
  */
 export function RotaDoContato(): JSX.Element {
@@ -433,8 +433,13 @@ export function RotaDoContato(): JSX.Element {
 	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
 	const [nomeDigitado, setNome] = useState<string>()
 	const [whatsappDigitado, setWhatsapp] = useState<string>()
-	const nome = nomeDigitado ?? dados.data?.nome ?? ''
-	const whatsapp = whatsappDigitado ?? dados.data?.telefone ?? ''
+	// a API só preenche o que falta e ignora o campo presente: o que o cadastro já tem não se edita aqui
+	const nomeTravado = !!dados.data?.nome?.trim()
+	const whatsappTravado = !!dados.data?.telefone?.trim()
+	const nome = nomeTravado ? (dados.data?.nome ?? '') : (nomeDigitado ?? dados.data?.nome ?? '')
+	const whatsapp = whatsappTravado
+		? (dados.data?.telefone ?? '')
+		: (whatsappDigitado ?? dados.data?.telefone ?? '')
 	const { erro, setErro, tratar } = useErroDaAcao()
 	const contato = useMutation({
 		mutationFn: (p: { nome: string; whatsapp: string }) => api.informarContatoDaJornada(p),
@@ -445,9 +450,6 @@ export function RotaDoContato(): JSX.Element {
 	useEffect(() => {
 		if (jaTemContato) void navegar({ to: '/', replace: true })
 	}, [jaTemContato, navegar])
-	// a API só preenche o que falta e ignora o campo presente: o que o cadastro já tem não se edita aqui
-	const nomeTravado = !!dados.data?.nome?.trim()
-	const whatsappTravado = !!dados.data?.telefone?.trim()
 	const podeContinuar =
 		(nomeTravado || nome.trim().length >= 2) && (whatsappTravado || whatsappValido(whatsapp))
 	// uma ação por vez: com o "Sair" no ar, o "Continuar" não manda o POST, e o contrário (#285)

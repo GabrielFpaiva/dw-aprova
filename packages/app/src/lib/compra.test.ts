@@ -201,6 +201,32 @@ describe('lerMinhaCompra', () => {
 		expect(leuInteresse).toBe(false)
 	})
 
+	/** D-14: a API nova não dá 404 na lista; a negociação cancelada no meio da leitura volta como consulta da pré-aprovação. */
+	it('a lista que volta como consulta (a negociação cancelou no meio): não entra nos documentos da negociação', async () => {
+		const api = {
+			obterNegociacao: async () => negociacao('INICIADA'),
+			obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
+			listarMeusDocumentos: async () => ({
+				itens: [{ tipo: 'RG_CPF', situacao: 'FALTA', documentoId: null, enviaPeloApp: false }],
+				consulta: true,
+			}),
+			obterEmpreendimento: async () => null,
+		}
+		expect(await lerMinhaCompra(api as never)).toMatchObject({ tipo: 'negociacao', documentos: [] })
+	})
+
+	/** API de antes: a lista não traz a chave `consulta`, e com a negociação ativa os itens ficam. */
+	it('a lista sem a chave `consulta` (API de antes): os documentos da negociação ficam', async () => {
+		const item = { tipo: 'RG_CPF', situacao: 'EM_REVISAO', documentoId: 'd1', enviaPeloApp: true }
+		const api = {
+			obterNegociacao: async () => negociacao('INICIADA'),
+			obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
+			listarMeusDocumentos: async () => ({ itens: [item] }),
+			obterEmpreendimento: async () => null,
+		}
+		expect(await lerMinhaCompra(api as never)).toMatchObject({ tipo: 'negociacao', documentos: [item] })
+	})
+
 	it('o prédio que saiu do catálogo, ou cuja leitura falhou: "Seu imóvel", sem erro', async () => {
 		for (const obterEmpreendimento of [
 			naoAchou('EMPREENDIMENTO_NAO_ENCONTRADO'),

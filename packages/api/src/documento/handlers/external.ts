@@ -53,7 +53,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 	 * `/meus-documentos`, e não `/documentos/meus`: o Hub tem `GET /documentos/:id`, e os dois disputariam o caminho
 	 * (o comentário de cima explica por que isso quebra em silêncio). Leitura, sem `portaDoApp`, como `/negociacao`.
 	 */
-	rota.get('/meus-documentos', ListarMeusDocumentos, { erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 } })
+	rota.get('/meus-documentos', ListarMeusDocumentos)
 	rota.post('/meus-documentos', IniciarEnvioDaLeva, {
 		status: 201,
 		middlewares: [portaDoApp],

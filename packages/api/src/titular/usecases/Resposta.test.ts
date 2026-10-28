@@ -3,7 +3,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
+import { EmailProvider, type EnvioDeEmail, LOGO_DO_EMAIL, MockEmailProvider } from '@shared/email'
 import { MockCarimbador } from '@shared/pdf'
 import { MockCopiaStorage, MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
@@ -107,13 +107,30 @@ describe('titular · resposta ao titular', () => {
 		expect(saida).toEqual({ estado: EstadoPedido.RESPONDIDO, respostaEmail: EnvioResposta.ENVIADO })
 		expect(email.enviados).toHaveLength(1)
 		expect(email.enviados[0]?.para).toBe('ana@dw.com')
-		expect(email.enviados[0]?.html).toBe('<p>Compartilhamos com a Caixa.</p>\n<p>Mais ninguém.</p>')
+		const [enviado] = email.enviados
+		expect(enviado?.assunto).toBe('Resposta ao seu pedido sobre dados pessoais — DW Imóveis')
+		expect(enviado?.html).toContain(LOGO_DO_EMAIL)
+		expect(enviado?.html).toContain('>Compartilhamos com a Caixa.</p>')
+		expect(enviado?.html).toContain('>Mais ninguém.</p>')
+		expect(enviado?.texto).toContain('Compartilhamos com a Caixa.\n\nMais ninguém.')
 		expect((await pedidos.findById(id))?.respostaEmail).toBe(EnvioResposta.ENVIADO)
 
 		const eventos = await pedidos.eventos(id)
 		expect(eventos.at(-1)?.texto).toBe('Compartilhamos com a Caixa.\n\nMais ninguém.')
 		const [auditado] = await eventosDe('responder_pedido_titular')
 		expect(auditado?.dados).toEqual({ tipo: TipoPedido.COMPARTILHAMENTO, email: EnvioResposta.PENDENTE })
+	})
+
+	it('o texto da resposta entra escapado, e a quebra de linha vira outro parágrafo', async () => {
+		const id = await emAnalise(await titular(true))
+
+		await responder(id, email, undefined, '<script>alert(1)</script>\nSegunda linha & "aspas".')
+
+		const [enviado] = email.enviados
+		expect(enviado?.html).not.toContain('<script>')
+		expect(enviado?.html).toContain('>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
+		expect(enviado?.html).toContain('>Segunda linha &amp; &quot;aspas&quot;.</p>')
+		expect(enviado?.texto).toContain('<script>alert(1)</script>\n\nSegunda linha & "aspas".')
 	})
 
 	it('envio que falha não desfaz a resposta: fica FALHOU', async () => {
@@ -172,8 +189,13 @@ describe('titular · resposta ao titular', () => {
 		)
 
 		expect(saida.estado).toBe(EstadoPedido.RECUSADO)
-		expect(email.enviados[0]?.html).toBe(
-			'<p>Não podemos eliminar seus documentos agora.</p>\n<p>Há um processo de financiamento em análise que depende destes dados. O processo 2026-0841 está em análise.</p>',
+		const [enviado] = email.enviados
+		expect(enviado?.html).toContain('>Não podemos eliminar seus documentos agora.</p>')
+		expect(enviado?.html).toContain(
+			'>Há um processo de financiamento em análise que depende destes dados. O processo 2026-0841 está em análise.</p>',
+		)
+		expect(enviado?.texto).toContain(
+			'Não podemos eliminar seus documentos agora.\n\nHá um processo de financiamento em análise que depende destes dados. O processo 2026-0841 está em análise.',
 		)
 		const [auditado] = await eventosDe('recusar_pedido_titular')
 		expect(auditado?.dados).toEqual({
@@ -201,7 +223,8 @@ describe('titular · resposta ao titular', () => {
 		const saida = await reenviar()
 
 		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
-		expect(email.enviados[0]?.html).toBe('<p>Compartilhamos com a Caixa.</p>\n<p>Mais ninguém.</p>')
+		expect(email.enviados[0]?.html).toContain('>Compartilhamos com a Caixa.</p>')
+		expect(email.enviados[0]?.texto).toContain('Compartilhamos com a Caixa.\n\nMais ninguém.')
 		expect((await pedidos.eventos(id)).at(-1)?.tipo).toBe(TipoEventoPedido.RESPOSTA_REENVIADA)
 
 		const { error } = await tryCatchAsync(reenviar)

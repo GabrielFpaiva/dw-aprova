@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EmailProvider } from '@shared/email'
+import { EmailProvider, layoutDoEmail } from '@shared/email'
 import { EnvioResposta, type MotivoRecusa } from '@titular/enums'
 import { injectable } from 'tsyringe-neo'
 import { codigoDoErro } from './codigoDoErro'
@@ -39,35 +39,20 @@ const VALIDO_ATE = new Intl.DateTimeFormat('pt-BR', {
 	timeStyle: 'short',
 })
 
-/** Os dois links, abaixo do texto da resposta, e até quando valem. */
-export function blocoDosLinks(links: LinksDaCopia): string {
-	return [
-		`<p><a href="${escaparHtml(links.pdf)}">${ROTULO_DO_LINK_PDF}</a><br>`,
-		`<a href="${escaparHtml(links.zip)}">${ROTULO_DO_LINK_ZIP}</a></p>`,
-		`<p>${escaparHtml(avisoDaValidade(VALIDO_ATE.format(links.validoAte)))}</p>`,
-	].join('\n')
-}
+/** O título da resposta no corpo do e-mail: o assunto, sem o nome da empresa, que já vem no layout. */
+const TITULO_DA_RESPOSTA = 'Resposta ao seu pedido sobre dados pessoais'
 
 /** 16 caracteres do SHA-256: distingue conteúdos sem pôr o conteúdo (dado pessoal) na chave. */
 function resumo(texto: string): string {
 	return createHash('sha256').update(texto).digest('hex').slice(0, 16)
 }
 
-function escaparHtml(texto: string): string {
+/** Cada quebra de linha, simples ou em branco, separa um parágrafo. */
+function paragrafos(texto: string): string[] {
 	return texto
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;')
-		.replaceAll("'", '&#39;')
-}
-
-/** Cada linha em branco separa um parágrafo; as quebras simples viram `<br>`. */
-function paragrafos(texto: string): string {
-	return texto
-		.split(/\n\s*\n/)
-		.map(bloco => `<p>${escaparHtml(bloco.trim()).replaceAll('\n', '<br>')}</p>`)
-		.join('\n')
+		.split(/\s*\n\s*/)
+		.map(linha => linha.trim())
+		.filter(Boolean)
 }
 
 /**
@@ -88,9 +73,17 @@ export class RespostaAoTitular {
 		const motivo = resposta.recusa
 			? `\n\n${MOTIVO_POR_EXTENSO[resposta.recusa.motivo]}. ${resposta.recusa.complemento}`
 			: ''
-		const html = [paragrafos(`${resposta.texto}${motivo}`), resposta.links && blocoDosLinks(resposta.links)]
-			.filter(Boolean)
-			.join('\n')
+		const { html, texto } = layoutDoEmail({
+			titulo: TITULO_DA_RESPOSTA,
+			paragrafos: [
+				...paragrafos(`${resposta.texto}${motivo}`),
+				...(resposta.links ? [avisoDaValidade(VALIDO_ATE.format(resposta.links.validoAte))] : []),
+			],
+			links: resposta.links && [
+				{ texto: ROTULO_DO_LINK_PDF, url: resposta.links.pdf },
+				{ texto: ROTULO_DO_LINK_ZIP, url: resposta.links.zip },
+			],
+		})
 		/**
 		 * Esgotado o tempo, a requisição ao provedor é **cancelada**, e não deixada correndo: antes,
 		 * ela podia ser aceita depois do `FALHOU`, e o reenvio do operador chegava em dobro (review do
@@ -113,6 +106,7 @@ export class RespostaAoTitular {
 					para: resposta.para,
 					assunto: ASSUNTO_DA_RESPOSTA,
 					html,
+					texto,
 					idempotencia: `${resposta.idDoEnvio}/${resumo(`${resposta.para}\n${html}`)}`,
 					sinal: controle.signal,
 				}),

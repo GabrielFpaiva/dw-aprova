@@ -44,14 +44,18 @@ export const textoDaSituacao = (situacao: string): string =>
 export const tomDaSituacao = (situacao: string): TomDoDocumento =>
 	TOM[situacao as ItemDosMeusDocumentos['situacao']] ?? 'revisao'
 
-export type AcaoDoItem = 'ENVIAR' | 'ENVIAR_DE_NOVO' | 'CORRETOR'
+export type AcaoDoItem = 'ENVIAR' | 'ENVIAR_DE_NOVO' | 'CORRETOR' | 'REENVIAR'
 
 /**
  * O que a linha oferece. O que falta ou voltou vai pelo app, a não ser que a API diga que vai pelo corretor
  * (`enviaPeloApp`, ruling I8: a identidade foi conferida pelo rosto contra aquele documento). Em revisão ou aprovado,
  * nada.
+ *
+ * Na consulta (sem negociação, task 119 C-C3) nada se envia por aqui nem se fala com o corretor: o devolvido reenvia pela
+ * pré-aprovação (`REENVIAR`), e o resto não tem ação.
  */
-export function acaoDoItem(item: ItemDosMeusDocumentos): AcaoDoItem | null {
+export function acaoDoItem(item: ItemDosMeusDocumentos, consulta = false): AcaoDoItem | null {
+	if (consulta) return item.situacao === 'DEVOLVIDO' ? 'REENVIAR' : null
 	if (item.situacao !== 'FALTA' && item.situacao !== 'DEVOLVIDO') return null
 	if (!item.enviaPeloApp) return 'CORRETOR'
 	return item.situacao === 'DEVOLVIDO' ? 'ENVIAR_DE_NOVO' : 'ENVIAR'

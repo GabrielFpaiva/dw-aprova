@@ -5,7 +5,7 @@ import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_CONVIDAVEIS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EmailProvider } from '@shared/email'
+import { EmailProvider, layoutDoEmail } from '@shared/email'
 import { origemDoHub } from '@shared/http/origemDoHub'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { EmailSchema } from '@shared/objects'
@@ -29,13 +29,24 @@ export function linkDoConvite(token: string, email: string, nome: string, papel:
 	return `${origemDoHub()}/dwhub/convite/${token}?${query.toString()}`
 }
 
+export const VALIDO_ATE = new Intl.DateTimeFormat('pt-BR', {
+	timeZone: 'America/Fortaleza',
+	dateStyle: 'short',
+	timeStyle: 'short',
+})
+
 /** O e-mail entrega o link direto, pronto para abrir. O mesmo link volta na resposta, para o Gerente
  * copiar quando o e-mail não sai. */
-export function htmlDoConvite(nome: string, link: string, expiraEm: Date): string {
-	return `<p>Olá, ${nome}.</p>
-<p>Você foi convidado para a equipe do DW Hub. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
-<p><a href="${link}">${link}</a></p>
-<p>Válido até ${expiraEm.toLocaleString('pt-BR')}.</p>`
+export function emailDoConvite(nome: string, link: string, expiraEm: Date): { html: string; texto: string } {
+	return layoutDoEmail({
+		titulo: 'Você foi convidado para o DW Hub',
+		paragrafos: [
+			`Olá, ${nome}.`,
+			'Você foi convidado para a equipe do DW Hub. Use o link abaixo para criar sua senha e ativar a verificação em duas etapas.',
+			`Válido até ${VALIDO_ATE.format(expiraEm)}.`,
+		],
+		acao: { texto: 'Aceitar o convite', url: link },
+	})
 }
 
 /**
@@ -146,7 +157,7 @@ export class ConvidarUsuario extends Handler<
 			this.emailProvider.enviar({
 				para: convite.email,
 				assunto: 'Você foi convidado para o DW Hub',
-				html: htmlDoConvite(convite.nome, link, convite.expiraEm),
+				...emailDoConvite(convite.nome, link, convite.expiraEm),
 			}),
 		)
 		if (envio.error) {

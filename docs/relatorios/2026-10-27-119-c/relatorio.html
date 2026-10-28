@@ -1,0 +1,189 @@
+<!doctype html>
+<!--
+  Relatório da task 119, frente C (119.4 Meus documentos). Números do diário (.ferramentas/diarios/task-119.md, horas em
+  horário de Brasília), dos commits da branch e da saída dos portões. Prints da régua (design/fidelity-app/current, Storybook
+  estático da frente, dado fixo). Sem script nem CSS de fora.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meus documentos sem negociação</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.um { max-width: 360px; margin: 0 auto; }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Meus documentos sem negociação</h1>
+<p class="sub">Task 119 · <a href="https://app.clickup.com/t/86e3wj7hg">subtask 119.4, frente C</a> · PR a abrir (branch <code>feat/task-119-c-meus-documentos</code>) · 27/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Cartão 119.4: a tela "Meus documentos" abria e voltava sozinha para a Minha compra quando o cliente estava com a
+pré-aprovação em análise e ainda não tinha negociação. Pronto quando a pessoa consegue abrir a tela e ver o que mandou.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li>A tela abre e mostra os documentos que o cliente mandou na pré-aprovação, cada um com a situação (em revisão, aprovado,
+  precisa enviar de novo). É só consulta: não tem botão de envio nem link do corretor por documento.</li>
+  <li>"Reenviar" só aparece quando a jornada está numa tela que de fato aceita o documento de novo (documentos ou identidade
+  da pré-aprovação); o botão leva direto a ela. Em qualquer outro momento (por exemplo, devolução do correspondente depois da
+  aprovação) a linha diz "Seu corretor vai combinar com você como mandar de novo.", sem botão.</li>
+  <li>Só aparece a devolução ainda em aberto: a que um reenvio já resolveu some.</li>
+  <li>A negociação cancelada também vê a consulta (decisão do P.O. no painel): a API deixou de responder 404 a esse cliente.</li>
+  <li>O vazio é honesto: "Nenhum documento da pré-aprovação para mostrar." (o vazio pode vir das vagas da renda, não só de
+  "não mandou").</li>
+  <li>Quem tem negociação aberta continua vendo a tela de hoje, sem mudança.</li>
+</ul>
+
+<h2>As telas</h2>
+<figure>
+  <div class="um"><img src="prints/01-consulta-sem-negociacao.png" alt="Meus documentos em modo consulta, três documentos"></div>
+  <figcaption>1 · Consulta da pré-aprovação (sem negociação). Olhe: o subtítulo "Os documentos que você mandou na
+  pré-aprovação.", o "Reenviar" só no comprovante devolvido, e os outros dois sem botão.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/02-com-negociacao-quatro-estados.png" alt="Meus documentos com negociação: falta, devolvido, em revisão, aprovado">
+    <img src="prints/03-falta-o-estado-civil.png" alt="Meus documentos com negociação pedindo o estado civil">
+  </div>
+  <figcaption>2 · A tela com negociação não mudou (estados do pen, e o pedido do estado civil no topo). Serve de
+  contraste: aqui há "Enviar" e "Enviar de novo"; na consulta, não.</figcaption>
+</figure>
+<p class="sub">Prints do Storybook estático da frente, com dado fixo, vindos da régua de fidelidade
+(<code>design/fidelity-app/current</code>). Não há captura da variante "consulta sem reenvio": ela não tem nó no pen; está
+coberta por teste.</p>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Mudada pelo P.O.:</strong> D-14. A negociação cancelada continua vendo a consulta da pré-aprovação
+(a spec dizia que ela voltaria à Minha compra com 404) — decidido por Gabriel (P.O.) no painel, pendência
+<code>119-documentos-negociacao-cancelada</code>, opção b, 27/10.</p>
+<ul>
+  <li>D-4 — sem negociação não cancelada o <code>GET /meus-documentos</code> devolve 200 com <code>consulta: true</code>; com
+  negociação não cancelada, como hoje, com <code>consulta: false</code>. O 404 sai do GET (hoje só vem da API velha) — decidido
+  pela orquestradora, com o advisor; a parte da cancelada foi revista pelo P.O. (D-14).</li>
+  <li>D-5 — entram só os documentos da primeira leva do app (sem negociação, origem APP) em análise, aprovados ou devolvidos,
+  por vaga (o contracheque tem duas), com as vagas da renda do cliente; "enviando" e "abandonado" ficam de fora; o vivo ocupa
+  a vaga antes de um devolvido mais novo (mesma régua do <code>primeiraLevaDoApp</code>) — decidido pela orquestradora.</li>
+  <li>D-12 — fora: o <code>POST /meus-documentos</code> com o imóvel entregue segue como está (GET 200, POST 404 desde a task 31) —
+  decidido pela orquestradora.</li>
+  <li>"Reenviar" só com a jornada numa tela de reenvio; senão o texto do corretor — decidido pela orquestradora, depois do P1
+  da revisão.</li>
+  <li>Só devoluções em aberto entram na consulta — decidido pela orquestradora, depois da observação do ts-logico.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li>Merge pelo Gabriel, com "Create a merge commit" (regra da <code>main</code>). Não há migration.</li>
+  <li>Ordem de merge do <code>.pen</code> do app, que é binário: A → C → D → E. A PR que entra depois faz merge da <code>main</code> e
+  reaplica o seu script do pen.</li>
+  <li>App novo com API velha: o 404 da API velha ainda volta o cliente à Minha compra, como antes (nada se perde). App velho com
+  API nova: a API não responde mais 404 a quem não tem negociação, então o app velho deixa de voltar à Minha compra; a chave
+  nova <code>consulta</code> ele ignora (não testei o app velho em execução).</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<!-- Horas (Brasília) do diário e dos commits. A spec e o plano são da task 119 inteira (4 frentes), não só da C. Barras: minutos ÷ 47. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (da task, 4 frentes)</td><td>19:35 → 20:17</td><td class="n">42 min</td><td><div class="barra" style="width:89%"></div></td><td>diário; commit <code>ff52151a</code></td></tr>
+  <tr><td>Implementação com conferência (C1, C2)</td><td>20:17 → 20:35</td><td class="n">18 min</td><td><div class="barra" style="width:38%"></div></td><td>diário (C1 16m51, C2 15m08); commits <code>2097ea0b</code>, <code>e1ff0e67</code></td></tr>
+  <tr><td>Revisão e correção</td><td>20:35 → 20:56 e 21:20 → 21:46</td><td class="n">47 min</td><td><div class="barra" style="width:100%"></div></td><td>diário; commits <code>80a6b07a</code> a <code>a58167bd</code></td></tr>
+  <tr><td>Espera de limite de uso</td><td>20:56 → 21:20</td><td class="n">24 min</td><td><div class="barra" style="width:51%"></div></td><td>diário (429 "5-hour limit", retomado sem redespacho)</td></tr>
+  <tr><td>Portões finais (depois das correções)</td><td>21:47 → 21:54</td><td class="n">7 min</td><td><div class="barra" style="width:15%"></div></td><td>diário (verificador 7m04)</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<!-- Despachos e tokens somados das linhas do diário que citam a frente C; os "+" de retomada são o acréscimo da volta. -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador (C1, C2 e 7 correções)</td><td>sonnet</td><td class="n">9</td><td class="n">359.590</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">4</td><td class="n">181.241</td></tr>
+  <tr><td>ts-logico</td><td>sonnet</td><td class="n">4</td><td class="n">98.650</td></tr>
+  <tr><td>revisor (lista, aberta, 2 pontuais)</td><td>opus</td><td class="n">4</td><td class="n">497.207</td></tr>
+  <tr><td>verificador (portões finais, 2 rodadas)</td><td>haiku</td><td class="n">2</td><td class="n">86.129</td></tr>
+</table>
+<p class="sub">Não medi o paralelismo médio neste relatório (o transcript não foi aberto).</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">5/7</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">0</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">3</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">1 / 1 (mais 1 achado do ts-logico)</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">0</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">2,1×</td><td>≤ 1,2×</td></tr>
+</table>
+<p class="sub">Conferência: C1, C2, C1b, C2b e C1d deram MATCH; C1c (docblock quebrado na linha 33) e C2c (faltava o teste da
+API velha mantendo os itens) pediram mudança, os dois procedentes. Revisão ÷ implementação: (497.207 do revisor + 81.428 das
+correções) ÷ 278.162 de C1 e C2.</p>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>1ª rodada (lista e aberta, os dois acharam o P1).</strong>
+    <strong>P1</strong> o "Reenviar" da consulta levava a uma tela que não reenvia fora do estado PENDENTE — corrigido na C2b
+    (<code>80a6b07a</code>): botão só com a jornada numa tela de reenvio, senão o texto do corretor.
+    <strong>P2</strong> o vazio "você não mandou" mentia pelo recorte das vagas — texto novo, "Nenhum documento da
+    pré-aprovação para mostrar.", na C2b.
+    <strong>ts-logico</strong> a devolução já fechada por um reenvio ainda ocupava a 2ª vaga do contracheque — só
+    devoluções em aberto, na C1b (<code>de6bc021</code>).</li>
+  <li><strong>2ª rodada (pontual):</strong> fechou os quatro achados no lugar de cada um; sem P1 nem P2 novo. Menores: teste
+  do ramo <code>/identidade</code>, a consulta dentro do cartão da negociação numa corrida (<code>compra.ts:86</code>), a spec com dois
+  textos de vazio e o "→ /". Corrigidos na C2c (<code>93292760</code>) e na spec (<code>a58167bd</code>). Duas
+  dúvidas que ficaram abertas foram verificadas: o reenvio ainda em "enviando" ou "abandonado" não fecha a devolução (não é
+  defeito; 2 testes novos na C1d, <code>b9001f49</code>), e o reenvio de identidade está provado na C2c.</li>
+  <li><strong>3ª rodada (pontual, só nas correções):</strong> limpo; um menor sem correção.</li>
+</ul>
+<p>ts-logico: CONFERE em 542 verificações (fase 2) e em 549 no re-run em <code>de6bc021</code>.</p>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Bateria da API, <code>src/documento src/negociacao</code></td><td class="ok">636 pass, 0 fail</td></tr>
+  <tr><td>Testes do app</td><td class="alerta">552 pass, 1 fail (conhecida: <code>icones.test.ts</code>, caminho do Windows)</td></tr>
+  <tr><td>tsc API e app</td><td class="ok">0 erros</td></tr>
+  <tr><td>Lint</td><td class="ok">0</td></tr>
+  <tr><td>Régua de fidelidade, <code>app-compra</code></td><td class="alerta">5 reprovando, todas da <code>main</code></td></tr>
+  <tr><td>Conflito com a <code>main</code> (merge-tree)</td><td class="ok">nenhum</td></tr>
+</table>
+<p class="sub">API: schema <code>dw_aprova_119_c</code>, HEAD <code>a58167bd</code>. App: mesma árvore. Falhas que vêm da base: os 5 nós
+da régua (UVzIJ, zi0KG, bN0jI, t31Int, zr7Nu), provados na <code>main</code> f5c5b307 em 27/10; e o teste de ícones
+(linha de base do app: 541 pass, 1 fail, o mesmo).</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Numa corrida em que a negociação é cancelada com a tela aberta, aparece um "Em dia" por um instante antes da releitura
+  trocar pela consulta; é o mesmo comportamento do 404 da API velha, e foi aceito.</li>
+  <li>Sem captura da variante "consulta sem reenvio" (sem nó no pen); a prova dela é o teste.</li>
+  <li>Lição para a lista do repo: botão que manda à guarda <code>/</code> contando com estado que a tela não leu (o P1 desta frente).</li>
+</ul>
+</main>
+</body>
+</html>

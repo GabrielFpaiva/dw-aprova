@@ -1,10 +1,9 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { TipoDocumento } from '@documento/enums'
-import { documentosNoApp, SituacaoDoDocumentoNoApp } from '@documento/objects'
+import { documentosDaConsulta, documentosNoApp, SituacaoDoDocumentoNoApp } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
-import type { ApplicationErrors as NegociacaoErrors } from '@negociacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -25,11 +24,15 @@ export const ListarMeusDocumentosOutputSchema = z.object({
 			enviaPeloApp: z.boolean(),
 		}),
 	),
+	/** Verdadeiro quando o cliente não tem negociação não cancelada: a lista é a consulta da pré-aprovação, sem envio (task 119). */
+	consulta: z.boolean(),
 })
 
 /**
  * Meus documentos (task 31, decisão 1): o que o cliente pode fazer na negociação ativa, pela regra de
  * `documentosNoApp`. Sem o motivo da devolução, sem revisor, sem quem anexou.
+ * Sem negociação não cancelada (nunca teve ou só teve cancelada, D-14 da task 119), recebe a consulta do que mandou
+ * na pré-aprovação (`documentosDaConsulta`, `consulta: true`); não há 404.
  */
 @injectable()
 export class ListarMeusDocumentos extends Handler<
@@ -56,10 +59,14 @@ export class ListarMeusDocumentos extends Handler<
 		const clienteId = ctx.clienteId
 		// a mesma regra do `/negociacao`: a última não cancelada, também a do imóvel entregue (review da #302)
 		const ativa = await this.negociacoes.findUltimaNaoCanceladaDoCliente(clienteId, ctx.tx)
-		if (!ativa) throw new BaseError<NegociacaoErrors>('NEGOCIACAO_NAO_ENCONTRADA')
 		const cliente = await this.clientes.findById(clienteId, ctx.tx)
 		const documentos = await this.documentos.findDoCliente(clienteId, ctx.tx)
 		const abertas = await abertasDoCliente(this.documentos, clienteId, documentos, ctx.tx)
+		if (!ativa)
+			return {
+				itens: documentosDaConsulta(documentos, cliente?.renda?.tipo ?? null, abertas),
+				consulta: true,
+			}
 		return {
 			itens: documentosNoApp({
 				renda: cliente?.renda?.tipo ?? null,
@@ -69,6 +76,7 @@ export class ListarMeusDocumentos extends Handler<
 				negociacaoId: ativa.id.value,
 				abertas,
 			}),
+			consulta: false,
 		}
 	}
 }
