@@ -14,7 +14,7 @@ const comecar = async (page: import('@playwright/test').Page) => {
 	await page.getByRole('button', { name: 'Começar' }).click()
 }
 
-test('aprovada: o "Ver apartamentos" leva à 04A, e o aceite, a espera e a identidade confirmada', async ({
+test('aprovada: o "Continuar" da 06 leva à 04A, e o aceite, a espera e a identidade confirmada', async ({
 	page,
 }) => {
 	await ligarProvaDeVida('APROVADA')

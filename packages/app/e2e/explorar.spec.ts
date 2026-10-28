@@ -4,7 +4,7 @@ import { ateOCodigo, codigoMandadoPara, digitarCodigo } from './apoio'
 
 const IMOVEL = new RegExp(EMPREENDIMENTO_DO_APP.nome)
 
-/** Do CPF ao explorar: o código, a 05 (que chama o crédito de verdade), a 06 e o "Ver apartamentos". */
+/** Do CPF ao explorar: o código, a 05 (que chama o crédito de verdade), a 06 e o "Continuar" dela. */
 async function ateOExplorar(page: Page, cliente: { cpf: string; email: string }) {
 	const marcador = await ateOCodigo(page, cliente.cpf, cliente.email)
 	await digitarCodigo(page, await codigoMandadoPara(cliente.email, marcador))
@@ -12,7 +12,7 @@ async function ateOExplorar(page: Page, cliente: { cpf: string; email: string })
 		page.getByRole('heading', { name: 'Só um instante, estamos preparando tudo para você' }),
 	).toBeVisible()
 	await expect(page.getByRole('heading', { name: 'Ótima notícia! Você pode continuar' })).toBeVisible()
-	await page.getByRole('button', { name: 'Ver apartamentos' }).click()
+	await page.getByRole('button', { name: 'Continuar' }).click()
 	await expect(page).toHaveURL(/\/explorar$/)
 }
 

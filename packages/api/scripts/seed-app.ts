@@ -15,9 +15,12 @@ import { randomUUID } from 'node:crypto'
 import {
 	CADASTRADOS,
 	COMPRA,
+	CONTATO,
+	CONTATO_DO_SEED,
 	CORRETOR_DO_LINK,
 	DADOS_DO_CORRETOR_DO_LINK,
 	EMPREENDIMENTO_DO_APP,
+	LEAD_DA_CAPTURA,
 	SEM_EMAIL,
 } from './app-e2e/dados'
 import { exigirBancoLocal } from './percurso/bancoLocal'
@@ -26,10 +29,10 @@ exigirBancoLocal()
 
 const { db } = await import('@shared/db/drizzle')
 const { pool } = await import('@shared/db/drizzle/client')
-const { cliente, empreendimento, interesse, usuario } = await import('@shared/db/drizzle/schema')
+const { cliente, empreendimento, interesse, jornada, usuario } = await import('@shared/db/drizzle/schema')
 const { Papel } = await import('@shared/auth')
 const { TABELAS, semearContaDeAcesso, truncar } = await import('../tests/support/semear')
-const { criarNegociacao } = await import('../tests/support/hub')
+const { criarLeadDaCaptura, criarNegociacao } = await import('../tests/support/hub')
 
 await truncar(TABELAS)
 
@@ -50,7 +53,16 @@ await db.insert(cliente).values([
 		cpf: c.cpf,
 		email: c.email,
 		origem: 'HUB' as const,
+		// task 119: sem nome e WhatsApp no cadastro, a guarda leva toda entrada à 05K; o e2e do contato é o que testa isso
+		...CONTATO_DO_SEED,
 	})),
+	// task 119, D5: em análise e sem contato (a tela do contato antes dos imóveis), e a jornada que o cadastro já tem
+	{
+		id: CONTATO.emAnalise.id,
+		cpf: CONTATO.emAnalise.cpf,
+		email: CONTATO.emAnalise.email,
+		origem: 'HUB' as const,
+	},
 	{ id: SEM_EMAIL.id, cpf: SEM_EMAIL.cpf, origem: 'HUB' as const },
 	// task 31: o documento que falta na Minha compra é um só da segunda leva. Desde a #297 (task 105) é a certidão de
 	// nascimento da solteira; antes, era o extrato da renda informal, que passou para a primeira leva
@@ -59,6 +71,7 @@ await db.insert(cliente).values([
 		cpf: c.cpf,
 		email: c.email,
 		origem: 'HUB' as const,
+		...CONTATO_DO_SEED,
 		...(c.id === COMPRA.negociacao.id || c.id === COMPRA.envio.id
 			? { rendaTipo: 'INFORMAL' as const, estadoCivil: 'SOLTEIRO' as const }
 			: {}),
@@ -108,6 +121,15 @@ await criarNegociacao({
 	preferenciaAndar: 'TERREO',
 	corretorId: CORRETOR_DO_LINK.id,
 })
+
+// task 119, D5: o cliente em análise sem contato, e o lead da captura que já tem um WhatsApp (D-13)
+await db.insert(jornada).values({
+	id: randomUUID(),
+	clienteId: CONTATO.emAnalise.id,
+	estado: 'EM_ANALISE',
+	documentosEnviados: 4,
+})
+await criarLeadDaCaptura({ ...LEAD_DA_CAPTURA })
 
 console.log(
 	`app semeado: ${Object.keys(CADASTRADOS).length} cadastrados, 1 sem e-mail, corretor ${CORRETOR_DO_LINK.codigo}, ${EMPREENDIMENTO_DO_APP.nome}`,
