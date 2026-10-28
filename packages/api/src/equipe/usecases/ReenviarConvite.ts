@@ -11,7 +11,7 @@ import { Handler } from '@shared/types/Handler'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { ConvidarUsuarioOutputSchema, htmlDoConvite, linkDoConvite } from './ConvidarUsuario'
+import { ConvidarUsuarioOutputSchema, emailDoConvite, linkDoConvite } from './ConvidarUsuario'
 
 export const ReenviarConviteInputSchema = z.object({
 	id: z.uuid(),
@@ -82,7 +82,7 @@ export class ReenviarConvite extends Handler<
 			this.emailProvider.enviar({
 				para: convite.email,
 				assunto: 'Seu convite para o DW Hub',
-				html: htmlDoConvite(convite.nome, link, convite.expiraEm),
+				...emailDoConvite(convite.nome, link, convite.expiraEm),
 				sinal: AbortSignal.timeout(this.limiteDoEnvioMs),
 			}),
 		)

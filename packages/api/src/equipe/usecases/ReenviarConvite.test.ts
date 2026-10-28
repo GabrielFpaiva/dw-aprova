@@ -132,7 +132,7 @@ describe('ReenviarConvite', () => {
 		const { link, emailEnviado } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
 
 		expect(emailEnviado).toBe(true)
-		expect(email.enviados[0]?.html).toContain(`href="${link}"`)
+		expect(email.enviados[0]?.html).toContain(`href="${link.replaceAll('&', '&amp;')}"`)
 	})
 
 	it('recusa reenviar convite já aceito, e não manda e-mail', async () => {

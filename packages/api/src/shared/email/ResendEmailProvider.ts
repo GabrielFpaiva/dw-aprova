@@ -45,6 +45,7 @@ export class ResendEmailProvider extends EmailProvider {
 					to: envio.para,
 					subject: envio.assunto,
 					html: envio.html,
+					...(envio.texto ? { text: envio.texto } : {}),
 				}),
 			}),
 		)

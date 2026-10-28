@@ -1,4 +1,6 @@
 export * from './EmailErrors'
 export * from './EmailProvider'
+export * from './escaparHtml'
+export * from './layoutDoEmail'
 export * from './MockEmailProvider'
 export * from './ResendEmailProvider'
