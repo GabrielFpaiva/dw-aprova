@@ -64,7 +64,13 @@ export function DadosDeContato({
 			}
 		>
 			<div className="flex flex-col gap-4.5 px-6 pt-10">
-				<img src="/mascote/pode-continuar.png" alt="" width={342} height={220} className="h-auto w-full" />
+				<img
+					src="/mascote/corretor-celular.png"
+					alt=""
+					width={342}
+					height={220}
+					className="h-55 w-full object-contain"
+				/>
 				<Titulo>Seus dados de contato</Titulo>
 				<Apoio>Confira o seu nome e o seu WhatsApp. O e-mail você já confirmou.</Apoio>
 				<div className="flex flex-col gap-4">

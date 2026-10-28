@@ -39,7 +39,13 @@ export function Identidade({ aceito, aoAceitar, aoComecar, aoVoltar, ocupado = f
 			}
 		>
 			<div className="flex flex-col gap-4 px-6 pt-2">
-				<img src="/mascote/identidade.png" alt="" width={342} height={186} className="h-auto w-full" />
+				<img
+					src="/mascote/corretor-pasta.png"
+					alt=""
+					width={342}
+					height={186}
+					className="h-46.5 w-full object-contain"
+				/>
 				<Titulo>Agora vamos confirmar que é você</Titulo>
 				<Apoio>
 					A verificação abre numa tela da Didit, a empresa que confere documento e rosto para a DW.

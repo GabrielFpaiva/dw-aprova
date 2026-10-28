@@ -44,7 +44,26 @@ describe('16 · Detalhe', () => {
 		const h = html(empreendimento(null))
 		expect(h).toContain('Falar com a assistente da DW no WhatsApp')
 		expect(h).toContain(WHATSAPP_DA_DW)
-		expect(h).toContain('/assistente-dw.png')
+	})
+
+	it('o balão do assistente é um círculo com o rosto do corretor-celular', () => {
+		const h = html(empreendimento(null))
+		const inicio = h.indexOf(
+			'<a ',
+			h.lastIndexOf('<a ', h.indexOf('aria-label="Falar com a assistente da DW no WhatsApp"')),
+		)
+		const balao = h.slice(inicio, h.indexOf('</a>', inicio) + 4)
+		const abertura = balao.slice(0, balao.indexOf('>') + 1)
+		const img = balao.slice(balao.indexOf('<img'), balao.indexOf('>', balao.indexOf('<img')) + 1)
+		expect(abertura).toContain('aria-label="Falar com a assistente da DW no WhatsApp"')
+		for (const classe of ['rounded-full', 'overflow-hidden', 'isolate']) {
+			expect(abertura.match(/class="([^"]*)"/)?.[1].split(' ')).toContain(classe)
+		}
+		expect(img).toContain('src="/mascote/corretor-celular.png"')
+		const classesImg = img.match(/class="([^"]*)"/)?.[1].split(' ')
+		for (const classe of ['object-cover', 'object-top', 'origin-top', 'scale-200']) {
+			expect(classesImg).toContain(classe)
+		}
 	})
 
 	it('o "A partir de" vem do valor do empreendimento (task 93, I2)', () => {
