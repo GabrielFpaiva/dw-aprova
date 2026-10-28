@@ -1,5 +1,5 @@
-import type { FocusEvent } from 'react'
-import { useCarrossel } from '../lib/carrossel'
+import { type FocusEvent, useRef } from 'react'
+import { gestoDoPonteiro, useCarrossel } from '../lib/carrossel'
 import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
 
@@ -55,8 +55,9 @@ function focoDeTeclado(evento: FocusEvent<HTMLElement>): boolean {
  * terminou (`qBToN`). "Já tenho conta — Entrar" leva ao
  * mesmo caminho: desde a frente 1 quem já tem cadastro também entra pelo CPF e pelo código.
  *
- * Os três pontinhos são o carrossel da task 113: a página troca sozinha, o pontinho acompanha, o toque nele vai à
- * página, e o dedo na tela (ou o foco do teclado dentro) segura a troca. Com o movimento reduzido, nada anda sozinho e
+ * Os três pontinhos são o carrossel da task 113: a página troca sozinha a cada 3 s, o pontinho acompanha, o toque nele
+ * vai à página, e o dedo na tela (ou o foco do teclado dentro) segura a troca. Na task 119 o toque na imagem passa para
+ * a próxima e o arrasto passa (esquerda) ou volta (direita); depois de qualquer gesto a contagem recomeça do zero. Com o movimento reduzido, nada anda sozinho e
  * a troca não tem fade. As páginas ficam empilhadas no mesmo lugar, e a altura não pula de uma para outra.
  */
 export function Abertura({
@@ -69,6 +70,12 @@ export function Abertura({
 }: Props) {
 	const total = PAGINAS_DA_ABERTURA.length
 	const carrossel = useCarrossel(total, { paginaInicial, girar })
+	/** Onde o dedo pousou; o `pointerup` mede o gesto contra este ponto. */
+	const pouso = useRef<{ x: number; y: number } | null>(null)
+	const soltarDedo = () => {
+		pouso.current = null
+		carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })
+	}
 	const soltarFoco = (evento: FocusEvent<HTMLElement>) => {
 		if (!evento.currentTarget.contains(evento.relatedTarget as Node | null))
 			carrossel.enviar({ tipo: 'SOLTAR', por: 'foco' })
@@ -85,17 +92,28 @@ export function Abertura({
 			<section
 				aria-roledescription="carrossel"
 				aria-label="Conheça a DW"
-				className="w-full"
-				onPointerDown={() => carrossel.enviar({ tipo: 'SEGURAR', por: 'dedo' })}
-				onPointerUp={() => carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })}
-				onPointerCancel={() => carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })}
-				onPointerLeave={() => carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })}
+				className="w-full touch-pan-y"
+				onPointerDown={evento => {
+					pouso.current = { x: evento.clientX, y: evento.clientY }
+					carrossel.enviar({ tipo: 'SEGURAR', por: 'dedo' })
+				}}
+				onPointerUp={evento => {
+					const inicio = pouso.current
+					pouso.current = null
+					carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })
+					if (!inicio) return
+					const gesto = gestoDoPonteiro(inicio, { x: evento.clientX, y: evento.clientY })
+					if (gesto === 'toque') carrossel.enviar({ tipo: 'TOCAR' })
+					else if (gesto) carrossel.enviar({ tipo: 'ARRASTAR', para: gesto })
+				}}
+				onPointerCancel={soltarDedo}
+				onPointerLeave={soltarDedo}
 				onFocus={evento => {
 					if (focoDeTeclado(evento)) carrossel.enviar({ tipo: 'SEGURAR', por: 'foco' })
 				}}
 				onBlur={soltarFoco}
 			>
-				<div className="grid" aria-live={carrossel.girando ? 'off' : 'polite'}>
+				<div className="grid" aria-live={carrossel.girando && !carrossel.porGesto ? 'off' : 'polite'}>
 					{PAGINAS_DA_ABERTURA.map((pagina, indice) => {
 						const atual = indice === carrossel.pagina
 						return (
@@ -131,6 +149,7 @@ export function Abertura({
 									type="button"
 									aria-label={`Página ${indice + 1} de ${total}`}
 									aria-current={atual ? 'true' : undefined}
+									onPointerDown={evento => evento.stopPropagation()}
 									onClick={() => carrossel.enviar({ tipo: 'IR', pagina: indice })}
 									className="-my-2 flex size-6 items-center justify-center"
 								>
