@@ -3021,8 +3021,8 @@ describe('os dados de contato (task 119, 119.5)', () => {
 		})
 		const [nome, whatsapp] = await campos()
 		await esperarAte(() => nome.value === 'Maria' && whatsapp.value === '(83) 9 9876-1234')
+		// os dois campos vêm do cadastro e estão travados: o que se digita não muda o que se vê nem o que sai
 		digitar(nome, 'Maria da Silva')
-		await esperarAte(() => nome.value === 'Maria da Silva')
 		const continuar = await esperarAte(() => botaoPorNome('Continuar'))
 		continuar.click()
 		continuar.click()
@@ -3030,7 +3030,8 @@ describe('os dados de contato (task 119, 119.5)', () => {
 		await esperarAte(() => nome.readOnly && whatsapp.readOnly, 1_000)
 		expect(continuar.getAttribute('aria-busy')).toBe('true')
 		await esperarAte(() => router.state.location.pathname === '/explorar')
-		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
+		expect(nome.value).toBe('Maria')
+		expect(pedidos).toEqual([{ nome: 'Maria', whatsapp: '83998761234' }])
 	})
 
 	it('o GET /cliente que falha abre a tela vazia, e o que a pessoa digita basta para enviar', async () => {
@@ -3058,6 +3059,58 @@ describe('os dados de contato (task 119, 119.5)', () => {
 		botaoPorNome('Continuar')?.click()
 		await esperarAte(() => pedidos.length === 1)
 		expect(pedidos).toEqual([{ nome: 'Joana', whatsapp: '8332225555' }])
+	})
+
+	it('o nome que o cadastro já tem vale mais que o rascunho digitado antes de o GET /cliente responder', async () => {
+		const pedidos: unknown[] = []
+		let chegou: (v: unknown) => void = () => {}
+		const resposta = new Promise(r => {
+			chegou = r
+		})
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: () => resposta,
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(nome, 'M')
+		await esperarAte(() => nome.value === 'M')
+		chegou(dados({ nome: 'Maria', telefone: null }))
+		await esperarAte(() => nome.readOnly && nome.value === 'Maria')
+		digitar(whatsapp, '83998761234')
+		await esperarAte(() => whatsapp.value === '(83) 9 9876-1234')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Maria', whatsapp: '83998761234' }])
+	})
+
+	it('o telefone que o cadastro já tem vale mais que o rascunho digitado antes de o GET /cliente responder', async () => {
+		const pedidos: unknown[] = []
+		let chegou: (v: unknown) => void = () => {}
+		const resposta = new Promise(r => {
+			chegou = r
+		})
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: () => resposta,
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(whatsapp, '839')
+		await esperarAte(() => whatsapp.value.replace(/\D/g, '') === '839')
+		chegou(dados({ nome: null, telefone: '83998761234' }))
+		await esperarAte(() => whatsapp.readOnly && whatsapp.value === '(83) 9 9876-1234')
+		digitar(nome, 'Joana')
+		await esperarAte(() => nome.value === 'Joana')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Joana', whatsapp: '83998761234' }])
 	})
 
 	it('o nome de um caractere ou o WhatsApp curto não saem (a régua do Zod)', async () => {
