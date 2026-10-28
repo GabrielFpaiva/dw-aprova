@@ -40,10 +40,11 @@ export type EstadoCivilDaTela = {
 const ID_DO_AVISO = 'aviso-do-estado-civil'
 
 /**
- * 05B · Tipo de renda (`t72xN7`): tocar numa opção já escolhe (o desenho não tem "Continuar"). O apoio do pen é 20,
- * fora da escala: vai no 17 das outras telas (achado contra o pen). Com o estado civil (D-11), o campo vem logo depois
- * do apoio, e as opções de renda esperam por ele (`aria-disabled`, com o motivo escrito). O mascote (o corretor de
- * prancheta, de corpo inteiro) cabe inteiro numa caixa de 160 de altura, com ou sem o campo (task 119.3).
+ * 05B · Tipo de renda (`t72xN7`): tocar numa opção já escolhe (o desenho não tem "Continuar"). O apoio do pen era 20,
+ * fora da escala; o código usa o 17 das outras telas, e a task 119.3 pôs o pen no 17 (`N5l5T`). Com o estado civil
+ * (D-11), o campo vem logo depois do apoio, e as opções de renda esperam por ele (`aria-disabled`, com o motivo
+ * escrito). O mascote (o corretor de prancheta, de corpo inteiro) cabe inteiro numa caixa de 160 de altura, com ou sem
+ * o campo (task 119.3).
  */
 export function TipoDeRenda({
 	aoEscolher,
