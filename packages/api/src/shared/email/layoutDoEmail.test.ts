@@ -159,18 +159,18 @@ describe('urlDoApp', () => {
 		else process.env.APP_URL = anterior
 	})
 
-	it('sem APP_URL, não há URL do app', () => {
+	it('sem APP_URL, devolve o endereço padrão do app', () => {
 		delete process.env.APP_URL
 
-		expect(urlDoApp()).toBeNull()
+		expect(urlDoApp()).toBe('https://dw-aprova-app.vercel.app')
 	})
 
-	it('APP_URL vazia ou só com espaço vale como ausente', () => {
+	it('APP_URL vazia ou só com espaço vale como ausente: o endereço padrão', () => {
 		process.env.APP_URL = ''
-		expect(urlDoApp()).toBeNull()
+		expect(urlDoApp()).toBe('https://dw-aprova-app.vercel.app')
 
 		process.env.APP_URL = '   '
-		expect(urlDoApp()).toBeNull()
+		expect(urlDoApp()).toBe('https://dw-aprova-app.vercel.app')
 	})
 
 	it('com APP_URL, devolve a URL', () => {
@@ -179,7 +179,7 @@ describe('urlDoApp', () => {
 		expect(urlDoApp()).toBe('https://app.dwimoveisjp.com.br')
 	})
 
-	it('APP_URL sem http(s) vale como ausente, e o e-mail cai na frase sem botão', () => {
+	it('APP_URL sem http(s) é configuração errada: null, sem botão (não cai no padrão)', () => {
 		for (const valor of ['app.dwimoveisjp.com.br', 'javascript:alert(1)', '//app.dwimoveisjp.com.br']) {
 			process.env.APP_URL = valor
 			expect(urlDoApp()).toBeNull()

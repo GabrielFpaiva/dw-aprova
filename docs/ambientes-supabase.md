@@ -57,6 +57,7 @@ de deploy.
 | `AUTH_JWT_SECRET` | segredo que o `supabase start` imprime | não usar; a JWKS tem precedência |
 | `CORS_ORIGINS` | `http://localhost:3000` | domínio do site e do Hub |
 | `ROTINAS_TOKEN` | qualquer valor longo, igual ao `rotinas_token` do Vault local | `openssl rand -hex 32`, igual ao `rotinas_token` do Vault |
+| `APP_URL` | vazio (vale o padrão `https://dw-aprova-app.vercel.app`) | opcional: sobrescreve o endereço do botão "Abrir o app" dos e-mails ao cliente |
 
 A service role passa por cima da RLS. Ela nunca vai para o app, para o site, nem para
 qualquer código que rode no navegador.

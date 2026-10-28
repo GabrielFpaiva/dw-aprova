@@ -12,7 +12,12 @@ describe('MockEmailProvider', () => {
 	it('registra o e-mail enviado', async () => {
 		const provider = new MockEmailProvider()
 
-		await provider.enviar({ para: 'corretor@dw.com', assunto: 'Novo interesse', html: '<p>oi</p>' })
+		await provider.enviar({
+			para: 'corretor@dw.com',
+			assunto: 'Novo interesse',
+			html: '<p>oi</p>',
+			texto: 'oi',
+		})
 
 		expect(provider.enviados).toHaveLength(1)
 		expect(provider.enviados[0]?.para).toBe('corretor@dw.com')
@@ -30,7 +35,7 @@ describe('MockEmailProvider', () => {
 		const provider = new MockEmailProvider()
 
 		const { error } = await tryCatchAsync(() =>
-			provider.enviar({ para: 'não é um e-mail', assunto: 'x', html: 'x' }),
+			provider.enviar({ para: 'não é um e-mail', assunto: 'x', html: 'x', texto: 'x' }),
 		)
 
 		expect(codigo(error)).toBe('DESTINATARIO_INVALIDO')
@@ -70,6 +75,7 @@ describe('ResendEmailProvider', () => {
 				para: 'ana@dw.com',
 				assunto: 'x',
 				html: '<p>x</p>',
+				texto: 'x',
 				idempotencia: 'titular/p1/resposta/abc',
 				sinal: controle.signal,
 			})
@@ -85,7 +91,7 @@ describe('ResendEmailProvider', () => {
 		const cabecalhos = (pedido?.headers ?? {}) as Record<string, string>
 		expect(cabecalhos['idempotency-key']).toBe('titular/p1/resposta/abc')
 		expect(pedido?.signal).toBe(controle.signal)
-		expect(JSON.parse(String(pedido?.body))).not.toHaveProperty('text')
+		expect(JSON.parse(String(pedido?.body))).toHaveProperty('text', 'x')
 	})
 
 	it('manda a versão em texto ao Resend quando o envio a tem', async () => {

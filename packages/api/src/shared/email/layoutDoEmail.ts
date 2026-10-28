@@ -14,14 +14,18 @@ const BEGE = '#f4f1ec'
 const TEXTO = '#14213a'
 const FONTE = 'font-family:Arial,Helvetica,sans-serif'
 
+/** O app do cliente publicado (decisão do P.O. na task 119): o botão "Abrir o app" quando o `APP_URL` falta. */
+export const URL_PADRAO_DO_APP = 'https://dw-aprova-app.vercel.app'
+
 /**
- * A origem do app do cliente (`APP_URL`), para o botão "Abrir o app". Sem a variável, `null`: o e-mail sai sem o botão,
- * nunca com um link para `localhost` (D-8 da task 119). Valor sem `http(s)://` também vale como ausente: o `layoutDoEmail`
- * descartaria o botão, e o e-mail sairia sem ele e sem a frase.
+ * O endereço do app do cliente, para o botão "Abrir o app": o `APP_URL` quando é `http(s)://`, e o
+ * `URL_PADRAO_DO_APP` quando a variável falta ou está vazia (nunca um link para `localhost`, D-8). Valor preenchido sem
+ * `http(s)://` é configuração errada: `null`, o e-mail sai sem o botão em vez de apontar para o endereço errado.
  */
 export function urlDoApp(): string | null {
 	const valor = process.env.APP_URL?.trim()
-	return valor && /^https?:\/\//i.test(valor) ? valor : null
+	if (!valor) return URL_PADRAO_DO_APP
+	return /^https?:\/\//i.test(valor) ? valor : null
 }
 
 export interface LinkDoEmail {

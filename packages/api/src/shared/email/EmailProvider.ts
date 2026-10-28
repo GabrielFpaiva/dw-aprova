@@ -7,7 +7,7 @@ export interface EnvioDeEmail {
 	readonly assunto: string
 	readonly html: string
 	/** A mesma mensagem em texto puro, para o cliente de e-mail que não mostra HTML (o `texto` do `layoutDoEmail`). */
-	readonly texto?: string
+	readonly texto: string
 	/**
 	 * A mesma chave para o mesmo envio lógico: o provedor entrega uma vez só, mesmo que a
 	 * requisição se repita (Resend: cabeçalho `Idempotency-Key`, guardado por 24 h). Quem chama
