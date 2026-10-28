@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
-import { type JSX, type ReactNode, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
+import { TelaId } from '../../../api/src/jornada/enums/TelaId'
 import { ErroDaApi, mensagemDoErro } from '../api/erros'
 import type { EstadoCivil, Jornada, TipoRenda } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
@@ -47,7 +48,9 @@ import { Tela } from '../ui/Tela'
 const useContexto = (): Contexto => useRouter().options.context as Contexto
 
 const sessaoCaiu = (e: unknown) => e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA'
-const etapaMudou = (e: unknown) => e instanceof ErroDaApi && e.codigo === 'TRANSICAO_INVALIDA'
+/** "Esta tela não é a sua": a etapa mudou, ou falta o contato (a guarda leva a `/contato`). Relê a jornada e segue. */
+const etapaMudou = (e: unknown) =>
+	e instanceof ErroDaApi && (e.codigo === 'TRANSICAO_INVALIDA' || e.codigo === 'CONTATO_NAO_INFORMADO')
 
 /** O erro de uma ação: a sessão que caiu já foi à abertura; a etapa que mudou segue a guarda; o resto vira texto. */
 function useErroDaAcao() {
@@ -436,9 +439,16 @@ export function RotaDoContato(): JSX.Element {
 	const contato = useMutation({
 		mutationFn: (p: { nome: string; whatsapp: string }) => api.informarContatoDaJornada(p),
 	})
+	// o passo só preenche o que falta: com a jornada lida e outra tela, a guarda leva a ela (`/contato` aberto à mão)
+	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	const jaTemContato = !!jornada.data && jornada.data.telaAtual !== TelaId.DADOS_DE_CONTATO
+	useEffect(() => {
+		if (jaTemContato) void navegar({ to: '/', replace: true })
+	}, [jaTemContato, navegar])
 	const podeContinuar = nome.trim().length >= 2 && whatsappValido(whatsapp)
+	// uma ação por vez: com o "Sair" no ar, o "Continuar" não manda o POST, e o contrário (#285)
 	const continuar = useAcaoUnica(async () => {
-		if (!podeContinuar) return
+		if (!podeContinuar || sairAgora.ocupado) return
 		setErro(undefined)
 		try {
 			await contato.mutateAsync({ nome: nome.trim(), whatsapp: whatsapp.replace(/\D/g, '') })
@@ -452,6 +462,7 @@ export function RotaDoContato(): JSX.Element {
 		await navegar({ to: '/', replace: true })
 	})
 	const sairAgora = useAcaoUnica(async () => {
+		if (continuar.ocupado) return
 		await sair({
 			removerAparelho: () => push?.remover() ?? Promise.resolve(),
 			refresh: () => sessao.refreshParaSair(),

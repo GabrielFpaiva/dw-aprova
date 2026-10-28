@@ -2909,23 +2909,27 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		expect(pedidos).toEqual([[]])
 	})
 
-	it('05H: a conta que não saiu mostra o texto do erro e deixa tentar de novo', async () => {
+	// o 409 que diz "esta tela não é a sua" não vira texto: relê a jornada, e a guarda leva à tela do contato
+	it('05H: sem nome ou WhatsApp no cadastro (CONTATO_NAO_INFORMADO), relê a jornada e a guarda leva a /contato', async () => {
 		let chamadas = 0
-		await montarCom('/conta', {
-			obterJornada: async () => ({
-				...pendente(),
-				estado: 'CONTA_LIBERADA',
-				telaAtual: '05K-conta-liberada',
-			}),
+		let semContato = false
+		const router = await montarCom('/conta', {
+			obterJornada: async () =>
+				semContato
+					? { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-dados-de-contato' }
+					: { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-conta-liberada' },
+			obterMeusDados: async () => ({ nome: null, telefone: null }),
 			criarConta: async () => {
 				chamadas++
+				semContato = true
 				throw new ErroDaApi(409, 'CONTATO_NAO_INFORMADO')
 			},
 		})
 		;(await esperarAte(() => botaoPorNome('Ver apartamentos'))).click()
-		await esperarAte(() => naTela('Complete o seu nome e o seu WhatsApp para continuar.'))
-		botaoPorNome('Ver apartamentos')?.click()
-		await esperarAte(() => chamadas === 2)
+		await esperarAte(() => router.state.location.pathname === '/contato')
+		await esperarAte(() => naTela('Seus dados de contato'))
+		expect(chamadas).toBe(1)
+		expect(naTela('Complete o seu nome e o seu WhatsApp para continuar.')).toBe(false)
 	})
 })
 
@@ -3102,6 +3106,70 @@ describe('os dados de contato (task 119, 119.5)', () => {
 		await esperarAte(() => naTela('Sem conexão. Confira a internet e tente de novo.'))
 		botaoPorNome('Continuar')?.click()
 		await esperarAte(() => chamadas === 3)
+	})
+
+	it('quem já tem nome e WhatsApp não fica em /contato: a guarda leva à tela que a jornada diz', async () => {
+		const router = await montarCom('/contato', {
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+		})
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(naTela('Seus dados de contato')).toBe(false)
+	})
+
+	it('com o "Sair" em andamento, o "Continuar" não manda o POST (e fica aria-disabled, nunca disabled)', async () => {
+		const pedidos: unknown[] = []
+		let soltar = () => {}
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+			encerrarSessao: () => new Promise<unknown>(r => (soltar = () => r({ encerrada: true }))),
+		})
+		const [nome] = await campos()
+		await esperarAte(() => nome.value === 'Maria')
+		;(await esperarAte(() => botaoPorNome('Sair'))).click()
+		await esperarAte(() => botaoPorNome('Sair')?.getAttribute('aria-busy') === 'true')
+		const continuar = botaoPorNome('Continuar') as HTMLButtonElement
+		expect(continuar.getAttribute('aria-disabled')).toBe('true')
+		expect(continuar.disabled).toBe(false)
+		continuar.click()
+		await new Promise(r => setTimeout(r, 50))
+		expect(pedidos).toEqual([])
+		// solta o encerramento pendente, para o teste não deixar a promessa no ar
+		soltar()
+		await esperarAte(() => botaoPorNome('Sair')?.getAttribute('aria-busy') !== 'true')
+	})
+
+	it('com o "Continuar" em andamento, o "Sair" não encerra a sessão', async () => {
+		let encerrou = 0
+		let soltar = () => {}
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: () =>
+				new Promise<unknown>(
+					r => (soltar = () => r({ estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' })),
+				),
+			encerrarSessao: async () => {
+				encerrou++
+				return { encerrada: true }
+			},
+		})
+		const [nome] = await campos()
+		await esperarAte(() => nome.value === 'Maria')
+		;(await esperarAte(() => botaoPorNome('Continuar'))).click()
+		await esperarAte(() => botaoPorNome('Continuar')?.getAttribute('aria-busy') === 'true')
+		const sairBotao = botaoPorNome('Sair') as HTMLButtonElement
+		expect(sairBotao.getAttribute('aria-disabled')).toBe('true')
+		expect(sairBotao.disabled).toBe(false)
+		sairBotao.click()
+		await new Promise(r => setTimeout(r, 50))
+		expect(encerrou).toBe(0)
+		soltar()
 	})
 
 	it('"Sair" encerra a sessão com o refresh do cofre e volta à abertura', async () => {

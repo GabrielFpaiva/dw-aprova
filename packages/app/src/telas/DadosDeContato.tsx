@@ -36,10 +36,21 @@ export function DadosDeContato({
 			acoes={
 				<>
 					{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
-					<Botao variante={podeContinuar ? 'primario' : 'bloqueado'} ocupado={ocupado} onClick={aoContinuar}>
+					{/* uma ação por vez: a outra fica aria-disabled (a rota também a ignora), nunca `disabled` */}
+					<Botao
+						variante={podeContinuar ? 'primario' : 'bloqueado'}
+						ocupado={ocupado}
+						onClick={aoContinuar}
+						{...(saindo ? { 'aria-disabled': true } : {})}
+					>
 						Continuar
 					</Botao>
-					<Botao variante="secundario" ocupado={saindo} onClick={aoSair}>
+					<Botao
+						variante="secundario"
+						ocupado={saindo}
+						onClick={aoSair}
+						{...(ocupado ? { 'aria-disabled': true } : {})}
+					>
 						Sair
 					</Botao>
 				</>
