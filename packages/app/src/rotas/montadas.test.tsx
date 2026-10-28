@@ -3087,7 +3087,7 @@ describe('os dados de contato (task 119, 119.5)', () => {
 		const falhas: unknown[] = [new ErroDaApi(400, 'ENTRADA_INVALIDA'), new ErroDeRede()]
 		await montarCom('/contato', {
 			obterJornada: async () => semContato(),
-			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			obterMeusDados: async () => dados(),
 			informarContatoDaJornada: async () => {
 				chamadas++
 				const falha = falhas.shift()
@@ -3096,7 +3096,9 @@ describe('os dados de contato (task 119, 119.5)', () => {
 			},
 		})
 		const [nome, whatsapp] = await campos()
-		await esperarAte(() => nome.value === 'Maria')
+		digitar(nome, 'Maria')
+		digitar(whatsapp, '83998761234')
+		await esperarAte(() => nome.value === 'Maria' && whatsapp.value === '(83) 9 9876-1234')
 		;(await esperarAte(() => botaoPorNome('Continuar'))).click()
 		await esperarAte(() => naTela('Confira os dados e tente de novo.'))
 		expect(nome.readOnly || whatsapp.readOnly).toBe(false)
@@ -3106,6 +3108,41 @@ describe('os dados de contato (task 119, 119.5)', () => {
 		await esperarAte(() => naTela('Sem conexão. Confira a internet e tente de novo.'))
 		botaoPorNome('Continuar')?.click()
 		await esperarAte(() => chamadas === 3)
+	})
+
+	// a API só preenche o que falta e ignora o campo presente: o que o cadastro já tem não se edita aqui
+	it('o campo que o cadastro já tem fica readOnly, com o aviso; o que falta segue editável, e o envio só precisa dele', async () => {
+		const pedidos: unknown[] = []
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria da Silva', telefone: null }),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		await esperarAte(() => nome.value === 'Maria da Silva')
+		expect(nome.readOnly).toBe(true)
+		expect(whatsapp.readOnly).toBe(false)
+		expect(document.body.textContent?.split('Para mudar, fale com a DW.').length).toBe(2)
+		digitar(whatsapp, '83998761234')
+		await esperarAte(() => whatsapp.value === '(83) 9 9876-1234')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
+	})
+
+	it('com o GET /cliente que falha, os dois campos seguem editáveis e sem o aviso', async () => {
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => {
+				throw new ErroDeRede()
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		expect([nome.readOnly, whatsapp.readOnly]).toEqual([false, false])
+		expect(naTela('Para mudar, fale com a DW.')).toBe(false)
 	})
 
 	it('quem já tem nome e WhatsApp não fica em /contato: a guarda leva à tela que a jornada diz', async () => {

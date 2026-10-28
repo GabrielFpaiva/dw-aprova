@@ -445,7 +445,11 @@ export function RotaDoContato(): JSX.Element {
 	useEffect(() => {
 		if (jaTemContato) void navegar({ to: '/', replace: true })
 	}, [jaTemContato, navegar])
-	const podeContinuar = nome.trim().length >= 2 && whatsappValido(whatsapp)
+	// a API só preenche o que falta e ignora o campo presente: o que o cadastro já tem não se edita aqui
+	const nomeTravado = !!dados.data?.nome?.trim()
+	const whatsappTravado = !!dados.data?.telefone?.trim()
+	const podeContinuar =
+		(nomeTravado || nome.trim().length >= 2) && (whatsappTravado || whatsappValido(whatsapp))
 	// uma ação por vez: com o "Sair" no ar, o "Continuar" não manda o POST, e o contrário (#285)
 	const continuar = useAcaoUnica(async () => {
 		if (!podeContinuar || sairAgora.ocupado) return
@@ -484,6 +488,8 @@ export function RotaDoContato(): JSX.Element {
 				setWhatsapp(w)
 				setErro(undefined)
 			}}
+			nomeTravado={nomeTravado}
+			whatsappTravado={whatsappTravado}
 			podeContinuar={podeContinuar}
 			aoContinuar={() => void continuar.executar()}
 			ocupado={continuar.ocupado}

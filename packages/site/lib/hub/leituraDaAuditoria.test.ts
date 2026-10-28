@@ -35,7 +35,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 
 	it('o contato que o app grava se lê pelo título, sem nome nem telefone (task 119, D-3)', () => {
 		expect(leituraDaAcao('contato_informado', { repetida: false })).toEqual({
-			titulo: 'Nome e WhatsApp informados no app',
+			titulo: 'Contato completado no app',
 			tipo: 'TROCA_APROVADA',
 		})
 	})

@@ -4,6 +4,8 @@ import { Campo } from '../ui/Campo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
 
+const AvisoDoCampoTravado = () => <p className="-mt-2 text-ink-mute text-nota">Para mudar, fale com a DW.</p>
+
 /**
  * 05K · Seus dados de contato (`aQA7X`, task 119): o nome e o WhatsApp, logo depois do código; sem senha (decisão 6),
  * e o e-mail veio na 04.1. Quem não quer dar os dados sai pelo "Sair".
@@ -13,6 +15,8 @@ export function DadosDeContato({
 	whatsapp,
 	aoMudarNome,
 	aoMudarWhatsapp,
+	nomeTravado = false,
+	whatsappTravado = false,
 	podeContinuar,
 	aoContinuar,
 	ocupado = false,
@@ -24,6 +28,9 @@ export function DadosDeContato({
 	whatsapp: string
 	aoMudarNome: (nome: string) => void
 	aoMudarWhatsapp: (whatsapp: string) => void
+	/** O que o cadastro já tem não se edita aqui (a API só preenche o que falta): `readOnly`, com o aviso. */
+	nomeTravado?: boolean
+	whatsappTravado?: boolean
 	podeContinuar: boolean
 	aoContinuar: () => void
 	ocupado?: boolean
@@ -65,15 +72,16 @@ export function DadosDeContato({
 						rotulo="Seu nome"
 						autoComplete="name"
 						maxLength={120}
-						readOnly={ocupado}
+						readOnly={ocupado || nomeTravado}
 						value={nome}
 						onChange={e => aoMudarNome(e.target.value)}
 					/>
+					{nomeTravado && <AvisoDoCampoTravado />}
 					<Campo
 						rotulo="Seu WhatsApp"
 						inputMode="tel"
 						autoComplete="tel"
-						readOnly={ocupado}
+						readOnly={ocupado || whatsappTravado}
 						value={formatarWhatsapp(whatsapp)}
 						onChange={e => {
 							const texto = e.target.value
@@ -84,6 +92,7 @@ export function DadosDeContato({
 							aoMudarWhatsapp(digitos)
 						}}
 					/>
+					{whatsappTravado && <AvisoDoCampoTravado />}
 				</div>
 			</div>
 		</Tela>

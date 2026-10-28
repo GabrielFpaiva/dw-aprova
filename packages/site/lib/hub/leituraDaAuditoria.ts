@@ -269,7 +269,7 @@ export function leituraDaAcao(
 	}
 	// o contato que o app gravou; o repetido (já completo, nada gravado) fica com o título neutro e sem tipo de troca
 	if (acao === 'contato_informado' && dados.repetida !== true)
-		return { titulo: 'Nome e WhatsApp informados no app', tipo: 'TROCA_APROVADA' }
+		return { titulo: 'Contato completado no app', tipo: 'TROCA_APROVADA' }
 	return leitura
 }
 
