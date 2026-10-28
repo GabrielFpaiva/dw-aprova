@@ -135,7 +135,7 @@ test('depois de um gesto, a próxima troca sozinha vem 3 s depois dele', async (
 	await expect(titulo(page, 'Corretor ao seu lado')).toBeVisible()
 })
 
-test('o dedo na tela segura a troca; soltando sem mexer é um toque, e a contagem recomeça dele', async ({
+test('o dedo na tela segura a troca; soltar depois de 500 ms parado só solta o relógio, e a contagem recomeça dali', async ({
 	page,
 }) => {
 	await page.goto('/abertura')
@@ -147,12 +147,17 @@ test('o dedo na tela segura a troca; soltando sem mexer é um toque, e a contage
 	await page.clock.runFor(10_000)
 	await expect(titulo(page, 'Sua casa começa aqui')).toBeVisible()
 	await dedo.sair()
-	// soltar sem mover é toque: passa para a próxima
-	await expect(titulo(page, 'Tudo pelo celular')).toBeVisible()
+	// parado 13 s não é toque: soltar só libera o relógio, e a página é a mesma
+	await expect(titulo(page, 'Sua casa começa aqui')).toBeVisible()
 	await page.clock.runFor(2_000)
-	await expect(titulo(page, 'Tudo pelo celular')).toBeVisible()
+	await expect(titulo(page, 'Sua casa começa aqui')).toBeVisible()
 	await page.clock.runFor(1_500)
-	await expect(titulo(page, 'Corretor ao seu lado')).toBeVisible()
+	await expect(titulo(page, 'Tudo pelo celular')).toBeVisible()
+})
+
+test('a seção deixa ao navegador a rolagem na vertical e a pinça', async ({ page }) => {
+	await page.goto('/abertura')
+	await expect(carrossel(page)).toHaveCSS('touch-action', 'pan-y pinch-zoom')
 })
 
 test('o foco do teclado dentro do carrossel segura a troca até sair dele', async ({ page }) => {

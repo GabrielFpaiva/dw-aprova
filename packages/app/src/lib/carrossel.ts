@@ -68,20 +68,24 @@ export function proximoEstado(
 
 /** Menos que isto entre o pouso e a soltura do dedo é toque (px). */
 const LIMITE_DO_TOQUE_PX = 10
+/** O dedo que fica mais que isto parado na tela só segurou o carrossel: soltar não passa a página (ms). */
+const LIMITE_DE_DURACAO_DO_TOQUE_MS = 500
 /** Mais que isto na horizontal, e mais que na vertical, é arrasto (px). */
 const LIMITE_DO_ARRASTO_PX = 40
 
 /**
- * O que o dedo fez entre o pouso (`inicio`) e a soltura (`fim`): toque, arrasto (para a esquerda passa, para a direita
- * volta) ou nada, que é a rolagem na vertical e o movimento no meio do caminho.
+ * O que o dedo fez entre o pouso (`inicio`) e a soltura (`fim`, `duracaoMs` depois): toque (curto e parado), arrasto
+ * (para a esquerda passa, para a direita volta) ou nada, que é a rolagem na vertical, o movimento no meio do caminho e
+ * o dedo que ficou parado tempo demais.
  */
 export function gestoDoPonteiro(
 	inicio: { x: number; y: number },
 	fim: { x: number; y: number },
+	duracaoMs: number,
 ): 'toque' | 'proxima' | 'anterior' | null {
 	const dx = fim.x - inicio.x
 	const dy = fim.y - inicio.y
-	if (Math.hypot(dx, dy) < LIMITE_DO_TOQUE_PX) return 'toque'
+	if (Math.hypot(dx, dy) < LIMITE_DO_TOQUE_PX && duracaoMs < LIMITE_DE_DURACAO_DO_TOQUE_MS) return 'toque'
 	if (Math.abs(dx) > LIMITE_DO_ARRASTO_PX && Math.abs(dx) > Math.abs(dy))
 		return dx < 0 ? 'proxima' : 'anterior'
 	return null

@@ -65,7 +65,7 @@ describe('carrossel da 01 · Abertura (tasks 113 e 119)', () => {
 		})
 	})
 
-	it('cada gesto muda o estado, mesmo com uma página só: o relógio recomeça', () => {
+	it('cada gesto muda o estado, mesmo com uma página só: o contador sobe (o relógio recomeçar é provado no hook, na Abertura)', () => {
 		const um = proximoEstado(em(0), { tipo: 'TOCAR' }, 1)
 		expect(um.pagina).toBe(0)
 		expect(um.gestos).toBe(1)
@@ -121,7 +121,20 @@ describe('carrossel da 01 · Abertura (tasks 113 e 119)', () => {
 })
 
 describe('gestoDoPonteiro: o dedo desceu em `inicio` e subiu em `fim`', () => {
-	const de = (dx: number, dy: number) => gestoDoPonteiro({ x: 100, y: 100 }, { x: 100 + dx, y: 100 + dy })
+	const de = (dx: number, dy: number, duracaoMs = 100) =>
+		gestoDoPonteiro({ x: 100, y: 100 }, { x: 100 + dx, y: 100 + dy }, duracaoMs)
+
+	it('o toque dura menos de 500 ms: 499 ms passa, 500 ms não é nada', () => {
+		expect(de(0, 0, 0)).toBe('toque')
+		expect(de(0, 0, 499)).toBe('toque')
+		expect(de(0, 0, 500)).toBeNull()
+		expect(de(0, 0, 13_000)).toBeNull()
+	})
+
+	it('o arrasto não depende da duração', () => {
+		expect(de(-60, 0, 2_000)).toBe('proxima')
+		expect(de(60, 0, 2_000)).toBe('anterior')
+	})
 
 	it('menos de 10 px de distância é toque, em qualquer direção', () => {
 		expect(de(0, 0)).toBe('toque')

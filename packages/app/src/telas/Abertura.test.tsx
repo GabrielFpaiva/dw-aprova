@@ -96,10 +96,23 @@ describe('01 · Abertura com toque, arrasto e relógio de 3 s (task 119)', () =>
 		[...alvo.querySelectorAll('[aria-roledescription="página"]')].findIndex(
 			g => g.getAttribute('aria-hidden') !== 'true',
 		)
-	const ponteiro = (onde: Element, tipo: string, x = 100, y = 100) =>
+	const ponteiro = (
+		onde: Element,
+		tipo: string,
+		x = 100,
+		y = 100,
+		{ id = 1, pointerType = 'touch', button = 0 } = {},
+	) =>
 		act(async () => {
 			onde.dispatchEvent(
-				new PointerEvent(tipo, { bubbles: true, clientX: x, clientY: y, pointerType: 'touch' }),
+				new PointerEvent(tipo, {
+					bubbles: true,
+					clientX: x,
+					clientY: y,
+					pointerId: id,
+					pointerType,
+					button,
+				}),
 			)
 		})
 	const passar = (ms: number) => act(async () => jest.advanceTimersByTime(ms))
@@ -217,6 +230,68 @@ describe('01 · Abertura com toque, arrasto e relógio de 3 s (task 119)', () =>
 	it('a seção deixa a rolagem na vertical com o navegador', async () => {
 		await montar()
 		expect(secao().className).toContain('touch-pan-y')
+	})
+
+	it('a pinça fica com o navegador, que manda o pointercancel: a seção deixa pan-y e pinch-zoom', async () => {
+		await montar()
+		expect(secao().className.split(' ')).toContain('touch-pinch-zoom')
+	})
+
+	it('o dedo que fica 500 ms ou mais parado só solta o relógio: não passa a página', async () => {
+		await montar()
+		await ponteiro(secao(), 'pointerdown')
+		await passar(499)
+		await ponteiro(secao(), 'pointerup')
+		expect(pagina()).toBe(1)
+		await ponteiro(secao(), 'pointerdown')
+		await passar(13_000)
+		await ponteiro(secao(), 'pointerup')
+		expect(pagina()).toBe(1)
+		// soltou: o relógio conta 3 s dali
+		await passar(2999)
+		expect(pagina()).toBe(1)
+		await passar(1)
+		expect(pagina()).toBe(2)
+	})
+
+	it('com dois dedos, o que não pousou primeiro não solta o relógio nem mede o gesto', async () => {
+		await montar()
+		await ponteiro(secao(), 'pointerdown', 200, 100, { id: 1 })
+		await ponteiro(secao(), 'pointerdown', 100, 100, { id: 2 })
+		// o segundo dedo sobe longe do pouso do primeiro: nada de arrasto fantasma
+		await ponteiro(secao(), 'pointerup', 100, 100, { id: 2 })
+		await ponteiro(secao(), 'pointercancel', 100, 100, { id: 2 })
+		await ponteiro(secao(), 'pointerout', 100, 100, { id: 2 })
+		expect(pagina()).toBe(0)
+		// o primeiro ainda está na tela: o relógio continua preso
+		await passar(10_000)
+		expect(pagina()).toBe(0)
+		await ponteiro(secao(), 'pointerup', 100, 100, { id: 1 })
+		expect(pagina()).toBe(1)
+	})
+
+	it('só o botão esquerdo do mouse entra no gesto: o clique direito na imagem não passa a página', async () => {
+		await montar()
+		const mouse = { pointerType: 'mouse' }
+		await ponteiro(secao(), 'pointerdown', 100, 100, { ...mouse, button: 2 })
+		await ponteiro(secao(), 'pointerup', 100, 100, { ...mouse, button: 2 })
+		expect(pagina()).toBe(0)
+		await ponteiro(secao(), 'pointerdown', 100, 100, { ...mouse, button: 0 })
+		await ponteiro(secao(), 'pointerup', 100, 100, { ...mouse, button: 0 })
+		expect(pagina()).toBe(1)
+	})
+
+	it('o toque no pontinho da página que já está à vista, aos 2,9 s, recomeça o relógio: a troca vem aos 5,9 s', async () => {
+		await montar()
+		await passar(2900)
+		await act(async () => pontinho(0).click())
+		expect(pagina()).toBe(0)
+		await passar(100)
+		expect(pagina()).toBe(0)
+		await passar(2899)
+		expect(pagina()).toBe(0)
+		await passar(1)
+		expect(pagina()).toBe(1)
 	})
 
 	it('com movimento reduzido nada troca sozinho, mas o gesto troca', async () => {

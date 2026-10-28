@@ -1,4 +1,4 @@
-import { type FocusEvent, useRef } from 'react'
+import { type FocusEvent, type PointerEvent, useRef } from 'react'
 import { gestoDoPonteiro, useCarrossel } from '../lib/carrossel'
 import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
@@ -70,9 +70,15 @@ export function Abertura({
 }: Props) {
 	const total = PAGINAS_DA_ABERTURA.length
 	const carrossel = useCarrossel(total, { paginaInicial, girar })
-	/** Onde o dedo pousou; o `pointerup` mede o gesto contra este ponto. */
-	const pouso = useRef<{ x: number; y: number } | null>(null)
-	const soltarDedo = () => {
+	/**
+	 * Onde, quando e com qual ponteiro o dedo pousou; o `pointerup` mede o gesto contra isto. Com um pouso aberto, os
+	 * eventos de outro ponteiro (o segundo dedo) são ignorados: o que sobe não solta o relógio com o primeiro ainda na
+	 * tela, e não mede o gesto contra o pouso do outro.
+	 */
+	const pouso = useRef<{ x: number; y: number; id: number; instante: number } | null>(null)
+	const eDoPouso = (evento: PointerEvent<HTMLElement>) => pouso.current?.id === evento.pointerId
+	const soltarDedo = (evento: PointerEvent<HTMLElement>) => {
+		if (!eDoPouso(evento)) return
 		pouso.current = null
 		carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })
 	}
@@ -87,22 +93,33 @@ export function Abertura({
 					<Aviso>{aviso}</Aviso>
 				</div>
 			)}
-			{/* mt-4: a folga sob a barra de status; no iPhone de 47 px a logo cai nos 62 px que o pen desenha (task 119). `mt` no filho: o `.topo-seguro` do pai vence um `pt` da utility. */}
+			{/* mt-4: a folga sob a barra de status; no iPhone de 47 px a logo cai nos 63 px (47 + 16) que o pen desenha (task 119). `mt` no filho: o `.topo-seguro` do pai vence um `pt` da utility. */}
 			<img src="/marca/logo-aprova.png" alt="DW Aprova" className="mt-4 size-24 object-contain" />
 			<section
 				aria-roledescription="carrossel"
 				aria-label="Conheça a DW"
-				className="w-full touch-pan-y"
+				className="w-full touch-pan-y touch-pinch-zoom"
 				onPointerDown={evento => {
-					pouso.current = { x: evento.clientX, y: evento.clientY }
+					// só o botão principal do mouse (o clique direito abre o menu); toque e caneta têm `button` 0
+					if (pouso.current || evento.button !== 0) return
+					pouso.current = {
+						x: evento.clientX,
+						y: evento.clientY,
+						id: evento.pointerId,
+						instante: Date.now(),
+					}
 					carrossel.enviar({ tipo: 'SEGURAR', por: 'dedo' })
 				}}
 				onPointerUp={evento => {
 					const inicio = pouso.current
+					if (!inicio || !eDoPouso(evento)) return
 					pouso.current = null
 					carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })
-					if (!inicio) return
-					const gesto = gestoDoPonteiro(inicio, { x: evento.clientX, y: evento.clientY })
+					const gesto = gestoDoPonteiro(
+						inicio,
+						{ x: evento.clientX, y: evento.clientY },
+						Date.now() - inicio.instante,
+					)
 					if (gesto === 'toque') carrossel.enviar({ tipo: 'TOCAR' })
 					else if (gesto) carrossel.enviar({ tipo: 'ARRASTAR', para: gesto })
 				}}
