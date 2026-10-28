@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { resolve } from 'node:path'
 import { emailDoConvite, VALIDO_ATE } from './ConvidarUsuario'
 
 const LINK = 'https://hub.dw.com.br/dwhub/convite/tok?email=a%40b.com&nome=Maria&papel=CORRETOR'
@@ -12,6 +13,30 @@ describe('e-mail do convite', () => {
 	it('o "Válido até" é formatado no fuso de Fortaleza, seja qual for o fuso da máquina', () => {
 		expect(VALIDO_ATE.resolvedOptions().timeZone).toBe('America/Fortaleza')
 	})
+
+	/**
+	 * E o `emailDoConvite` usa esse fuso: roda num processo filho em Tóquio (UTC+9), longe de UTC e de UTC-3, sem mexer
+	 * no fuso deste processo. Um formatador sem `timeZone` daria 04/11, 00:00 (revisão da frente B da task 119).
+	 */
+	it('o e-mail sai com o "Válido até" de Fortaleza mesmo num processo em outro fuso', async () => {
+		const script = [
+			"await import('reflect-metadata')",
+			"const { emailDoConvite } = await import('./src/equipe/usecases/ConvidarUsuario')",
+			"const { texto } = emailDoConvite('Maria', 'https://x.com', new Date('2026-11-03T15:00:00.000Z'))",
+			'console.log(/Válido até [^\\n]*/.exec(texto)?.[0])',
+		].join('\n')
+		const filho = Bun.spawn(['bun', '-e', script], {
+			cwd: resolve(import.meta.dir, '../../..'),
+			env: { ...process.env, TZ: 'Asia/Tokyo' },
+			stdout: 'pipe',
+			stderr: 'pipe',
+		})
+
+		const saida = await new Response(filho.stdout).text()
+		await filho.exited
+
+		expect(saida.trim()).toBe('Válido até 03/11/2026, 12:00.')
+	}, 20000)
 
 	it('escapa o nome do convidado, sem deixar tag no html', () => {
 		const { html } = emailDoConvite('<script>alert(1)</script>', LINK, EXPIRA_EM)
