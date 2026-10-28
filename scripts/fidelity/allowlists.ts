@@ -17,7 +17,8 @@ const LOGO_DA_ABERTURA = [
 	[180, 120],
 	[240, 120],
 ]
-const PORQUE_DA_LOGO = '27/10: caixa da logo medida no pen; a arte é o lockup (5d5e55e3) só no código, o Gabriel decidiu não redesenhar'
+const PORQUE_DA_LOGO =
+	'27/10: caixa da logo medida no pen; a arte é o lockup (5d5e55e3) só no código, o Gabriel decidiu não redesenhar'
 
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
@@ -62,11 +63,6 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 			[120, 240],
 			[180, 240],
 		].map(([x, y]) => ({ x, y, why: PORQUE_DA_LOGO })),
-		{
-			x: 120,
-			y: 840,
-			why: '27/10: o pen desenha o botão e o link 2 px abaixo do código com o conteúdo estourando a tela (a faixa do aviso); o link é cortado na borda (task 119 A1)',
-		},
 	],
 	/**
 	 * 2026-10-21 · task 106 (tela 05.1 · Conta desativada), decisão do consultor, registrada pela orquestradora. A lateral
