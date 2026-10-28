@@ -2,7 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
-import { contatoCompleto, telaNoApp } from '@jornada/objects'
+import { ausente, contatoCompleto, telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -30,7 +30,7 @@ export const InformarContatoDaJornadaOutputSchema = z.object({
  * O passo "Dados de contato" do app (task 119, D-3): o nome e o WhatsApp entram em qualquer estado da jornada, para
  * alcançar também quem já passou do começo sem eles. Só preenche o que falta: com o contato já completo no cadastro não
  * grava nem audita e devolve a resposta (trocar o contato é do "Editar contato" do Hub, que trava e registra). Com ele
- * incompleto, grava no cadastro; a cópia do telefone no lead do cliente só vai quando nenhum outro lead tem o número, e
+ * incompleto, grava só o campo que falta (o presente fica, mesmo que o corpo traga outro); a cópia do telefone no lead do cliente só vai quando nenhum outro lead tem o número, e
  * nunca recusa por isso (D-13): o WhatsApp de outro lead é problema do Hub, não da pessoa que digita no app.
  *
  * Travas: o cliente e depois o lead dele, como o `CriarConta`. A jornada só é lida, para a tela da resposta.
@@ -78,8 +78,14 @@ export class InformarContatoDaJornada extends Handler<
 				return resposta()
 			}
 			const lead = await this.leads.findByClienteIdForUpdate(clienteId, tx)
-			const naCopia = lead ? lead.corrigirCopiaDoContato({ telefone: input.whatsapp }) : []
-			cliente.informarDados({ nome: input.nome, telefone: input.whatsapp })
+			// só o campo ausente entra; o presente fica, mesmo que o corpo traga outro valor
+			const faltaNome = ausente(cliente.nome)
+			const faltaTelefone = ausente(cliente.telefone)
+			const naCopia = lead && faltaTelefone ? lead.corrigirCopiaDoContato({ telefone: input.whatsapp }) : []
+			cliente.informarDados({
+				...(faltaNome ? { nome: input.nome } : {}),
+				...(faltaTelefone ? { telefone: input.whatsapp } : {}),
+			})
 			await this.clientes.save(cliente, tx)
 			if (
 				lead &&

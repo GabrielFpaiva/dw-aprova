@@ -2,7 +2,7 @@ import type { Jornada } from '@jornada/entities'
 import { TelaId } from '@jornada/enums'
 
 /** Nulo, vazio ou só espaços: o cadastro legado pode ter vazio no lugar do nulo. */
-const ausente = (valor: string | null) => valor === null || valor.trim() === ''
+export const ausente = (valor: string | null) => valor === null || valor.trim() === ''
 
 /** O cadastro tem nome e telefone (pela mesma regra do `ausente`): a regra única de "contato completo" da task 119. */
 export const contatoCompleto = (contato: { nome: string | null; telefone: string | null }) =>

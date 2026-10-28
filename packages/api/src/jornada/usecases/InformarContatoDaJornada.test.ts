@@ -99,13 +99,35 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 		expect((await eventosDe('contato_informado')).map(e => e.dados)).toEqual([{ repetida: true }])
 	})
 
-	it('com só um dos dois no cadastro: grava o que a pessoa mandou e audita', async () => {
+	// só preenche o que falta: o campo presente fica como está, mesmo que o corpo traga outro valor
+	it('só o telefone no cadastro: o nome entra e o telefone que já estava fica', async () => {
+		const cliente = await clientes.findById(CLIENTE_ID)
+		cliente?.informarDados({ telefone: '83998765432' })
+		if (cliente) await clientes.save(cliente)
+		await informar.execute({ nome: 'Maria', whatsapp: '83911112222' }, CTX)
+		const c = await clientes.findById(CLIENTE_ID)
+		expect([c?.nome, c?.telefone]).toEqual(['Maria', '83998765432'])
+		expect((await eventosDe('contato_informado')).map(e => e.dados)).toEqual([{ repetida: false }])
+	})
+
+	it('só o nome no cadastro: o telefone entra e o nome que já estava fica', async () => {
 		const cliente = await clientes.findById(CLIENTE_ID)
 		cliente?.informarDados({ nome: 'Maria da Silva' })
 		if (cliente) await clientes.save(cliente)
-		await informar.execute({ nome: 'Maria da Silva', whatsapp: '83998765432' }, CTX)
-		expect((await clientes.findById(CLIENTE_ID))?.telefone).toBe('83998765432')
-		expect(await eventosDe('contato_informado')).toHaveLength(1)
+		await informar.execute({ nome: 'Outro Nome', whatsapp: '83998765432' }, CTX)
+		const c = await clientes.findById(CLIENTE_ID)
+		expect([c?.nome, c?.telefone]).toEqual(['Maria da Silva', '83998765432'])
+	})
+
+	it('o telefone que já estava no cadastro não vai à cópia do lead', async () => {
+		const lead = Lead.capturar({ nome: 'Maria da Captura', telefone: '83999990000' })
+		lead.vincularAoCliente(CLIENTE_ID)
+		await leads.save(lead)
+		const cliente = await clientes.findById(CLIENTE_ID)
+		cliente?.informarDados({ telefone: '83998765432' })
+		if (cliente) await clientes.save(cliente)
+		await informar.execute({ nome: 'Maria', whatsapp: '83911112222' }, CTX)
+		expect((await leads.findByClienteId(CLIENTE_ID))?.telefone).toBe('83999990000')
 	})
 
 	it('o WhatsApp vai também à cópia do lead do cliente', async () => {

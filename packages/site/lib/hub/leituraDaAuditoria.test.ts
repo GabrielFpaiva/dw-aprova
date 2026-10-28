@@ -34,7 +34,17 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	})
 
 	it('o contato que o app grava se lê pelo título, sem nome nem telefone (task 119, D-3)', () => {
-		expect(leituraDaAcao('contato_informado', { repetida: false }).titulo).toBe('Nome e WhatsApp informados no app')
+		expect(leituraDaAcao('contato_informado', { repetida: false })).toEqual({
+			titulo: 'Nome e WhatsApp informados no app',
+			tipo: 'TROCA_APROVADA',
+		})
+	})
+
+	it('o contato que já estava completo (nada gravado) tem título neutro e tipo que não é de troca', () => {
+		expect(leituraDaAcao('contato_informado', { repetida: true })).toEqual({
+			titulo: 'Dados de contato conferidos no app (nada mudou)',
+			tipo: 'CORRESPONDENTE_ATRIBUIDO',
+		})
 	})
 
 	it('a decisão da Didit se lê pelo resultado, sem o motivo de risco; a repetida fica neutra (task 29, frente 4)', () => {
