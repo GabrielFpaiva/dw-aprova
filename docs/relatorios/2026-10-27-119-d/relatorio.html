@@ -1,0 +1,209 @@
+<!doctype html>
+<!--
+  Relatório da task 119, frente D (119.5). Números copiados do diário .ferramentas/diarios/task-119.md (linhas do hook, com a hora
+  e os tokens), dos commits da branch e das saídas dos portões, cada um com a fonte ao lado. Prints só da frente, dado fixo.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contato no cadastro</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 640px) { .par, .tres { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Nome e WhatsApp no começo do cadastro</h1>
+<p class="sub">Task 119, frente D (119.5) · PR ainda não aberta (branch <code>feat/task-119-d-contato</code>) · 27/10/2026 · estado: pronta para a PR, segura até as PRs #359 (A) e #358 (C) entrarem</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Pedido de 27/10 do Gabriel (task 119, item 119.5): o app do cliente tem de saber o nome e o WhatsApp dele logo no
+começo do cadastro, não só no fim, na 05K. Quem já tinha conta sem esses dois dados também tem de ser levado a
+preenchê-los. A tela de pré-aprovação (05H) tem de ir direto aos apartamentos, e o Hub tem de mostrar o WhatsApp do cliente
+na pré-aprovação (B16). Pronto quando: o cliente novo informa nome e WhatsApp logo depois do código, o cliente antigo cai
+na mesma tela na próxima abertura, e a gerente e a corretora chamam o cliente pelo WhatsApp na ficha.
+Fonte: a spec <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabriel-design.md</code> (D-2, D-3, D-13, C-D1 a C-D5).</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>Tela "Seus dados de contato" logo depois do código</strong> (print 1): nome e WhatsApp, "Continuar" e "Sair". Vem
+    preenchida com o que o cadastro já tem.</li>
+  <li><strong>A regra mora na API e vale para todo cliente sem nome ou WhatsApp, em qualquer estado da jornada</strong>
+    (em análise, pendente, recusado, liberado): o app antigo e o novo caem na tela do contato na próxima abertura, sem migration de dados.
+    O cliente cadastrado pelo Hub, que já tem os dois, nunca vê a tela.</li>
+  <li><strong>O passo só preenche o que falta e trava o que o cadastro já tem.</strong> Contato completo não é regravado e
+    não é auditado de novo; o campo que já veio do cadastro aparece somente leitura, com "Para mudar, fale com a DW.".</li>
+  <li><strong>O passo nunca recusa por WhatsApp de outro lead</strong> (decisão do P.O.): o número é gravado no cliente sempre; a
+    cópia no lead só quando nenhum outro lead tem o número.</li>
+  <li><strong>A 05H vai direto ao Explorar</strong> (print 2): o botão agora é "Ver apartamentos" e chama a conta sem corpo.
+    Na 06 e na 07 (prints 3 e 4) o botão é "Continuar".</li>
+  <li><strong>A faixa "Complete seus dados"</strong> aparece no app para quem ainda não completou o contato.</li>
+  <li><strong>WhatsApp do cliente na pré-aprovação do Hub (B16)</strong> (print 5): botão "WhatsApp" ao lado de "Enviada em …".</li>
+  <li><strong>Auditoria <code>contato_informado</code></strong>: cada gravação do passo deixa o evento "Nome e WhatsApp
+    informados no app"; a linha do histórico da A12 diz "Contato completado no app" (D9).</li>
+</ul>
+
+<h2>As telas</h2>
+<p class="sub">Capturas da régua de fidelidade, com dado fixo (Maria de Souza Lima, Ana Paula Santos). Não há print da faixa
+"Complete seus dados": a régua não captura essa tela, então não ponho imagem que não existe.</p>
+
+<figure>
+  <div class="par">
+    <img src="prints/01-contato.png" alt="Tela Seus dados de contato, com nome e WhatsApp preenchidos">
+    <img src="prints/02-pre-aprovacao-05H.png" alt="Tela 05H, Pré-aprovação concluída, com o botão Ver apartamentos">
+  </div>
+  <figcaption>1 · Seus dados de contato (<code>aQA7X</code>): os dois campos, "Continuar" e "Sair". &nbsp; 2 · 05H
+    (<code>Wq5C9</code>): o botão é "Ver apartamentos" e leva ao Explorar sem passar por outra tela.</figcaption>
+</figure>
+
+<figure>
+  <div class="par">
+    <img src="prints/03-aprovada-06-continuar.png" alt="Tela 06, Ótima notícia, você pode continuar">
+    <img src="prints/04-pendente-07-continuar.png" alt="Tela 07, Vamos olhar seu caso com carinho">
+  </div>
+  <figcaption>3 · 06 (<code>A96eq</code>) e 4 · 07 (<code>LFONu</code>): o botão passou a ser "Continuar". Olhe o rótulo; o desenho
+    não mudou.</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/05-b16-whatsapp-do-cliente.png" alt="Ficha do cliente no Hub, bloco Pré-aprovação do app com o botão WhatsApp">
+  <figcaption>5 · Hub, ficha do cliente, B16 (<code>y2F4k</code>): o botão "WhatsApp" no bloco "Pré-aprovação do app". A ficha
+    também tem o botão do cabeçalho; ficam dois (ver "O que ficou"). Esta captura vem da CLI do pen, com 3,5% de deriva
+    fora da caixa do botão.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Decidido pelo P.O.:</strong> o passo do contato <strong>nunca recusa por WhatsApp de outro lead</strong> (D-13).
+  Pendência <code>119-whatsapp-de-outro-lead</code>, resposta do Gabriel no painel em 27/10, igual ao que a orquestradora tinha seguido.
+  Por quê: a cliente que deixou o WhatsApp na landing tem um lead de captura com o mesmo número, e uma recusa no começo trancaria o app dela.
+  A gerente acha esse lead pela sugestão "mesmo WhatsApp" do Hub, que agora compara com o telefone do cliente.</p>
+<p class="contestavel"><strong>Contestável:</strong> o passo <strong>só preenche o que falta e trava o que o cadastro já tem</strong> — decidido pela
+  orquestradora, 27/10 (diário 22:02 e 22:16), depois da revisão achar que ele reescrevia contato completo e depois campo presente de contato parcial.</p>
+<p class="contestavel"><strong>Contestável:</strong> o botão <strong>"Continuar" na 06 e na 07</strong> — escolha do executor, aceita pela orquestradora (diário 21:45).</p>
+<p class="contestavel"><strong>Contestável:</strong> o contato completo, ao ser reenviado, grava o evento <code>{ repetida: true }</code> em vez de
+  gravar de novo — aceito pela orquestradora (diário 22:13). A A12 lê esse evento com título neutro, não como gravação (D8).</p>
+<ul>
+  <li>A tela do contato é uma regra sobre o dado, não um estado novo da jornada (D-2) — orquestradora, com o advisor, 27/10 (diário 19:52).</li>
+  <li>A 05H continua chamando <code>POST /jornada/conta</code>, agora sem corpo; o corpo antigo ainda é aceito para o app que já está no ar (D-3) — orquestradora, com o advisor.</li>
+  <li>"Sair" na tela do contato (D-13) — orquestradora, na pré-revisão do plano (diário 20:17).</li>
+  <li>Dois botões "WhatsApp" na ficha do cliente ficam, porque o pen <code>y2F4k</code> pede o da B16 — orquestradora (diário 20:55).</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel: a ordem do merge.</strong> O .pen do app é binário, então A → C → D → E. Esta PR espera a #359 (A) e a #358 (C).
+    Depois, merge da main, reaplicar <code>pen-119-d-contato.txt</code> (repositório do método) e reexportar.</li>
+  <li><strong>Gabriel: gerar de novo o APK de teste.</strong> O APK que existe é do app antigo; com a API nova, o cliente novo não passa pela análise até atualizar o app.</li>
+  <li>Sem migration. Sem flag a ligar.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<p class="sub">Horas do diário (linhas do hook, no horário local), não das horas escritas à mão. Frente D dividida em 9 correções e tasks (D1 a D9) mais D5b. Houve um limite de uso (429, reset 21:20) que parou a D3 no meio; não medi a duração da espera.</p>
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Inventário, spec e plano</td><td>19:39 → 20:17</td><td class="n">38 min</td><td><div class="barra" style="width:49%"></div></td><td>diário 19:39 a 20:17; commit <code>ff52151a</code></td></tr>
+  <tr><td>Implementação com conferência (D1 a D5)</td><td>20:41 → 21:59</td><td class="n">78 min</td><td><div class="barra" style="width:100%"></div></td><td>diário, D4 a conferente D5</td></tr>
+  <tr><td>Revisão e correção (D6 a D9)</td><td>22:01 → 22:36</td><td class="n">35 min</td><td><div class="barra" style="width:45%"></div></td><td>diário, revisão D a conferente D9</td></tr>
+  <tr><td>Portões finais e e2e</td><td>22:39 → 22:58</td><td class="n">19 min</td><td><div class="barra" style="width:24%"></div></td><td>diário, verificador a D5b</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<p class="sub">Tokens do diário, linha do hook de cada despacho (retomada somada à do despacho).</p>
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador (D4, D2, D3, D6, D7, D8, D9)</td><td>sonnet</td><td class="n">7</td><td class="n">528.129</td></tr>
+  <tr><td>implementador (D1)</td><td>opus</td><td class="n">1</td><td class="n">174.609</td></tr>
+  <tr><td>testador e2e (D5)</td><td>sonnet</td><td class="n">2</td><td class="n">132.552</td></tr>
+  <tr><td>conferente (D1 a D9, D5b)</td><td>haiku</td><td class="n">9</td><td class="n">377.507</td></tr>
+  <tr><td>lógico (C-D1, C-D3)</td><td>sonnet</td><td class="n">3</td><td class="n">76.677</td></tr>
+  <tr><td>revisor (rolante, aberta, lista, 2ª, 3ª)</td><td>opus</td><td class="n">5</td><td class="n">715.958</td></tr>
+  <tr><td>verificador (portões finais)</td><td>haiku</td><td class="n">2</td><td class="n">70.405</td></tr>
+</table>
+<p>O e2e da D5b (retomada, 22:52) não traz tokens nas linhas que li; não entra na soma. Agentes em paralelo: não medido nesta entrega.</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">7/10 (D1, D2, D3, D5, D7, D8, D9)</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">3 (D4, D6, D5b)</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">1 rolante (D1 e D4) + 3 da final</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">0 / 8</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">3</td><td>0</td></tr>
+  <tr><td>Revisão ÷ implementação (tokens)</td><td class="n">1,02×</td><td>≤ 1,2×</td></tr>
+</table>
+<p class="sub">Falsos = os três CHANGES_REQUESTED que a orquestradora promoveu a MATCH com o motivo no diário: D4 (o script do pen existe, é
+<code>pen-119-d-b16.txt</code>), D6 (o código conferia e o portão 59/0 estava colado; faltava só a saída por linha), D5b (as duas falhas do e2e são da main,
+provadas). P2 contados do diário: rolante 2 (app antigo com API nova; faixa testada depois da regra), 1ª rodada 3 (laço da 05H, contato completo
+reescrito, Continuar e Sair sem trava), 2ª 2, 3ª 1; um 4º menor por rodada não conta. Os "nascidos de correção" são os 2 da 2ª rodada (que estendem a D6) e o da 3ª (o diário diz "a correção abriu um P2 no app"); a leitura da 2ª é minha.
+"Revisão ÷ implementação" = 715.958 ÷ (528.129 + 174.609), só os implementadores, sem o e2e. Achados já na lista da spec: não medido.</p>
+
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P2 (rolante)</strong> o app antigo com a API nova: o cliente novo não passa pela análise até atualizar — vai para Contratos da PR; não corrigido.</li>
+  <li><strong>P2 (rolante)</strong> a faixa devia testar <code>DADOS_DE_CONTATO</code> primeiro — corrigido na D3, <code>fc233876</code>.</li>
+  <li><strong>P2 (1ª rodada)</strong> laço da 05H no 409 <code>CONTATO_NAO_INFORMADO</code>; <strong>P2</strong> Continuar e Sair sem trava um do outro; <strong>P2</strong> o passo reescreve contato completo — corrigidos na D6 (<code>a3479ffd</code>, API) e na D7 (<code>666d92ad</code>, app).</li>
+  <li><strong>P2 (2ª rodada)</strong> contato parcial reescreve o campo que já existe; <strong>P2</strong> a A12 lia <code>repetida:true</code> como gravação — D8, <code>efbbb3a8</code>.</li>
+  <li><strong>P2 (3ª rodada)</strong> o formulário deixava editar um campo que a API ignora — D9, <code>e512f21e</code> (campo somente leitura, "Para mudar, fale com a DW.", título "Contato completado no app").</li>
+</ul>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th><th>Origem</th></tr>
+  <tr><td>Bateria da API (<code>src/jornada src/identificacao src/documento src/cliente src/lead src/shared/auditoria src/shared/http src/equipe</code>)</td><td class="ok">1817 pass, 0 fail, 10 skip</td><td><code>efbbb3a8</code>, schema <code>dw_aprova_119_d</code>, diário 22:39</td></tr>
+  <tr><td>Site</td><td class="ok">2454 pass, 0 fail</td><td><code>efbbb3a8</code>, diário 22:39</td></tr>
+  <tr><td>App (<code>bun test src</code>)</td><td class="ok">556 pass, 1 fail (a conhecida dos ícones)</td><td><code>e512f21e</code>, diário 22:40</td></tr>
+  <tr><td>tsc (API, site, app)</td><td class="ok">0, 0, 0</td><td><code>efbbb3a8</code>, diário 22:39</td></tr>
+  <tr><td>lint</td><td class="ok">0</td><td><code>efbbb3a8</code>, diário 22:39</td></tr>
+  <tr><td>Régua <code>hub-preaprovacao</code></td><td class="ok">0 reprovando</td><td><code>efbbb3a8</code>, diário 22:39</td></tr>
+  <tr><td>Régua <code>app-preaprovacao</code> e <code>app-explorar</code></td><td>só as conhecidas da main</td><td>diário 21:48 e 22:39, provadas na base</td></tr>
+  <tr><td>Conflito com a main</td><td class="ok">nenhum</td><td>merge-tree, diário 22:40</td></tr>
+  <tr><td>e2e, os 6 specs da D</td><td class="ok">passam</td><td>Postgres local 5440, schema <code>dw_aprova_119_d_e2e</code>, base 3340, diário 22:52</td></tr>
+  <tr><td>e2e, bateria inteira do app</td><td>60 pass, 2 fail (<code>desktop.spec.ts:164</code>, <code>transicoes.spec.ts:77</code>)</td><td>diário 22:52; as duas falham na main também (52 pass, 2 fail na <code>ff52151a</code>, diário 22:58)</td></tr>
+  <tr><td>ts-logico</td><td class="ok">CONFERE: C-D1 com 2.430 + 500 casos; C-D3 com 450 + 450 casos</td><td>diário 20:55 (<code>3a79b6ae</code>) e 21:40 (<code>e8c80da9</code>)</td></tr>
+</table>
+<p class="sub">O último commit de código, <code>e512f21e</code> (D9), <strong>não passou por revisão</strong>: a 3ª rodada o originou. O <code>b9d92865</code> é só e2e e seed.
+As quatro baterias de código acima rodaram em <code>efbbb3a8</code>; só o app foi refeito em <code>e512f21e</code> (a D9 só mexeu no app). Uma rodada anterior do app deu 550/7 por corrida com a D9 em edição na mesma worktree (diário 22:39); refeita, 556/1.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Deriva do alvo nas réguas de <code>A96eq</code>, <code>LFONu</code> e <code>Wq5C9</code>: antialias, máximo 95.</li>
+  <li><code>y2F4k</code> (B16): 3,5% de deriva fora da caixa do WhatsApp, da exportação pela CLI.</li>
+  <li>Aviso "Acoes partially clipped" em <code>aQA7X</code> no .pen.</li>
+  <li><code>/contato</code> pisca antes do redirect quando aberta direto.</li>
+  <li>O "Sair" com <code>aria-disabled</code> não tem aparência de desligado (componente <code>Botao</code> compartilhado).</li>
+  <li>Um nome legado de 1 caractere, travado no formulário, reprovaria na validação (o Hub exige 2 ou mais).</li>
+  <li>Dois botões "WhatsApp" na página do cliente no Hub (cabeçalho e B16).</li>
+  <li>Duas falhas do e2e do app que são da main: <code>desktop.spec.ts:164</code> e <code>transicoes.spec.ts:77</code>, já em <code>falhas-conhecidas.md</code>.</li>
+  <li>A 3ª rodada de revisão não cobre o último commit de código (<code>e512f21e</code>).</li>
+</ul>
+</main>
+</body>
+</html>
