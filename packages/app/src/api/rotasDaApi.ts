@@ -6,7 +6,6 @@ import type {
 	Empreendimento,
 	EstadoCivil,
 	ItemDaVitrine,
-	ItemDosMeusDocumentos,
 	Jornada,
 	MeuFinanciamento,
 	MeuInteresse,
@@ -18,6 +17,7 @@ import type {
 	RespostaDaVerificacao,
 	RespostaDoContato,
 	RespostaDoCredito,
+	RespostaDosMeusDocumentos,
 	SessaoDeIdentidade,
 	SituacaoDaIdentidade,
 	TipoRenda,
@@ -62,7 +62,7 @@ export function criarApi(c: Cliente) {
 		 */
 		encerrarSessao: (refreshToken: string) =>
 			c.pedir<{ encerrada: true }>('/clientes/sessao/encerrar', post({ refreshToken }), publico),
-		listarMeusDocumentos: () => c.pedir<{ itens: ItemDosMeusDocumentos[] }>('/meus-documentos'),
+		listarMeusDocumentos: () => c.pedir<RespostaDosMeusDocumentos>('/meus-documentos'),
 		iniciarEnvioDaLeva: (p: {
 			tipo: string
 			nomeArquivo: string

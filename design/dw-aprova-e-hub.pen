@@ -34634,6 +34634,267 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "Z7P4x",
+      "x": 2652,
+      "y": 8104,
+      "name": "20.1 · Meus documentos — consulta",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "h6yi6n",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "dMltC",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Minha compra"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "VZnq4",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "GqM13",
+              "name": "Titulo",
+              "fill": "$ink",
+              "content": "Meus documentos",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "B8pSZd",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Os documentos que você mandou na pré-aprovação.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "HbCzO",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "gPvGQ",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Comprovante de residência",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$warn-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$warn-text",
+                      "icon": "file-x-fill",
+                      "library": "phosphor"
+                    },
+                    "qdDrA": {
+                      "content": "Comprovante de residência"
+                    },
+                    "Y9IvyR": {
+                      "content": "Precisa enviar de novo",
+                      "fill": "$warn-text"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "id": "EI0Zm",
+                  "name": "Motivo",
+                  "fill": "$ink-soft",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Reenvie pela pré-aprovação.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "N2TZ1f",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Reenviar",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Reenviar",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Q8G7gm",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "fZOao",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Em revisão",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "MCnni",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "A5UQ4j",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$green-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$green-dark",
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Aprovado",
+                      "fill": "$green-dark"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "variables": {

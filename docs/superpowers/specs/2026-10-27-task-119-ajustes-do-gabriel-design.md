@@ -34,8 +34,10 @@ do cliente além de `ObterPreAprovacao` (#349) e `notificacao/regras.ts`.
 | D-1 | Quatro entregas agora (A, B, C, D) e uma quando os arquivos chegarem (E). C e D separadas, apesar do "podem ir juntas" do cartão: não dividem arquivo de código, e a 119.4 entrega sozinha | orquestradora, com o advisor |
 | D-2 | **119.5: o passo do contato é uma regra sobre o dado, não um estado novo.** `telaNoApp` devolve a tela nova `DADOS_DE_CONTATO` sempre que o cliente não tem nome ou telefone, em qualquer estado da jornada. Por quê: as contas que já existem (em análise, pendentes, recusadas, liberadas, sem nome) caem no passo na próxima abertura sem migration de dados, e o cliente cadastrado pelo Hub, que já tem os dois, nunca o vê. Um estado novo no começo da máquina não alcançaria quem já passou dele | orquestradora, com o advisor |
 | D-3 | **119.5: quem leva `CONTA_LIBERADA → CONTA_CRIADA`.** O botão da 05H continua chamando `POST /jornada/conta`, agora **sem corpo**: com nome e telefone no cadastro, a jornada vai a `CONTA_CRIADA` e o app ao Explorar. O corpo `{ nome, whatsapp }` de hoje continua aceito (o app no ar). Sem isso, a 05H voltaria a si mesma (`TELAS[CONTA_LIBERADA]`). O caminho `liberadaDepoisDaRecusa` é o mesmo (termina em `CONTA_LIBERADA`) | orquestradora, com o advisor |
-| D-4 | **119.4: "nunca teve" × "acabou".** Sem negociação nenhuma do cliente: 200 com os documentos da pré-aprovação e `consulta: true`. Com negociação, mas todas canceladas: o 404 `NEGOCIACAO_NAO_ENCONTRADA` de hoje, e o app volta à Minha compra (I4). Com negociação não cancelada: como hoje, com `consulta: false`. O sinal de presença é a chave `consulta` | orquestradora, com o advisor |
-| D-5 | **119.4: o que entra na consulta.** Só o que o cliente mandou: os documentos da primeira leva do app (`negociacao_id` nulo, `origem` APP) em `AGUARDANDO_REVISAO`, `APROVADO` ou `DEVOLVIDO`, **por vaga** (o contracheque tem duas: a mesma régua de `montarChecklist(exigencias('PRIMEIRA', …))` que o `primeiraLevaDoApp` usa, restrita à origem APP; a vaga em `FALTA` não aparece), o mais recente de cada vaga. `ENVIANDO` e `ABANDONADO` ficam de fora, e o filtro vem antes da escolha (um `ENVIANDO` mais novo não esconde o
+| D-4 | **119.4: "nunca teve" × "acabou".** Sem negociação nenhuma do cliente: 200 com os documentos da pré-aprovação e `consulta: true`. ~~Com negociação, mas todas canceladas: o 404 `NEGOCIACAO_NAO_ENCONTRADA` de hoje, e o app volta à Minha compra (I4).~~ Mudou pela D-14: só com canceladas, também 200 com a consulta. Com negociação não cancelada: como hoje, com `consulta: false`. O sinal de presença é a chave `consulta` | orquestradora, com o advisor |
+| D-5 | **119.4: o que entra na consulta.** Só o que o cliente mandou: os documentos da primeira leva do app (`negociacao_id` nulo, `origem` APP) em `AGUARDANDO_REVISAO`, `APROVADO` ou `DEVOLVIDO`, **por vaga** (o contracheque tem duas: a mesma régua de `montarChecklist(exigencias('PRIMEIRA', …))` que o `primeiraLevaDoApp` usa, restrita à origem APP; a vaga em `FALTA` não aparece), escolhido pela mesma régua (o vivo ocupa a vaga antes de um devolvido mais novo, como
+no `primeiraLevaDoApp`; decidido na execução da C1, regra do vizinho conferida), com as vagas da renda do cliente
+(`documentosDaConsulta(documentos, renda)`). `ENVIANDO` e `ABANDONADO` ficam de fora, e o filtro vem antes da escolha (um `ENVIANDO` mais novo não esconde o
 `APROVADO` anterior); o empate de `created_at` se desfaz pelo maior `id`. A situação usa o enum que o app já conhece (`FALTA`, `EM_REVISAO`, `APROVADO`, `DEVOLVIDO`, `DocumentosNoApp.ts:8-13`): "enviado / em análise" do cartão é `EM_REVISAO` | orquestradora |
 | D-6 | **119.1: `black-translucent`**, como o cartão propõe. Com ele o texto da barra do iOS fica branco também sobre as telas claras (bege). A saída do cartão, se não der para ler, é o `default` com `theme-color` por tela. **`CONTESTÁVEL PELO P.O.`**: só um iPhone real mostra; o Gabriel confere pelo ícone | orquestradora |
 | D-7 | **119.2: o gesto.** Toque = o dedo sai a menos de 10 px de onde desceu (distância em linha reta, `√(dx² + dy²) < 10`); arrasto = o deslocamento horizontal passa de 40 px e é maior que o vertical; o resto (rolagem, movimento curto) não faz nada. O arrasto e o toque dão a volta nas duas pontas (da última à primeira, e da primeira para trás à última). O toque num pontinho é do pontinho, não da imagem. Depois de toque, arrasto ou pontinho, o relógio recomeça do zero | orquestradora |
@@ -45,7 +47,7 @@ do cliente além de `ObterPreAprovacao` (#349) e `notificacao/regras.ts`.
 | D-11 | **119.3 espera** a resposta da pendência `119-mascotes-tabela` e os três PNG (`corretor_04`, `correspondente_01`, `aperto`), que só existem na pasta `dw-docs/mascotes` do Gabriel. Entra depois de D, porque as duas mexem na 05H e na 05K (código e pen) | orquestradora |
 | D-12 | Fora, porque já é assim e a tarefa não pede: o `POST /meus-documentos` com o imóvel entregue (o GET dá 200 e o POST 404 desde a task 31) | orquestradora |
 | D-13 | **119.5: o passo do contato nunca recusa por telefone de outro lead** (pré-revisão, P1). Hoje o `TELEFONE_DE_OUTRO_LEAD` só sai na 05K, no fim; no começo ele trancaria o app (a cliente que deixou o WhatsApp na landing tem um lead de captura sem cliente com o mesmo número, e a guarda `/` sempre a devolve à tela do contato). O passo grava o telefone no cliente sempre; a cópia no lead só quando nenhum outro lead tem o número (como hoje, sem o 409). A gerente acha o lead da captura pela sugestão `mesmoWhatsApp` da A02, que compara com o `cliente.telefone`, agora preenchido. A tela do contato ganha "Sair" (sessão de outra pessoa no aparelho). O `POST /jornada/conta` com corpo (o app no ar) continua com o 409 de hoje | orquestradora, pela proposta da pré-revisão |
-| D-14 | **119.4: a negociação cancelada continua voltando** (o aceite do cartão: "o cliente com negociação encerrada continua voltando para a Minha compra"), também quando a 20.1 é aberta pelo Perfil. A pré-revisão apontou que, para esse cliente, o item "Meus documentos" do Perfil não resolve; fica como está porque o cartão pede, e a PR diz | orquestradora |
+| D-14 | ~~a negociação cancelada continua voltando~~ **Mudou: a negociação cancelada também mostra a consulta da pré-aprovação.** Sem negociação não cancelada, o `GET /meus-documentos` devolve 200 com `consulta: true`, tenha o cliente uma negociação cancelada ou não; o 404 sai do GET (o app ainda volta à Minha compra com o 404 da API velha). Com a tela aberta e a negociação cancelada no meio, a releitura troca a lista pela consulta. O `existeDoCliente` sai | P.O. no painel (gabriel, 27/10, pendência `119-documentos-negociacao-cancelada`, opção b) |
 | D-15 | Fora, porque é do Supabase Auth: o e-mail de recuperação de senha do Hub (`site/lib/auth/recuperacao-senha.ts:22`) usa o modelo do Supabase (`supabase/config.toml:282-285`), configurado no painel dele. A PR diz que ele fica sem o layout | orquestradora |
 | D-16 | **119.2: o dedo segura enquanto está na tela** (pré-revisão): `SEGURAR/SOLTAR por 'dedo'` continua, do `pointerdown` ao `pointerup`/`pointercancel`, para o relógio não trocar a página debaixo do arrasto; o que muda é que o `pointerup` decide o gesto (D-7). A section ganha `touch-action: pan-y` (sem ela o navegador assume o arrasto horizontal e manda `pointercancel`); `pointercancel` solta sem gesto | orquestradora, pela pré-revisão |
 
@@ -127,11 +129,11 @@ página) → solta sem gesto (C-A5); depois do gesto, relógio do zero e a troca
 | Momento | Fica |
 |---|---|
 | ao abrir | a lista da pré-aprovação, só consulta; o pedido do estado civil no topo quando falta (como hoje) — C-C3 |
-| vazio | o cliente sem negociação e sem documento mandado lê "Você ainda não mandou documentos." (não "Nada para enviar agora") — C-C4 |
 | erro da leitura | igual a hoje (`estadoDaLeitura`, "Tentar de novo") |
-| 404 | só a negociação cancelada: volta à Minha compra (I4) — C-C2 |
+| 404 | não vem mais da API nova (D-14); o da API velha continua voltando à Minha compra (I4) — C-C2 |
 | envio | não existe no modo consulta (sem botão de envio, sem link do corretor por item) — C-C3 |
-| devolvido | o item devolvido da consulta diz "Reenvie pela pré-aprovação." com o botão "Reenviar", que vai a `/` (a guarda leva à 05I) — C-C3 |
+| devolvido | só a devolução em aberto aparece (a que um reenvio já fechou some, como no `primeiraLevaDoApp`); com a jornada numa tela de reenvio (`rotaDaTela(telaAtual)` em `/pre-aprovacao/documentos` ou `/identidade`), "Reenvie pela pré-aprovação." e o botão "Reenviar", que vai a essa rota; em qualquer outro estado (a devolução do correspondente depois da aprovação, a análise ainda pela metade), "Seu corretor vai combinar com você como mandar de novo.", sem botão (revisão da entrega C, P1; decidido por: orquestradora) — C-C3 |
+| vazio pelo recorte | a consulta vazia diz "Nenhum documento da pré-aprovação para mostrar." (o vazio pode vir das vagas da renda, não só de não ter mandado) — C-C4 |
 
 **Dados de contato (119.5, `POST /jornada/contato`):**
 
@@ -208,17 +210,17 @@ sem nome) — C-D3.
 - **C-C1** `[lógica]` · `ListarMeusDocumentos`: D-4 e D-5. Entrada: `ListarMeusDocumentos.handle`; a regra de quais
   documentos entram numa função pura `documentosDaConsulta(documentos)` em `documento/objects/DocumentosNoApp.ts`. A
   saída ganha `consulta: boolean`; os itens da consulta saem com `enviaPeloApp: false` e `documentoId` do documento.
-- **C-C2** · O 404 fica só para a negociação cancelada: o repositório ganha `existeDoCliente(clienteId)` (qualquer etapa),
-  e os testes de `MeusDocumentos.test.ts:90-110` passam a provar os três casos (nunca teve → 200 consulta; cancelada →
-  404; ativa ou entregue → 200 sem consulta).
+- **C-C2** · Sem negociação não cancelada → 200 consulta, com ou sem cancelada (D-14, mudou pelo P.O.); os testes de
+  `MeusDocumentos.test.ts:90-110` provam os três casos (nunca teve → 200 consulta; só cancelada → 200 consulta; ativa ou
+  entregue → 200 sem consulta); o `existeDoCliente` sai do repositório.
 - **C-C3** · App, 20.1 (`compra.tsx`, `MeusDocumentos.tsx`): com `consulta === true`, a tela fica, mostra cada documento
   com a situação, sem botão de envio nem link do corretor, e com o subtítulo "Os documentos que você mandou na
-  pré-aprovação."; o devolvido da consulta com "Reenvie pela pré-aprovação." e "Reenviar" → `/` (o `acaoDoItem` de
+  pré-aprovação."; o devolvido da consulta com "Reenvie pela pré-aprovação." e "Reenviar" → a rota da jornada, só quando ela é de reenvio (matriz, linha "devolvido") (o `acaoDoItem` de
   `lib/documentos.ts:54-58`, que hoje devolve `'CORRETOR'` para `enviaPeloApp: false`, ganha o caso da consulta); o
   pedido do estado civil continua quando falta; o 404 continua voltando (I4). Story `Consulta` com o
   nó novo do pen (script `pen-119-c-consulta.txt`) e o alvo na régua `app-compra`.
-- **C-C4** · Texto: o vazio da consulta é "Você ainda não mandou documentos."; o texto que descreve o 404 muda na spec
-  da task 31 (`:74-78`, `:174-175`: "Sem negociação: 200 com a consulta da pré-aprovação; negociação cancelada: 404") e
+- **C-C4** · Texto: o vazio da consulta é "Nenhum documento da pré-aprovação para mostrar."; o texto que descreve o 404 muda na spec
+  da task 31 (`:74-78`, `:174-175`: "Sem negociação não cancelada: 200 com a consulta da pré-aprovação"; o 404 fica só no POST) e
   nos comentários da I4 (`compra.tsx:52,217`, `navegacao.ts:95-96`).
 
 ### Entrega D · 119.5 (API + app + Hub, contato no começo)

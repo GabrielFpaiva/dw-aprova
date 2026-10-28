@@ -59,7 +59,8 @@ type ApiDaCompra = Pick<
 
 /**
  * O que a aba Minha compra mostra (spec da 31, "Rotas"): com negociação, a 20; sem, o interesse aberto (19.1) ou a
- * vazia (19). A negociação cancelada não chega (o `/negociacao` só devolve a ativa); se chegar, é como não ter.
+ * vazia (19). A negociação cancelada não chega (o `/negociacao` só devolve a ativa); se chegar, é como não ter. A lista
+ * que volta como consulta (cancelada entre as leituras) não entra nos documentos da negociação.
  *
  * Com negociação, o `/interesse` não é lido (I9 da revisão): o interesse que a abriu virou `CONVERTIDO`, e o que
  * viesse seria 404 ou o interesse aberto de outro prédio, com a data errada na linha do tempo.
@@ -74,6 +75,7 @@ export async function lerMinhaCompra(api: ApiDaCompra): Promise<MinhaCompra> {
 	}
 	const [financiamento, documentos, predio] = await Promise.all([
 		ouNulo(api.obterFinanciamento(), 'PROCESSO_NAO_ENCONTRADO'),
+		// o 404 só vem da API de antes (negociação cancelada); a nova responde 200 com `consulta: true`
 		ouNulo(api.listarMeusDocumentos(), 'NEGOCIACAO_NAO_ENCONTRADA'),
 		negociacao.empreendimentoId
 			? enfeite(api.obterEmpreendimento(negociacao.empreendimentoId))
@@ -83,7 +85,8 @@ export async function lerMinhaCompra(api: ApiDaCompra): Promise<MinhaCompra> {
 		tipo: 'negociacao',
 		negociacao,
 		financiamento,
-		documentos: documentos?.itens ?? [],
+		// a lista de consulta (a negociação cancelou entre as duas leituras) é a da pré-aprovação, não a da negociação
+		documentos: documentos && documentos.consulta !== true ? documentos.itens : [],
 		empreendimento: predio
 			? {
 					nome: predio.empreendimento.nome,
