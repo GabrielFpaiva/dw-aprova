@@ -34,7 +34,7 @@ do cliente além de `ObterPreAprovacao` (#349) e `notificacao/regras.ts`.
 | D-1 | Quatro entregas agora (A, B, C, D) e uma quando os arquivos chegarem (E). C e D separadas, apesar do "podem ir juntas" do cartão: não dividem arquivo de código, e a 119.4 entrega sozinha | orquestradora, com o advisor |
 | D-2 | **119.5: o passo do contato é uma regra sobre o dado, não um estado novo.** `telaNoApp` devolve a tela nova `DADOS_DE_CONTATO` sempre que o cliente não tem nome ou telefone, em qualquer estado da jornada. Por quê: as contas que já existem (em análise, pendentes, recusadas, liberadas, sem nome) caem no passo na próxima abertura sem migration de dados, e o cliente cadastrado pelo Hub, que já tem os dois, nunca o vê. Um estado novo no começo da máquina não alcançaria quem já passou dele | orquestradora, com o advisor |
 | D-3 | **119.5: quem leva `CONTA_LIBERADA → CONTA_CRIADA`.** O botão da 05H continua chamando `POST /jornada/conta`, agora **sem corpo**: com nome e telefone no cadastro, a jornada vai a `CONTA_CRIADA` e o app ao Explorar. O corpo `{ nome, whatsapp }` de hoje continua aceito (o app no ar). Sem isso, a 05H voltaria a si mesma (`TELAS[CONTA_LIBERADA]`). O caminho `liberadaDepoisDaRecusa` é o mesmo (termina em `CONTA_LIBERADA`) | orquestradora, com o advisor |
-| D-4 | **119.4: "nunca teve" × "acabou".** Sem negociação nenhuma do cliente: 200 com os documentos da pré-aprovação e `consulta: true`. Com negociação, mas todas canceladas: o 404 `NEGOCIACAO_NAO_ENCONTRADA` de hoje, e o app volta à Minha compra (I4). Com negociação não cancelada: como hoje, com `consulta: false`. O sinal de presença é a chave `consulta` | orquestradora, com o advisor |
+| D-4 | **119.4: "nunca teve" × "acabou".** Sem negociação nenhuma do cliente: 200 com os documentos da pré-aprovação e `consulta: true`. ~~Com negociação, mas todas canceladas: o 404 `NEGOCIACAO_NAO_ENCONTRADA` de hoje, e o app volta à Minha compra (I4).~~ Mudou pela D-14: só com canceladas, também 200 com a consulta. Com negociação não cancelada: como hoje, com `consulta: false`. O sinal de presença é a chave `consulta` | orquestradora, com o advisor |
 | D-5 | **119.4: o que entra na consulta.** Só o que o cliente mandou: os documentos da primeira leva do app (`negociacao_id` nulo, `origem` APP) em `AGUARDANDO_REVISAO`, `APROVADO` ou `DEVOLVIDO`, **por vaga** (o contracheque tem duas: a mesma régua de `montarChecklist(exigencias('PRIMEIRA', …))` que o `primeiraLevaDoApp` usa, restrita à origem APP; a vaga em `FALTA` não aparece), escolhido pela mesma régua (o vivo ocupa a vaga antes de um devolvido mais novo, como
 no `primeiraLevaDoApp`; decidido na execução da C1, regra do vizinho conferida), com as vagas da renda do cliente
 (`documentosDaConsulta(documentos, renda)`). `ENVIANDO` e `ABANDONADO` ficam de fora, e o filtro vem antes da escolha (um `ENVIANDO` mais novo não esconde o
@@ -219,8 +219,8 @@ sem nome) — C-D3.
   `lib/documentos.ts:54-58`, que hoje devolve `'CORRETOR'` para `enviaPeloApp: false`, ganha o caso da consulta); o
   pedido do estado civil continua quando falta; o 404 continua voltando (I4). Story `Consulta` com o
   nó novo do pen (script `pen-119-c-consulta.txt`) e o alvo na régua `app-compra`.
-- **C-C4** · Texto: o vazio da consulta é "Você ainda não mandou documentos."; o texto que descreve o 404 muda na spec
-  da task 31 (`:74-78`, `:174-175`: "Sem negociação: 200 com a consulta da pré-aprovação; negociação cancelada: 404") e
+- **C-C4** · Texto: o vazio da consulta é "Nenhum documento da pré-aprovação para mostrar."; o texto que descreve o 404 muda na spec
+  da task 31 (`:74-78`, `:174-175`: "Sem negociação não cancelada: 200 com a consulta da pré-aprovação"; o 404 fica só no POST) e
   nos comentários da I4 (`compra.tsx:52,217`, `navegacao.ts:95-96`).
 
 ### Entrega D · 119.5 (API + app + Hub, contato no começo)
