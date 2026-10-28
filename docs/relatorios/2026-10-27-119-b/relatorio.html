@@ -1,0 +1,204 @@
+<!doctype html>
+<!--
+  Relatório da task 119, frente B (119.6). Números do diário (.ferramentas/diarios/task-119.md, horas locais), dos commits
+  (git log ff52151a..589ae831) e da saída dos portões (verificador, 22:06). Prints: scratchpad emails-119, os montadores reais
+  com dados fixos, Chrome do sistema pelo Playwright.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-mails com o layout da DW</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; align-items: start; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>E-mails com o layout da DW</h1>
+<p class="sub">Task 119, frente B (119.6) · <a href="https://app.clickup.com/t/86e3wj7hg">119 · Ajustes do Gabriel de 27/10</a> · PR ainda não aberta (branch <code>feat/task-119-b-emails</code>) · 27/10/2026 · estado: pronta para a PR</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>O Gabriel (P.O.) pediu que os e-mails da DW saiam com a cara da marca: a logo, as cores, um botão que leva a algum lugar e o rodapé
+com o CRECI, em vez do texto cru de cada tela. Pronto, para o cartão, é todo e-mail transacional sair no mesmo layout, com o botão
+"Abrir o app" nos avisos ao cliente. Spec: <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabriel-design.md</code>
+(D-8, D-9, D-10, D-15; C-B1 a C-B4); plano: <code>docs/superpowers/plans/2026-10-27-task-119-b-emails.md</code>.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li>Um layout único (<code>layoutDoEmail</code>): logo da DW, cores da marca (verde, azul-marinho, bege), botão de ação e rodapé
+    "DW Imóveis · CRECI-PB 2067-J", em 600 px no máximo e inteiro a 360 px.</li>
+  <li>Os 8 e-mails da API passam por ele: código de acesso, convite (e o reenvio), resumo do dia, notificação, lembrete de visita,
+    aviso da pré-aprovação (cinco desfechos) e resposta ao titular.</li>
+  <li>Todo e-mail sai também em texto puro, com cada endereço por extenso, para o leitor que não mostra HTML (o Resend recebe o <code>text</code>).</li>
+  <li>O nome do convidado entra escapado: um nome como <code>Ana &lt;b&gt;Souza&lt;/b&gt;</code> aparece como texto, não vira HTML (antes entrava cru).</li>
+  <li>"Abrir o app" abre <code>https://dw-aprova-app.vercel.app</code>, o endereço que o P.O. escolheu; a variável <code>APP_URL</code>, opcional, troca esse padrão.</li>
+  <li>Os textos de aprovação e de liberação dizem "Abra o aplicativo da DW Imóveis para ver o resultado." (D-10); os assuntos não mudaram.</li>
+  <li>O prazo do convite ("Válido até") sai no horário de Fortaleza, o mesmo da resposta ao titular.</li>
+  <li>Sem migration e sem mudança de tela do app ou do Hub.</li>
+</ul>
+
+<h2>Os e-mails</h2>
+<p class="sub">Montados pelos montadores reais, com dado fixo (nada de banco nem de produção), no Chrome do sistema, a 600 px e a 360 px. A logo dos prints
+é o <code>logo-aprova.png</code> do repositório servido no endereço que o e-mail usa (a Vercel recusou, com 403, as buscas seguidas ao endereço publicado
+quando os prints foram refeitos; o endereço em si é o do código).</p>
+
+<figure>
+  <div class="par">
+    <img src="prints/codigo-de-acesso-600.png" alt="E-mail do código de acesso a 600 px">
+    <img src="prints/codigo-de-acesso-360.png" alt="E-mail do código de acesso a 360 px">
+  </div>
+  <figcaption>1 · Código de acesso (600 e 360 px). Olhe: o código grande e fácil de copiar, sem botão e sem link; logo, faixa verde e rodapé com o CRECI; nada corta a 360 px.</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/convite-600.png" alt="E-mail do convite ao Hub" style="max-width:600px">
+  <figcaption>2 · Convite para o DW Hub. Olhe: o nome <code>Ana &lt;b&gt;Souza&lt;/b&gt;</code> aparece como texto (escapado) e o prazo "Válido até 03/11/2026, 12:00" no horário de Fortaleza; o botão "Aceitar o convite".</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/resumo-do-dia-600.png" alt="E-mail do resumo do dia" style="max-width:600px">
+  <figcaption>3 · Resumo do dia (G04). Olhe: a lista de títulos (só títulos, sem nome de cliente) e o botão "Abrir no DW Hub".</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/notificacao-600.png" alt="E-mail de uma notificação" style="max-width:600px">
+  <figcaption>4 · Notificação. Olhe: o título da notificação no corpo e o botão "Abrir no DW Hub" apontando para o caminho do alvo.</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/lembrete-de-visita-360.png" alt="E-mail do lembrete de visita a 360 px" style="max-width:360px">
+  <figcaption>5 · Lembrete de visita (360 px). Olhe: sem botão e sem link, de propósito (o app do cliente pode estar fechado) e a frase "Qualquer dúvida, fale com seu corretor."</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/pre-aprovacao-aprovada-600.png" alt="Aviso de pré-aprovação aprovada" style="max-width:600px">
+  <figcaption>6 · Pré-aprovação APROVADA. Olhe: "Abra o aplicativo da DW Imóveis para ver o resultado." no corpo (D-10) e o botão "Abrir o app".</figcaption>
+</figure>
+
+<figure>
+  <img src="prints/pre-aprovacao-pendente-360.png" alt="Aviso de pré-aprovação pendente a 360 px" style="max-width:360px">
+  <figcaption>7 · Pré-aprovação PENDENTE (360 px). Olhe: o aviso de que um documento precisa ser reenviado e o mesmo botão "Abrir o app".</figcaption>
+</figure>
+
+<figure>
+  <div class="par">
+    <img src="prints/resposta-ao-titular-600.png" alt="Resposta ao titular a 600 px">
+    <img src="prints/resposta-ao-titular-360.png" alt="Resposta ao titular a 360 px">
+  </div>
+  <figcaption>8 · Resposta ao titular (LGPD), com a cópia dos dados. Olhe: os dois links por extenso na tela, sem botão, e o aviso da validade dos links; a resposta continua sendo o texto que fica no histórico do pedido.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Decidida pelo P.O.:</strong> D-8, o botão "Abrir o app" abre <code>https://dw-aprova-app.vercel.app</code>. Gabriel, no painel, 27/10, pendência <code>119-endereco-do-app</code> (a resposta dele foi diferente da que a sessão tinha seguido: a sessão deixava o e-mail sem botão até haver <code>APP_URL</code>). Como: o endereço é o padrão do código, <code>APP_URL</code> sobrescreve; com <code>APP_URL</code> sem <code>http(s)://</code> o e-mail sai sem o botão (nunca um link quebrado) — decidido pela orquestradora.</p>
+<ul>
+  <li><strong>D-9</strong> A logo é o PNG que o site já publica, pela origem fixa <code>https://www.dwimoveisjp.com.br</code> (com <code>www</code>: o endereço sem ele responde 308, e um leitor que não segue o redirecionamento mostraria só o texto "DW Imóveis"). Fixa porque o <code>HUB_URL</code> pode faltar e um <code>localhost</code> quebraria a imagem em todo e-mail — decidido pela orquestradora.</li>
+  <li><strong>D-10</strong> Aprovada e liberada dizem "Abra o aplicativo da DW Imóveis para ver o resultado.", frase que vale para o fluxo de hoje e para o da 119.5 — decidido pela orquestradora.</li>
+  <li><strong>D-15</strong> O e-mail de recuperação de senha do Hub fica fora: é do Supabase Auth, no modelo configurado no painel dele — decidido pela orquestradora.</li>
+  <li>O lembrete de visita segue sem botão (o app pode estar fechado) e a chave de idempotência dele é a do lembrete: um 409 espúrio no log é melhor que um segundo e-mail ao cliente — decidido pela orquestradora, 27/10.</li>
+  <li>Prova do fuso do convite: a prova pelo <code>TZ</code> do processo foi trocada por um processo filho com outro fuso depois de duas rodadas de revisão (a segunda volta da mesma classe no mesmo sítio) — decidido pela orquestradora.</li>
+  <li>Cada e-mail sai com <code>texto</code> obrigatório na porta <code>EnvioDeEmail</code>: quem esquecer não compila — spec C-B3.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel:</strong> conferir os e-mails no Gmail e no Outlook com o Resend de produção (o Outlook do Windows é o leitor mais exigente: o botão e os fundos são células de tabela por isso). Os prints são do Chrome, não de um cliente de e-mail.</li>
+  <li><strong>Gabriel:</strong> conferir se o <code>HUB_URL</code> está no Render (o <code>docs/ambientes-supabase.md:258</code> diz que falta; sem ele, os links do convite e do Hub apontam para <code>localhost</code>, já hoje).</li>
+  <li><code>APP_URL</code> é opcional: só é preciso se o app do cliente mudar de endereço.</li>
+  <li><strong>Pendências no painel, para o P.O.:</strong> <code>119-abrir-o-app-sem-sessao</code> (o botão abre o app pela web, sem a sessão de quem instalou o app; a sessão seguiu a opção a e o código está assim) e <code>119-logo-na-resposta-ao-titular</code> (a resposta ao titular, que é e-mail de LGPD, também passou a levar a logo; achado da revisão; a sessão seguiu a opção a e o código está assim). As opções estão no texto de cada pendência, no painel.</li>
+  <li>O e-mail de recuperação de senha do Hub não muda: é do Supabase (D-15).</li>
+  <li>Sem migration. A spec não aponta arquivo quente em comum entre a B e a D.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<p class="sub">Horas locais, do diário e dos commits (<code>git log ff52151a..589ae831</code>); as fases B1–B4 e as correções incluem trechos em paralelo.</p>
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (as quatro frentes)</td><td>19:35 → 20:15</td><td class="n">40 min</td><td><div class="barra" style="width:62%"></div></td><td>diário; commit <code>ff52151a</code></td></tr>
+  <tr><td>Implementação com conferência (B1, B1b, B2, B2b, B3, B4)</td><td>20:16 → 21:21</td><td class="n">65 min</td><td><div class="barra" style="width:100%"></div></td><td>diário; commits <code>b9d923dd</code> a <code>3b6b9af7</code></td></tr>
+  <tr><td>Revisão final e correção (B5, B6, B7)</td><td>21:21 → 21:58</td><td class="n">37 min</td><td><div class="barra" style="width:57%"></div></td><td>diário; commits <code>cfcc55b7</code>, <code>485aa95c</code>, <code>589ae831</code></td></tr>
+  <tr><td>Portões finais no último commit</td><td>21:58 → 22:06</td><td class="n">8 min</td><td><div class="barra" style="width:12%"></div></td><td>hook (verificador, 8m29)</td></tr>
+  <tr><td>Sessão parada (limite de uso de 5 h, dentro da implementação)</td><td>20:56 → 21:20</td><td class="n">24 min</td><td><div class="barra" style="width:37%"></div></td><td>diário, 21:20</td></tr>
+</table>
+<p>Duas rodadas de portões anteriores ao último commit pararam antes do fim (a bateria bateu no prazo de 15 min do verificador, 16m22, e depois uma corrida com a B6 em edição derrubou um teste); estão no diário de 21:39 e de 21:57 e não contam como portão final.</p>
+
+<h2>Agentes</h2>
+<p class="sub">Linhas do hook (<code>diario-agentes.jsonl</code>) da frente B. As retomadas por mensagem aparecem com o aumento de tokens; a B4 não tem linha própria (a retomada depois do limite de uso aparece junto com outras frentes) e a B1b mostra um contador que desceu (<code>+-82.570</code>), por isso as duas ficam fora da soma.</p>
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>Implementador do layout (B1, B1b, B5, B6, B7)</td><td>opus</td><td class="n">1 + 4 retomadas</td><td class="n">258.238 (205.442 + 25.391 + 17.867 + 9.538)</td></tr>
+  <tr><td>Implementador dos e-mails (B2, B2b, B3, B4)</td><td>sonnet</td><td class="n">1 + 3 retomadas</td><td class="n">220.674 (B2, B2b, B3)</td></tr>
+  <tr><td>Conferente</td><td>haiku</td><td class="n">7</td><td class="n">296.287</td></tr>
+  <tr><td>Revisor (rolante B1, aberta, lista, 2ª rodada, 3ª rodada)</td><td>opus</td><td class="n">5</td><td class="n">489.878</td></tr>
+  <tr><td>Verificador (portões)</td><td>haiku</td><td class="n">3</td><td class="n">115.784</td></tr>
+  <tr><td>Explorador (inventário 119.6; a 2ª foi a refeita do grafo)</td><td>haiku</td><td class="n">2</td><td class="n">179.984</td></tr>
+</table>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">7/9 (B1, B2, B2b, B4, B5, B6, B7; B1b e B3 pediram mudanças)</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED sem defeito</td><td class="n">2 (B1b: <code>background</code> junto do <code>bgcolor</code> e o <code>font-size</code> do <code>alt</code>; B3: a saída por linha do portão). A orquestradora aceitou as duas como prática de e-mail e como evidência colada, não como defeito</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">4 passes: rolante da B1; final (lista e aberta); 2ª rodada pontual; 3ª rodada pontual, só nas correções</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">0 / 5 distintos</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">1 (a B5 vazou o <code>TZ</code> para os arquivos seguintes)</td><td>0</td></tr>
+  <tr><td>Achados já na checklist da spec / revisão ÷ implementação em tokens</td><td class="n">não medido</td><td>0 / ≤ 1,2×</td></tr>
+</table>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P2</strong> (rolante B1) O botão sem <code>td bgcolor</code> não mostra o verde no Outlook do Windows — corrigido na B1b <code>f583212f</code> (botão em célula de tabela; largura em atributo).</li>
+  <li><strong>P2</strong> (rolante B1) <code>urlDoApp</code> aceitava um <code>APP_URL</code> sem esquema — corrigido na B1b: sem <code>http(s)://</code>, o e-mail sai sem botão.</li>
+  <li><strong>P2</strong> (final, aberta) "Abrir o app" abre a web, sem a sessão do app instalado — não é defeito de código: virou a pendência <code>119-abrir-o-app-sem-sessao</code> no painel.</li>
+  <li><strong>P2</strong> (final, lista) O teste do fuso do convite passava com o bug de volta — corrigido na B5 (<code>cfcc55b7</code>), na B6 (<code>485aa95c</code>) e na B7 (<code>589ae831</code>: processo filho com <code>TZ=Asia/Tokyo</code>). Foi a mesma classe no mesmo sítio por três voltas; na 2ª rodada a B5 abriu o P2 do vazamento do <code>TZ</code>; na 3ª, a prova era da constante, não do uso no e-mail.</li>
+  <li><strong>Menores corrigidos na B5:</strong> logo pela origem com <code>www</code> (o sem <code>www</code> dá 308), <code>bgcolor</code> no cabeçalho e no cartão, o convite que dizia "clique no botão" sem botão, o docstring do aviso e o texto da D-8 na spec.</li>
+</ul>
+<p class="alerta"><strong>O último commit, <code>589ae831</code> (B7), não passou por revisão.</strong> Ele corrige o P2 da 3ª rodada, só no teste do fuso; o conferente deu MATCH e o portão final saiu verde com ele.</p>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Bateria da API: <code>src/shared/email src/shared/notificacao src/identificacao src/equipe src/titular src/rotina src/jornada src/documento</code></td><td class="ok">1593 pass, 0 fail, 10 skip</td></tr>
+  <tr><td>Tipos (<code>tsc</code>)</td><td class="ok">0 erros</td></tr>
+  <tr><td>Lint (os 24 arquivos tocados)</td><td class="ok">0</td></tr>
+  <tr><td>Conflito com a <code>main</code> (<code>f5c5b307</code>)</td><td class="ok">nenhum</td></tr>
+</table>
+<p class="sub">De <code>dw-aprova-119-b</code>, schema <code>dw_aprova_119_b</code>, HEAD <code>589ae831</code> (verificador, 22:06). Os 10 testes pulados são os mesmos 10 da linha de base: dependem do schema <code>auth</code> e do Supabase local.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>A chave de idempotência da resposta ao titular sai do HTML: um reenvio em volta do deploy (que mude o HTML) pode mandar o e-mail duas vezes.</li>
+  <li>"e mais N." do resumo é o 21º item da lista (o resumo lista 20 títulos).</li>
+  <li>Um e-mail de desenvolvimento sem <code>APP_URL</code> aponta para o app de produção.</li>
+  <li>O e-mail de recuperação de senha do Supabase mantém o modelo dele, sem o layout.</li>
+  <li>Os prints são do Chrome; Gmail e Outlook só se conferem com o Resend de produção (acima).</li>
+  <li>ACHADO_NOVO para a lista do <code>revisar-pr</code>, depois das PRs: e-mail com estilo de bloco num <code>&lt;a&gt;</code> (o Outlook do Windows ignora).</li>
+</ul>
+</main>
+</body>
+</html>
