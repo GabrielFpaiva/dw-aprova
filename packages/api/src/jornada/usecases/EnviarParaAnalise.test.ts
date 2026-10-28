@@ -48,9 +48,19 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 		jornadas = bed.resolve(JornadaRepository)
 	})
 
+	/** Nome e telefone no cadastro: sem eles, toda tela é a do contato (task 119, D-2). */
+	const informarContato = async (contato: { nome: string; telefone: string }) => {
+		const clientes = bed.resolve<ClienteRepository>(ClienteRepository)
+		const cliente = await clientes.findById(CLIENTE_ID)
+		if (!cliente) throw new Error('cliente do cenário não semeado')
+		cliente.informarDados(contato)
+		await clientes.save(cliente)
+	}
+
 	beforeEach(async () => {
 		await bed.reset()
 		await semearCliente()
+		await informarContato({ nome: 'Maria da Silva', telefone: '83998765432' })
 	})
 
 	afterAll(async () => {
@@ -139,6 +149,16 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 		expect((await enviar.execute({}, CTX)).estado).toBe(EstadoJornada.EM_ANALISE)
 		const eventos = await eventosDe('enviar_para_analise')
 		expect(eventos.map(e => (e.dados as { repetida: boolean }).repetida)).toEqual([false, true])
+	})
+
+	// task 119 (C-D1): as duas saídas, a do envio e a da repetição, seguem a regra do contato
+	it('sem nome no cadastro: a tela do contato no envio e na repetição', async () => {
+		await semearComContracheques(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+		await semearComprovante()
+		await informarContato({ nome: '', telefone: '83998765432' })
+		const esperado = { estado: EstadoJornada.EM_ANALISE, telaAtual: TelaId.DADOS_DE_CONTATO }
+		expect(await enviar.execute({}, CTX)).toEqual(esperado)
+		expect(await enviar.execute({}, CTX)).toEqual(esperado)
 	})
 
 	it('os dois toques ao mesmo tempo: um passa, o outro vê EM_ANALISE', async () => {

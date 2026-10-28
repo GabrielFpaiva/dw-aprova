@@ -2334,7 +2334,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Ver apartamentos"
+                  "content": "Continuar"
                 }
               }
             }
@@ -2457,7 +2457,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Ver apartamentos"
+                  "content": "Continuar"
                 }
               }
             }
@@ -24317,7 +24317,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Seus documentos foram aprovados. Agora é só criar o seu acesso.",
+              "content": "Seus documentos foram aprovados. Agora é só escolher o seu apartamento.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -24419,7 +24419,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar meu acesso"
+                  "content": "Ver apartamentos"
                 }
               }
             }
@@ -24721,7 +24721,7 @@
           "layout": "vertical",
           "gap": 18,
           "padding": [
-            58,
+            40,
             24,
             0,
             24
@@ -24742,7 +24742,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Falta pouco para criar seu acesso",
+              "content": "Seus dados de contato",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 32,
@@ -24819,6 +24819,7 @@
           "name": "Acoes",
           "width": "fill_container",
           "layout": "vertical",
+          "gap": 12,
           "padding": [
             0,
             24,
@@ -24834,7 +24835,19 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar meu acesso"
+                  "content": "Continuar"
+                }
+              }
+            },
+            {
+              "id": "do0QZ",
+              "type": "ref",
+              "ref": "vrLoE",
+              "name": "CTA Sair",
+              "width": "fill_container",
+              "descendants": {
+                "GMizc": {
+                  "content": "Sair"
                 }
               }
             }

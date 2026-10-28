@@ -4,9 +4,12 @@ import { MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
 import { ClienteRepository } from '@cliente/repositories'
 import { ACEITAM_RENDA, EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors, DomainErrors } from '@jornada/errors'
+import { telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -42,6 +45,7 @@ export class InformarRenda extends Handler<
 	constructor(
 		private readonly clientes: ClienteRepository,
 		private readonly jornadas: JornadaRepository,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -68,7 +72,8 @@ export class InformarRenda extends Handler<
 				clienteId,
 				dados: { de, para },
 			})
-			return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
+			// a tela de toda resposta do app: sem nome ou telefone, a do contato (task 119, D-2)
+			return { estado: jornada.estado, telaAtual: telaNoApp(jornada, this.provaDeVida.configurado, cliente) }
 		})
 	}
 }

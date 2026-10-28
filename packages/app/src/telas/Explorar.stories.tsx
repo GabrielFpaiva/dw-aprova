@@ -109,6 +109,10 @@ export const Recusada: StoryObj<typeof Explorar> = {
 	args: { faixa: 'RECUSADA', aoAgirNaFaixa: () => {} },
 	parameters: { fidelity: { pen: 'hD8oM' } },
 }
+/** Task 119 (D-2): sem nome ou WhatsApp; ainda sem desenho no pen. */
+export const CompleteOsDados: StoryObj<typeof Explorar> = {
+	args: { faixa: 'COMPLETE_OS_DADOS', aoAgirNaFaixa: () => {} },
+}
 /** Duas novas: o sino tocando, com o número (`A1COVF`). */
 export const ComNotificacao: StoryObj<typeof Explorar> = {
 	args: { sino: sino({ avisos: AVISOS }) },

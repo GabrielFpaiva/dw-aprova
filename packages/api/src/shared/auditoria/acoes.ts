@@ -106,6 +106,11 @@ export const DADOS_POR_ACAO = {
 	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
 	/** A conta sem senha do app (task 29, frente 4); nunca o nome nem o telefone. `repetida` é o toque duplo. */
 	criar_conta: z.object({ repetida: z.boolean() }),
+	/**
+	 * O nome e o WhatsApp que o app gravou (task 119, D-3); nunca nenhum dos dois. `repetida` é o contato que já estava
+	 * completo: nada foi gravado, e o `Handler` que registra exige um evento por execução.
+	 */
+	contato_informado: z.object({ repetida: z.boolean() }),
 	/** A recusa explícita da pré-aprovação e o motivo, que o detalhe mostra ao Gerente (task 29, frente 4). */
 	/**
 	 * A revisão do corretor na pré-aprovação do app (task 29, frente 4): conferir (não aprova, #297) e devolver, e o

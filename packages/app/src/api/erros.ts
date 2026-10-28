@@ -65,6 +65,8 @@ const MENSAGENS: Record<string, string> = {
 	TIPO_RENDA_NAO_ESCOLHIDO: 'Escolha como você recebe antes de mandar os documentos.',
 	RENDA_INVALIDA: 'Confira a renda e tente de novo.',
 	TELEFONE_DE_OUTRO_LEAD: 'Esse WhatsApp já está em outro cadastro. Fale com a DW.',
+	// task 119 (D-3): quem recebe isto (a 05H) relê a jornada e a guarda leva a `/contato` (aba aberta antes do deploy, outro aparelho); a mensagem só vale se a rota não a tratar
+	CONTATO_NAO_INFORMADO: 'Complete o seu nome e o seu WhatsApp para continuar.',
 	// task 106 (D): o estado civil que o cliente declara na 05B e na 20.1 (D-10)
 	ESTADO_CIVIL_JA_DECLARADO: 'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
 }

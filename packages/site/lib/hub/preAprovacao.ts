@@ -19,6 +19,11 @@ export interface DocumentoDaPreAprovacao {
 export interface PreAprovacaoLida {
 	clienteId: string
 	nome: string | null
+	/**
+	 * O WhatsApp do cliente (task 119, C-D5). A chave só falta com a API ainda sem publicar (o site sai primeiro): aí o
+	 * bloco não diz nada, e `null` é "sem telefone cadastrado".
+	 */
+	telefone?: string | null
 	estado: string
 	/** O conjunto vigente da primeira leva e os devolvidos que esperam o reenvio, na vaga deles. */
 	documentos: DocumentoDaPreAprovacao[]

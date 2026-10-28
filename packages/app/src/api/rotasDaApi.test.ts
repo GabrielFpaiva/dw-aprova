@@ -140,7 +140,8 @@ describe('criarApi', () => {
 		})
 		await api.confirmarDocumento('a/b')
 		await api.enviarParaAnalise()
-		await api.criarConta({ nome: 'Maria', whatsapp: '83998761234' })
+		await api.informarContatoDaJornada({ nome: 'Maria', whatsapp: '83998761234' })
+		await api.criarConta()
 		expect(pedidos).toEqual([
 			{ url: 'http://api/jornada/renda', metodo: 'POST', corpo: { tipo: 'FORMAL' } },
 			{
@@ -155,7 +156,12 @@ describe('criarApi', () => {
 			},
 			{ url: 'http://api/documentos/onboarding/a%2Fb/confirmar', metodo: 'POST', corpo: {} },
 			{ url: 'http://api/jornada/analise', metodo: 'POST', corpo: {} },
-			{ url: 'http://api/jornada/conta', metodo: 'POST', corpo: { nome: 'Maria', whatsapp: '83998761234' } },
+			{
+				url: 'http://api/jornada/contato',
+				metodo: 'POST',
+				corpo: { nome: 'Maria', whatsapp: '83998761234' },
+			},
+			{ url: 'http://api/jornada/conta', metodo: 'POST', corpo: {} },
 		])
 	})
 })

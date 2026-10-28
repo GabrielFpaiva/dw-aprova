@@ -175,10 +175,11 @@ describe('identificação do app por HTTP', () => {
 		}
 		expect(refreshToken).toBeTruthy()
 
-		// Desde a frente 3 a jornada nasce na verificação: o token abre o GET /jornada direto.
+		// Desde a frente 3 a jornada nasce na verificação: o token abre o GET /jornada direto. Sem nome nem telefone, o
+		// cliente novo vai ao contato (task 119, D-2).
 		const jornada = await app.request('/jornada', { headers: { authorization: `Bearer ${token}` } })
 		expect(jornada.status).toBe(200)
-		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO', telaAtual: '05-analisando' })
+		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO', telaAtual: '05K-dados-de-contato' })
 	})
 
 	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo, token curto inclusive', async () => {

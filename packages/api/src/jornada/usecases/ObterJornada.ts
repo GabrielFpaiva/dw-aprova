@@ -92,8 +92,12 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 		const cliente = await this.clientes.findById(jornada.clienteId.value, ctx.tx)
 		const renda = cliente?.renda?.tipo ?? null
 
-		// sem a Didit, a identidade não existe em produção: o cliente vê os imóveis com a faixa "Em breve" (frente 4)
-		const telaAtual = telaNoApp(jornada, this.provaDeVida.configurado)
+		// sem nome ou telefone, a tela do contato (task 119, D-2); sem a Didit, a identidade não existe em produção: o
+		// cliente vê os imóveis com a faixa "Em breve" (frente 4)
+		const telaAtual = telaNoApp(jornada, this.provaDeVida.configurado, {
+			nome: cliente?.nome ?? null,
+			telefone: cliente?.telefone ?? null,
+		})
 		// a primeira leva do app: a mesma régua da revisão no Hub (`exigencias`, pela `primeiraLevaDoApp`)
 		const leva = primeiraLevaDoApp(
 			await this.documentos.findDoCliente(jornada.clienteId.value, ctx.tx),

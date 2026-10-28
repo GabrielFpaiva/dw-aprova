@@ -11,6 +11,8 @@ const em = (estado: EstadoJornada) =>
 		documentosEnviados: 0,
 	})
 
+const COMPLETO = { nome: 'Maria da Silva', telefone: '83998765432' }
+
 describe('a tela que o app recebe (task 29, frente 4)', () => {
 	it('sem a Didit, quem espera a identidade vê o explorar', () => {
 		for (const estado of [
@@ -18,13 +20,45 @@ describe('a tela que o app recebe (task 29, frente 4)', () => {
 			EstadoJornada.DOCUMENTO_ENVIADO,
 			EstadoJornada.FACE_FALHOU,
 		])
-			expect(telaNoApp(em(estado), false)).toBe(TelaId.EXPLORAR)
+			expect(telaNoApp(em(estado), false, COMPLETO)).toBe(TelaId.EXPLORAR)
 	})
 
 	it('com a Didit, ou fora da identidade, é a tela da jornada', () => {
 		for (const estado of Object.values(EstadoJornada)) {
-			expect(telaNoApp(em(estado), true)).toBe(em(estado).telaAtual())
-			if (!em(estado).aguardaIdentidade) expect(telaNoApp(em(estado), false)).toBe(em(estado).telaAtual())
+			expect(telaNoApp(em(estado), true, COMPLETO)).toBe(em(estado).telaAtual())
+			if (!em(estado).aguardaIdentidade)
+				expect(telaNoApp(em(estado), false, COMPLETO)).toBe(em(estado).telaAtual())
 		}
 	})
+})
+
+describe('sem nome ou sem telefone, a tela do contato (task 119, D-2, C-D1)', () => {
+	const CONTATOS: {
+		caso: string
+		contato: { nome: string | null; telefone: string | null }
+		completo: boolean
+	}[] = [
+		{ caso: 'os dois', contato: COMPLETO, completo: true },
+		{ caso: 'sem nome', contato: { nome: null, telefone: COMPLETO.telefone }, completo: false },
+		{ caso: 'sem telefone', contato: { nome: COMPLETO.nome, telefone: null }, completo: false },
+		{ caso: 'nenhum', contato: { nome: null, telefone: null }, completo: false },
+		{ caso: 'nome vazio', contato: { nome: '', telefone: COMPLETO.telefone }, completo: false },
+		{ caso: 'telefone vazio', contato: { nome: COMPLETO.nome, telefone: '' }, completo: false },
+		{ caso: 'nome só espaços', contato: { nome: '   ', telefone: COMPLETO.telefone }, completo: false },
+		{ caso: 'telefone só espaços', contato: { nome: COMPLETO.nome, telefone: '   ' }, completo: false },
+	]
+
+	it('a tabela cobre os 15 estados da jornada', () => {
+		expect(Object.values(EstadoJornada)).toHaveLength(15)
+	})
+
+	for (const { caso, contato, completo } of CONTATOS)
+		for (const ligada of [true, false])
+			it(`${caso}, identidade ${ligada ? 'ligada' : 'desligada'}: ${completo ? 'a regra de hoje' : 'DADOS_DE_CONTATO'} em todo estado`, () => {
+				for (const estado of Object.values(EstadoJornada)) {
+					const jornada = em(estado)
+					const deHoje = !ligada && jornada.aguardaIdentidade ? TelaId.EXPLORAR : jornada.telaAtual()
+					expect(telaNoApp(jornada, ligada, contato)).toBe(completo ? deHoje : TelaId.DADOS_DE_CONTATO)
+				}
+			})
 })

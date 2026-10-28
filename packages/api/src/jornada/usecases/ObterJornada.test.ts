@@ -34,9 +34,19 @@ describe('ObterJornada', () => {
 		didit = testBed.resolve(ProvaDeVidaProvider)
 	})
 
+	/** O cliente com nome e telefone: sem eles, toda tela é a do contato (task 119, D-2). */
+	const semearClienteComContato = async () => {
+		await semearCliente()
+		const clientes = testBed.resolve<ClienteRepository>(ClienteRepository)
+		const cliente = await clientes.findById(CLIENTE_ID)
+		if (!cliente) throw new Error('cliente do cenário não semeado')
+		cliente.informarDados({ nome: 'Maria da Silva', telefone: '83998765432' })
+		await clientes.save(cliente)
+	}
+
 	beforeEach(async () => {
 		await testBed.reset()
-		await semearCliente()
+		await semearClienteComContato()
 	})
 
 	afterAll(async () => {
@@ -174,6 +184,32 @@ describe('ObterJornada', () => {
 		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
 	})
 
+	// task 119 (D-2, C-D1): a conta que já existe, sem nome ou sem telefone, cai no contato na próxima abertura
+	it('sem nome ou sem telefone no cadastro, a tela do contato, com o estado de verdade', async () => {
+		await repository.save(
+			Jornada.restore({
+				id: '5b6c7d8e-9f01-4a23-b456-789abcdef012',
+				clienteId: CLIENTE_ID,
+				estado: EstadoJornada.EM_ANALISE,
+				documentosEnviados: 2,
+			}),
+		)
+		const clientes = testBed.resolve<ClienteRepository>(ClienteRepository)
+		for (const contato of [
+			{ nome: '', telefone: '83998765432' },
+			{ nome: 'Maria da Silva', telefone: '   ' },
+		]) {
+			const cliente = await clientes.findById(CLIENTE_ID)
+			if (!cliente) throw new Error('cliente do cenário não semeado')
+			cliente.informarDados(contato)
+			await clientes.save(cliente)
+			expect(await obterJornada.execute({}, { clienteId: CLIENTE_ID })).toMatchObject({
+				estado: EstadoJornada.EM_ANALISE,
+				telaAtual: TelaId.DADOS_DE_CONTATO,
+			})
+		}
+	})
+
 	describe('sem a Didit configurada (task 29, frente 4)', () => {
 		afterEach(() => {
 			didit.configurado = true
@@ -192,7 +228,7 @@ describe('ObterJornada', () => {
 				},
 			]) {
 				await testBed.reset()
-				await semearCliente()
+				await semearClienteComContato()
 				const j = Jornada.create({ clienteId: CLIENTE_ID })
 				preparar(j)
 				await repository.save(j)

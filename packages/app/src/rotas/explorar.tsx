@@ -141,6 +141,9 @@ export function RotaDoExplorar(): JSX.Element {
 	const acaoDaFaixa = (f: typeof faixa): (() => void) | undefined => {
 		if (f === 'CONFIRME_A_IDENTIDADE') return () => void abrirIdentidade(router)
 		if (f === 'RECUSADA') return () => void abrirRecusa(router)
+		// a tela do contato é a que a jornada diz (`telaAtual`), com o explorar atrás como nas outras faixas
+		if (f === 'COMPLETE_OS_DADOS' && jornada.data)
+			return () => void abrirPreAprovacao(router, rotaDaTela(jornada.data.telaAtual))
 		// o passo de agora é o que a jornada diz (`telaAtual`), nunca um deduzido aqui
 		if (f === 'CONTINUE_A_PREAPROVACAO' && jornada.data)
 			return () => void abrirPreAprovacao(router, rotaDaTela(jornada.data.telaAtual))

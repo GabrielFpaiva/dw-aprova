@@ -21,6 +21,8 @@ export const ROTA_DA_TELA: Record<TelaId, string> = {
 	[TelaId.PREAPROVACAO_PENDENTE]: '/pre-aprovacao/documentos',
 	[TelaId.PREAPROVACAO_RECUSADA]: '/pre-aprovacao/recusada',
 	[TelaId.CONTA_LIBERADA]: '/conta',
+	// sem nome ou telefone no cadastro, em qualquer estado (task 119, D-2)
+	[TelaId.DADOS_DE_CONTATO]: '/contato',
 }
 
 /** Tela que o app ainda não conhece (a API à frente) vai para o explorar, nunca para a tela em branco. */

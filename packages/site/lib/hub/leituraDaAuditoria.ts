@@ -124,6 +124,11 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'ACESSO_NEGADO',
 	},
 	criar_conta: { titulo: 'Conta criada no app', tipo: 'TROCA_APROVADA' },
+	// o neutro é o repetido (nada gravado); a gravação ganha o título em `leituraDaAcao`
+	contato_informado: {
+		titulo: 'Dados de contato conferidos no app (nada mudou)',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
 	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
@@ -262,6 +267,9 @@ export function leituraDaAcao(
 		const leituraDoResultado = LEITURA_DA_IDENTIDADE[String(dados.resultado)]
 		if (leituraDoResultado) return leituraDoResultado
 	}
+	// o contato que o app gravou; o repetido (já completo, nada gravado) fica com o título neutro e sem tipo de troca
+	if (acao === 'contato_informado' && dados.repetida !== true)
+		return { titulo: 'Contato completado no app', tipo: 'TROCA_APROVADA' }
 	return leitura
 }
 

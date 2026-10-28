@@ -4,7 +4,7 @@ import { PreAprovacaoAprovada } from './PreAprovacaoAprovada'
 const meta: Meta<typeof PreAprovacaoAprovada> = {
 	title: 'Pré-aprovação/05H · Aprovada',
 	component: PreAprovacaoAprovada,
-	args: { aoCriar: () => {} },
+	args: { aoVer: () => {} },
 }
 export default meta
 

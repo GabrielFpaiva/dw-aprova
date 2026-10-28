@@ -5,6 +5,7 @@ import {
 	type Icon,
 	MagnifyingGlass,
 	ShieldCheck,
+	UserCircle,
 } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { ItemDaVitrine } from '../api/tipos'
@@ -167,6 +168,7 @@ const DESENHO_DA_FAIXA: Record<
 	CONTINUE_A_PREAPROVACAO: { icone: FileText, tom: 'atencao', acao: 'Continuar pré-aprovação' },
 	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
 	RECUSADA: { icone: ChatCircle, tom: 'atencao', acao: 'Ver detalhes' },
+	COMPLETE_OS_DADOS: { icone: UserCircle, tom: 'atencao', acao: 'Completar dados' },
 }
 
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
