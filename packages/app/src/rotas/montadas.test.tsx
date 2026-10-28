@@ -1437,6 +1437,25 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 				}
 			})
 
+			it('o devolvido com a jornada na identidade (04A): "Reenviar" leva a /identidade', async () => {
+				const api = {
+					...semCompra,
+					obterJornada: async () => ({
+						estado: 'PODE_CONTINUAR',
+						telaAtual: '04A-identidade-por-que-confirmar',
+					}),
+					listarMeusDocumentos: async () => ({ itens: [DEVOLVIDO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					const reenviar = await esperarAte(() => botaoNa(raiz, 'Reenviar'))
+					reenviar.click()
+					await esperarAte(() => router.state.location.pathname === '/identidade')
+				} finally {
+					await desmontar()
+				}
+			})
+
 			/** Revisão da C, P1: fora de uma tela de reenvio, `/` levaria ao explorar ou à conta, onde não há envio. */
 			it('o devolvido com a jornada em outro estado (a devolução depois da aprovação): o texto do corretor, sem botão', async () => {
 				const api = {
