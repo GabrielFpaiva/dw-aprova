@@ -33,6 +33,10 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		})
 	})
 
+	it('o contato que o app grava se lê pelo título, sem nome nem telefone (task 119, D-3)', () => {
+		expect(leituraDaAcao('contato_informado', {}).titulo).toBe('Nome e WhatsApp informados no app')
+	})
+
 	it('a decisão da Didit se lê pelo resultado, sem o motivo de risco; a repetida fica neutra (task 29, frente 4)', () => {
 		expect(
 			leituraDaAcao('aplicar_decisao_da_identidade', { resultado: 'CONFIRMADO', repetida: false }),

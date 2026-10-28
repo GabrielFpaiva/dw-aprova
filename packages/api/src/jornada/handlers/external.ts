@@ -2,6 +2,7 @@ import {
 	AvaliarCreditoDaJornada,
 	CriarConta,
 	EnviarParaAnalise,
+	InformarContatoDaJornada,
 	InformarRenda,
 	ObterJornada,
 } from '@jornada/usecases'
@@ -36,9 +37,26 @@ export const rotasExternas: RouteRegistrar = rota => {
 		erros: { JORNADA_NAO_ENCONTRADA: 404, DOCUMENTOS_INCOMPLETOS: 409, TRANSICAO_INVALIDA: 409 },
 	})
 
-	/** A 05K (task 29, frente 4): o nome e o WhatsApp, sem senha. Repetido em `CONTA_CRIADA`, devolve o estado. */
+	/**
+	 * Os dados de contato (task 119, D-3): nome e WhatsApp em qualquer estado da jornada. Nunca recusa por telefone de
+	 * outro lead (D-13).
+	 */
+	rota.post('/jornada/contato', InformarContatoDaJornada, {
+		middlewares: [portaDoApp],
+		erros: { JORNADA_NAO_ENCONTRADA: 404 },
+	})
+
+	/**
+	 * A 05H cria a conta sem corpo, com o contato que o cadastro já tem (task 119, D-3); o corpo com nome e WhatsApp, da
+	 * 05K antiga, segue aceito. Repetido em `CONTA_CRIADA`, devolve o estado.
+	 */
 	rota.post('/jornada/conta', CriarConta, {
 		middlewares: [portaDoApp],
-		erros: { JORNADA_NAO_ENCONTRADA: 404, TRANSICAO_INVALIDA: 409, TELEFONE_DE_OUTRO_LEAD: 409 },
+		erros: {
+			JORNADA_NAO_ENCONTRADA: 404,
+			TRANSICAO_INVALIDA: 409,
+			TELEFONE_DE_OUTRO_LEAD: 409,
+			CONTATO_NAO_INFORMADO: 409,
+		},
 	})
 }

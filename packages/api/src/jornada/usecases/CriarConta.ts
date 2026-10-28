@@ -18,17 +18,25 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const CriarContaInputSchema = z.object({
-	nome: z.string().trim().min(2).max(120),
-	whatsapp: TelefoneComDdiSchema,
-})
+/**
+ * Tudo ou nada (task 119, D-3): sem corpo, a conta usa o contato que o cadastro já tem (a 05H); com corpo, o nome e o
+ * WhatsApp juntos. `{ nome }` sozinho não passa em nenhum dos dois.
+ */
+export const CriarContaInputSchema = z.union([
+	z.object({}).strict(),
+	z.object({
+		nome: z.string().trim().min(2).max(120),
+		whatsapp: TelefoneComDdiSchema,
+	}),
+])
 export const CriarContaOutputSchema = z.object({ estado: z.enum(EstadoJornada), telaAtual: z.enum(TelaId) })
 
 /**
- * A 05K (task 29, frente 4, decisão 6): sem senha. O acesso é o CPF com o código no e-mail (frente 1), e o e-mail já
- * veio na 04.1; a conta confirma o nome e o WhatsApp. O telefone vai também à cópia do lead e é recusado quando já
- * está em outro lead, a regra do "Editar contato" (#269). Repetido em `CONTA_CRIADA` (toque duplo, recarga) devolve o
- * estado sem erro.
+ * A conta sem senha (task 29, frente 4, decisão 6). O acesso é o CPF com o código no e-mail (frente 1), e o e-mail já
+ * veio na 04.1. Desde a task 119 a 05H cria a conta sem corpo, com o nome e o WhatsApp que o cadastro já tem; sem eles,
+ * `CONTATO_NAO_INFORMADO`. Com corpo, ele grava o contato como antes, e o telefone vai também à cópia do lead e é
+ * recusado quando já está em outro lead, a regra do "Editar contato" (#269). O estado vem antes do contato: repetido em
+ * `CONTA_CRIADA` (toque duplo, recarga) devolve o estado sem erro, e fora de `CONTA_LIBERADA` é `TRANSICAO_INVALIDA`.
  *
  * Travas: o cliente, a jornada e o lead, na ordem do `InformarRenda` (cliente → jornada) e do crédito aplicado
  * (jornada → lead, review da #158).
@@ -62,19 +70,27 @@ export class CriarConta extends Handler<typeof CriarContaInputSchema, typeof Cri
 				if (jornada.estado !== EstadoJornada.CONTA_LIBERADA) {
 					throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA', { estado: jornada.estado })
 				}
-				const lead = await this.leads.findByClienteIdForUpdate(clienteId, tx)
-				const naCopia = lead ? lead.corrigirCopiaDoContato({ telefone: input.whatsapp }) : []
-				const telefoneMuda = cliente.telefone !== input.whatsapp || naCopia.length > 0
-				if (
-					telefoneMuda &&
-					(await this.leads.existeOutroComTelefone(input.whatsapp, lead?.id.value ?? null, tx))
-				) {
-					throw new BaseError<ErrosDoLead>('TELEFONE_DE_OUTRO_LEAD')
+				if ('whatsapp' in input) {
+					const lead = await this.leads.findByClienteIdForUpdate(clienteId, tx)
+					const naCopia = lead ? lead.corrigirCopiaDoContato({ telefone: input.whatsapp }) : []
+					const telefoneMuda = cliente.telefone !== input.whatsapp || naCopia.length > 0
+					if (
+						telefoneMuda &&
+						(await this.leads.existeOutroComTelefone(input.whatsapp, lead?.id.value ?? null, tx))
+					) {
+						throw new BaseError<ErrosDoLead>('TELEFONE_DE_OUTRO_LEAD')
+					}
+					cliente.informarDados({ nome: input.nome, telefone: input.whatsapp })
+					jornada.contaCriada()
+					await this.clientes.save(cliente, tx)
+					if (lead && naCopia.length > 0) await this.leads.gravarContato(lead, tx)
+				} else {
+					// a 05H: o contato vem do cadastro (a tela do contato o grava antes), nunca do corpo
+					if (!cliente.nome?.trim() || !cliente.telefone?.trim()) {
+						throw new BaseError<ApplicationErrors>('CONTATO_NAO_INFORMADO')
+					}
+					jornada.contaCriada()
 				}
-				cliente.informarDados({ nome: input.nome, telefone: input.whatsapp })
-				jornada.contaCriada()
-				await this.clientes.save(cliente, tx)
-				if (lead && naCopia.length > 0) await this.leads.gravarContato(lead, tx)
 				await this.jornadas.save(jornada, tx)
 			}
 			// nunca o nome nem o telefone: o cadastro guarda, a auditoria diz só que a conta nasceu

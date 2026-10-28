@@ -124,6 +124,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'ACESSO_NEGADO',
 	},
 	criar_conta: { titulo: 'Conta criada no app', tipo: 'TROCA_APROVADA' },
+	contato_informado: { titulo: 'Nome e WhatsApp informados no app', tipo: 'TROCA_APROVADA' },
 	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)

@@ -12,6 +12,7 @@ import { LeadRepository } from '@lead/repositories'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { CriarConta } from './CriarConta'
 
 const CTX = { clienteId: CLIENTE_ID }
@@ -111,6 +112,51 @@ describe('a conta sem senha, na 05K (task 29, frente 4, decisão 6)', () => {
 			'TELEFONE_DE_OUTRO_LEAD',
 		)
 		expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.CONTA_LIBERADA)
+	})
+
+	// task 119 (C-D3): a 05H cria a conta sem corpo, com o contato que o cadastro já tem
+	describe('sem corpo', () => {
+		const comContatoNoCadastro = async () => {
+			const cliente = await clientes.findById(CLIENTE_ID)
+			cliente?.informarDados({ nome: 'Maria da Silva', telefone: '83998765432' })
+			if (cliente) await clientes.save(cliente)
+		}
+
+		it('com nome e telefone no cadastro: cria a conta, sem mexer no contato', async () => {
+			await comContatoNoCadastro()
+			expect(await criar.execute({}, CTX)).toEqual({
+				estado: EstadoJornada.CONTA_CRIADA,
+				telaAtual: TelaId.EXPLORAR,
+			})
+			const c = await clientes.findById(CLIENTE_ID)
+			expect([c?.nome, c?.telefone]).toEqual(['Maria da Silva', '83998765432'])
+			expect((await eventosDe('criar_conta')).map(e => e.dados)).toEqual([{ repetida: false }])
+		})
+
+		it('sem o contato no cadastro: CONTATO_NAO_INFORMADO, e a jornada segue em CONTA_LIBERADA', async () => {
+			expect((await erroDe(criar.execute({}, CTX))).code).toBe('CONTATO_NAO_INFORMADO')
+			expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.CONTA_LIBERADA)
+		})
+
+		it('só o nome no cadastro também é CONTATO_NAO_INFORMADO', async () => {
+			const cliente = await clientes.findById(CLIENTE_ID)
+			cliente?.informarDados({ nome: 'Maria da Silva' })
+			if (cliente) await clientes.save(cliente)
+			expect((await erroDe(criar.execute({}, CTX))).code).toBe('CONTATO_NAO_INFORMADO')
+		})
+
+		it('o estado vem antes do contato: CONTA_CRIADA repete o 200 e o estado errado é TRANSICAO_INVALIDA', async () => {
+			await semearJornadaEm(EstadoJornada.CONTA_CRIADA)
+			expect((await criar.execute({}, CTX)).estado).toBe(EstadoJornada.CONTA_CRIADA)
+			await semearJornadaEm(EstadoJornada.EM_ANALISE)
+			expect((await erroDe(criar.execute({}, CTX))).code).toBe('TRANSICAO_INVALIDA')
+		})
+
+		it('só o nome no corpo: entrada inválida (tudo ou nada)', async () => {
+			await comContatoNoCadastro()
+			expect((await erroDe(criar.execute({ nome: 'Maria' } as never, CTX))).name).toBe('ZodError')
+			expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.CONTA_LIBERADA)
+		})
 	})
 
 	it('nome curto demais ou telefone sem dígitos bastantes: entrada inválida', async () => {
