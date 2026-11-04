@@ -13,7 +13,9 @@ import { erroDoPrimeiroImovel, primeiroImovelDoPedido } from './primeiroImovel'
 
 /**
  * O "Novo lead" da B01 (task 18): o `POST /leads/cadastro` cria o cliente do Hub e o lead dele, na
- * carteira de quem cadastra. Nome, CPF, telefone e o primeiro imóvel (task 84) são obrigatórios; o e-mail, não. Sem análise de
+ * carteira de quem cadastra. Nome e telefone são obrigatórios. O CPF é opcional desde 04/11 (no primeiro
+ * contato a pessoa só deixa o WhatsApp): sem ele, o lead nasce sem cliente, e o e-mail e o primeiro imóvel
+ * (task 84), que moram no cliente, nem são pedidos. Com CPF, o primeiro imóvel é obrigatório. Sem análise de
  * crédito desde a task 58 (o Serasa saiu do fluxo): o diálogo não pede autorização de consulta.
  */
 export interface ValoresDoLead {
@@ -51,19 +53,23 @@ export function rotuloDaOrigem(origem: string | null): string | null {
 /** O `max(500)` do schema da API. */
 export const OBSERVACAO_MAXIMA = 500
 
+/** O CPF em branco: o lead nasce sem cliente, e o diálogo esconde o e-mail e o primeiro imóvel. */
+export const leadSemCpf = (v: Pick<ValoresDoLead, 'cpf'>) => somenteDigitos(v.cpf) === ''
+
 /** As mensagens de cada campo, as mesmas da B14 (`cadastroDeCliente.ts`), antes de enviar. */
 export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, string>> {
+	const semCpf = leadSemCpf(v)
 	const porCampo: Record<CampoDoLead, string | undefined> = {
 		nome: erroDoNome(v.nome)?.mensagem,
-		cpf: erroDoCpf(v.cpf)?.mensagem,
+		cpf: semCpf ? undefined : erroDoCpf(v.cpf)?.mensagem,
 		telefone: erroDoTelefone(v.telefone)?.mensagem,
-		email: v.email.trim() ? erroDoEmail(v.email)?.mensagem : undefined,
+		email: !semCpf && v.email.trim() ? erroDoEmail(v.email)?.mensagem : undefined,
 		origem: undefined,
 		observacao:
 			v.observacao.trim().length > OBSERVACAO_MAXIMA
 				? `Use até ${OBSERVACAO_MAXIMA} caracteres na observação.`
 				: undefined,
-		primeiroImovel: erroDoPrimeiroImovel(v.primeiroImovel)?.mensagem,
+		primeiroImovel: semCpf ? undefined : erroDoPrimeiroImovel(v.primeiroImovel)?.mensagem,
 	}
 	const erros: Partial<Record<CampoDoLead, string>> = {}
 	for (const campo of Object.keys(porCampo) as CampoDoLead[]) {
@@ -84,15 +90,21 @@ export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, strin
 export function corpoDoLead(v: ValoresDoLead) {
 	const email = v.email.trim()
 	const observacao = v.observacao.trim()
+	// sem CPF não há cliente: o e-mail e o primeiro imóvel, escondidos na tela, não vão
+	const doCliente: { cpf?: string; email?: string; primeiroImovel?: boolean } = leadSemCpf(v)
+		? {}
+		: {
+				cpf: somenteDigitos(v.cpf),
+				...(email ? { email } : {}),
+				primeiroImovel: primeiroImovelDoPedido(v.primeiroImovel),
+			}
 	return {
 		nome: v.nome.trim(),
-		cpf: somenteDigitos(v.cpf),
 		telefone: somenteDigitos(v.telefone),
-		...(email ? { email } : {}),
+		...doCliente,
 		consentimento: true as const,
 		...(v.origem ? { origem: v.origem } : {}),
 		...(observacao ? { observacao } : {}),
-		primeiroImovel: primeiroImovelDoPedido(v.primeiroImovel),
 	}
 }
 
@@ -118,6 +130,9 @@ export function mensagemDoCadastroDeLead(erro: unknown): string {
 	return mensagemDaAcao(erro, e => {
 		const codigo = e instanceof ErroDaApi ? e.codigo : null
 		if (codigo === 'ENTRADA_INVALIDA') return 'A API recusou algum campo. Confira os dados e tente de novo.'
+		// o índice de um lead sem CPF por WhatsApp; com CPF, o lead nasce com cliente e não esbarra nele
+		if (codigo === 'TELEFONE_DE_OUTRO_LEAD')
+			return 'Já existe um lead sem CPF com esse WhatsApp. Informe o CPF para cadastrar mesmo assim.'
 		// só o Gerente recebia, da API de antes da task 60 (o lead dele ia para um corretor ativo)
 		if (codigo === 'SEM_CORRETOR_ATIVO')
 			return 'Não há corretor ativo para receber o lead. Ative um corretor na Equipe e tente de novo.'
