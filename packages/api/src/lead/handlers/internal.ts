@@ -38,7 +38,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	 */
 	rota.post('/leads/cadastro', CadastrarLeadPeloHub, {
 		status: 201,
-		erros: { CLIENTE_JA_CADASTRADO: 409, CLIENTE_FORA_DA_CARTEIRA: 409 },
+		erros: { CLIENTE_JA_CADASTRADO: 409, CLIENTE_FORA_DA_CARTEIRA: 409, TELEFONE_DE_OUTRO_LEAD: 409 },
 	})
 	rota.patch('/leads/:id/contato', RegistrarContato, {
 		erros: { ...NAO_ENCONTRADO, TRANSICAO_INVALIDA: 409, LIBERACAO_EXIGE_MOTIVO: 422 },
@@ -104,6 +104,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			ENVIO_EM_ANDAMENTO: 409,
 			RESPONSAVEL_MUDOU: 409,
 			CLIENTE_DE_OUTRO_CORRETOR: 409,
+			CLIENTE_FORA_DA_CARTEIRA: 409,
 		},
 	})
 	rota.delete('/leads/:id/triagem/delegacao', RetomarTriagem, {

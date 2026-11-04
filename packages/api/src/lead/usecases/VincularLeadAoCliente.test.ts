@@ -514,14 +514,70 @@ describe('VincularLeadAoCliente (task 75)', () => {
 		})
 	})
 
-	describe('recusas', () => {
-		it('só o Gerente vincula', async () => {
-			const capturado = await criarLeadDaCaptura({ responsavelId: CORRETOR_ID })
-			expect(await codigoDe(vincular.execute({ id: capturado.id, cpf: cpfValido() }, como(corretor)))).toBe(
-				'NAO_AUTORIZADO',
-			)
+	/**
+	 * Pedido de 04/11: o lead entra sem CPF pelo "Novo lead", e o corretor que o atende completa quando o
+	 * cliente passa o CPF. Só no lead dele, e só com cliente novo ou da carteira dele: o cliente de outro, ou
+	 * ainda sem corretor, é `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum, como no "Novo cliente". Sem essa
+	 * trava, saber um CPF bastaria para puxar o cliente para si.
+	 */
+	describe('o corretor responsável vincula', () => {
+		it('CPF novo: o cliente nasce na carteira dele, com o contato do lead', async () => {
+			const capturado = await criarLeadDaCaptura({ nome: 'Ana do Hub', responsavelId: CORRETOR_ID })
+			const cpf = cpfValido()
+
+			const saida = await vincular.execute({ id: capturado.id, cpf }, como(corretor))
+
+			expect(saida).toMatchObject({ leadId: capturado.id, clienteNovo: true, fundido: false })
+			expect(await linhaDoCliente(saida.clienteId)).toMatchObject({
+				cpf,
+				nome: 'Ana do Hub',
+				corretorId: CORRETOR_ID,
+			})
+			expect((await eventosDe('vincular_lead'))[0]?.autorId).toBe(CORRETOR_ID)
 		})
 
+		it('CPF de cliente da carteira dele: vincula', async () => {
+			const meu = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const capturado = await criarLeadDaCaptura({ responsavelId: CORRETOR_ID })
+
+			const saida = await vincular.execute({ id: capturado.id, cpf: meu.cpf }, como(corretor))
+
+			expect(saida).toMatchObject({ clienteId: meu.id, clienteNovo: false })
+		})
+
+		it('CPF de cliente de outro corretor, ou sem corretor: CLIENTE_FORA_DA_CARTEIRA, e nada muda', async () => {
+			const deOutro = await criarCliente({ cpf: cpfValido(), corretorId: OUTRO_CORRETOR })
+			const deNinguem = await criarCliente({ cpf: cpfValido(), corretorId: null })
+			const capturado = await criarLeadDaCaptura({ responsavelId: CORRETOR_ID })
+
+			for (const alvo of [deOutro, deNinguem]) {
+				const erro = (await erroDe(
+					vincular.execute({ id: capturado.id, cpf: alvo.cpf }, como(corretor)),
+				)) as BaseError
+				expect(erro.code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+				expect(erro.publicDetails ?? {}).toEqual({})
+				const id = { id: capturado.id, clienteId: alvo.id }
+				expect(await codigoDe(vincular.execute(id, como(corretor)))).toBe('CLIENTE_FORA_DA_CARTEIRA')
+			}
+			expect(await linhaDoLead(capturado.id)).toMatchObject({ clienteId: null, responsavelId: CORRETOR_ID })
+			expect((await linhaDoCliente(deNinguem.id))?.corretorId).toBeNull()
+		})
+
+		it('lead de outro corretor, sem responsável ou já com cliente: LEAD_NAO_ENCONTRADO', async () => {
+			const deOutro = await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+			const daFila = await criarLeadDaCaptura()
+			const c = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const doCliente = await criarLead({ clienteId: c.id })
+
+			for (const alvo of [deOutro, daFila, doCliente]) {
+				expect(await codigoDe(vincular.execute({ id: alvo.id, cpf: cpfValido() }, como(corretor)))).toBe(
+					'LEAD_NAO_ENCONTRADO',
+				)
+			}
+		})
+	})
+
+	describe('recusas', () => {
 		it('o CPF ou o cliente, um dos dois', async () => {
 			const capturado = await criarLeadDaCaptura()
 			// o ZodError da entrada, que a rota responde 400 ENTRADA_INVALIDA
