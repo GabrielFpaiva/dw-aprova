@@ -126,9 +126,18 @@ export function cpfRepetidoNoLead(
 }
 
 /** O erro que não é de campo, no rodapé do diálogo (`useAcao`). */
-export function mensagemDoCadastroDeLead(erro: unknown): string {
+export function mensagemDoCadastroDeLead(
+	erro: unknown,
+	/**
+	 * O pedido foi sem CPF. Se o site entra no ar antes da API, a de antes ainda exige o CPF e responde 400
+	 * (Codex na #362): a mensagem dá a saída que funciona nas duas.
+	 */
+	semCpf = false,
+): string {
 	return mensagemDaAcao(erro, e => {
 		const codigo = e instanceof ErroDaApi ? e.codigo : null
+		if (codigo === 'ENTRADA_INVALIDA' && semCpf)
+			return 'O cadastro sem CPF ainda não está disponível. Informe o CPF ou tente de novo em alguns minutos.'
 		if (codigo === 'ENTRADA_INVALIDA') return 'A API recusou algum campo. Confira os dados e tente de novo.'
 		// o índice de um lead sem CPF por WhatsApp; com CPF, o lead nasce com cliente e não esbarra nele
 		if (codigo === 'TELEFONE_DE_OUTRO_LEAD')
