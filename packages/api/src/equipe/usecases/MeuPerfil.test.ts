@@ -82,7 +82,11 @@ describe('MeuPerfil', () => {
 
 		const perfil = await meuPerfil.execute({}, como(corretor.id.value, Papel.CORRETOR))
 
-		expect(perfil).toMatchObject({ papel: Papel.CORRETOR, podeAtuarComoCorretor: false, noModoCorretor: false })
+		expect(perfil).toMatchObject({
+			papel: Papel.CORRETOR,
+			podeAtuarComoCorretor: false,
+			noModoCorretor: false,
+		})
 	})
 
 	it('cada papel interno pode chamar por si mesmo', async () => {

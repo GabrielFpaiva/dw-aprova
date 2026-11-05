@@ -8,7 +8,11 @@ export const MODO_CORRETOR = 'corretor'
  * dos usecases, os escopos e os recortes por carteira a tratam como corretora da própria carteira. Só estreita o que
  * ela vê; de outro papel, o cabeçalho não muda nada.
  */
-export function papelEfetivo(papelDoBanco: Papel, modo: string | undefined): { papel: Papel; papelReal?: Papel } {
-	if (papelDoBanco === Papel.GERENTE && modo === MODO_CORRETOR) return { papel: Papel.CORRETOR, papelReal: Papel.GERENTE }
+export function papelEfetivo(
+	papelDoBanco: Papel,
+	modo: string | undefined,
+): { papel: Papel; papelReal?: Papel } {
+	if (papelDoBanco === Papel.GERENTE && modo === MODO_CORRETOR)
+		return { papel: Papel.CORRETOR, papelReal: Papel.GERENTE }
 	return { papel: papelDoBanco }
 }
