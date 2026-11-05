@@ -226,7 +226,7 @@ test.describe('C01 e A07 · correspondente', () => {
 		await page.getByLabel('E-mail').fill('rodrigo@dwaprova.com.br')
 		await page.getByLabel('Senha').fill('senha-correta-123')
 		await page.getByRole('button', { name: /^Entrar$/ }).click()
-		await expect(page.getByRole('link', { name: 'Ana Paula Santos' })).toBeVisible()
+		await expect(page.getByRole('link', { name: 'Ana Paula Santos', exact: true })).toBeVisible()
 
 		await page.getByRole('button', { name: 'Filtrar por empreendimento: Todos os empreendimentos' }).click()
 		await page.getByRole('option', { name: 'Alto da Serra' }).click()
@@ -238,7 +238,7 @@ test.describe('C01 e A07 · correspondente', () => {
 		).toBeVisible()
 
 		await page.goto('/dwhub/financiamentos')
-		await expect(page.getByRole('link', { name: 'Ana Paula Santos' })).toBeVisible()
+		await expect(page.getByRole('link', { name: 'Ana Paula Santos', exact: true })).toBeVisible()
 		await page.getByRole('searchbox', { name: 'Buscar cliente ou protocolo' }).fill('0999')
 		await expect(page).toHaveURL(/\/dwhub\/financiamentos\?busca=0999$/)
 		await expect(page.getByText('Nenhum processo com esse cliente ou protocolo.')).toBeVisible()
