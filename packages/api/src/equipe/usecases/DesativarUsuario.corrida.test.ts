@@ -360,7 +360,8 @@ describe('saída do correspondente × envio do cliente para a análise · Postgr
 	 */
 	it('a contagem dos Gerentes da saída de um Gerente não espera o aviso que grava nas linhas deles: sem deadlock', async () => {
 		const G1 = ADMIN_ID
-		const Y = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+		// a conta do outro lado antes: `usuario.id` tem FK para `auth.users` (migration 0003)
+		const Y = await semearContaDeAcesso('ffffffff-ffff-4fff-8fff-ffffffffffff')
 		await db
 			.insert(usuario)
 			.values({ id: Y, nome: 'Gerente Y', email: 'y@dwimoveisjp.com.br', papel: Papel.GERENTE })
