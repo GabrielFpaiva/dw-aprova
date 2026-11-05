@@ -24,6 +24,13 @@ export function podeVincularAgora(
 }
 
 /**
+ * O "Informar CPF" da B02 (pedido de 04/11): o corretor completa o lead sem cliente de que é responsável. A
+ * fila do corretor só traz os dele; fora fica o encerrado, que a API recusaria (`LEAD_FORA_DA_FILA`).
+ */
+export const podeInformarCpf = (linha: { clienteId: string | null; estado: string }) =>
+	linha.clienteId === null && linha.estado !== 'SEM_POSSIBILIDADE'
+
+/**
  * A linha do "Vincular ao cliente" aberto, depois de uma releitura da A02; `null` fecha o diálogo. É a regra do
  * envio (`linhaDoEnvioAberto`, review da #192), trazida pelo review da #194: o lead ainda listado vale pela
  * linha relida (fecha se ela não pode mais vincular); o que sumiu da fila inteira (`aListaEAFila`) fecha; mas
@@ -71,6 +78,8 @@ const DO_VINCULO: Record<string, string> = {
 	CLIENTE_DE_OUTRO_CORRETOR:
 		'Este cliente já é atendido por outro corretor. Envie o lead ao corretor do cliente antes de vincular.',
 	CLIENTE_NAO_ENCONTRADO: 'Este cliente não está mais no cadastro. Informe o CPF.',
+	// só o corretor recebe (04/11): o cliente de outro, ou sem corretor, é decisão do Gerente
+	CLIENTE_FORA_DA_CARTEIRA: 'Este CPF é de um cliente fora da sua carteira. Fale com o Gerente.',
 	ENTRADA_INVALIDA: 'Confira o CPF.',
 }
 

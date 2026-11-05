@@ -38,7 +38,8 @@ describe('novo lead · validação (a mesma régua do POST /leads/cadastro)', ()
 			'CPF incompleto. Confira os 11 dígitos.',
 		)
 		expect(validarLead({ ...valido, cpf: '529.982.247-26' }).cpf).toBe('CPF inválido. Confira os números.')
-		expect(validarLead({ ...valido, cpf: '' }).cpf).toBe('Informe o CPF.')
+		// em branco é o lead sem CPF (04/11), e não erro
+		expect(validarLead({ ...valido, cpf: '' }).cpf).toBeUndefined()
 	})
 
 	it('telefone sem DDD', () => {
@@ -230,6 +231,52 @@ describe('novo lead · origem e observação (opcionais)', () => {
 		expect(validarLead({ ...valido, observacao: 'x'.repeat(500) }).observacao).toBeUndefined()
 		expect(validarLead({ ...valido, observacao: 'x'.repeat(501) }).observacao).toBe(
 			'Use até 500 caracteres na observação.',
+		)
+	})
+})
+
+/** Pedido de 04/11: no primeiro contato a pessoa só deixa nome e WhatsApp, e o CPF entra depois. */
+describe('novo lead · sem CPF', () => {
+	const semCpf = { ...valido, cpf: '', primeiroImovel: '' }
+
+	it('nome e telefone bastam: sem CPF, o primeiro imóvel não é pedido', () => {
+		expect(semCpf.cpf).toBe('')
+		expect(validarLead(semCpf)).toEqual({})
+	})
+
+	it('o corpo vai sem CPF, sem e-mail e sem primeiro imóvel, que moram no cliente', () => {
+		const corpo = corpoDoLead({
+			...semCpf,
+			email: 'a@b.com',
+			primeiroImovel: 'SIM',
+			observacao: ' Ligar à tarde ',
+		})
+		expect(corpo).toEqual({
+			nome: 'Marcos Vieira',
+			telefone: '83998765432',
+			consentimento: true,
+			observacao: 'Ligar à tarde',
+		})
+	})
+
+	it('o CPF começado ainda é conferido', () => {
+		expect(validarLead({ ...semCpf, cpf: '529.9' }).cpf).toBe('CPF incompleto. Confira os 11 dígitos.')
+	})
+
+	/** Codex na #362: o site no ar antes da API, que ainda exige o CPF, responde 400 ao lead sem CPF. */
+	it('a API de antes recusa o lead sem CPF: a mensagem diz o que fazer', () => {
+		const recusa = new ErroDaApi(400, 'ENTRADA_INVALIDA')
+		expect(mensagemDoCadastroDeLead(recusa, true)).toBe(
+			'O cadastro sem CPF ainda não está disponível. Informe o CPF ou tente de novo em alguns minutos.',
+		)
+		expect(mensagemDoCadastroDeLead(recusa)).toBe(
+			'A API recusou algum campo. Confira os dados e tente de novo.',
+		)
+	})
+
+	it('o mesmo WhatsApp já num lead sem CPF tem mensagem própria', () => {
+		expect(mensagemDoCadastroDeLead(new ErroDaApi(409, 'TELEFONE_DE_OUTRO_LEAD'))).toBe(
+			'Já existe um lead sem CPF com esse WhatsApp. Informe o CPF para cadastrar mesmo assim.',
 		)
 	})
 })

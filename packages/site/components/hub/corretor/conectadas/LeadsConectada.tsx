@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
-import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
+import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { enviadosNoPrazo, mensagemDaResposta, prazoRestante } from '@/lib/hub/envioDoLead'
 import {
@@ -20,6 +20,15 @@ import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import {
+	avisoDoVinculo,
+	caminhoDoVinculo,
+	corpoDoVinculo,
+	erroDoCpfDoVinculo,
+	mensagemDoVinculo,
+	podeInformarCpf,
+	vinculoComLinhaVelha,
+} from '@/lib/hub/vinculoDoLead'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -146,6 +155,14 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const contato = useAcao(mensagemDoContato)
 	/** Aceitar e recusar o envio do Gerente (task 63): toda recusa é de envio que mudou, e a fila relê. */
 	const resposta = useAcao(mensagemDaResposta)
+	/**
+	 * O "Informar CPF" aberto (pedido de 04/11), com o lead guardado ao abrir: a releitura pode tirá-lo da lista
+	 * antes de o diálogo fechar.
+	 */
+	const [informando, setInformando] = useState<{ id: string; subtitulo: string } | null>(null)
+	const [cpfInformado, setCpfInformado] = useState('')
+	const [erroDoCpfInformado, setErroDoCpfInformado] = useState<string | undefined>()
+	const vinculo = useAcao(mensagemDoVinculo)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const limparAviso = useCallback(() => setAviso(null), [])
 	const leitura = useLeitura<LeadsLidos>(
@@ -186,6 +203,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				origem: rotuloDaOrigem(l.origem),
 				// o lead em atendimento sem jornada não tem outra ação na linha (re-review da #183)
 				href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
+				podeInformarCpf: podeInformarCpf(l),
 			})) ?? []
 
 	if (!dados)
@@ -315,6 +333,57 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			})
 	}
 
+	const abrirInformarCpf = (id: string) => {
+		const lead = dados.leads.find(l => l.id === id)
+		if (!lead) return
+		contato.limparErro()
+		resposta.limparErro()
+		vinculo.limparErro()
+		setErroDaLiberacao(undefined)
+		setCpfInformado('')
+		setErroDoCpfInformado(undefined)
+		setInformando({
+			id,
+			subtitulo: lead.telefone
+				? `${lead.cliente} · WhatsApp ${mascararTelefone(lead.telefone)}`
+				: lead.cliente,
+		})
+	}
+
+	const fecharInformarCpf = () => {
+		setInformando(null)
+		vinculo.limparErro()
+	}
+
+	/**
+	 * Vinculou: relê (o lead ganha cliente e o nome vira link), fecha e avisa. Recusa de linha velha (o lead mudou
+	 * desde a leitura): relê, fecha e deixa o texto sobre a lista. O resto (CPF fora da carteira) fica no diálogo.
+	 */
+	const confirmarInformarCpf = async () => {
+		if (!informando || vinculo.ocupada) return
+		const invalido = erroDoCpfDoVinculo(cpfInformado)
+		setErroDoCpfInformado(invalido)
+		if (invalido) return
+		let velha: unknown = null
+		let resultado: { clienteNovo: boolean; fundido: boolean } | null = null
+		const ok = await vinculo.executar(informando.id, async () => {
+			try {
+				resultado = await chamarApi(caminhoDoVinculo(informando.id), {
+					metodo: 'POST',
+					corpo: corpoDoVinculo({ cpf: cpfInformado }),
+				})
+			} catch (falha) {
+				if (!vinculoComLinhaVelha(falha)) throw falha
+				velha = falha
+			}
+			await leitura.recarregar()
+		})
+		if (!ok) return
+		fecharInformarCpf()
+		if (velha) return setErroDaLiberacao(mensagemDoVinculo(velha))
+		if (resultado) setAviso({ texto: avisoDoVinculo(resultado), chave: Date.now() })
+	}
+
 	const registrarContato = async (id: string) => {
 		const lead = dados.leads.find(l => l.id === id)
 		const proximo = lead?.proximoContato
@@ -349,6 +418,26 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 								erro: erroDoEncerramento,
 								aoCancelar: fecharEncerramento,
 								aoConfirmar: confirmarEncerramento,
+							}
+						: undefined
+				}
+				aoInformarCpf={abrirInformarCpf}
+				vinculo={
+					informando
+						? {
+								subtitulo: informando.subtitulo,
+								sugestao: null,
+								escolha: 'cpf',
+								cpf: cpfInformado,
+								erroDoCpf: erroDoCpfInformado,
+								vinculando: vinculo.ocupada === informando.id,
+								erro: vinculo.erro,
+								aoDigitarCpf: cpf => {
+									setCpfInformado(mascararCpf(cpf))
+									setErroDoCpfInformado(undefined)
+								},
+								aoCancelar: fecharInformarCpf,
+								aoConfirmar: confirmarInformarCpf,
 							}
 						: undefined
 				}

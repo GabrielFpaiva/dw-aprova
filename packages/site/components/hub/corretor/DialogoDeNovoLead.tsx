@@ -1,5 +1,5 @@
 import { Home, IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
-import { type CampoDoLead, ORIGENS_DO_LEAD, type ValoresDoLead } from '@/lib/hub/cadastroDeLead'
+import { type CampoDoLead, leadSemCpf, ORIGENS_DO_LEAD, type ValoresDoLead } from '@/lib/hub/cadastroDeLead'
 import { OPCOES_DO_PRIMEIRO_IMOVEL } from '@/lib/hub/primeiroImovel'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Campo } from '../Campo'
@@ -37,6 +37,7 @@ export interface DialogoDeNovoLeadProps {
  */
 export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 	const { valores, erros, enviando } = props
+	const semCpf = leadSemCpf(valores)
 	const campo = (nome: CampoDoLead) => ({
 		value: valores[nome],
 		erro: erros[nome],
@@ -72,7 +73,14 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				placeholder="Nome da pessoa"
 				{...campo('nome')}
 			/>
-			<Campo rotulo="CPF" icone={IdCard} inputMode="numeric" placeholder="000.000.000-00" {...campo('cpf')} />
+			{/* Opcional desde 04/11: no primeiro contato a pessoa só deixa o WhatsApp. */}
+			<Campo
+				rotulo="CPF (opcional)"
+				icone={IdCard}
+				inputMode="numeric"
+				placeholder="000.000.000-00"
+				{...campo('cpf')}
+			/>
 			{props.aoAbrirExistente ? (
 				<LinkDeAcao aoClicar={props.aoAbrirExistente} carregando={props.indo}>
 					Abrir o cliente
@@ -85,24 +93,29 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				placeholder="(83) 9 0000-0000"
 				{...campo('telefone')}
 			/>
-			<Campo
-				rotulo="E-mail (opcional)"
-				icone={Mail}
-				inputMode="email"
-				placeholder="nome@exemplo.com"
-				{...campo('email')}
-			/>
-			{/* Task 84 (reunião de 08/10): obrigatório, como na A14; só fica registrado no cliente. */}
-			<CampoDeEscolha
-				rotulo="É o primeiro imóvel do cliente?"
-				icone={Home}
-				vazio="Escolha sim ou não"
-				opcoes={OPCOES_DO_PRIMEIRO_IMOVEL}
-				value={valores.primeiroImovel}
-				erro={erros.primeiroImovel}
-				disabled={enviando}
-				onChange={e => props.aoMudar?.('primeiroImovel', e.target.value)}
-			/>
+			{/* Sem CPF não há cliente: o e-mail e o primeiro imóvel moram nele, e esperam o CPF. */}
+			{semCpf ? null : (
+				<>
+					<Campo
+						rotulo="E-mail (opcional)"
+						icone={Mail}
+						inputMode="email"
+						placeholder="nome@exemplo.com"
+						{...campo('email')}
+					/>
+					{/* Task 84 (reunião de 08/10): obrigatório, como na A14; só fica registrado no cliente. */}
+					<CampoDeEscolha
+						rotulo="É o primeiro imóvel do cliente?"
+						icone={Home}
+						vazio="Escolha sim ou não"
+						opcoes={OPCOES_DO_PRIMEIRO_IMOVEL}
+						value={valores.primeiroImovel}
+						erro={erros.primeiroImovel}
+						disabled={enviando}
+						onChange={e => props.aoMudar?.('primeiroImovel', e.target.value)}
+					/>
+				</>
+			)}
 			{/* De onde veio e o que o corretor anotou: opcionais (decisão do Gabriel, 30/09). */}
 			<CampoDeEscolha
 				rotulo="Origem (opcional)"

@@ -9,6 +9,7 @@ import {
 	type CampoDoLead,
 	corpoDoLead,
 	cpfRepetidoNoLead,
+	leadSemCpf,
 	mensagemDoCadastroDeLead,
 	type ValoresDoLead,
 	validarLead,
@@ -44,7 +45,7 @@ export function useNovoLead(
 	const [existenteId, setExistenteId] = useState<string>()
 	/** "Abrir o cliente" a caminho: o diálogo trava até a outra tela chegar (revisar-pr, #134). */
 	const [indo, setIndo] = useState(false)
-	const acao = useAcao(mensagemDoCadastroDeLead)
+	const acao = useAcao(e => mensagemDoCadastroDeLead(e, leadSemCpf(valores)))
 	const avisar = useAvisar()
 
 	const abrir = () => {

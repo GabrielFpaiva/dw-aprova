@@ -336,7 +336,12 @@ export class DrizzleLeadRepository extends LeadRepository {
 		const conn = tx ?? db
 		const [row] = await conn
 			.insert(leadTable)
-			.values({ ...nascimento(entity), estado: entity.estado })
+			.values({
+				...nascimento(entity),
+				estado: entity.estado,
+				// o "Novo lead" sem CPF do corretor nasce com ele de responsável (04/11)
+				responsavelId: entity.responsavelId?.value ?? null,
+			})
 			.onConflictDoNothing({ target: leadTable.telefone, where: isNull(leadTable.clienteId) })
 			.returning()
 		if (row) return toEntity(row)

@@ -200,3 +200,24 @@ describe('hub · B03 · liberando', () => {
 		expect(botaoCom(html, 'Cancelar')).not.toMatch(/\sdisabled=""/)
 	})
 })
+
+/** Pedido de 04/11: o lead entra sem CPF, e o corretor o completa na linha. */
+describe('hub · B02 meus leads · informar o CPF', () => {
+	const base = Padrao.args as PropsDaB02
+	const primeiro = base.leads[0]!
+
+	it('a ação aparece só na linha que pode, e o diálogo abre por cima da lista', () => {
+		expect(renderToStaticMarkup(<Leads {...base} />)).not.toContain('Informar CPF')
+
+		const html = renderToStaticMarkup(
+			<Leads
+				{...base}
+				leads={[{ ...primeiro, podeInformarCpf: true }, ...base.leads.slice(1)]}
+				vinculo={{ subtitulo: 'Ana · WhatsApp (83) 9 9876-5432', sugestao: null, escolha: 'cpf', cpf: '' }}
+			/>,
+		)
+		expect(html).toContain('Informar CPF')
+		expect(html).toContain('Ana · WhatsApp (83) 9 9876-5432')
+		expect(html).toContain('na sua carteira')
+	})
+})

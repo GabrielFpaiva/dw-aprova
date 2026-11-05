@@ -12,6 +12,7 @@ import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
+import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
@@ -84,6 +85,8 @@ export interface LeadDoCorretor {
 	href?: string | null
 	/** O WhatsApp do lead da captura (task 63), já formatado: sem cliente, é o contato que ele tem. */
 	whatsapp?: string | null
+	/** O lead sem CPF que o corretor pode completar (pedido de 04/11). */
+	podeInformarCpf?: boolean
 }
 
 /** Um envio do Gerente esperando o aceite do corretor (task 63). */
@@ -114,6 +117,9 @@ export interface LeadsDoCorretorProps {
 	aoBuscar?: (texto: string) => void
 	aoLiberar?: (id: string) => void
 	aoEncerrar?: (id: string) => void
+	/** Aberto, o "Informar CPF" (o vínculo ao cliente, 04/11) por cima da lista. */
+	vinculo?: DialogoDeVinculoProps
+	aoInformarCpf?: (id: string) => void
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
 	registrandoContato?: string | null
@@ -300,6 +306,9 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 												Liberar
 											</button>
 										) : null}
+										{lead.podeInformarCpf ? (
+											<LinkDeAcao aoClicar={() => props.aoInformarCpf?.(lead.id)}>Informar CPF</LinkDeAcao>
+										) : null}
 										{lead.podeEncerrar ? (
 											<LinkDeAcao tom="danger" aoClicar={() => props.aoEncerrar?.(lead.id)}>
 												Encerrar
@@ -318,6 +327,11 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			<AnimatePresence>
 				{props.encerramento ? (
 					<DialogoDeEncerrarLead {...props.encerramento} focoDeRetorno={focoDeRetorno} />
+				) : null}
+			</AnimatePresence>
+			<AnimatePresence>
+				{props.vinculo ? (
+					<DialogoDeVinculo {...props.vinculo} doCorretor focoDeRetorno={focoDeRetorno} />
 				) : null}
 			</AnimatePresence>
 		</TelaHub>
