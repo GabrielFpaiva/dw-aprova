@@ -16,7 +16,7 @@ jobs:
   # docs, markdown, desenho ou skill termina aqui, verde. Push na main liga tudo. Os jobs pulados por
   # `if:` contam como sucesso no check, então uma proteção de branch não fica esperando para sempre.
   mudancas:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     outputs:
@@ -46,7 +46,7 @@ jobs:
   actionlint:
     needs: mudancas
     if: needs.mudancas.outputs.workflows == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -59,7 +59,7 @@ jobs:
   api-docker-build:
     needs: mudancas
     if: needs.mudancas.outputs.api == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -69,7 +69,8 @@ jobs:
   verify:
     needs: mudancas
     if: needs.mudancas.outputs.codigo == 'true'
-    runs-on: ubuntu-latest
+    # Fixo: o `ubuntu-latest` passou ao 26.04, onde o Playwright 1.56 não instala o Chromium (05/11).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: read
