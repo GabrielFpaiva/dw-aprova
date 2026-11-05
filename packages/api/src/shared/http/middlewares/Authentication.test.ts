@@ -39,7 +39,10 @@ function app(cenario: Cenario = {}) {
 }
 
 async function chamar(hono: Hono<HonoEnv>, header?: string, extras: Record<string, string> = {}) {
-	const res = await hono.request('/quem', header ? { headers: { authorization: header, ...extras } } : undefined)
+	const res = await hono.request(
+		'/quem',
+		header ? { headers: { authorization: header, ...extras } } : undefined,
+	)
 	const corpo = (await res.json()) as {
 		usuario: AuthenticatedUser | null
 		contaDesativada: { id: string; papel: Papel } | null

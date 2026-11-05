@@ -61,7 +61,10 @@ beforeAll(() => {
 	app = new Hono<HonoEnv>()
 	app.use(
 		'*',
-		criarAutenticacao({ verificar: verifyToken, buscarPerfil: async () => ({ papel: Papel.GERENTE, ativo: true }) }),
+		criarAutenticacao({
+			verificar: verifyToken,
+			buscarPerfil: async () => ({ papel: Papel.GERENTE, ativo: true }),
+		}),
 	)
 	createRouter(app).get('/hub/corretor', DoCorretor).get('/hub/gerente', DoGerente)
 	container.register(DoCorretor, { useClass: DoCorretor })

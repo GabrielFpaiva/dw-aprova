@@ -24,8 +24,14 @@ describe('a sessão que cai em qualquer leitura ou escrita', () => {
 		let esvaziou = false
 		const aoErro = criarAoErroDeSessao({
 			queryClient,
-			irParaAbertura: () => (foi = true),
-			push: { encerrar: () => void (esvaziou = true) },
+			irParaAbertura: () => {
+				foi = true
+			},
+			push: {
+				encerrar: () => {
+					esvaziou = true
+				},
+			},
 		})
 		aoErro(new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO'))
 		aoErro(new ErroDeRede())

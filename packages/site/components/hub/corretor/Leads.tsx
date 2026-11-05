@@ -281,7 +281,14 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 									) : (
 										nome
 									),
-									lead.cpf,
+									// no lead sem cliente o CPF é o que falta: a ação mora aqui, não na coluna de ações, que tem 230 px
+									lead.podeInformarCpf ? (
+										<LinkDeAcao key="cpf" aoClicar={() => props.aoInformarCpf?.(lead.id)}>
+											Informar CPF
+										</LinkDeAcao>
+									) : (
+										lead.cpf
+									),
 									lead.motivo,
 									lead.espera,
 									<Selo key="estado" tom={ESTADO[lead.estado].tom}>
@@ -305,9 +312,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 											>
 												Liberar
 											</button>
-										) : null}
-										{lead.podeInformarCpf ? (
-											<LinkDeAcao aoClicar={() => props.aoInformarCpf?.(lead.id)}>Informar CPF</LinkDeAcao>
 										) : null}
 										{lead.podeEncerrar ? (
 											<LinkDeAcao tom="danger" aoClicar={() => props.aoEncerrar?.(lead.id)}>

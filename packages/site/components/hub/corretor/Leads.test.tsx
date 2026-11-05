@@ -217,6 +217,10 @@ describe('hub · B02 meus leads · informar o CPF', () => {
 			/>,
 		)
 		expect(html).toContain('Informar CPF')
+		// na coluna do CPF, que no lead sem cliente só teria o travessão: na de ações, empurrava o "Encerrar" para
+		// fora do painel a 1440 px (largura-da-b02.spec.ts)
+		const acoes = html.match(/<span class="dwhub-tabela-acoes">.*?<\/span>(?=<\/)/g) ?? []
+		expect(acoes.some(a => a.includes('Informar CPF'))).toBe(false)
 		expect(html).toContain('Ana · WhatsApp (83) 9 9876-5432')
 		expect(html).toContain('na sua carteira')
 	})
