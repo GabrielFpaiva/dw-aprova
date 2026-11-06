@@ -28,7 +28,7 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import { LARGURA_DA_GAVETA, navbarEmGaveta } from '@/lib/hub/gavetaDaNavbar'
+import { LARGURA_DA_GAVETA, type MedidaDaNavbar, navbarEmGaveta } from '@/lib/hub/gavetaDaNavbar'
 import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AreasDoPapel } from './areasDoPapel'
@@ -210,13 +210,18 @@ export function Navbar({
 
 	// A gaveta vale abaixo de 900 px e também quando a barra inteira não cabe (task 47): ver `navbarEmGaveta`.
 	const [emGaveta, setEmGaveta] = useState(false)
+	// a última medida da barra fechada, e quanto da janela não é dela: a conta da gaveta aberta parte daqui
+	const ultimaMedida = useRef<{ medida: MedidaDaNavbar; folga: number } | null>(null)
 	const medir = useCallback(() => {
 		const nav = barra.current
 		if (!nav) return
-		// Sem medir, que tira o `data-gaveta` por um instante e reinicia a animação da folha aberta: ela piscava
-		// a cada render no celular (06/11). No estreito a resposta já é gaveta; aberta, ela fica até fechar.
+		// Tirar o `data-gaveta` para medir reinicia a animação da folha aberta: ela piscava a cada render no
+		// celular (06/11). No estreito a resposta já é gaveta; aberta, a conta usa a última medida da barra fechada.
 		if (window.matchMedia(`(max-width: ${LARGURA_DA_GAVETA}px)`).matches) return setEmGaveta(true)
-		if (nav.hasAttribute('data-gaveta-aberta')) return
+		// sem medida da barra fechada (abriu no estreito e a janela alargou), mede uma vez, e a animação recomeça uma vez
+		const ultima = ultimaMedida.current
+		if (ultima && nav.hasAttribute('data-gaveta-aberta'))
+			return setEmGaveta(navbarEmGaveta({ ...ultima.medida, disponivel: window.innerWidth - ultima.folga }))
 		// mede a barra inteira: sem a gaveta por um instante, na mesma volta, antes da pintura
 		const tinha = nav.hasAttribute('data-gaveta')
 		if (tinha) nav.removeAttribute('data-gaveta')
@@ -228,6 +233,7 @@ export function Navbar({
 			disponivel: nav.clientWidth,
 		}
 		if (tinha) nav.setAttribute('data-gaveta', '')
+		ultimaMedida.current = { medida, folga: window.innerWidth - medida.disponivel }
 		setEmGaveta(navbarEmGaveta(medida))
 	}, [])
 	// a cada render (a ação da tela chega depois, sem a barra mudar de tamanho) e a cada largura nova
@@ -237,7 +243,12 @@ export function Navbar({
 		if (!nav || typeof ResizeObserver === 'undefined') return
 		const observador = new ResizeObserver(() => medir())
 		observador.observe(nav)
-		return () => observador.disconnect()
+		// a gaveta aberta tem largura fixa: o observador não vê a janela alargar, e ela sairia só ao fechar
+		window.addEventListener('resize', medir)
+		return () => {
+			observador.disconnect()
+			window.removeEventListener('resize', medir)
+		}
 	}, [medir])
 	// fora da gaveta, ela não fica "aberta" para quando a barra voltar a apertar
 	if (!emGaveta && gavetaAberta) setGavetaAberta(false)
@@ -395,7 +406,8 @@ export function Navbar({
 						const nav = barra.current
 						if (nav && !gavetaAberta) {
 							const r = nav.getBoundingClientRect()
-							nav.style.setProperty('--gaveta-topo', `${r.top}px`)
+							// a barra meio rolada para fora: a folha começa no topo da janela, não acima dele
+							nav.style.setProperty('--gaveta-topo', `${Math.max(r.top, 0)}px`)
 							nav.style.setProperty('--gaveta-direita', `${window.innerWidth - r.right}px`)
 							nav.style.setProperty('--gaveta-largura', `${r.width}px`)
 						}
