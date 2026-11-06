@@ -225,4 +225,28 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 		await expect(barra.getByRole('link', { name: 'Leads' })).toBeInViewport()
 		await expect(barra.getByRole('button', { name: 'Novo lead' })).toBeHidden()
 	})
+
+	/**
+	 * 06/11 (#366): a gaveta aberta piscava. A cada render o `medir()` tirava o `data-gaveta` por um instante, e
+	 * isso reiniciava a animação da folha: ela caía e subia de novo. A largura que muda força a medida.
+	 */
+	test('aberta, a gaveta não reinicia a animação quando a barra é medida de novo', async ({ page }) => {
+		await entrar(page, 'GERENTE')
+		const barra = navbar(page)
+		await barra.getByRole('button', { name: 'Abrir menu' }).click()
+		await expect(barra.getByRole('link', { name: 'Leads' })).toBeInViewport()
+		await page.waitForTimeout(400)
+		await barra.evaluate(nav => {
+			;(window as unknown as { subidas: number }).subidas = 0
+			nav.addEventListener('animationstart', () => {
+				;(window as unknown as { subidas: number }).subidas++
+			})
+		})
+		for (const largura of [380, 390, 370, 390]) {
+			await page.setViewportSize({ width: largura, height: 844 })
+			await page.waitForTimeout(200)
+		}
+		expect(await page.evaluate(() => (window as unknown as { subidas: number }).subidas)).toBe(0)
+		await expect(barra.getByRole('link', { name: 'Leads' })).toBeInViewport()
+	})
 })

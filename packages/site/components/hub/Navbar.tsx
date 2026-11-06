@@ -212,12 +212,16 @@ export function Navbar({
 	const medir = useCallback(() => {
 		const nav = barra.current
 		if (!nav) return
+		// Sem medir, que tira o `data-gaveta` por um instante e reinicia a animação da folha aberta: ela piscava
+		// a cada render no celular (06/11). No estreito a resposta já é gaveta; aberta, ela fica até fechar.
+		if (window.matchMedia(`(max-width: ${LARGURA_DA_GAVETA}px)`).matches) return setEmGaveta(true)
+		if (nav.hasAttribute('data-gaveta-aberta')) return
 		// mede a barra inteira: sem a gaveta por um instante, na mesma volta, antes da pintura
 		const tinha = nav.hasAttribute('data-gaveta')
 		if (tinha) nav.removeAttribute('data-gaveta')
 		const busca = nav.querySelector<HTMLElement>(':scope > .dwhub-navbar-acoes > .dwhub-busca-global')
 		const medida = {
-			estreita: window.matchMedia(`(max-width: ${LARGURA_DA_GAVETA}px)`).matches,
+			estreita: false,
 			conteudo: nav.scrollWidth,
 			busca: busca ? busca.getBoundingClientRect().width : null,
 			disponivel: nav.clientWidth,
