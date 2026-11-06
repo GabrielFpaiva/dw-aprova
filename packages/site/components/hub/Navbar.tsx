@@ -283,7 +283,8 @@ export function Navbar({
 		barra.current?.querySelector<HTMLInputElement>('.dwhub-busca-global input')?.focus()
 		const aoTeclar = (evento: KeyboardEvent) => {
 			if (evento.key !== 'Escape' || evento.defaultPrevented) return
-			fecharBusca()
+			focoNaLupa.current = true
+			setBuscaAberta(false)
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
