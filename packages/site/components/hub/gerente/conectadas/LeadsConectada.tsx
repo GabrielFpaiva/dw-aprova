@@ -81,13 +81,14 @@ import {
 	vinculoComLinhaVelha,
 } from '@/lib/hub/vinculoDoLead'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
 import { DialogoDeEscolha } from '../../DialogoDeEscolha'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
 import { LeadsParaRecuperar } from '../Leads'
-import { NAVBAR_DO_GERENTE } from '../navbar'
+import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/gerente/leads` devolve (LeadsDoGerenteOutputSchema, na API). */
 interface LeadsLidos {
@@ -220,7 +221,17 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	}, [filtros.busca])
 
 	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoGerente(filtros), { manterAoTrocar: true })
-	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais }
+	/**
+	 * O "Novo lead" também aqui, e não só na visão geral (06/11): no celular a gerente vinha à tela de Leads,
+	 * não achava o botão e cadastrava pelo "Novo cliente", que pede tudo. O lead cadastrado relê a fila.
+	 */
+	const novoLead = useNovoLead(leitura.recarregar, true)
+	const navbar = {
+		...NAVBAR_DO_GERENTE,
+		ativa: 'leads' as const,
+		iniciais,
+		acao: acaoNovoLead(novoLead.abrir),
+	}
 	/**
 	 * O prazo do envio (5 min) anda na tela: o "Enviar" volta quando ele passa, sem esperar a releitura.
 	 * Contado do `agora` do servidor, e não do relógio do aparelho (review da #189).
@@ -389,11 +400,14 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 
 	if (leitura.estado !== 'pronta')
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.A02}
-				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
+			<>
+				<EstadoDaTela
+					forma={ESQUELETO_DA_TELA.A02}
+					navbar={navbar}
+					erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				/>
+				{novoLead.dialogo}
+			</>
 		)
 
 	const { indicadores, contagem, corretores, leads, prazoDeContatoDias, correspondentes } = leitura.dados
@@ -602,6 +616,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsParaRecuperar
 				iniciais={iniciais}
+				aoNovoLead={novoLead.abrir}
 				enviosParaVoce={paraVoce && { ...paraVoce, aoAtender: () => trocarDeModo(true, '/dwhub/leads') }}
 				naFila={{ valor: indicadores.naFila, detalhe: detalhes.naFila }}
 				contatoPendente={{ valor: indicadores.contatoPendente, detalhe: detalhes.contatoPendente }}
@@ -835,6 +850,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				}
 			/>
 			{triar.dialogo}
+			{novoLead.dialogo}
 			{delegando ? (
 				<DialogoDeEscolha
 					icone={UserRoundCheck}

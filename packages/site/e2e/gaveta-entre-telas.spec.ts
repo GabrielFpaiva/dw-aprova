@@ -107,11 +107,13 @@ test.describe('Hub · a gaveta da navbar entre as telas, a 390 px', () => {
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
 		// a navbar é a dos leads, ligada, quando a tela chega: o perfil responde e nenhuma ação da
-		// tela anterior sobrou nela (a B02 não tem ação própria; "Registrar contato" não existe mais)
+		// tela anterior sobrou nela ("Novo cliente" era da carteira; "Registrar contato" não existe mais).
+		// A ação da B02 é o "Novo lead" (06/11), uma vez só.
 		await botao.click()
 		await expect(navbar.getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page')
 		await expect(navbar.getByRole('button', { name: 'Registrar contato' })).toHaveCount(0)
-		await expect(navbar.getByRole('button', { name: 'Novo lead' })).toHaveCount(0)
+		await expect(navbar.getByRole('button', { name: 'Novo cliente' })).toHaveCount(0)
+		await expect(navbar.getByRole('button', { name: 'Novo lead' })).toHaveCount(1)
 		const acao = navbar.getByRole('button', { name: 'Perfil' })
 		await expect(acao).toBeVisible()
 		await expect(acao).toBeEnabled()

@@ -34,7 +34,8 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
 import { LeadsDoCorretor } from '../Leads'
-import { NAVBAR_DO_CORRETOR } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './navbar'
+import { useNovoLead } from './useNovoLead'
 
 /** O que `GET /hub/corretor/leads` devolve (LeadsDoCorretorOutputSchema, na API). */
 interface LeadsLidos {
@@ -174,10 +175,13 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	 * `agora` do servidor, e não do relógio do aparelho (review da #189).
 	 */
 	const agora = useAgoraDoServidor(leitura.estado === 'pronta' ? leitura.dados.agora : undefined, 1_000)
+	/** O "Novo lead" também aqui, e não só na visão geral (06/11, a gerente no celular). Relê a fila. */
+	const novoLead = useNovoLead(leitura.recarregar)
 	const navbar = {
 		ativa: 'leads' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
+		acao: acaoNovoLead(novoLead.abrir),
 	}
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
@@ -208,11 +212,14 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 
 	if (!dados)
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.B02}
-				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
+			<>
+				<EstadoDaTela
+					forma={ESQUELETO_DA_TELA.B02}
+					navbar={navbar}
+					erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				/>
+				{novoLead.dialogo}
+			</>
 		)
 
 	const escolhido = dados.leads.find(l => l.id === liberando)
@@ -400,6 +407,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsDoCorretor
 				iniciais={iniciais}
+				aoNovoLead={novoLead.abrir}
 				subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
 				contagem={dados.contagem}
 				abaAtiva={aba}
@@ -474,6 +482,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			/>
 			<ErroFlutuante texto={contato.erro ?? resposta.erro ?? erroDaLiberacao} />
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
+			{novoLead.dialogo}
 		</EsmaeceAoRecarregar>
 	)
 }

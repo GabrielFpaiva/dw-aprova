@@ -30,7 +30,7 @@ import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
-import { NAVBAR_DO_GERENTE } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
 
@@ -133,6 +133,8 @@ export interface AcoesDaTriagem {
 
 export interface LeadsParaRecuperarProps {
 	iniciais: string
+	/** O "Novo lead" da navbar, como na visão geral (06/11: no celular, a gerente cadastrava pelo "Novo cliente"). */
+	aoNovoLead?: () => void
 	/** Task 118: o lead que outra gerente enviou a ela, que aceita no modo corretor (`avisoDosEnviosParaVoce`). */
 	enviosParaVoce?: { titulo: string; detalhe: string; aoAtender: () => void } | null
 	naFila: { valor: number; detalhe: string }
@@ -229,7 +231,14 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 		sairDaSelecao()
 	}
 	return (
-		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_GERENTE,
+				ativa: 'leads',
+				iniciais: props.iniciais,
+				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
+			}}
+		>
 			<Cabecalho
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"

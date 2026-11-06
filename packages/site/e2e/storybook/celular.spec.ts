@@ -191,7 +191,11 @@ test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ 
 
 	const navbar = page.getByRole('navigation', { name: 'Hub' })
 	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
-	await expect(navbar.getByRole('button', { name: 'Novo cliente' })).toBeHidden()
+	// 06/11: a ação da tela fica na barra fechada, só com o ícone (atrás do ☰ a gerente não achava o
+	// "Novo lead" no celular), e não cresce a página para o lado
+	const acao = navbar.getByRole('button', { name: 'Novo cliente' })
+	await expect(acao).toBeInViewport()
+	expect((await acao.boundingBox())?.width).toBeLessThanOrEqual(49)
 
 	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
 	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')

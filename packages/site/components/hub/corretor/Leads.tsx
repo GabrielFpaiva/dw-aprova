@@ -20,7 +20,7 @@ import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DialogoDeEncerrarLead, type DialogoDeEncerrarLeadProps } from './DialogoDeEncerrarLead'
 
 /** Os estados que a fila do corretor mostra — a A02 troca `SEM_POSSIBILIDADE` por `RECUPERADO`. */
@@ -103,6 +103,8 @@ export interface EnviadoAoCorretor {
 
 export interface LeadsDoCorretorProps {
 	iniciais: string
+	/** O "Novo lead" da navbar, como na visão geral (06/11: no celular, a gerente cadastrava pelo "Novo cliente"). */
+	aoNovoLead?: () => void
 	/** "7 pessoas bloqueadas na simulação que ainda podem virar cliente" */
 	subtitulo: string
 	contagem: Record<AbaDeLeads, number>
@@ -143,6 +145,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'leads',
 				iniciais: props.iniciais,
+				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
 			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>

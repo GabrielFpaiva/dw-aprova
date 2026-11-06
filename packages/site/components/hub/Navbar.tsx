@@ -135,7 +135,9 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
  *
  * Abaixo de 900 px, ou quando a barra inteira não cabe (task 47: a do Gerente a 1024), o menu e as ações
  * saem dela e ficam atrás do botão de gaveta (`data-gaveta`), que abre a navbar para baixo. O sino fica
- * na barra, ao lado do botão: é aviso, não ação. O pen não desenha essa versão; a 1440 a barra é a do nó.
+ * na barra, ao lado do botão: é aviso, não ação. A ação verde da tela também fica, só com o ícone (06/11:
+ * atrás do botão, a gerente não achava o "Novo lead" no celular). O pen não desenha essa versão; a 1440 a
+ * barra é a do nó.
  */
 export function Navbar({
 	ativa,
