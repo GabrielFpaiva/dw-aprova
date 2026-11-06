@@ -52,7 +52,21 @@ const FILA_DO_CORRETOR = {
 }
 
 async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR') {
-	const estado = { posts: [] as unknown[], leiturasDosLeads: 0 }
+	const estado = {
+		posts: [] as unknown[],
+		/** Quantas leituras da fila chegaram à tela depois do cadastro. */
+		relidasDepoisDoCadastro: 0,
+	}
+	/**
+	 * A fila relida depois do cadastro demora: o diálogo só pode fechar depois dela. A releitura global de
+	 * depois de toda escrita relê a fila de qualquer jeito, então contar leituras não prova a espera.
+	 */
+	const responderAFila = async (route: Route, fila: unknown) => {
+		if (!estado.posts.length) return responder(route, 200, fila)
+		await new Promise(resolve => setTimeout(resolve, 1500))
+		estado.relidasDepoisDoCadastro += 1
+		return responder(route, 200, fila)
+	}
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
@@ -73,14 +87,8 @@ async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR') {
 				precisaDeVoce: { total: 0, vencendoHoje: 0 },
 				fila: [],
 			})
-		if (caminho === '/hub/dono/leads') {
-			estado.leiturasDosLeads += 1
-			return responder(route, 200, FILA_DO_GERENTE)
-		}
-		if (caminho === '/hub/corretor/leads') {
-			estado.leiturasDosLeads += 1
-			return responder(route, 200, FILA_DO_CORRETOR)
-		}
+		if (caminho === '/hub/dono/leads') return responderAFila(route, FILA_DO_GERENTE)
+		if (caminho === '/hub/corretor/leads') return responderAFila(route, FILA_DO_CORRETOR)
 		if (caminho === '/leads/cadastro' && req.method() === 'POST') {
 			estado.posts.push(JSON.parse(req.postData() as string))
 			return responder(route, 201, { clienteId: null, leadId: 'l-novo' })
@@ -108,33 +116,33 @@ async function cadastrarSoComNomeETelefone(page: Page) {
 const navbar = (page: Page) => page.locator('[data-slot="navbar"]')
 
 test.describe('A · o "Novo lead" na tela de Leads', () => {
-	test('a gerente cadastra da tela de Leads, e a fila é relida', async ({ page }) => {
+	test('a gerente cadastra da tela de Leads, e o diálogo fecha com a fila já relida', async ({ page }) => {
 		const api = await entrar(page, 'GERENTE')
 		await page.goto('/dwhub/leads')
 		await expect(page.getByRole('heading', { name: 'Leads para recuperar' })).toBeVisible()
-		const antes = api.leiturasDosLeads
 
 		await navbar(page).getByRole('button', { name: 'Novo lead' }).click()
 		await cadastrarSoComNomeETelefone(page)
 
 		expect(api.posts).toEqual([{ nome: 'Marcos Vieira', telefone: '83998765432', consentimento: true }])
-		expect(api.leiturasDosLeads).toBeGreaterThan(antes)
+		// fechou só com a fila relida na tela
+		expect(api.relidasDepoisDoCadastro).toBeGreaterThan(0)
 		await expect(
 			page.getByText('Lead de Marcos Vieira cadastrado e já na fila de leads, esperando um corretor.'),
 		).toBeVisible()
 	})
 
-	test('o corretor cadastra da tela Meus leads, e a fila é relida', async ({ page }) => {
+	test('o corretor cadastra da tela Meus leads, e o diálogo fecha com a fila já relida', async ({ page }) => {
 		const api = await entrar(page, 'CORRETOR')
 		await page.goto('/dwhub/leads')
 		await expect(page.getByRole('heading', { name: 'Meus leads' })).toBeVisible()
-		const antes = api.leiturasDosLeads
 
 		await navbar(page).getByRole('button', { name: 'Novo lead' }).click()
 		await cadastrarSoComNomeETelefone(page)
 
 		expect(api.posts).toEqual([{ nome: 'Marcos Vieira', telefone: '83998765432', consentimento: true }])
-		expect(api.leiturasDosLeads).toBeGreaterThan(antes)
+		// fechou só com a fila relida na tela
+		expect(api.relidasDepoisDoCadastro).toBeGreaterThan(0)
 		await expect(page.getByText('Lead de Marcos Vieira cadastrado. Ele está em Meus leads.')).toBeVisible()
 	})
 })
