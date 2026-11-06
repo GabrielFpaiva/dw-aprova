@@ -183,7 +183,9 @@ for (const codigo of ['B01', 'B02']) {
 	})
 }
 
-test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ page }) => {
+test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o botão flutuante', async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 390, height: 667 })
 	// a B04 tem ação na navbar ("Novo cliente"); a B01 perdeu a dela com a A6
 	const [b04] = await storiesDe(page, ['B04'])
@@ -191,20 +193,20 @@ test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ 
 
 	const navbar = page.getByRole('navigation', { name: 'Hub' })
 	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
-	// 06/11: a ação da tela fica na barra fechada, só com o ícone (atrás do ☰ a gerente não achava o
-	// "Novo lead" no celular), e não cresce a página para o lado
+	// 06/11: a ação da tela é o botão flutuante, com o texto, no canto de baixo à direita
 	const acao = navbar.getByRole('button', { name: 'Novo cliente' })
 	await expect(acao).toBeInViewport()
-	expect((await acao.boundingBox())?.width).toBeLessThanOrEqual(49)
+	const caixa = await acao.boundingBox()
+	if (!caixa) throw new Error('sem medida')
+	expect(caixa.x + caixa.width).toBeGreaterThan(390 - 40)
+	expect(caixa.y + caixa.height).toBeGreaterThan(667 - 40)
+	expect(caixa.width).toBeGreaterThan(80)
 
 	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
 	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')
-	for (const alvo of [
-		navbar.getByRole('link', { name: 'Leads' }),
-		navbar.getByRole('button', { name: 'Novo cliente' }),
-	]) {
-		await expect(alvo).toBeInViewport()
-	}
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeInViewport()
+	// a gaveta não repete a ação: ela é o botão flutuante
+	await expect(acao).toBeHidden()
 
 	// 106.13: o "Sair" está à vista na gaveta, sem abrir o submenu do perfil
 	const perfil = navbar.getByRole('button', { name: 'Perfil' })
@@ -508,11 +510,11 @@ test('a página atrás do diálogo não rola', async ({ page }) => {
 })
 
 /**
- * G01 · A busca global (task 22) mora na gaveta abaixo de 900 px: a lista desce no fluxo, sob o
- * campo, e nem ela nem uma linha comprida empurram a página para o lado.
+ * G01 · A busca global (task 22) abre pela lupa da barra abaixo de 900 px (06/11; antes morava na gaveta): a
+ * lista desce no fluxo, sob o campo, e nem ela nem uma linha comprida empurram a página para o lado.
  */
 for (const largura of LARGURAS) {
-	test(`G01 a ${largura} px: a busca e a lista ficam dentro da gaveta`, async ({ page }) => {
+	test(`G01 a ${largura} px: a busca e a lista abrem pela lupa sem vazar`, async ({ page }) => {
 		await page.setViewportSize({ width: largura, height: 800 })
 		const stories = await storiesDe(page, ['G01'])
 		expect(stories.length).toBeGreaterThan(0)
@@ -520,7 +522,7 @@ for (const largura of LARGURAS) {
 		for (const story of stories) {
 			await abrir(page, story.id)
 			const navbar = page.getByRole('navigation', { name: 'Hub' })
-			await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+			await navbar.getByRole('button', { name: 'Buscar' }).click()
 			const campo = navbar.getByRole('combobox', { name: 'Buscar por nome ou CPF' })
 			await expect(campo).toBeInViewport()
 			const caixa = await campo.boundingBox()
@@ -535,3 +537,22 @@ for (const largura of LARGURAS) {
 		expect(falhas).toEqual([])
 	})
 }
+
+/**
+ * 06/11: a gaveta aberta é uma folha sobre a tela. O que ela cobre fica `inert` (o Tab não sai para trás do fundo),
+ * e o toque no fundo a fecha, sem deixar a tela presa.
+ */
+test('a 390 px a gaveta aberta deixa a tela inerte, e o toque no fundo a fecha', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	const corpo = page.locator('.dwhub-tela-corpo')
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await expect(corpo).toHaveJSProperty('inert', true)
+
+	await page.mouse.click(195, 40)
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+	await expect(corpo).toHaveJSProperty('inert', false)
+})

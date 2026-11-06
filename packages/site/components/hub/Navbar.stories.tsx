@@ -30,7 +30,8 @@ const meta: Meta<typeof Navbar> = {
 export default meta
 
 export const GavetaAberta: StoryObj<typeof Navbar> = {
-	parameters: { fidelity: { pen: 'qzOpN', kind: 'screens' } },
+	// Sem régua: a gaveta mudou em 06/11 (folha de baixo, ícones, conta no rodapé) e o `qzOpN` do pen ficou com o
+	// desenho antigo, por decisão do Gabriel. Conferência visual pela story e pelo `e2e/storybook/celular.spec.ts`.
 	args: {
 		areas: AREAS_DO_CORRETOR,
 		ativa: 'visao-geral',
