@@ -163,26 +163,42 @@ test.describe('B · no celular, a ação verde fica fora da gaveta', () => {
 		await expect(navbar(page).getByRole('button', { name: 'Novo lead' })).toBeVisible()
 	})
 
-	test('a ação cabe na barra: a marca, o sino, a ação e o ☰ numa linha só, sem rolar de lado', async ({
-		page,
-	}) => {
-		await entrar(page, 'GERENTE')
-		const barra = navbar(page)
-		const acao = barra.getByRole('button', { name: 'Novo lead' })
-		const gaveta = barra.getByRole('button', { name: 'Abrir menu' })
-		const marca = barra.getByRole('link', { name: 'DW HUB' })
-		await expect(acao).toBeVisible()
-		const [a, g, m] = await Promise.all([acao.boundingBox(), gaveta.boundingBox(), marca.boundingBox()])
-		if (!a || !g || !m) throw new Error('sem medida')
-		// mesma linha, a ação antes do ☰ e depois da marca
-		expect(Math.abs(a.y + a.height / 2 - (g.y + g.height / 2))).toBeLessThan(2)
-		expect(a.x + a.width).toBeLessThanOrEqual(g.x)
-		expect(a.x).toBeGreaterThanOrEqual(m.x + m.width)
-		// compacta: só o ícone, do tamanho do ☰
-		expect(a.width).toBeLessThanOrEqual(g.width + 1)
-		const rola = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
-		expect(rola).toBe(false)
-	})
+	/**
+	 * A barra fechada precisa de ~320 px com a marca inteira; abaixo de 360 (celular pequeno, ou o Android com
+	 * a fonte grande) a marca fica só com o selo, e o ☰ não cai para uma segunda linha.
+	 */
+	for (const largura of [414, 390, 360, 320]) {
+		test(`a ${largura} px a ação cabe na barra: a marca, o sino, a ação e o ☰ numa linha só`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: largura, height: 844 })
+			await entrar(page, 'GERENTE')
+			const barra = navbar(page)
+			const acao = barra.getByRole('button', { name: 'Novo lead' })
+			const sino = barra.getByRole('link', { name: /^Notificações/ })
+			const gaveta = barra.getByRole('button', { name: 'Abrir menu' })
+			const marca = barra.getByRole('link', { name: 'DW HUB' })
+			await expect(acao).toBeVisible()
+			const [a, s, g, m] = await Promise.all([
+				acao.boundingBox(),
+				sino.boundingBox(),
+				gaveta.boundingBox(),
+				marca.boundingBox(),
+			])
+			if (!a || !s || !g || !m) throw new Error('sem medida')
+			const meio = (c: { y: number; height: number }) => c.y + c.height / 2
+			// uma linha só: o sino, a ação e o ☰ na altura da marca
+			for (const c of [a, s, g]) expect(Math.abs(meio(c) - meio(m))).toBeLessThan(2)
+			// na ordem: marca, sino, ação, ☰
+			expect(s.x).toBeGreaterThanOrEqual(m.x + m.width)
+			expect(a.x).toBeGreaterThanOrEqual(s.x + s.width)
+			expect(a.x + a.width).toBeLessThanOrEqual(g.x)
+			// compacta: só o ícone, do tamanho do ☰
+			expect(a.width).toBeLessThanOrEqual(g.width + 1)
+			const rola = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+			expect(rola).toBe(false)
+		})
+	}
 
 	test('aberta a gaveta, a ação volta a ter o texto, e não aparece duas vezes', async ({ page }) => {
 		await entrar(page, 'GERENTE')

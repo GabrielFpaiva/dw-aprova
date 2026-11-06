@@ -4715,22 +4715,52 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 
 /*
  * O sino (task 23) fica na barra com a gaveta fechada, ao lado do botão: é aviso, e o corretor tem 5
- * minutos para aceitar o lead enviado. Das ações, só ele aparece; aberta a gaveta, ele desce com as outras.
+ * minutos para aceitar o lead enviado. Aberta a gaveta, ele desce com as outras ações.
+ *
+ * A ação verde da tela ("Novo lead", "Novo cliente"…) também fica, só com o ícone, do tamanho do botão da
+ * gaveta (06/11): atrás do ☰ a gerente não achava o "Novo lead" no celular e cadastrava pelo "Novo
+ * cliente", que pede tudo. O texto continua no botão, que é o nome dele para o leitor de tela. Ela é o
+ * único `.dwhub-botao` filho direto das ações (a busca, o sino e o perfil têm as classes deles).
  */
-.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes:has(> .dwhub-notificacoes) {
+.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta])
+> .dwhub-navbar-acoes:has(> :is(.dwhub-notificacoes, .dwhub-botao)) {
 	display: flex;
 	order: 1;
 	margin-left: auto;
 }
 
-.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > :not(.dwhub-notificacoes) {
+.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta])
+	> .dwhub-navbar-acoes
+	> :not(.dwhub-notificacoes, .dwhub-botao) {
 	display: none;
 }
 
-.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]):has(> .dwhub-navbar-acoes > .dwhub-notificacoes)
+.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao {
+	width: 48px;
+	padding: 0;
+	gap: 0;
+	font-size: 0;
+}
+
+.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]):has(
+		> .dwhub-navbar-acoes > :is(.dwhub-notificacoes, .dwhub-botao)
+	)
 	> .dwhub-navbar-gaveta {
 	order: 2;
 	margin-left: 0;
+}
+
+/*
+ * Com a marca inteira, a barra (marca, sino, ação e ☰) pede ~320 px e só cabe numa linha a partir de ~355 px
+ * de tela. Abaixo de 360 (celular pequeno, ou o Android com a fonte grande) a marca fica só com o selo, e o
+ * ☰ não cai para a segunda linha. O texto segue no link, que é o nome dele para o leitor de tela.
+ */
+@media (max-width: 359px) {
+	.dwhub-navbar[data-gaveta] > .dwhub-navbar-marca {
+		gap: 0;
+		font-size: 0;
+		letter-spacing: 0;
+	}
 }
 
 /*
