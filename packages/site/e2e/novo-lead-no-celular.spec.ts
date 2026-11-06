@@ -8,6 +8,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * - o "Novo lead" só existia na visão geral: a tela de Leads, aonde ela vai para cadastrar, não o tinha
  *   em largura nenhuma;
  * - abaixo de 900 px a navbar vira gaveta, e a ação verde ficava atrás do ☰ (só o sino ficava à vista).
+ *   Hoje ela é o botão flutuante do canto.
  *
  * `packages/api` não roda aqui: a API é falsa (`page.route`). O lead sem CPF é do #362.
  */
@@ -147,7 +148,7 @@ test.describe('A · o "Novo lead" na tela de Leads', () => {
 	})
 })
 
-test.describe('B · no celular, a ação verde fica fora da gaveta', () => {
+test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 	test.use({ viewport: CELULAR })
 
 	test('na visão geral da gerente, o "Novo lead" está à vista com a gaveta fechada e cadastra', async ({
@@ -159,9 +160,17 @@ test.describe('B · no celular, a ação verde fica fora da gaveta', () => {
 		// o menu continua na gaveta
 		await expect(barra.getByRole('link', { name: 'Leads' })).toBeHidden()
 
-		await barra.getByRole('button', { name: 'Novo lead' }).click()
+		const acao = barra.getByRole('button', { name: 'Novo lead' })
+		await acao.click()
 		await cadastrarSoComNomeETelefone(page)
 		expect(api.posts).toHaveLength(1)
+
+		// Codex na #366: o aviso de sucesso sobe para cima do botão flutuante, em vez de cobri-lo
+		const aviso = page.locator('.dwhub-aviso-flutuante')
+		await expect(aviso).toBeVisible()
+		const [a, b] = await Promise.all([aviso.boundingBox(), acao.boundingBox()])
+		if (!a || !b) throw new Error('sem medida')
+		expect(a.y + a.height).toBeLessThanOrEqual(b.y)
 	})
 
 	test('na tela de Leads da gerente, o "Novo lead" está à vista com a gaveta fechada', async ({ page }) => {
@@ -172,50 +181,48 @@ test.describe('B · no celular, a ação verde fica fora da gaveta', () => {
 	})
 
 	/**
-	 * A barra fechada precisa de ~320 px com a marca inteira; abaixo de 360 (celular pequeno, ou o Android com
-	 * a fonte grande) a marca fica só com o selo, e o ☰ não cai para uma segunda linha.
+	 * 06/11 (de novo): a ação virou o botão flutuante do canto, com o texto. Na barra ficam a marca, a lupa,
+	 * o sino e o ☰, numa linha só; abaixo de 360 px a marca fica só com o selo.
 	 */
 	for (const largura of [414, 390, 360, 320]) {
-		test(`a ${largura} px a ação cabe na barra: a marca, o sino, a ação e o ☰ numa linha só`, async ({
-			page,
-		}) => {
+		test(`a ${largura} px a ação é o botão flutuante e a barra cabe numa linha`, async ({ page }) => {
 			await page.setViewportSize({ width: largura, height: 844 })
 			await entrar(page, 'GERENTE')
 			const barra = navbar(page)
 			const acao = barra.getByRole('button', { name: 'Novo lead' })
+			const lupa = barra.getByRole('button', { name: 'Buscar' })
 			const sino = barra.getByRole('link', { name: /^Notificações/ })
 			const gaveta = barra.getByRole('button', { name: 'Abrir menu' })
 			const marca = barra.getByRole('link', { name: 'DW HUB' })
-			await expect(acao).toBeVisible()
-			const [a, s, g, m] = await Promise.all([
+			await expect(acao).toBeInViewport()
+			const [a, l, s, g, m] = await Promise.all([
 				acao.boundingBox(),
+				lupa.boundingBox(),
 				sino.boundingBox(),
 				gaveta.boundingBox(),
 				marca.boundingBox(),
 			])
-			if (!a || !s || !g || !m) throw new Error('sem medida')
+			if (!a || !l || !s || !g || !m) throw new Error('sem medida')
 			const meio = (c: { y: number; height: number }) => c.y + c.height / 2
-			// uma linha só: o sino, a ação e o ☰ na altura da marca
-			for (const c of [a, s, g]) expect(Math.abs(meio(c) - meio(m))).toBeLessThan(2)
-			// na ordem: marca, sino, ação, ☰
-			expect(s.x).toBeGreaterThanOrEqual(m.x + m.width)
-			expect(a.x).toBeGreaterThanOrEqual(s.x + s.width)
-			expect(a.x + a.width).toBeLessThanOrEqual(g.x)
-			// compacta: só o ícone, do tamanho do ☰
-			expect(a.width).toBeLessThanOrEqual(g.width + 1)
+			for (const c of [l, s, g]) expect(Math.abs(meio(c) - meio(m))).toBeLessThan(2)
+			// na ordem: marca, lupa, sino, ☰
+			expect(l.x).toBeGreaterThanOrEqual(m.x + m.width)
+			expect(s.x).toBeGreaterThanOrEqual(l.x + l.width)
+			expect(s.x + s.width).toBeLessThanOrEqual(g.x)
+			// flutuante: no canto de baixo à direita, com o texto
+			expect(a.x + a.width).toBeGreaterThan(largura - 40)
+			expect(a.y + a.height).toBeGreaterThan(844 - 40)
+			expect(a.width).toBeGreaterThan(80)
 			const rola = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 			expect(rola).toBe(false)
 		})
 	}
 
-	test('aberta a gaveta, a ação volta a ter o texto, e não aparece duas vezes', async ({ page }) => {
+	test('aberta a gaveta, a ação não aparece nela', async ({ page }) => {
 		await entrar(page, 'GERENTE')
 		const barra = navbar(page)
 		await barra.getByRole('button', { name: 'Abrir menu' }).click()
-		const acao = barra.getByRole('button', { name: 'Novo lead' })
-		await expect(acao).toHaveCount(1)
-		await expect(acao).toBeVisible()
-		const largura = (await acao.boundingBox())?.width ?? 0
-		expect(largura).toBeGreaterThan(80)
+		await expect(barra.getByRole('link', { name: 'Leads' })).toBeInViewport()
+		await expect(barra.getByRole('button', { name: 'Novo lead' })).toBeHidden()
 	})
 })

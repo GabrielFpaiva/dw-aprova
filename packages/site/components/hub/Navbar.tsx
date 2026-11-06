@@ -1,10 +1,32 @@
 'use client'
 
-import { type LucideIcon, Menu, X } from 'lucide-react'
+import {
+	CalendarClock,
+	CircleDollarSign,
+	House,
+	LayoutGrid,
+	type LucideIcon,
+	Menu,
+	MousePointerClick,
+	Search,
+	Users,
+	UsersRound,
+	Wallet,
+	X,
+} from 'lucide-react'
 import { motion, useReducedMotionConfig } from 'motion/react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+	type PointerEvent,
+	useCallback,
+	useContext,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import { LARGURA_DA_GAVETA, navbarEmGaveta } from '@/lib/hub/gavetaDaNavbar'
 import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 import { PerfilDoHubContext } from '@/lib/hub/perfil'
@@ -25,16 +47,30 @@ export type AreaHub =
 	| 'imoveis'
 	| 'financeiro'
 
-const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
-	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub' },
-	{ area: 'leads', rotulo: 'Leads', href: '/dwhub/leads' },
-	{ area: 'clientes', rotulo: 'Clientes', href: '/dwhub/clientes' },
-	{ area: 'financiamentos', rotulo: 'Financiamentos', href: '/dwhub/financiamentos' },
-	{ area: 'disponibilidade', rotulo: 'Disponibilidade', href: '/dwhub/disponibilidade' },
-	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe' },
-	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
-	{ area: 'financeiro', rotulo: 'Financeiro', href: '/dwhub/financeiro' },
+/** O ícone só aparece na gaveta (06/11): a barra de 1440 do pen não tem ícone nos itens. */
+const MENU: { area: AreaHub; rotulo: string; href: string; icone: LucideIcon }[] = [
+	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub', icone: LayoutGrid },
+	{ area: 'leads', rotulo: 'Leads', href: '/dwhub/leads', icone: MousePointerClick },
+	{ area: 'clientes', rotulo: 'Clientes', href: '/dwhub/clientes', icone: Users },
+	{
+		area: 'financiamentos',
+		rotulo: 'Financiamentos',
+		href: '/dwhub/financiamentos',
+		icone: CircleDollarSign,
+	},
+	{
+		area: 'disponibilidade',
+		rotulo: 'Disponibilidade',
+		href: '/dwhub/disponibilidade',
+		icone: CalendarClock,
+	},
+	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe', icone: UsersRound },
+	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis', icone: House },
+	{ area: 'financeiro', rotulo: 'Financeiro', href: '/dwhub/financeiro', icone: Wallet },
 ]
+
+/** Quanto o dedo arrasta a alça para baixo até a gaveta fechar. */
+const ARRASTE_QUE_FECHA = 80
 
 /** O menu do administrador, o desenho original do C · Navbar: sem Equipe, que ele abria por fora. */
 const AREAS_DO_ADMIN: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'financiamentos', 'imoveis']
@@ -133,11 +169,11 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
  * quem busca, e o sino da central de notificações (G02, task 23), que voltou com a tela: saiu na #134
  * porque uma bolinha sempre acesa não dizia nada, e agora acende só com não lidas.
  *
- * Abaixo de 900 px, ou quando a barra inteira não cabe (task 47: a do Gerente a 1024), o menu e as ações
- * saem dela e ficam atrás do botão de gaveta (`data-gaveta`), que abre a navbar para baixo. O sino fica
- * na barra, ao lado do botão: é aviso, não ação. A ação verde da tela também fica, só com o ícone (06/11:
- * atrás do botão, a gerente não achava o "Novo lead" no celular). O pen não desenha essa versão; a 1440 a
- * barra é a do nó.
+ * Abaixo de 900 px, ou quando a barra inteira não cabe (task 47: a do Gerente a 1024), o menu fica atrás
+ * do botão de gaveta (`data-gaveta`), e a gaveta aberta sobe de baixo, com a alça que fecha arrastando e a
+ * conta no rodapé (avatar, nome, papel, sino e Sair). Na barra fechada ficam a lupa, que abre a busca por
+ * cima da barra, e o sino. A ação verde da tela vira o botão flutuante do canto (06/11). O pen não desenha essa
+ * versão (o `qzOpN` ficou com a gaveta antiga, fora da régua); a 1440 a barra é a do b001Qn.
  */
 export function Navbar({
 	ativa,
@@ -151,11 +187,13 @@ export function Navbar({
 	notificacoes,
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
-	const papel = useContext(PerfilDoHubContext)?.perfil?.papel
+	const perfil = useContext(PerfilDoHubContext)?.perfil
+	const papel = perfil?.papel
 	// o financeiro não busca: a busca da API não abre para ele, e a tela dele é só a fila (task 69)
 	const busca = buscaGlobal ?? (papel && papel !== 'FINANCEIRO' ? { papel } : null)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	const [gavetaAberta, setGavetaAberta] = useState(false)
+	const [buscaAberta, setBuscaAberta] = useState(false)
 	// Com o movimento reduzido, o fundo do item ativo pula para a área nova, sem `layoutId`: o
 	// `reducedMotion="user"` não alcança o `layoutId` que passa de uma navbar para a outra (ela
 	// renasce a cada tela), e o fundo deslizava assim mesmo.
@@ -164,6 +202,10 @@ export function Navbar({
 
 	const barra = useRef<HTMLElement>(null)
 	const botaoDaGaveta = useRef<HTMLButtonElement>(null)
+	const lupa = useRef<HTMLButtonElement>(null)
+	const arraste = useRef<number | null>(null)
+	// a lupa só volta a aparecer depois que a busca fecha: o foco vai a ela no efeito, não no clique
+	const focoNaLupa = useRef(false)
 
 	// A gaveta vale abaixo de 900 px e também quando a barra inteira não cabe (task 47): ver `navbarEmGaveta`.
 	const [emGaveta, setEmGaveta] = useState(false)
@@ -194,6 +236,7 @@ export function Navbar({
 	}, [medir])
 	// fora da gaveta, ela não fica "aberta" para quando a barra voltar a apertar
 	if (!emGaveta && gavetaAberta) setGavetaAberta(false)
+	if (!emGaveta && buscaAberta) setBuscaAberta(false)
 	/**
 	 * A barra que entra ou sai da gaveta sozinha (a janela mudou de largura) esconde o que tinha o foco: o
 	 * menu e as ações, ou o botão da gaveta. O foco de teclado não cai no `body`: vai ao botão, ou ao item
@@ -229,88 +272,211 @@ export function Navbar({
 		return () => document.removeEventListener('keydown', aoTeclar)
 	}, [gavetaAberta])
 
+	function fecharBusca() {
+		focoNaLupa.current = true
+		setBuscaAberta(false)
+	}
+
+	// A busca aberta pela lupa: o campo recebe o foco; o Esc que a busca não usou a fecha e volta à lupa.
+	useEffect(() => {
+		if (!buscaAberta) return
+		barra.current?.querySelector<HTMLInputElement>('.dwhub-busca-global input')?.focus()
+		const aoTeclar = (evento: KeyboardEvent) => {
+			if (evento.key !== 'Escape' || evento.defaultPrevented) return
+			focoNaLupa.current = true
+			setBuscaAberta(false)
+		}
+		document.addEventListener('keydown', aoTeclar)
+		return () => document.removeEventListener('keydown', aoTeclar)
+	}, [buscaAberta])
+
+	useEffect(() => {
+		if (buscaAberta || !focoNaLupa.current) return
+		focoNaLupa.current = false
+		lupa.current?.focus()
+	}, [buscaAberta])
+
+	/**
+	 * A gaveta aberta é uma folha sobre a tela: o resto da tela fica `inert` até ela fechar, e o Tab não sai para o
+	 * que o fundo cobre. O que fecha sem teclado (o fundo, a alça) leva o foco de dentro dela ao botão, como o Esc.
+	 */
+	useEffect(() => {
+		const nav = barra.current
+		if (!gavetaAberta || !nav?.parentElement) return
+		const cobertos = [...nav.parentElement.children].filter(
+			(e): e is HTMLElement =>
+				e instanceof HTMLElement &&
+				e !== nav &&
+				!e.classList.contains('dwhub-navbar-fundo') &&
+				!e.classList.contains('dwhub-navbar-lugar'),
+		)
+		for (const e of cobertos) e.inert = true
+		return () => {
+			for (const e of cobertos) e.inert = false
+		}
+	}, [gavetaAberta])
+
+	const fecharGaveta = () => {
+		setGavetaAberta(false)
+		const foco = document.activeElement
+		if (foco && barra.current?.contains(foco)) botaoDaGaveta.current?.focus()
+	}
+
+	// A alça: arrastar para baixo leva a gaveta junto; soltar depois de `ARRASTE_QUE_FECHA` a fecha.
+	const deslocar = (y: number) => {
+		if (barra.current) barra.current.style.transform = y > 0 ? `translateY(${y}px)` : ''
+	}
+	const alca = {
+		onPointerDown: (evento: PointerEvent<HTMLDivElement>) => {
+			arraste.current = evento.clientY
+			evento.currentTarget.setPointerCapture(evento.pointerId)
+		},
+		onPointerMove: (evento: PointerEvent<HTMLDivElement>) => {
+			if (arraste.current !== null) deslocar(evento.clientY - arraste.current)
+		},
+		onPointerUp: (evento: PointerEvent<HTMLDivElement>) => {
+			if (arraste.current === null) return
+			const arrastou = evento.clientY - arraste.current
+			arraste.current = null
+			deslocar(0)
+			if (arrastou >= ARRASTE_QUE_FECHA) fecharGaveta()
+		},
+		onPointerCancel: () => {
+			arraste.current = null
+			deslocar(0)
+		},
+	}
+
 	return (
-		<nav
-			ref={barra}
-			className="dwhub-navbar"
-			data-slot="navbar"
-			aria-label="Hub"
-			data-gaveta={emGaveta || undefined}
-			data-gaveta-aberta={gavetaAberta || undefined}
-			data-com-notch={papel ? true : undefined}
-		>
-			{papel ? (
-				<div className="dwhub-navbar-notch" data-slot="notch">
-					{ROTULO_DO_PAPEL[papel]}
-				</div>
+		<>
+			{gavetaAberta ? (
+				<>
+					{/* a gaveta aberta sai do fluxo: o lugar segura a altura da barra, e o fundo fecha num toque */}
+					<div className="dwhub-navbar-lugar" data-com-notch={papel ? true : undefined} />
+					<div className="dwhub-navbar-fundo" aria-hidden="true" onClick={fecharGaveta} />
+				</>
 			) : null}
-			<Link className="dwhub-navbar-marca" href="/dwhub">
-				<span className="dwhub-navbar-simbolo">
-					<Image src="/brand/selo.png" alt="" width={34} height={34} />
-				</span>
-				DW HUB
-			</Link>
-			<button
-				ref={botaoDaGaveta}
-				type="button"
-				className="dwhub-navbar-gaveta"
-				aria-label={gavetaAberta ? 'Fechar menu' : 'Abrir menu'}
-				aria-expanded={gavetaAberta}
-				aria-controls={`${idDaGaveta}-menu ${idDaGaveta}-acoes`}
-				onClick={() => setGavetaAberta(aberta => !aberta)}
+			<nav
+				ref={barra}
+				className="dwhub-navbar"
+				data-slot="navbar"
+				aria-label="Hub"
+				data-gaveta={emGaveta || undefined}
+				data-gaveta-aberta={gavetaAberta || undefined}
+				data-busca-aberta={buscaAberta || undefined}
+				data-com-notch={papel ? true : undefined}
 			>
-				{gavetaAberta ? <X size={20} /> : <Menu size={20} />}
-			</button>
-			<div className="dwhub-navbar-menu" id={`${idDaGaveta}-menu`}>
-				{menu.map(item => (
-					<Link
-						key={item.area}
-						className="dwhub-item-menu"
-						href={item.href}
-						aria-current={item.area === ativa ? 'page' : undefined}
-						onClick={() => setGavetaAberta(false)}
-					>
-						{item.area === ativa ? (
-							// O fundo do item ativo desliza de uma área para a outra ao trocar de tela.
-							<motion.span
-								className="dwhub-item-menu-fundo"
-								layoutId={reduzido ? undefined : 'dwhub-item-menu-ativo'}
-								transition={TRANSICAO_DO_SUBLINHADO}
-							/>
-						) : null}
-						<span className="dwhub-item-menu-rotulo">{item.rotulo}</span>
-					</Link>
-				))}
-			</div>
-			<div className="dwhub-navbar-espaco" />
-			<div className="dwhub-navbar-acoes" id={`${idDaGaveta}-acoes`}>
-				{busca ? <BuscaGlobal {...busca} aoEscolher={() => setGavetaAberta(false)} /> : null}
-				{notificacoes ? (
-					<Sino naoLidas={notificacoes.naoLidas} aoAbrir={() => setGavetaAberta(false)} />
-				) : papel ? (
-					<SinoConectado papel={papel} aoAbrir={() => setGavetaAberta(false)} />
+				<div className="dwhub-navbar-alca" aria-hidden="true" {...alca} />
+				{papel ? (
+					<div className="dwhub-navbar-notch" data-slot="notch">
+						{ROTULO_DO_PAPEL[papel]}
+					</div>
 				) : null}
-				{acao ? (
-					<Botao
-						variante="primario"
-						icone={acao.icone}
-						aoClicar={acao.aoClicar}
-						desabilitado={acao.desabilitado}
-						dica={acao.dica}
-					>
-						{acao.rotulo}
-					</Botao>
-				) : null}
-				<MenuDePerfil
-					iniciais={iniciais}
-					perfilHref={perfilHref}
-					perfilRotulo={perfilRotulo}
-					itens={menuDoPerfil?.itens}
-					abertoDeInicio={menuDoPerfil?.aberto}
-					papel={papel}
-					naGaveta={emGaveta}
-				/>
-			</div>
-		</nav>
+				<Link className="dwhub-navbar-marca" href="/dwhub">
+					<span className="dwhub-navbar-simbolo">
+						<Image src="/brand/selo.png" alt="" width={34} height={34} />
+					</span>
+					DW HUB
+				</Link>
+				<button
+					ref={botaoDaGaveta}
+					type="button"
+					className="dwhub-navbar-gaveta"
+					aria-label={gavetaAberta ? 'Fechar menu' : 'Abrir menu'}
+					aria-expanded={gavetaAberta}
+					aria-controls={`${idDaGaveta}-menu ${idDaGaveta}-acoes`}
+					onClick={() => setGavetaAberta(aberta => !aberta)}
+				>
+					{gavetaAberta ? <X size={20} /> : <Menu size={20} />}
+				</button>
+				<div className="dwhub-navbar-menu" id={`${idDaGaveta}-menu`}>
+					{menu.map(item => (
+						<Link
+							key={item.area}
+							className="dwhub-item-menu"
+							href={item.href}
+							aria-current={item.area === ativa ? 'page' : undefined}
+							onClick={() => setGavetaAberta(false)}
+						>
+							{item.area === ativa ? (
+								// O fundo do item ativo desliza de uma área para a outra ao trocar de tela.
+								<motion.span
+									className="dwhub-item-menu-fundo"
+									layoutId={reduzido ? undefined : 'dwhub-item-menu-ativo'}
+									transition={TRANSICAO_DO_SUBLINHADO}
+								/>
+							) : null}
+							<item.icone className="dwhub-item-menu-icone" size={20} aria-hidden="true" />
+							<span className="dwhub-item-menu-rotulo">{item.rotulo}</span>
+						</Link>
+					))}
+				</div>
+				<div className="dwhub-navbar-espaco" />
+				<div className="dwhub-navbar-acoes" id={`${idDaGaveta}-acoes`}>
+					{busca ? (
+						<button
+							ref={lupa}
+							type="button"
+							className="dwhub-navbar-lupa"
+							aria-label="Buscar"
+							aria-expanded={buscaAberta}
+							onClick={() => setBuscaAberta(true)}
+						>
+							<Search size={20} />
+						</button>
+					) : null}
+					{busca ? (
+						<BuscaGlobal
+							{...busca}
+							aoEscolher={() => {
+								setGavetaAberta(false)
+								setBuscaAberta(false)
+							}}
+						/>
+					) : null}
+					{busca ? (
+						<button
+							type="button"
+							className="dwhub-navbar-busca-fechar"
+							aria-label="Fechar busca"
+							onClick={fecharBusca}
+						>
+							<X size={20} />
+						</button>
+					) : null}
+					{notificacoes ? (
+						<Sino naoLidas={notificacoes.naoLidas} aoAbrir={() => setGavetaAberta(false)} />
+					) : papel ? (
+						<SinoConectado papel={papel} aoAbrir={() => setGavetaAberta(false)} />
+					) : null}
+					{acao ? (
+						<Botao
+							variante="primario"
+							icone={acao.icone}
+							aoClicar={acao.aoClicar}
+							desabilitado={acao.desabilitado}
+							dica={acao.dica}
+						>
+							{acao.rotulo}
+						</Botao>
+					) : null}
+					<MenuDePerfil
+						iniciais={iniciais}
+						perfilHref={perfilHref}
+						perfilRotulo={perfilRotulo}
+						itens={menuDoPerfil?.itens}
+						abertoDeInicio={menuDoPerfil?.aberto}
+						papel={papel}
+						naGaveta={emGaveta}
+					/>
+					{perfil ? (
+						<div className="dwhub-navbar-conta">
+							<span className="dwhub-navbar-conta-nome">{perfil.nome}</span>
+							<span className="dwhub-navbar-conta-papel">{ROTULO_DO_PAPEL[perfil.papel]}</span>
+						</div>
+					) : null}
+				</div>
+			</nav>
+		</>
 	)
 }

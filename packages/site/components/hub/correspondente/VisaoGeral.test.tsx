@@ -217,7 +217,7 @@ describe('hub · C01 navbar (task 55)', () => {
 		const html = renderToStaticMarkup(<VisaoGeral {...(Padrao.args as Props)} />)
 		expect(html).not.toContain('Nova simulação')
 		expect(html).toMatch(
-			/<a[^>]*href="\/dwhub\/disponibilidade"[^>]*><span[^>]*>Disponibilidade<\/span><\/a>/,
+			/<a[^>]*href="\/dwhub\/disponibilidade"[^>]*>(<svg.*?<\/svg>)?<span[^>]*>Disponibilidade<\/span><\/a>/,
 		)
 	})
 
