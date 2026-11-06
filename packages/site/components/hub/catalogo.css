@@ -5079,8 +5079,54 @@ html:has(.dwhub-fundo-escurecido) {
 		flex-wrap: wrap;
 	}
 
+	/*
+	 * 06/11: no celular os três indicadores ficam numa linha, quadrados: o ícone, o número e o rótulo. A
+	 * legenda sai, porque não cabe em ~110 px.
+	 */
+	.dwhub-indicadores {
+		flex-wrap: nowrap;
+		gap: var(--espaco-4);
+	}
+
 	.dwhub-indicador {
-		flex-basis: 100%;
+		flex: 1 1 0;
+		min-width: 0;
+		aspect-ratio: 1;
+		justify-content: space-between;
+		gap: var(--espaco-1);
+		padding: var(--espaco-6);
+	}
+
+	.dwhub-indicador-topo {
+		display: contents;
+	}
+
+	.dwhub-indicador-topo > svg {
+		order: -1;
+		color: var(--text-muted);
+	}
+
+	.dwhub-indicador-valor {
+		font-size: var(--texto-13);
+	}
+
+	.dwhub-indicador-rotulo {
+		flex: 0 0 auto;
+		order: 1;
+		font-size: var(--texto-1);
+		letter-spacing: 0;
+		line-height: 1.2;
+		text-transform: lowercase;
+		hyphens: auto;
+		overflow-wrap: anywhere;
+	}
+
+	.dwhub-indicador-rotulo::first-letter {
+		text-transform: uppercase;
+	}
+
+	.dwhub-indicador-detalhe {
+		display: none;
 	}
 
 	/* B10 (task 93): o cartão do empreendimento leva a preferência de andar; um por linha no celular */
