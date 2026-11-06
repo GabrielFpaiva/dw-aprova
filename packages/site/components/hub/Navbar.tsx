@@ -18,6 +18,7 @@ import { motion, useReducedMotionConfig } from 'motion/react'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
+	type CSSProperties,
 	type PointerEvent,
 	useCallback,
 	useContext,
@@ -69,7 +70,7 @@ const MENU: { area: AreaHub; rotulo: string; href: string; icone: LucideIcon }[]
 	{ area: 'financeiro', rotulo: 'Financeiro', href: '/dwhub/financeiro', icone: Wallet },
 ]
 
-/** Quanto o dedo arrasta a alça para baixo até a gaveta fechar. */
+/** Quanto o dedo arrasta a alça para cima até a gaveta fechar. */
 const ARRASTE_QUE_FECHA = 80
 
 /** O menu do administrador, o desenho original do C · Navbar: sem Equipe, que ele abria por fora. */
@@ -326,9 +327,9 @@ export function Navbar({
 		if (foco && barra.current?.contains(foco)) botaoDaGaveta.current?.focus()
 	}
 
-	// A alça: arrastar para baixo leva a gaveta junto; soltar depois de `ARRASTE_QUE_FECHA` a fecha.
+	// A alça, no pé da folha: arrastar para cima leva a gaveta junto; soltar depois de `ARRASTE_QUE_FECHA` a fecha.
 	const deslocar = (y: number) => {
-		if (barra.current) barra.current.style.transform = y > 0 ? `translateY(${y}px)` : ''
+		if (barra.current) barra.current.style.transform = y < 0 ? `translateY(${y}px)` : ''
 	}
 	const alca = {
 		onPointerDown: (evento: PointerEvent<HTMLDivElement>) => {
@@ -343,7 +344,7 @@ export function Navbar({
 			const arrastou = evento.clientY - arraste.current
 			arraste.current = null
 			deslocar(0)
-			if (arrastou >= ARRASTE_QUE_FECHA) fecharGaveta()
+			if (-arrastou >= ARRASTE_QUE_FECHA) fecharGaveta()
 		},
 		onPointerCancel: () => {
 			arraste.current = null
@@ -389,16 +390,27 @@ export function Navbar({
 					aria-label={gavetaAberta ? 'Fechar menu' : 'Abrir menu'}
 					aria-expanded={gavetaAberta}
 					aria-controls={`${idDaGaveta}-menu ${idDaGaveta}-acoes`}
-					onClick={() => setGavetaAberta(aberta => !aberta)}
+					onClick={() => {
+						// a folha abre no lugar da barra, presa ao ☰: ver `.dwhub-navbar[data-gaveta-aberta]`
+						const nav = barra.current
+						if (nav && !gavetaAberta) {
+							const r = nav.getBoundingClientRect()
+							nav.style.setProperty('--gaveta-topo', `${r.top}px`)
+							nav.style.setProperty('--gaveta-direita', `${window.innerWidth - r.right}px`)
+							nav.style.setProperty('--gaveta-largura', `${r.width}px`)
+						}
+						setGavetaAberta(aberta => !aberta)
+					}}
 				>
 					{gavetaAberta ? <X size={20} /> : <Menu size={20} />}
 				</button>
 				<div className="dwhub-navbar-menu" id={`${idDaGaveta}-menu`}>
-					{menu.map(item => (
+					{menu.map((item, i) => (
 						<Link
 							key={item.area}
 							className="dwhub-item-menu"
 							href={item.href}
+							style={{ '--i': i } as CSSProperties}
 							aria-current={item.area === ativa ? 'page' : undefined}
 							onClick={() => setGavetaAberta(false)}
 						>

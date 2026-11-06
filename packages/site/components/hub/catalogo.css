@@ -4697,11 +4697,11 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 .dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-menu {
 	display: flex;
 	/* de borda a borda da folha: a margem negativa sozinha não alarga um item de base 100% */
-	flex-basis: calc(100% + 2 * var(--espaco-12));
+	flex-basis: calc(100% + 2 * var(--espaco-9));
 	flex-direction: column;
 	align-items: stretch;
-	margin: var(--espaco-5) calc(-1 * var(--espaco-12)) 0;
-	padding: var(--espaco-5) var(--espaco-12);
+	margin: var(--espaco-5) calc(-1 * var(--espaco-9)) 0;
+	padding: var(--espaco-5) var(--espaco-9);
 	border-top: 1px solid var(--border-soft);
 }
 
@@ -4710,34 +4710,64 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 }
 
 /*
- * A gaveta aberta (06/11) sobe de baixo, como folha: a alça no topo fecha arrastando, o X continua. Ela sai
- * do fluxo, e o `.dwhub-navbar-lugar` segura a altura da barra para a tela não pular atrás do fundo.
+ * A gaveta aberta (06/11) nasce do ☰: fica no lugar da barra (a `Navbar` passa a posição dela em
+ * `--gaveta-*` ao abrir) e se abre do canto de cima à direita para a esquerda e para baixo. A linha da barra
+ * fica à vista o tempo todo, então nada pula. Ela sai do fluxo, e o `.dwhub-navbar-lugar` segura a altura.
  */
 .dwhub-navbar[data-gaveta][data-gaveta-aberta] {
 	position: fixed;
-	right: 0;
-	bottom: 0;
-	left: 0;
+	top: var(--gaveta-topo, var(--espaco-12));
+	right: var(--gaveta-direita, var(--espaco-12));
 	z-index: 9;
-	/* a 1024 a gaveta da Gerente também abre (task 47): a folha fica com largura de celular, no meio */
-	max-width: 560px;
-	margin: 0 auto;
-	max-height: 92dvh;
-	padding: 0 var(--espaco-12) env(safe-area-inset-bottom);
+	/* a 1024 a gaveta da Gerente também abre (task 47): a folha fica com largura de celular, presa ao ☰ */
+	width: min(560px, var(--gaveta-largura, calc(100vw - 2 * var(--espaco-12))));
+	margin: 0;
+	max-height: calc(100dvh - var(--gaveta-topo, var(--espaco-12)) - var(--espaco-12));
+	padding: var(--espaco-5) var(--espaco-9) 0;
 	overflow-y: auto;
 	background: var(--surface);
-	border-radius: 24px 24px 0 0;
-	animation: dwhub-gaveta-sobe 0.25s ease-out;
+	animation: dwhub-gaveta-abre 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes dwhub-gaveta-sobe {
+/* A linha da barra (68 px) e um retângulo preso ao canto direito que cresce para a esquerda e para baixo. */
+@keyframes dwhub-gaveta-abre {
 	from {
-		transform: translateY(100%);
+		clip-path: polygon(0 0, 100% 0, 100% 68px, 100% 68px, 100% 68px, 0 68px);
+	}
+	to {
+		clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 68px, 0 68px);
+	}
+}
+
+/* O conteúdo entra depois da folha, item por item, de cima para baixo (`--i` é a posição do item). */
+.dwhub-navbar[data-gaveta][data-gaveta-aberta] .dwhub-item-menu,
+.dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-acoes {
+	animation: dwhub-gaveta-item 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	animation-delay: calc(0.08s + var(--i, 8) * 0.04s);
+}
+
+@keyframes dwhub-gaveta-item {
+	from {
+		opacity: 0;
+		transform: translate(8px, -6px);
+	}
+}
+
+.dwhub-navbar-fundo {
+	animation: dwhub-fundo-entra 0.3s ease-out;
+}
+
+@keyframes dwhub-fundo-entra {
+	from {
+		opacity: 0;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.dwhub-navbar[data-gaveta][data-gaveta-aberta] {
+	.dwhub-navbar[data-gaveta][data-gaveta-aberta],
+	.dwhub-navbar[data-gaveta][data-gaveta-aberta] .dwhub-item-menu,
+	.dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-acoes,
+	.dwhub-navbar-fundo {
 		animation: none;
 	}
 }
@@ -4769,9 +4799,12 @@ html:has(.dwhub-navbar-fundo) {
 
 .dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-alca {
 	display: flex;
-	flex-basis: 100%;
+	order: 1;
+	flex-basis: calc(100% + 2 * var(--espaco-9));
 	justify-content: center;
-	padding: var(--espaco-5) 0 var(--espaco-2);
+	margin: 0 calc(-1 * var(--espaco-9));
+	padding: var(--espaco-2) 0 calc(var(--espaco-5) + env(safe-area-inset-bottom));
+	background: var(--bg);
 	touch-action: none;
 	cursor: grab;
 }
@@ -4828,11 +4861,11 @@ html:has(.dwhub-navbar-fundo) {
  */
 .dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-acoes {
 	display: flex;
-	flex-basis: calc(100% + 2 * var(--espaco-12));
+	flex-basis: calc(100% + 2 * var(--espaco-9));
 	gap: var(--espaco-8);
 	align-items: center;
-	margin: var(--espaco-5) calc(-1 * var(--espaco-12)) 0;
-	padding: var(--espaco-10) var(--espaco-12);
+	margin: var(--espaco-5) calc(-1 * var(--espaco-9)) 0;
+	padding: var(--espaco-10) var(--espaco-9);
 	background: var(--bg);
 	border-top: 1px solid var(--border-soft);
 }
