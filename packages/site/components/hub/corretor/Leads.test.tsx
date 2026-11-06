@@ -49,6 +49,19 @@ describe('hub · B02 meus leads · origem e observação do "Novo lead"', () => 
  * Re-review da #183: o lead em atendimento sem jornada não tem "Liberar" nem, em `EM_AVALIACAO`,
  * "Registrar". Sem o nome como link, a linha ficava sem ação nenhuma: o nome leva ao cliente.
  */
+/** 06/11: o "Novo lead" também na tela de leads, e não só na visão geral (a gerente no celular). */
+describe('hub · B02 meus leads · o "Novo lead" na navbar', () => {
+	const base = Padrao.args as PropsDaB02
+
+	it('com aoNovoLead, o botão verde "Novo lead" está na navbar; sem ele, não', () => {
+		expect(renderToStaticMarkup(<Leads {...base} />)).not.toMatch(
+			/data-variante="primario"[^>]*>[\s\S]*?Novo lead/,
+		)
+		const html = renderToStaticMarkup(<Leads {...base} aoNovoLead={() => {}} />)
+		expect(html).toMatch(/data-slot="navbar"[\s\S]*data-variante="primario"[^>]*>[\s\S]*?Novo lead/)
+	})
+})
+
 describe('hub · B02 meus leads · o nome leva ao cliente', () => {
 	const base = Padrao.args as PropsDaB02
 	const primeiro = base.leads[0]!

@@ -17,10 +17,20 @@ const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
 
 /** Task 53: a fila de leads do Gerente. */
 describe('hub · A02 leads do Gerente', () => {
-	it('é só leitura: nem "Registrar", nem "Liberar", nem o botão verde (decisão 11)', () => {
+	it('nem "Registrar", nem "Liberar" (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')
+	})
+
+	/**
+	 * 06/11 (a gerente no celular): o "Novo lead" também aqui, e não só na visão geral, onde a decisão 11
+	 * o deixou. Quem cadastra pelo telefone vai à tela de Leads, não acha o botão e cadastra pelo "Novo
+	 * cliente", que pede tudo.
+	 */
+	it('com aoNovoLead, o botão verde "Novo lead" está na navbar; sem ele, não', () => {
 		expect(html).not.toContain('Novo lead')
+		const comAcao = renderToStaticMarkup(<LeadsParaRecuperar {...props} aoNovoLead={() => {}} />)
+		expect(comAcao).toMatch(/data-slot="navbar"[\s\S]*data-variante="primario"[^>]*>[\s\S]*?Novo lead/)
 	})
 
 	it('a linha vencendo o prazo tem o selo e a espera em destaque; a do prazo, o selo do estado', () => {
