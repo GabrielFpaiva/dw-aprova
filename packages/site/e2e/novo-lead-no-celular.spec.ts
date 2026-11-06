@@ -160,9 +160,17 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 		// o menu continua na gaveta
 		await expect(barra.getByRole('link', { name: 'Leads' })).toBeHidden()
 
-		await barra.getByRole('button', { name: 'Novo lead' }).click()
+		const acao = barra.getByRole('button', { name: 'Novo lead' })
+		await acao.click()
 		await cadastrarSoComNomeETelefone(page)
 		expect(api.posts).toHaveLength(1)
+
+		// Codex na #366: o aviso de sucesso sobe para cima do botão flutuante, em vez de cobri-lo
+		const aviso = page.locator('.dwhub-aviso-flutuante')
+		await expect(aviso).toBeVisible()
+		const [a, b] = await Promise.all([aviso.boundingBox(), acao.boundingBox()])
+		if (!a || !b) throw new Error('sem medida')
+		expect(a.y + a.height).toBeLessThanOrEqual(b.y)
 	})
 
 	test('na tela de Leads da gerente, o "Novo lead" está à vista com a gaveta fechada', async ({ page }) => {

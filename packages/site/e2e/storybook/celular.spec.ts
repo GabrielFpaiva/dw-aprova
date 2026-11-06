@@ -552,6 +552,12 @@ test('a 390 px a gaveta aberta deixa a tela inerte, e o toque no fundo a fecha',
 	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
 	await expect(corpo).toHaveJSProperty('inert', true)
 
+	// Codex na #366: a tela atrás da folha não rola com a roda nem com o dedo sobre o fundo
+	await page.mouse.move(195, 40)
+	await page.mouse.wheel(0, 600)
+	await page.waitForTimeout(300)
+	expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
 	await page.mouse.click(195, 40)
 	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
 	await expect(corpo).toHaveJSProperty('inert', false)

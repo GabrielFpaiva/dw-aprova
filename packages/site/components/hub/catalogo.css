@@ -4742,6 +4742,11 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	}
 }
 
+/* A tela atrás da folha não rola (o Codex na #366), como atrás dos diálogos. */
+html:has(.dwhub-navbar-fundo) {
+	overflow: hidden;
+}
+
 .dwhub-navbar-lugar {
 	flex-shrink: 0;
 	height: 68px;
@@ -4921,8 +4926,28 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 
 /* A ação verde é o botão flutuante do canto (06/11), com o texto: fixo, sai da linha da barra. A tela ganha
    respiro embaixo para o botão não cobrir as ações da última linha. */
+:root:has(.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao) {
+	--respiro-do-botao: calc(48px + var(--espaco-12) + var(--espaco-8) + env(safe-area-inset-bottom));
+}
+
 .dwhub-tela:has(> .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao) {
-	padding-bottom: calc(48px + 2 * var(--espaco-12) + env(safe-area-inset-bottom));
+	padding-bottom: calc(var(--respiro-do-botao) + var(--espaco-12));
+}
+
+/*
+ * Os avisos (sucesso e erro) sobem para cima do botão, em vez de cobri-lo (o Codex na #366). O aviso global do Hub
+ * fica fora da `.dwhub-tela`: a regra parte da raiz.
+ */
+:root:has(.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao)
+:is(.dwhub-aviso-flutuante-lugar, .dwhub-erro-flutuante) {
+	bottom: var(--respiro-do-botao);
+}
+
+:root:has(.dwhub-aviso-flutuante)
+	.dwhub-tela:has(
+		> .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao
+	) {
+	padding-bottom: calc(var(--respiro-do-botao) + 72px);
 }
 
 .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao {

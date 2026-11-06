@@ -302,4 +302,15 @@ test.describe('Hub · G01 busca global no celular', () => {
 		await expect(campo(page)).toBeHidden()
 		await expect(lupa).toBeFocused()
 	})
+
+	// Codex na #366: a lupa só aparece depois que a busca fecha; o foco dado antes disso se perdia
+	test('o X da busca fecha a busca e devolve o foco à lupa', async ({ page }) => {
+		await montarApi(page, 'CORRETOR', (_, route) => json(route, RESULTADO))
+		await entrar(page)
+		const lupa = page.getByRole('button', { name: 'Buscar' })
+		await lupa.click()
+		await page.getByRole('button', { name: 'Fechar busca' }).click()
+		await expect(campo(page)).toBeHidden()
+		await expect(lupa).toBeFocused()
+	})
 })

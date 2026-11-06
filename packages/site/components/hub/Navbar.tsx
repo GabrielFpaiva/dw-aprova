@@ -204,6 +204,8 @@ export function Navbar({
 	const botaoDaGaveta = useRef<HTMLButtonElement>(null)
 	const lupa = useRef<HTMLButtonElement>(null)
 	const arraste = useRef<number | null>(null)
+	// a lupa só volta a aparecer depois que a busca fecha: o foco vai a ela no efeito, não no clique
+	const focoNaLupa = useRef(false)
 
 	// A gaveta vale abaixo de 900 px e também quando a barra inteira não cabe (task 47): ver `navbarEmGaveta`.
 	const [emGaveta, setEmGaveta] = useState(false)
@@ -270,17 +272,27 @@ export function Navbar({
 		return () => document.removeEventListener('keydown', aoTeclar)
 	}, [gavetaAberta])
 
+	function fecharBusca() {
+		focoNaLupa.current = true
+		setBuscaAberta(false)
+	}
+
 	// A busca aberta pela lupa: o campo recebe o foco; o Esc que a busca não usou a fecha e volta à lupa.
 	useEffect(() => {
 		if (!buscaAberta) return
 		barra.current?.querySelector<HTMLInputElement>('.dwhub-busca-global input')?.focus()
 		const aoTeclar = (evento: KeyboardEvent) => {
 			if (evento.key !== 'Escape' || evento.defaultPrevented) return
-			setBuscaAberta(false)
-			lupa.current?.focus()
+			fecharBusca()
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
+	}, [buscaAberta])
+
+	useEffect(() => {
+		if (buscaAberta || !focoNaLupa.current) return
+		focoNaLupa.current = false
+		lupa.current?.focus()
 	}, [buscaAberta])
 
 	/**
@@ -307,11 +319,6 @@ export function Navbar({
 		setGavetaAberta(false)
 		const foco = document.activeElement
 		if (foco && barra.current?.contains(foco)) botaoDaGaveta.current?.focus()
-	}
-
-	const fecharBusca = () => {
-		setBuscaAberta(false)
-		lupa.current?.focus()
 	}
 
 	// A alça: arrastar para baixo leva a gaveta junto; soltar depois de `ARRASTE_QUE_FECHA` a fecha.
