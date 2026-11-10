@@ -202,7 +202,11 @@ export const FiltradoPorEnvioOrigemECredito: StoryObj<typeof LeadsParaRecuperar>
 				? {
 						...l,
 						corretor: '—',
-						envioSelo: { rotulo: 'Aguardando Rafael Lima · 4 min', tom: 'warn' as const },
+						envioSelo: {
+							rotulo: 'Aguardando Rafael Lima',
+							apoio: 'Não alterar notificação • 4 min',
+							tom: 'warn' as const,
+						},
 					}
 				: l,
 		),

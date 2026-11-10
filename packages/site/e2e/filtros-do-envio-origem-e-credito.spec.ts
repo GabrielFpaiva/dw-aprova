@@ -116,7 +116,8 @@ test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem
 	await expect(linhas(page)).toHaveCount(3)
 
 	// o envio vivo é um selo com quem espera e o que falta
-	await expect(page.getByText(/Aguardando Rafael Lima · [45] min/)).toBeVisible()
+	await expect(page.getByText(/Aguardando Rafael Lima/)).toBeVisible()
+	await expect(page.getByText(/Não alterar notificação • [45] min/)).toBeVisible()
 
 	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
 	await page.getByRole('option', { name: 'Envio expirado' }).click()
