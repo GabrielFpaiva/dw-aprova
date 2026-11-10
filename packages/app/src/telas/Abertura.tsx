@@ -52,7 +52,7 @@ function focoDeTeclado(evento: FocusEvent<HTMLElement>): boolean {
 
 /**
  * 01 · Abertura (`vHulV`, e as páginas 2 e 3 do carrossel, `pRSFT` e `w6Bdw`) e a variante com o aviso da sessão que
- * terminou (`qBToN`). "Já tenho conta — Entrar" leva ao
+ * terminou (`qBToN`). "Já tenho conta? Entrar" leva ao
  * mesmo caminho: desde a frente 1 quem já tem cadastro também entra pelo CPF e pelo código.
  *
  * Os três pontinhos são o carrossel da task 113: a página troca sozinha a cada 3 s, o pontinho acompanha, o toque nele
@@ -180,10 +180,10 @@ export function Abertura({
 				</div>
 			</section>
 			<div className="flex-1" />
-			<div className="flex w-full flex-col items-center gap-4 px-6 pb-7">
+			<div className="flex w-full flex-col items-center gap-4 px-6 pt-8 pb-7">
 				<Botao onClick={aoComecar}>Encontrar meu imóvel</Botao>
 				<button type="button" onClick={aoEntrar} className="font-bold text-corpo text-ink leading-natural">
-					Já tenho conta — Entrar
+					Já tenho conta? Entrar
 				</button>
 				{urlDoHub && (
 					<a
@@ -192,7 +192,7 @@ export function Abertura({
 						rel="noopener noreferrer"
 						className="text-center text-ink-soft text-nota leading-natural"
 					>
-						Olá! Você é corretor ou correspondente e gostaria de acessar o DW Hub? Clique aqui →
+						Olá! Você é corretor ou correspondente e gostaria de acessar o DW Hub? Clique aqui
 					</a>
 				)}
 			</div>
