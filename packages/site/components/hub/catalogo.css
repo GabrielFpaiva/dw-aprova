@@ -752,6 +752,52 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	font-size: var(--texto-3);
 }
 
+/* o ícone do indicador na cor do tom (a regra do celular fixa o cinza, por isso o seletor mais forte) */
+.dwhub-indicador[data-tom="info"] .dwhub-indicador-topo > svg {
+	color: var(--info);
+}
+
+.dwhub-indicador[data-tom="warn"] .dwhub-indicador-topo > svg {
+	color: var(--warn);
+}
+
+.dwhub-indicador[data-tom="green"] .dwhub-indicador-topo > svg {
+	color: var(--green);
+}
+
+/* Leads do Gerente: os filtros ocupam o espaço que sobra à direita dos indicadores. No desktop os cartões são quadrados de 160px */
+.dwhub-indicadores-com-filtros {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-8);
+	align-items: stretch;
+}
+
+@media (min-width: 901px) {
+	.dwhub-indicadores-com-filtros {
+		flex-direction: row;
+		align-items: flex-start;
+	}
+
+	.dwhub-indicadores-com-filtros > .dwhub-indicadores {
+		flex: 0 0 auto;
+	}
+
+	.dwhub-indicadores-com-filtros > .dwhub-indicadores > .dwhub-indicador {
+		flex: 0 0 160px;
+		width: 160px;
+		height: 160px;
+		aspect-ratio: 1;
+	}
+
+	.dwhub-indicadores-com-filtros > .dwhub-filtros {
+		flex: 1 1 0;
+		min-width: 0;
+		align-content: flex-start;
+		align-items: flex-start;
+	}
+}
+
 /* Painel: cartão com cabeçalho e divisória (A01 · Precisa da sua decisão, SKyvM) */
 .dwhub-painel {
 	display: flex;
