@@ -121,18 +121,21 @@ export function VisaoGeralGerente(props: VisaoGeralGerenteProps) {
 				<div className="dwhub-indicadores">
 					<Indicador
 						rotulo="CORRETORES ATIVOS"
+						tom="info"
 						icone={BriefcaseBusiness}
 						valor={String(equipe.corretores.valor)}
 						detalhe={equipe.corretores.detalhe}
 					/>
 					<Indicador
 						rotulo="CORRESPONDENTES ATIVOS"
+						tom="info"
 						icone={Landmark}
 						valor={String(equipe.correspondentes.valor)}
 						detalhe={equipe.correspondentes.detalhe}
 					/>
 					<Indicador
 						rotulo="CONVITES PENDENTES"
+						tom="warn"
 						icone={Mail}
 						valor={String(equipe.convites.valor)}
 						detalhe={equipe.convites.detalhe}
