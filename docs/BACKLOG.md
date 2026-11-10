@@ -441,14 +441,14 @@ Os números 118 e 119 aparecem no ClickUp e não nesta página, por isso a confe
 
 | # | Tarefa | Detalhe | Status |
 |---|---|---|---|
-| 120 | Hub · Navbar: clicar em Leads rola a página para baixo | Corrigir só a rolagem. Leads continua na mesma página. | aberta, Backlog |
+| 120 | Hub · Navbar: clicar em Leads rola a página para baixo | Corrigir só a rolagem. Leads continua na mesma página. | ✅ funciona na tela (10/11), sem PR |
 | 121 | API · Leads e clientes paginados (10 por página) | Paginação no servidor: a API manda uma página, com o total. Vale para corretor, gerente e dono, cada um no seu escopo. | aberta, Backlog |
 | 122 | Hub · Páginas de Leads e de Clientes com 10 por página | Depende de 121. Quem vê: corretor, gerente e dono. | aberta, Backlog · depende de 121 |
-| 123 | Hub · Empreendimentos em grid horizontal | 4 colunas no desktop e 2 no celular (no lugar da lista vertical). | aberta, Backlog |
+| 123 | Hub · Empreendimentos em grid horizontal | 4 colunas no desktop e 2 no celular (no lugar da lista vertical). | ✅ #377 (10/11, mesclada) |
 | 124 | Hub · Meu perfil | Layout, informação que falta e edição. Falta o Gabriel dizer o que falta e o que muda na edição. | aberta, Backlog · aguarda detalhes |
 | 125 | Hub · Auditoria: filtros, visual e tabela | Filtros ruins, visual genérico e tabela sem hierarquia. Falta o print. | aberta, Backlog · aguarda print |
 | 126 | Hub · Tela de carregamento com anel girando | Um anel ou arco girando em volta da logo, no desktop e no celular. | ✅ já na `main`: órbita e selo animados em `SplashDoHub.tsx` (#311, 21/10; a splash de entrada é da #108). Não é da #372 |
-| 127 | Hub · Selecionar (lote) ao lado da busca no celular | Só o ícone, na mesma linha da busca, em Leads, Clientes e demais listas. Hoje é texto e fica em linha separada (`gerente/Leads.tsx`, o botão "Selecionar"). | aberta, Backlog |
+| 127 | Hub · Selecionar (lote) ao lado da busca no celular | Só o ícone, na mesma linha da busca, em Leads, Clientes e demais listas. Hoje é texto e fica em linha separada (`gerente/Leads.tsx`, o botão "Selecionar"). | ✅ #376 (10/11, mesclada) |
 | 128 | Hub · Filtros à direita dos indicadores e cards quadrados (desktop) | Leads do gerente. | ✅ #372 (10/11, mesclada) · a conferir |
 
 ## Descrições que envelheceram
