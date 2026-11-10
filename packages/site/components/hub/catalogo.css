@@ -795,12 +795,15 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 		aspect-ratio: 1;
 	}
 
+	/* rótulo longo ("CORRESPONDENTES ATIVOS") quebra dentro do cartão quadrado em vez de vazar */
+	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-rotulo {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
 	.dwhub-lado-a-lado > .dwhub-filtros {
 		order: -1;
 		flex: 1 1 0;
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--espaco-2);
 		min-width: 0;
 		align-content: flex-start;
 	}
@@ -810,6 +813,15 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 		flex: 1 1 0;
 		min-width: 0;
 		height: 160px;
+	}
+}
+
+/* 3 filtros por linha só com espaço: abaixo disso, quebram como antes (um seletor cabe em ~170 px) */
+@media (min-width: 1200px) {
+	.dwhub-lado-a-lado > .dwhub-filtros {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--espaco-2);
 	}
 }
 
