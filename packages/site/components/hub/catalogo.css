@@ -788,10 +788,12 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 		justify-content: flex-end;
 	}
 
-	/* 200px de largura: os rótulos ("NÃO ESTÃO EM CONFORMIDADE") cabem sem quebrar palavra no meio; a altura é do conteúdo */
+	/* 260px de largura: o rótulo ("NÃO ESTÃO EM CONFORMIDADE") cabe numa linha só e o cartão fica mais largo
+	   que alto; a altura é do conteúdo */
 	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador {
-		flex: 0 0 200px;
-		width: 200px;
+		flex: 0 0 260px;
+		width: 260px;
+		padding: var(--espaco-8) var(--espaco-10);
 	}
 
 	.dwhub-lado-a-lado > .dwhub-filtros {
@@ -811,9 +813,11 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 
 /* 3 filtros por linha só com espaço: abaixo disso, quebram como antes (um seletor cabe em ~170 px) */
 @media (min-width: 1200px) {
+	/* cada seletor do tamanho do próprio texto, colado à esquerda: 3 colunas, 2 linhas */
 	.dwhub-lado-a-lado > .dwhub-filtros {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(3, max-content);
+		justify-content: start;
 		gap: var(--espaco-2);
 	}
 }
@@ -4417,14 +4421,10 @@ button.dwhub-cartao-pre-aprovacoes {
 		width: 100%;
 		opacity: 0.6;
 	}
-	/* parado, o arco vira o anel inteiro, fraco; ondas e brilho somem */
+	/* parado, o arco vira o anel inteiro, fraco; as ondas e o brilho seguem à vista (decisão do Gabriel, 10/11) */
 	.dwhub-splash-orbita {
 		background: #7bb532;
 		opacity: 0.35;
-	}
-	.dwhub-splash-onda,
-	.dwhub-splash-brilho {
-		display: none;
 	}
 }
 
