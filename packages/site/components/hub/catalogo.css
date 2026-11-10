@@ -3592,6 +3592,22 @@ button.dwhub-cartao-pre-aprovacoes {
 	align-content: start;
 }
 
+/* Imóveis do gerente (task 123): 4 cartões por linha no desktop e 2 no celular. O seletor composto vence a
+   regra do celular que põe `.dwhub-cartoes` em uma coluna. */
+.dwhub-cartoes.dwhub-cartoes-quatro {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dwhub-cartoes.dwhub-cartoes-quatro .dwhub-cartao-topo {
+	flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+	.dwhub-cartoes.dwhub-cartoes-quatro {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 .dwhub-cartao-unidade {
 	display: flex;
 	flex-direction: column;
