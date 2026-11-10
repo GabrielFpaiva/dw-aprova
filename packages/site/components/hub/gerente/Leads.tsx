@@ -71,7 +71,7 @@ export interface LeadNaFilaDoGerente {
 	 */
 	envio?: string | null
 	/**
-	 * O envio vivo como selo (task 76), "Aguardando Rafael · 4 min": no lugar do texto enquanto espera o
+	 * O envio vivo como selo (task 76), "Aguardando Rafael Lima" + "Não alterar notificação • 4 min": no lugar do texto enquanto espera o
 	 * aceite. Fora do pen, sem a régua de fidelidade. O recusado e o expirado seguem em `envio`.
 	 */
 	envioSelo?: { rotulo: string; apoio: string; tom: TomSelo } | null
