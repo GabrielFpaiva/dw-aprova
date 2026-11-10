@@ -5277,11 +5277,19 @@ html:has(.dwhub-fundo-escurecido) {
 		white-space: nowrap;
 	}
 
-	.dwhub-abas > [data-slot="acoes-em-lote"] {
-		flex: 0 0 auto;
+	/* só nas Abas com a seleção em lote: o espaço que empurra a busca para a direita sai, e o grupo
+	   de ações encolhe (quebra de linha) em vez de estourar a largura do celular */
+	.dwhub-abas:has(> [data-slot="acoes-em-lote"]) > .dwhub-navbar-espaco {
+		display: none;
 	}
 
-	.dwhub-abas > .dwhub-busca {
+	.dwhub-abas > [data-slot="acoes-em-lote"] {
+		flex: 0 1 auto;
+		min-width: 0;
+		flex-wrap: wrap;
+	}
+
+	.dwhub-abas:has(> [data-slot="acoes-em-lote"]) > .dwhub-busca {
 		flex: 1 1 0;
 		min-width: 0;
 		width: auto !important;
