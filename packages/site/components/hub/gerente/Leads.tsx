@@ -229,7 +229,31 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 			<Cabecalho
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
-			>
+			></Cabecalho>
+			<div className="dwhub-indicadores-com-filtros">
+				<div className="dwhub-indicadores">
+					<Indicador
+						rotulo="LEADS NA FILA"
+						tom="info"
+						icone={UsersRound}
+						valor={String(props.naFila.valor)}
+						detalhe={props.naFila.detalhe}
+					/>
+					<Indicador
+						rotulo="CONTATO PENDENTE"
+						tom="warn"
+						icone={PhoneCall}
+						valor={String(props.contatoPendente.valor)}
+						detalhe={props.contatoPendente.detalhe}
+					/>
+					<Indicador
+						rotulo="RECUPERADOS NO MÊS"
+						tom="green"
+						icone={UserRoundCheck}
+						valor={String(props.recuperadosNoMes.valor)}
+						detalhe={props.recuperadosNoMes.detalhe}
+					/>
+				</div>
 				{props.filtros ? (
 					// task 72: fora do pen; a tela sem os filtros (a story da task 53) fica como era
 					<div className="dwhub-filtros" data-slot="filtros-da-fila">
@@ -276,26 +300,6 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 						) : null}
 					</div>
 				) : null}
-			</Cabecalho>
-			<div className="dwhub-indicadores">
-				<Indicador
-					rotulo="LEADS NA FILA"
-					icone={UsersRound}
-					valor={String(props.naFila.valor)}
-					detalhe={props.naFila.detalhe}
-				/>
-				<Indicador
-					rotulo="CONTATO PENDENTE"
-					icone={PhoneCall}
-					valor={String(props.contatoPendente.valor)}
-					detalhe={props.contatoPendente.detalhe}
-				/>
-				<Indicador
-					rotulo="RECUPERADOS NO MÊS"
-					icone={UserRoundCheck}
-					valor={String(props.recuperadosNoMes.valor)}
-					detalhe={props.recuperadosNoMes.detalhe}
-				/>
 			</div>
 			<Abas
 				ativa={props.abaAtiva}
