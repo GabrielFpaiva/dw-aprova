@@ -788,12 +788,10 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 		justify-content: flex-end;
 	}
 
-	/* 200px: os rótulos ("NÃO ESTÃO EM CONFORMIDADE") cabem sem quebrar palavra no meio */
+	/* 200px de largura: os rótulos ("NÃO ESTÃO EM CONFORMIDADE") cabem sem quebrar palavra no meio; a altura é do conteúdo */
 	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador {
 		flex: 0 0 200px;
 		width: 200px;
-		height: 200px;
-		aspect-ratio: 1;
 	}
 
 	.dwhub-lado-a-lado > .dwhub-filtros {
@@ -5499,7 +5497,6 @@ html:has(.dwhub-fundo-escurecido) {
 	.dwhub-indicador {
 		flex: 1 1 0;
 		min-width: 0;
-		aspect-ratio: 1;
 		justify-content: space-between;
 		gap: var(--espaco-1);
 		padding: var(--espaco-6);
