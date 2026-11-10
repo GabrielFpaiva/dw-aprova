@@ -788,15 +788,19 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 		justify-content: flex-end;
 	}
 
+	/* quadrado de 160px, mas cresce se o texto não couber: o texto nunca sai da caixa */
 	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador {
 		flex: 0 0 160px;
 		width: 160px;
-		height: 160px;
+		min-height: 160px;
 		aspect-ratio: 1;
+		min-width: 0;
 	}
 
-	/* rótulo longo ("CORRESPONDENTES ATIVOS") quebra dentro do cartão quadrado em vez de vazar */
-	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-rotulo {
+	/* rótulo, valor e detalhe longos quebram dentro do cartão em vez de vazar */
+	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-rotulo,
+	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-valor,
+	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-detalhe {
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
