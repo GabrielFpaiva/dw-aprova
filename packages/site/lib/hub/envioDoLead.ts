@@ -57,13 +57,21 @@ export function textoDoEnvio(envio: EnvioNaLinha | null, agora: Date): string | 
 }
 
 /**
- * O envio vivo da A02 como selo (task 76): "Aguardando Rafael · 4 min", com o que falta do prazo no relógio
- * da tela. Só o que ainda espera o aceite: o recusado e o expirado seguem como texto (`textoDoEnvio`).
+ * O envio vivo da A02 como aviso (task 76): "Aguardando Rafael Lima" em negrito, e embaixo "Não alterar
+ * notificação • 4min", com o que falta do prazo no relógio da tela. Só o que ainda espera o aceite: o recusado
+ * e o expirado seguem como texto (`textoDoEnvio`).
  */
-export function seloDoEnvio(envio: EnvioNaLinha | null, agora: Date): { rotulo: string; tom: 'warn' } | null {
+export function seloDoEnvio(
+	envio: EnvioNaLinha | null,
+	agora: Date,
+): { rotulo: string; apoio: string; tom: 'warn' } | null {
 	if (!envio || situacaoNaTela(envio, agora) !== 'AGUARDANDO') return null
 	const falta = prazoRestante(envio.expiraEm, agora).replace('expira em ', '')
-	return { rotulo: `Aguardando ${envio.corretor} · ${falta}`, tom: 'warn' }
+	return {
+		rotulo: `Aguardando ${envio.corretor}`,
+		apoio: `Não alterar notificação • ${falta}`,
+		tom: 'warn',
+	}
 }
 
 /** O "Enviar" da A02: sem envio aguardando, pela API ou porque o prazo já passou na tela. */

@@ -143,7 +143,9 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comTudo).toContain('Filtrar por origem')
 		expect(comTudo).toContain('Filtrar por crédito')
 		expect(comTudo).toContain('Envio expirado')
-		expect(comTudo).toContain('data-tom="warn">Aguardando Rafael Lima · 4 min')
+		expect(comTudo).toContain('data-slot="envio-aguardando"')
+		expect(comTudo).toContain('<strong>Aguardando Rafael Lima</strong>')
+		expect(comTudo).toContain('Não alterar notificação • 4 min')
 		// com o filtro da 72 só, o cabeçalho é o de antes (sem os dois novos)
 		const daSetentaEDois = renderToStaticMarkup(
 			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,

@@ -37,13 +37,14 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 		/** Task 76: o envio vivo vira selo, com o tempo que falta; o respondido segue como texto. */
 		it('o envio vivo é um selo de aviso com quem espera e o que falta do prazo', () => {
 			expect(seloDoEnvio(aguardando, AGORA)).toEqual({
-				rotulo: 'Aguardando Rafael Lima · 1 min',
+				rotulo: 'Aguardando Rafael Lima',
+				apoio: 'Não alterar notificação • 1 min',
 				tom: 'warn',
 			})
 			const curto = { ...aguardando, expiraEm: depois(35_000) }
-			expect(seloDoEnvio(curto, AGORA)?.rotulo).toBe('Aguardando Rafael Lima · 35 s')
+			expect(seloDoEnvio(curto, AGORA)?.apoio).toBe('Não alterar notificação • 35 s')
 			const longo = { ...aguardando, expiraEm: depois(4 * 60_000 + 10_000) }
-			expect(seloDoEnvio(longo, AGORA)?.rotulo).toBe('Aguardando Rafael Lima · 5 min')
+			expect(seloDoEnvio(longo, AGORA)?.apoio).toBe('Não alterar notificação • 5 min')
 		})
 
 		it('sem selo quando o prazo passou na tela, no recusado, no expirado e sem envio', () => {

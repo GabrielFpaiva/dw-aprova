@@ -74,7 +74,7 @@ export interface LeadNaFilaDoGerente {
 	 * O envio vivo como selo (task 76), "Aguardando Rafael · 4 min": no lugar do texto enquanto espera o
 	 * aceite. Fora do pen, sem a régua de fidelidade. O recusado e o expirado seguem em `envio`.
 	 */
-	envioSelo?: { rotulo: string; tom: TomSelo } | null
+	envioSelo?: { rotulo: string; apoio: string; tom: TomSelo } | null
 	/** "Enviar" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. */
 	acaoDeEnvio?: string | null
 	/** O lead da captura que pode ser vinculado ao cliente do CPF (task 75): o "Vincular" na coluna AÇÕES. */
@@ -406,7 +406,13 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 									<span>{lead.corretor}</span>
 									<span data-slot="segunda-linha">
 										{lead.envioSelo ? (
-											<Selo tom={lead.envioSelo.tom}>{lead.envioSelo.rotulo}</Selo>
+											<span data-slot="envio-aguardando" className="dwhub-envio-aguardando">
+												<AlarmClock size={14} aria-hidden />
+												<span>
+													<strong>{lead.envioSelo.rotulo}</strong>
+													<small>{lead.envioSelo.apoio}</small>
+												</span>
+											</span>
 										) : (
 											lead.envio
 										)}
