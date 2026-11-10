@@ -117,27 +117,29 @@ export function VisaoGeralGerente(props: VisaoGeralGerenteProps) {
 			}}
 		>
 			<Cabecalho titulo="Visão geral" subtitulo={props.subtitulo} />
-			<div className="dwhub-indicadores">
-				<Indicador
-					rotulo="CORRETORES ATIVOS"
-					icone={BriefcaseBusiness}
-					valor={String(equipe.corretores.valor)}
-					detalhe={equipe.corretores.detalhe}
-				/>
-				<Indicador
-					rotulo="CORRESPONDENTES ATIVOS"
-					icone={Landmark}
-					valor={String(equipe.correspondentes.valor)}
-					detalhe={equipe.correspondentes.detalhe}
-				/>
-				<Indicador
-					rotulo="CONVITES PENDENTES"
-					icone={Mail}
-					valor={String(equipe.convites.valor)}
-					detalhe={equipe.convites.detalhe}
-				/>
+			<div className="dwhub-lado-a-lado">
+				<div className="dwhub-indicadores">
+					<Indicador
+						rotulo="CORRETORES ATIVOS"
+						icone={BriefcaseBusiness}
+						valor={String(equipe.corretores.valor)}
+						detalhe={equipe.corretores.detalhe}
+					/>
+					<Indicador
+						rotulo="CORRESPONDENTES ATIVOS"
+						icone={Landmark}
+						valor={String(equipe.correspondentes.valor)}
+						detalhe={equipe.correspondentes.detalhe}
+					/>
+					<Indicador
+						rotulo="CONVITES PENDENTES"
+						icone={Mail}
+						valor={String(equipe.convites.valor)}
+						detalhe={equipe.convites.detalhe}
+					/>
+				</div>
+				<CartaoDePreAprovacoes quantidade={props.preAprovacoes ?? 0} />
 			</div>
-			<CartaoDePreAprovacoes quantidade={props.preAprovacoes ?? 0} />
 			<Colunas
 				larguraLateral={460}
 				lateral={

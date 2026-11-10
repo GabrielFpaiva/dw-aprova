@@ -136,25 +136,27 @@ export function Equipe(props: EquipeProps) {
 					aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaEquipe)}
 				/>
 			</Cabecalho>
-			<div className="dwhub-indicadores">
-				<Indicador
-					rotulo="CORRETORES ATIVOS"
-					icone={BriefcaseBusiness}
-					valor={String(props.corretores.valor)}
-					detalhe={props.corretores.detalhe}
-				/>
-				<Indicador
-					rotulo="CORRESPONDENTES ATIVOS"
-					icone={Landmark}
-					valor={String(props.correspondentes.valor)}
-					detalhe={props.correspondentes.detalhe}
-				/>
-				<Indicador
-					rotulo="CONVITES PENDENTES"
-					icone={Mail}
-					valor={String(props.convites.valor)}
-					detalhe={props.convites.detalhe}
-				/>
+			<div className="dwhub-lado-a-lado" data-alinhar="direita">
+				<div className="dwhub-indicadores">
+					<Indicador
+						rotulo="CORRETORES ATIVOS"
+						icone={BriefcaseBusiness}
+						valor={String(props.corretores.valor)}
+						detalhe={props.corretores.detalhe}
+					/>
+					<Indicador
+						rotulo="CORRESPONDENTES ATIVOS"
+						icone={Landmark}
+						valor={String(props.correspondentes.valor)}
+						detalhe={props.correspondentes.detalhe}
+					/>
+					<Indicador
+						rotulo="CONVITES PENDENTES"
+						icone={Mail}
+						valor={String(props.convites.valor)}
+						detalhe={props.convites.detalhe}
+					/>
+				</div>
 			</div>
 			<Abas
 				ativa={props.abaAtiva}

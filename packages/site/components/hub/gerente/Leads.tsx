@@ -244,7 +244,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
 			></Cabecalho>
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
-			<div className="dwhub-indicadores-com-filtros">
+			<div className="dwhub-lado-a-lado">
 				<div className="dwhub-indicadores">
 					<Indicador
 						rotulo="LEADS NA FILA"

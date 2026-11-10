@@ -75,27 +75,29 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 					aoEscolher={id => props.aoTrocarPeriodo?.(id as PeriodoDaB01)}
 				/>
 			</Cabecalho>
-			<div className="dwhub-indicadores">
-				<Indicador
-					rotulo="SEUS CLIENTES"
-					icone={Users}
-					valor={String(props.clientes.valor)}
-					detalhe={props.clientes.detalhe}
-				/>
-				<Indicador
-					rotulo="NEGOCIAÇÕES ATIVAS"
-					icone={Handshake}
-					valor={String(props.negociacoes.valor)}
-					detalhe={props.negociacoes.detalhe}
-				/>
-				<Indicador
-					rotulo="PRECISA DE VOCÊ"
-					icone={TriangleAlert}
-					valor={String(props.precisaDeVoce.valor)}
-					detalhe={props.precisaDeVoce.detalhe}
-				/>
+			<div className="dwhub-lado-a-lado">
+				<div className="dwhub-indicadores">
+					<Indicador
+						rotulo="SEUS CLIENTES"
+						icone={Users}
+						valor={String(props.clientes.valor)}
+						detalhe={props.clientes.detalhe}
+					/>
+					<Indicador
+						rotulo="NEGOCIAÇÕES ATIVAS"
+						icone={Handshake}
+						valor={String(props.negociacoes.valor)}
+						detalhe={props.negociacoes.detalhe}
+					/>
+					<Indicador
+						rotulo="PRECISA DE VOCÊ"
+						icone={TriangleAlert}
+						valor={String(props.precisaDeVoce.valor)}
+						detalhe={props.precisaDeVoce.detalhe}
+					/>
+				</div>
+				<CartaoDePreAprovacoes quantidade={props.preAprovacoes ?? 0} />
 			</div>
-			<CartaoDePreAprovacoes quantidade={props.preAprovacoes ?? 0} />
 			<Painel
 				titulo="Sua fila de hoje"
 				subtitulo="Ordenada por urgência e tempo de espera"
