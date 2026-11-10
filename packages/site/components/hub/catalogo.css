@@ -788,17 +788,12 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 		justify-content: flex-end;
 	}
 
+	/* 200px: os rótulos ("NÃO ESTÃO EM CONFORMIDADE") cabem sem quebrar palavra no meio */
 	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador {
-		flex: 0 0 160px;
-		width: 160px;
-		height: 160px;
+		flex: 0 0 200px;
+		width: 200px;
+		height: 200px;
 		aspect-ratio: 1;
-	}
-
-	/* rótulo longo ("CORRESPONDENTES ATIVOS") quebra dentro do cartão quadrado em vez de vazar */
-	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-rotulo {
-		min-width: 0;
-		overflow-wrap: anywhere;
 	}
 
 	.dwhub-lado-a-lado > .dwhub-filtros {
@@ -812,7 +807,7 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	.dwhub-lado-a-lado > .dwhub-cartao-pre-aprovacoes {
 		flex: 1 1 0;
 		min-width: 0;
-		height: 160px;
+		height: 200px;
 	}
 }
 

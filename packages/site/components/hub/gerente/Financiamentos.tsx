@@ -97,18 +97,21 @@ export function Financiamentos(props: FinanciamentosProps) {
 				<div className="dwhub-indicadores">
 					<Indicador
 						rotulo="PROCESSOS ATIVOS"
+						tom="info"
 						icone={FolderOpen}
 						valor={String(props.ativos.valor)}
 						detalhe={props.ativos.detalhe}
 					/>
 					<Indicador
 						rotulo="NÃO ESTÃO EM CONFORMIDADE"
+						tom="warn"
 						icone={TriangleAlert}
 						valor={String(props.pendencias.valor)}
 						detalhe={props.pendencias.detalhe}
 					/>
 					<Indicador
 						rotulo="EM CONFORMIDADE NO MÊS"
+						tom="green"
 						icone={BadgeCheck}
 						valor={String(props.aprovadosNoMes.valor)}
 						detalhe={props.aprovadosNoMes.detalhe}

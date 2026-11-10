@@ -79,18 +79,21 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				<div className="dwhub-indicadores">
 					<Indicador
 						rotulo="SEUS CLIENTES"
+						tom="info"
 						icone={Users}
 						valor={String(props.clientes.valor)}
 						detalhe={props.clientes.detalhe}
 					/>
 					<Indicador
 						rotulo="NEGOCIAÇÕES ATIVAS"
+						tom="info"
 						icone={Handshake}
 						valor={String(props.negociacoes.valor)}
 						detalhe={props.negociacoes.detalhe}
 					/>
 					<Indicador
 						rotulo="PRECISA DE VOCÊ"
+						tom="warn"
 						icone={TriangleAlert}
 						valor={String(props.precisaDeVoce.valor)}
 						detalhe={props.precisaDeVoce.detalhe}
