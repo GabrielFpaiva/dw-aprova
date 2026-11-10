@@ -686,6 +686,18 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	font-size: 18px;
 	box-shadow: none;
 }
+/* link discreto para o Hub: pequeno, da cor das credenciais, sublinha só no foco e no hover */
+.lp-fecho-hub {
+	justify-self: start;
+	font-size: var(--text-legenda);
+	color: #c9d5e6;
+	text-decoration: none;
+	opacity: 0.7;
+}
+.lp-fecho-hub:hover {
+	opacity: 1;
+	text-decoration: underline;
+}
 .lp-credenciais {
 	display: grid;
 	gap: 16px;
