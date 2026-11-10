@@ -359,7 +359,8 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							</>
 						) : (
 							<Botao variante="secundario" icone={ListChecks} aoClicar={() => setSelecionando(true)}>
-								Selecionar
+								{/* no celular só o ícone; o texto segue lido por leitor de tela */}
+								<span className="dwhub-texto-so-icone-no-celular">Selecionar</span>
 							</Botao>
 						)}
 					</div>
