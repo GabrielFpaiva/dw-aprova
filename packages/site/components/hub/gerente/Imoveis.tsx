@@ -8,7 +8,6 @@ import { AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
-import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 
 export type SituacaoEmpreendimento = 'PUBLICADO' | 'PRE_LANCAMENTO'
@@ -105,55 +104,51 @@ export function Imoveis(props: ImoveisProps) {
 				/>
 			</div>
 			<Painel titulo="Empreendimentos" subtitulo="O valor do prédio e a situação no app">
-				<Tabela
-					respiro={12}
-					vazio={
-						props.situacao
+				{props.empreendimentos.length === 0 ? (
+					<p className="dwhub-estado">
+						{props.situacao
 							? `Nenhum empreendimento em "${SITUACAO[props.situacao].rotulo}".`
-							: 'Nenhum empreendimento cadastrado ainda.'
-					}
-					colunas={[
-						{ rotulo: 'EMPREENDIMENTO', destaque: true },
-						{ rotulo: 'VALOR', largura: 170, alinhar: 'right' },
-						{ rotulo: 'SITUAÇÃO', largura: 150 },
-						{ rotulo: 'AÇÕES', largura: 200, acoes: true },
-					]}
-					linhas={props.empreendimentos.map(e => ({
-						id: e.id,
-						href: e.href,
-						celulas: [
-							<span key="nome" className="dwhub-empreendimento">
+							: 'Nenhum empreendimento cadastrado ainda.'}
+					</p>
+				) : (
+					<div className="dwhub-cartoes dwhub-cartoes-quatro">
+						{props.empreendimentos.map(e => (
+							<article key={e.id} className="dwhub-cartao-unidade" aria-label={e.nome}>
 								{e.href ? (
-									<Link className="dwhub-capa-mini" href={e.href} aria-label={`Abrir ${e.nome}`}>
+									<Link className="dwhub-cartao-planta" href={e.href} aria-label={`Abrir ${e.nome}`}>
 										<Capa src={e.capa} />
 									</Link>
 								) : (
-									<span className="dwhub-capa-mini">
+									<div className="dwhub-cartao-planta">
 										<Capa src={e.capa} />
-									</span>
+									</div>
 								)}
-								{e.nome}
-							</span>,
-							e.valor,
-							<Selo key="situacao" tom={SITUACAO[e.situacao].tom}>
-								{SITUACAO[e.situacao].rotulo}
-							</Selo>,
-							<span key="acoes" className="dwhub-acoes-linha">
-								{props.aoEditar ? (
-									<LinkDeAcao aoClicar={() => props.aoEditar?.(e.id)}>Editar</LinkDeAcao>
-								) : null}
-								{props.aoAlternarPublicacao ? (
-									<LinkDeAcao
-										carregando={props.publicando === e.id}
-										aoClicar={() => props.aoAlternarPublicacao?.(e.id)}
-									>
-										{e.situacao === 'PUBLICADO' ? 'Ocultar do app' : 'Publicar no app'}
-									</LinkDeAcao>
-								) : null}
-							</span>,
-						],
-					}))}
-				/>
+								<div className="dwhub-cartao-conteudo">
+									<div className="dwhub-cartao-topo">
+										<strong>{e.nome}</strong>
+										<Selo tom={SITUACAO[e.situacao].tom}>{SITUACAO[e.situacao].rotulo}</Selo>
+									</div>
+									<div className="dwhub-cartao-rodape">
+										<span>{e.valor}</span>
+									</div>
+									<span className="dwhub-acoes-linha">
+										{props.aoEditar ? (
+											<LinkDeAcao aoClicar={() => props.aoEditar?.(e.id)}>Editar</LinkDeAcao>
+										) : null}
+										{props.aoAlternarPublicacao ? (
+											<LinkDeAcao
+												carregando={props.publicando === e.id}
+												aoClicar={() => props.aoAlternarPublicacao?.(e.id)}
+											>
+												{e.situacao === 'PUBLICADO' ? 'Ocultar do app' : 'Publicar no app'}
+											</LinkDeAcao>
+										) : null}
+									</span>
+								</div>
+							</article>
+						))}
+					</div>
+				)}
 			</Painel>
 		</TelaHub>
 	)

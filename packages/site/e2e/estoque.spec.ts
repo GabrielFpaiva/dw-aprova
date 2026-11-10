@@ -356,7 +356,7 @@ test.describe('Hub · cadastro do estoque', () => {
 		expect(criado?.caracteristicas).toEqual(['Piscina', 'Academia'])
 		expect(criado?.valor).toBe('281000.00')
 
-		const linha = page.getByRole('row').filter({ hasText: 'Mirante do Cabo Branco' })
+		const linha = page.getByRole('article', { name: 'Mirante do Cabo Branco' })
 		await expect(linha).toContainText('R$ 281.000')
 		await expect(linha).toContainText('Pré-lançamento')
 	})
@@ -406,7 +406,7 @@ test.describe('Hub · cadastro do estoque', () => {
 		const e = empreendimentoPronto(api)
 
 		await page.goto('/dwhub/imoveis')
-		const linha = page.getByRole('row').filter({ hasText: e.nome })
+		const linha = page.getByRole('article', { name: e.nome })
 		await expect(linha.getByText('Pré-lançamento', { exact: true })).toBeVisible()
 		await linha.getByRole('button', { name: 'Publicar no app' }).click()
 		await expect(linha.getByText('Publicado', { exact: true })).toBeVisible()
