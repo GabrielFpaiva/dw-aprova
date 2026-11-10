@@ -765,8 +765,8 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	color: var(--green);
 }
 
-/* Leads do Gerente: os filtros ocupam o espaço que sobra à direita dos indicadores. No desktop os cartões são quadrados de 160px */
-.dwhub-indicadores-com-filtros {
+/* Lado a lado: os cartões quadrados de 160px ficam à direita no desktop; os filtros da Leads, à esquerda (3 por linha) */
+.dwhub-lado-a-lado {
 	display: flex;
 	flex-direction: column;
 	gap: var(--espaco-8);
@@ -774,27 +774,54 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 }
 
 @media (min-width: 901px) {
-	.dwhub-indicadores-com-filtros {
+	.dwhub-lado-a-lado {
 		flex-direction: row;
 		align-items: flex-start;
 	}
 
-	.dwhub-indicadores-com-filtros > .dwhub-indicadores {
+	.dwhub-lado-a-lado > .dwhub-indicadores {
 		flex: 0 0 auto;
 	}
 
-	.dwhub-indicadores-com-filtros > .dwhub-indicadores > .dwhub-indicador {
+	/* sem filtros à esquerda (Financiamentos), os cartões vão para a direita */
+	.dwhub-lado-a-lado[data-alinhar="direita"] {
+		justify-content: flex-end;
+	}
+
+	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador {
 		flex: 0 0 160px;
 		width: 160px;
 		height: 160px;
 		aspect-ratio: 1;
 	}
 
-	.dwhub-indicadores-com-filtros > .dwhub-filtros {
+	/* rótulo longo ("CORRESPONDENTES ATIVOS") quebra dentro do cartão quadrado em vez de vazar */
+	.dwhub-lado-a-lado > .dwhub-indicadores > .dwhub-indicador .dwhub-indicador-rotulo {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.dwhub-lado-a-lado > .dwhub-filtros {
+		order: -1;
 		flex: 1 1 0;
 		min-width: 0;
 		align-content: flex-start;
-		align-items: flex-start;
+	}
+
+	/* o cartão de pré-aprovações ocupa o resto da linha, na altura dos cartões quadrados */
+	.dwhub-lado-a-lado > .dwhub-cartao-pre-aprovacoes {
+		flex: 1 1 0;
+		min-width: 0;
+		height: 160px;
+	}
+}
+
+/* 3 filtros por linha só com espaço: abaixo disso, quebram como antes (um seletor cabe em ~170 px) */
+@media (min-width: 1200px) {
+	.dwhub-lado-a-lado > .dwhub-filtros {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--espaco-2);
 	}
 }
 
@@ -4234,7 +4261,6 @@ button.dwhub-cartao-pre-aprovacoes {
 	/* o selo da DW já traz o próprio fundo navy e o anel verde */
 	border-radius: 50%;
 	box-shadow: 0 18px 40px -10px #12284c66;
-	animation: dwhub-selo-respira 2.4s ease-in-out infinite;
 }
 
 .dwhub-splash-brilho {
@@ -4265,16 +4291,6 @@ button.dwhub-cartao-pre-aprovacoes {
 
 .dwhub-splash-onda[data-segunda] {
 	animation-delay: 1.2s;
-}
-
-@keyframes dwhub-selo-respira {
-	0%,
-	100% {
-		transform: scale(1);
-	}
-	50% {
-		transform: scale(1.04);
-	}
 }
 
 @keyframes dwhub-selo-brilho {
