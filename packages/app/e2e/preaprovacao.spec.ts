@@ -58,6 +58,7 @@ test('do CPF à conta criada, com a pré-aprovação revisada pelo Hub', async (
 	await entrarComClienteNovoPeloLink(page, PRE_APROVACAO.conta)
 	await ateMandarParaAnalise(page)
 	await page.getByRole('button', { name: 'Ver os imóveis' }).click()
+	await page.getByRole('button', { name: 'Aviso sobre a sua pré-aprovação' }).click()
 	await expect(
 		page.getByText('Estamos analisando seus documentos. A gente avisa por e-mail quando sair.'),
 	).toBeVisible()
@@ -65,11 +66,10 @@ test('do CPF à conta criada, com a pré-aprovação revisada pelo Hub', async (
 	await revisarPeloHub(await idDoCliente(PRE_APROVACAO.conta.cpf))
 	await page.goto('/')
 	await expect(page.getByRole('heading', { name: 'Pré-aprovação concluída!' })).toBeVisible()
-	await page.getByRole('button', { name: 'Criar meu acesso' }).click()
-	await page.getByLabel('Seu nome').fill('Maria da Silva')
-	await page.getByLabel('Seu WhatsApp').fill('83998761234')
-	await expect(page.getByLabel('Seu WhatsApp')).toHaveValue('(83) 9 9876-1234')
-	await page.getByRole('button', { name: 'Criar meu acesso' }).click()
+	// task 119: o nome e o WhatsApp já vieram da 05K; a 05H não tem mais "Criar meu acesso" nem campos
+	await expect(page.getByRole('button', { name: 'Criar meu acesso' })).toHaveCount(0)
+	await expect(page.getByLabel('Seu nome')).toHaveCount(0)
+	await page.getByRole('button', { name: 'Ver apartamentos' }).click()
 	await expect(page).toHaveURL(/\/explorar$/)
 	await expect(page.getByText(/Estamos analisando/)).toHaveCount(0)
 })

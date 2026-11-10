@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { Documento } from '@documento/entities'
-import { OrigemDocumento, TipoDocumento } from '@documento/enums'
-import { documentosNoApp, pendente, planoDoEnvio, SituacaoDoDocumentoNoApp } from './DocumentosNoApp'
+import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import {
+	documentosDaConsulta,
+	documentosNoApp,
+	pendente,
+	planoDoEnvio,
+	SituacaoDoDocumentoNoApp,
+} from './DocumentosNoApp'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 const NEGOCIACAO = '8d4f2a61-3c7e-4b95-8a02-1e6d9f3c5b84'
@@ -371,5 +377,128 @@ describe('planoDoEnvio', () => {
 			acao: 'CRIAR',
 			abandonar: [],
 		})
+	})
+})
+
+/** Task 119 (D-5): a consulta da pré-aprovação, para quem nunca teve negociação. */
+describe('documentosDaConsulta', () => {
+	const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+	const doApp = (
+		n: number,
+		tipo: TipoDocumento,
+		situacao: SituacaoDocumento,
+		opcoes: { negociacaoId?: string | null; origem?: OrigemDocumento; minuto?: number } = {},
+	) => {
+		const revisada = situacao === SituacaoDocumento.APROVADO || situacao === SituacaoDocumento.DEVOLVIDO
+		return Documento.restore({
+			id: ID(n),
+			clienteId: CLIENTE,
+			negociacaoId: opcoes.negociacaoId ?? null,
+			tipo,
+			origem: opcoes.origem ?? OrigemDocumento.APP,
+			situacao,
+			nomeArquivo: 'a.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 10,
+			tentativa: 1,
+			anexadoPor: null,
+			revisadoPor: revisada ? REVISOR : null,
+			revisadoEm: revisada ? new Date(Date.UTC(2026, 9, 2)) : null,
+			motivoDevolucao: situacao === SituacaoDocumento.DEVOLVIDO ? 'ilegível' : null,
+			enviadoEm: new Date(Date.UTC(2026, 9, 1, 12, opcoes.minuto ?? n)),
+			abandonadoEm: situacao === SituacaoDocumento.ABANDONADO ? new Date(Date.UTC(2026, 9, 2)) : null,
+		})
+	}
+	const item = (n: number, tipo: TipoDocumento, situacao: SituacaoDoDocumentoNoApp) => ({
+		tipo,
+		situacao,
+		documentoId: ID(n),
+		enviaPeloApp: false,
+	})
+	/** Sem `abertas`, todo devolvido da lista conta como em aberto (a devolução que nenhum reenvio fechou). */
+	const consulta = (
+		documentos: Documento[],
+		renda: TipoRenda | null = TipoRenda.FORMAL,
+		abertas: ReadonlySet<string> = new Set(
+			documentos.filter(d => d.situacao === 'DEVOLVIDO').map(d => d.id.value),
+		),
+	) => documentosDaConsulta(documentos, renda, abertas)
+	const { AGUARDANDO_REVISAO, APROVADO, DEVOLVIDO, ENVIANDO, ABANDONADO } = SituacaoDocumento
+
+	it('as duas vagas do contracheque aparecem, cada uma com o seu documento; a vaga em FALTA não', () => {
+		const itens = consulta([
+			doApp(2, TipoDocumento.CONTRACHEQUE, AGUARDANDO_REVISAO),
+			doApp(1, TipoDocumento.CONTRACHEQUE, APROVADO),
+			doApp(3, TipoDocumento.RG_CPF, APROVADO),
+		])
+		expect(itens).toEqual([
+			item(3, TipoDocumento.RG_CPF, SituacaoDoDocumentoNoApp.APROVADO),
+			item(2, TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.EM_REVISAO),
+			item(1, TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.APROVADO),
+		])
+	})
+
+	it('o devolvido aparece como DEVOLVIDO; sem nenhum documento, a lista é vazia', () => {
+		expect(consulta([doApp(1, TipoDocumento.COMPROVANTE_RESIDENCIA, DEVOLVIDO)])).toEqual([
+			item(1, TipoDocumento.COMPROVANTE_RESIDENCIA, SituacaoDoDocumentoNoApp.DEVOLVIDO),
+		])
+		expect(consulta([])).toEqual([])
+	})
+
+	it('o devolvido que um reenvio já fechou não aparece: só o reenvio, em revisão; o ainda em aberto continua', () => {
+		const devolvido = doApp(1, TipoDocumento.CONTRACHEQUE, DEVOLVIDO, { minuto: 1 })
+		const reenvio = doApp(2, TipoDocumento.CONTRACHEQUE, AGUARDANDO_REVISAO, { minuto: 2 })
+		// a devolução do 1 foi fechada pelo reenvio 2: `abertas` vem vazio
+		expect(consulta([reenvio, devolvido], TipoRenda.FORMAL, new Set())).toEqual([
+			item(2, TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.EM_REVISAO),
+		])
+		// sem reenvio, a devolução segue em aberto
+		expect(consulta([devolvido], TipoRenda.FORMAL, new Set([ID(1)]))).toEqual([
+			item(1, TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.DEVOLVIDO),
+		])
+	})
+
+	it('ENVIANDO e ABANDONADO saem antes da escolha: o mais novo não esconde o aprovado anterior', () => {
+		const itens = consulta([
+			doApp(3, TipoDocumento.RG_CPF, ENVIANDO),
+			doApp(2, TipoDocumento.RG_CPF, ABANDONADO),
+			doApp(1, TipoDocumento.RG_CPF, APROVADO),
+			doApp(4, TipoDocumento.COMPROVANTE_RESIDENCIA, ENVIANDO),
+		])
+		expect(itens).toEqual([item(1, TipoDocumento.RG_CPF, SituacaoDoDocumentoNoApp.APROVADO)])
+	})
+
+	it('o documento de negociação e o que o corretor anexou ficam fora', () => {
+		const negociacao = '8d4f2a61-3c7e-4b95-8a02-1e6d9f3c5b84'
+		expect(
+			consulta([
+				doApp(1, TipoDocumento.RG_CPF, APROVADO, { negociacaoId: negociacao }),
+				doApp(2, TipoDocumento.COMPROVANTE_RESIDENCIA, APROVADO, { origem: OrigemDocumento.WHATSAPP }),
+			]),
+		).toEqual([])
+	})
+
+	it('o mais recente de cada vaga; o empate de instante se desfaz pelo maior id, em qualquer ordem de entrada', () => {
+		const velho = doApp(1, TipoDocumento.RG_CPF, AGUARDANDO_REVISAO, { minuto: 1 })
+		const novo = doApp(2, TipoDocumento.RG_CPF, APROVADO, { minuto: 5 })
+		expect(consulta([velho, novo])).toEqual([
+			item(2, TipoDocumento.RG_CPF, SituacaoDoDocumentoNoApp.APROVADO),
+		])
+
+		const a = doApp(7, TipoDocumento.RG_CPF, AGUARDANDO_REVISAO, { minuto: 9 })
+		const b = doApp(8, TipoDocumento.RG_CPF, APROVADO, { minuto: 9 })
+		const esperado = [item(8, TipoDocumento.RG_CPF, SituacaoDoDocumentoNoApp.APROVADO)]
+		expect(consulta([a, b])).toEqual(esperado)
+		expect(consulta([b, a])).toEqual(esperado)
+	})
+
+	it('a renda decide as vagas: sem contracheque na renda informal, e o extrato entra', () => {
+		const docs = [
+			doApp(1, TipoDocumento.CONTRACHEQUE, APROVADO),
+			doApp(2, TipoDocumento.EXTRATO_BANCARIO, APROVADO),
+		]
+		expect(consulta(docs, TipoRenda.INFORMAL)).toEqual([
+			item(2, TipoDocumento.EXTRATO_BANCARIO, SituacaoDoDocumentoNoApp.APROVADO),
+		])
 	})
 })

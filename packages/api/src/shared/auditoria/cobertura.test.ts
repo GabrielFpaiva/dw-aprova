@@ -19,6 +19,7 @@ import * as lead from '@lead/usecases'
 import * as meta from '@meta/usecases'
 import * as negociacao from '@negociacao/usecases'
 import * as notificacao from '@notificacao/usecases'
+import * as preAnalise from '@pre-analise/usecases'
 import * as regra from '@regra/usecases'
 import * as rotina from '@rotina/usecases'
 import { Handler } from '@shared/types/Handler'
@@ -48,6 +49,7 @@ const MODULOS = [
 	meta,
 	negociacao,
 	notificacao,
+	preAnalise,
 	regra,
 	rotina,
 	solicitacao,

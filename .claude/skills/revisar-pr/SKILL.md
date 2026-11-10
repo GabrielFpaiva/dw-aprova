@@ -124,7 +124,23 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   grava o FK. A triagem travava o lead e gravava `triada_por`; a saída do correspondente travava o
   usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
   `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
-  e `EditarPermissoes`.*
+  e `EditarPermissoes`.* A notificação também é FK: o que `derivarNotificacoes` grava depois do
+  `auditar` pede `KEY SHARE` no destinatário, depois de toda trava que o usecase já segura. Travar a
+  pré-análise mesmo quando nada mudava fez o reenvio de documento (trava a `pre_analise`, avisa o
+  correspondente) cruzar com a saída dele (segura o `usuario` `FOR UPDATE`, atualiza a `pre_analise`).
+  Quem segura `usuario` para mudar coluna que não é chave usa `FOR NO KEY UPDATE`, que não bloqueia
+  o `KEY SHARE` de FK e continua conflitando com o `FOR SHARE` de quem confere "ativo". *Task 106.5,
+  `ConfirmarDocumentoDoOnboarding` × `DesativarUsuario`.* Ao enfraquecer uma trava, troque também as
+  mais fortes que a mesma transação pede depois na mesma linha: o `travarGerentesAtivos` ficou em
+  `FOR UPDATE`, e a saída de um Gerente subia de modo depois do `NO KEY UPDATE`, com um `KEY SHARE` de
+  aviso entrando no meio. *Task 106.5, 3ª rodada.*
+- **O trigger da carteira é uma trava escondida.** `exigir_corretor_ativo` e `exigir_responsavel_ativo`
+  (migrations 0038, 0055 e 0078) fazem `SELECT … FROM usuario … FOR SHARE` em todo `INSERT`/`UPDATE` de
+  `corretor_id` e `responsavel_id`. Quem trava o cliente antes de gravar o dono inverte a ordem usuário → cliente
+  da saída de carteira (`TransferirCarteira`, `DesativarUsuario` com destino) e dá 40P01. Trave a linha do usuário
+  que vai em `corretor_id` (`findByIdCompartilhado`) antes do cliente. Vale para o `RegistrarInteresseDoCorretor`
+  da gerente (novo) e, pelo `exigirCreditoLiberado`, para o `IniciarNegociacao` e o `AbrirNegociacaoDireta`
+  (antigos). *#349 (task 118), `RegistrarInteresseDoCorretor`, `IniciarNegociacao`, `AbrirNegociacaoDireta`.*
 - **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
   cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
   depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,
@@ -279,6 +295,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   para Z, com o lead ainda dizendo Y, mandava o follow-up a Y mesmo com a captura do link de Z. Quando uma
   decisão vale para "o cliente", procure todo caminho que chega ao mesmo estado e ponha a regra num helper
   que os dois chamam (`semOutroCorretorDeOrigem`). *#197, `Lead.fundir` × `vincularAoCliente`.*
+- **Fim de sessão que só um dos caminhos encerra.** O "Sair" desligava o push do sino e a sessão que caía só
+  esvaziava a caixa: com o push ainda "com sessão", o ouvinte em primeiro plano e a releitura no `visibilitychange`
+  enchiam a caixa de novo na tela de abertura. Todo fim de sessão (Sair, `SESSAO_INVALIDA`, conta trocada) passa pelo
+  mesmo método (`Push.encerrar`), que desliga a entrada até a próxima sessão. *Codex na #340, `sessaoCaiu.ts`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
@@ -345,6 +365,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
   nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
   `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
+  E o tipo de aviso que a API abre a um papel novo: o site tem listas com o papel fixo por tipo
+  (`SO_PARA` em `alertas.ts`, `DONO_DO_TIPO` em `notificacoes.ts`). O `LEAD_ENVIADO` passou a ir à
+  gerente, e a G04 dela escondia o interruptor do e-mail de um aviso que ela recebia, e o filtro "quem
+  age" a punha como corretor. Procure o tipo no site quando o destinatário muda. *#356, task 118.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -363,6 +387,19 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   inclusive, e quem tem interesse cai fora. Leia uma fonte sem corte ou recortada pelo critério, e,
   quando o corte for inevitável, compare com a `contagem` e avise quantos ficaram de fora.
   *Pendências visíveis (A6, 29/09).*
+- **Deduplicação pelo que a tela guarda, com limite.** A caixa do sino mostra 20 avisos e deduplicava só por eles:
+  com 21 na bandeja, o que saía da lista voltava como novo a cada releitura. O "já visto" é uma memória à parte, com
+  teto próprio e maior (`LIMITE_DE_VISTOS`), que não esquece o que o corte de exibição tirou. *Codex na #340,
+  `lib/avisos.ts`.*
+- **Corte na ordem em que o lote chegou.** O corte em 20 ficava com os primeiros do lote, e a bandeja do navegador vem
+  da notificação mais velha para a mais nova (`getNotifications`, ordem de criação): com 21, o mais novo ficava de fora
+  e, marcado como visto, nunca voltava. Ordenar só o lote também não basta: o lote velho que a bandeja demorou a
+  entregar passava na frente do aviso novo que chegou no meio e já estava na caixa. **Ordene o conjunto inteiro (o que
+  estava e o que chegou), não só o lote**, por uma comparação só, com desempate fixo; o item sem a chave de ordem (a
+  bandeja do Android, sem hora) ganha a hora em que foi achado, gravada nele; e vai para os vistos só o que ficou ou é
+  mais velho que o mais velho que ficou. Uma função pura por onde passa todo caminho de entrada (`juntarNaCaixa`), e um
+  teste de propriedade com sequências sorteadas de semente fixa. *Codex na #340 (segunda e terceira revisões),
+  `lib/avisos.ts`.*
 
 - **Agrupar por tipo o que tem mais de uma vaga.** O contracheque da renda formal tem duas vagas (e o
   onboarding pede quatro): chave, agrupamento ou contador por `tipo` junta documentos diferentes numa
@@ -375,6 +412,15 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
+- **Aviso cujo próximo passo é do próprio autor.** O aviso da pré-análise órfã vai aos Gerentes, e só
+  um Gerente desativa o correspondente ou troca o papel dele: o filtro do autor no `derivar` apagava o
+  único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação
+  ao papel de quem agiu inclui o autor, de forma explícita na regra. Junto: o teste do aviso usava como
+  autor um papel que a ação recusa, e por isso passava. *Task 106.5, E8.*
+  O mesmo vale para o **papel efetivo**: a gerente no modo corretor (`papelReal`) que avisa a desistência ou pede
+  acesso "ao Gerente" é ela mesma o Gerente, o filtro do autor a tirava, e com uma gerente só a tela dizia "o
+  Gerente foi avisado" sem ninguém avisado. Ação feita sob outro papel confere se o aviso volta a quem agiu
+  (`daGerenteNoModo`). *#355, task 118 passo 3.*
 
 - **Contador limitado pelo valor que outro papel muda.** Se o teto da contagem depende de algo que outra
   tela troca (a renda que o Hub declara), a confirmação que chega no meio da troca usa o teto errado e o
@@ -401,6 +447,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   assinatura, e a renda trocada ali abre vaga na primeira. O texto que nomeia o que falta deriva do que falta
   (`faltaSoASegundaLeva`, pela `levaDo` da API), não da etapa em que a falta aparece. *Codex na #297,
   `proximoPasso`.*
+- **Lista de opções tirada da leitura que a aba recortou.** Os destinos da carteira saíam de `pessoas`, a lista
+  da aba; quando o destino é de outro papel que a origem (a carteira da gerente vai a corretor), a aba
+  Administradores abria os diálogos vazios. Leia as opções de uma leitura própria, não da que a aba filtrou.
+  *#349 (task 118), tela Equipe, diálogos de destino da carteira.*
+- **Ação ou texto de corretor sobre algo cujo `corretor_id` pode ser de outro papel.** Com a gerente carregando
+  carteira, o painel de desempenho oferecia "Definir meta" (que `DefinirMeta` recusa a quem não é corretor) e a
+  pré-aprovação dizia "Revise" sem botões. Confira o papel do dono, não só a presença do `corretor_id`.
+  *#349 (task 118), painel de desempenho e pré-aprovação.*
+- **O mesmo alvo com dois destinos (e-mail e sino).** `caminhoNoHub` (`shared/notificacao/email.ts`) e
+  `destinoDaNotificacao` (`site/lib/hub/notificacoes.ts`) são cópias: corrigir um pede o outro, com o mesmo
+  teste de papel nos dois. *#349 (task 118), aviso de documento.*
 
 ### 3. Estado assíncrono na tela
 
@@ -463,6 +520,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   e o diálogo fecha e relê. A linha guardada também se renova a cada leitura em que o registro aparece
   (`envioComLinhaAtual`): é a última vista, não a da abertura. *Segundo review da #192, "Enviar lead"
   da A02 com `?atribuicao=SEM_CORRETOR`.*
+  Duas armadilhas da escolha derivada da leitura viva (30 s). Sem congelar, a releitura troca o alvo
+  com o diálogo aberto (o primeiro disponível muda) e a ação vai a quem não foi escolhido; congele o alvo
+  ao abrir e deixe a API recusar. Congelado, zere o estado quando o dado que abriu o diálogo some da
+  leitura (ou muda de id): senão, quando ele volta, o diálogo reabre sozinho com o alvo velho. *Task
+  106.5, B16.2 (atribuir a pré-análise órfã).*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
@@ -520,6 +582,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   permissão"), o login começa com `window.location.replace`, nunca pelo router: o cache vai junto, e
   quem entra depois na mesma aba vê o perfil (`/equipe/me`) e as telas de quem saiu. *Navegação sem
   recarga, `sem-permissao/page.tsx`.*
+- **O que fica no aparelho depois da sessão e é importado pela próxima.** Limpar o estado do app no "Sair" não basta
+  quando a fonte está fora dele: a bandeja de notificações do sistema guardava o aviso de visita da cliente que saiu, e
+  o `iniciar()` de quem entrou no mesmo aparelho o lia como novo. A sessão nova não confia no que achou: o que já passou
+  pela caixa fica lembrado (por hash, sem o texto), o fim da sessão marca a bandeja como de outra sessão e a primeira
+  leitura seguinte descarta em vez de importar, e a limpeza da bandeja (`removeAllDeliveredNotifications`, `close()`
+  no navegador) é só reforço, porque pode falhar. *Codex na #340, `Push.lerBandeja`.*
 - **Campo que escreve na URL e não a segue.** A busca que guarda o texto num `useState` e o empurra
   para a URL devolve o texto antigo quando outro limpa a URL (o "Clientes" da navbar na própria tela,
   o Voltar): a busca não sai nunca. O campo segue a URL quando a mudança não é dele, e a escrita dele
@@ -630,6 +698,18 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   pode levar a tela a um estado que retorna antes do `ErroFlutuante` (a B10 vazia, o card da pré-aprovação): o texto
   da recusa some. E o texto mantido de propósito durante um estado precisa sair quando o estado termina, porque a
   identidade do passo que limpa o erro não vê esse estado. *Codex e review da #332.*
+- **Leitura opcional que chega no meio da animação.** O texto animado montado de duas leituras (a frase e o nome
+  do cadastro) começava com o que tinha e trocava o começo quando a outra chegava: o "Olá!" virava "Olá, Ana!" no
+  meio da digitação, e quem tem nome via primeiro a saudação sem ele. A animação espera a leitura opcional assentar
+  (`isPending` falso, com dado ou com erro) e só guarda o lugar até lá; a que falha cai no texto sem ela. *Codex na
+  #333, saudação do Explorar (`aguardando`).*
+- **"Desta abertura" calculado na montagem da tela.** O valor que a regra diz ser da abertura do app (a frase da
+  faixa do dia), sorteado no `useState` da rota, usa a hora em que a pessoa chega à tela: quem abre às 11h58 e passa
+  pela entrada ou por outra aba até o meio-dia ganha a frase da tarde. O que é da abertura se calcula no `main.tsx`,
+  ao subir o app, e a tela só reaproveita. *Codex na #333, `fraseDestaAbertura`.*
+- **Escolha não conferida contra as opções depois de uma releitura.** No diálogo de envio, um 500 pós-commit com
+  a própria gerente escolhida relia, tirava-a das opções, e o `escolhido` continuava armado no primário; o mesmo
+  com `CORRETOR_INVALIDO`. O primário desliga quando `escolhido ∉ opcoes`. *#349 (task 118), diálogo "Enviar lead".*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -730,6 +810,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   E a rota certa para o papel só serve se o aviso aponta para ela: a regra que não devolve `alvo` fica
   com a entidade do evento, e o `processo_caixa` (a C02, do correspondente) mandava o corretor a
   `/dwhub`. Aviso a quem não abre a entidade do evento leva `alvo`. *Task 43, `retornoDaCaixa`.*
+  Com **papel efetivo** (a gerente no modo corretor), o link gravado para o papel real abre no papel de agora: na
+  página só do Gerente cai na recusa, e na página dos dois papéis (cliente, negociação) cai num 404 "pode ter sido
+  removido", sem saída. A recusa e o 404/403 da tela oferecem a volta ao papel real na mesma página, e a recusa leva
+  o `?destino=` (o `ExigePapel` troca o endereço por `replace`). *#355, task 118 passo 3.*
 - **"Tente de novo" no erro que se repete.** Um `catch` que trocou o texto único por um mapa precisa
   mapear também o código que a recusa permanente usa: na C03, o documento que passou a outro
   correspondente volta 404 `DOCUMENTO_NAO_ENCONTRADO` (`carregarNoAlcance`), e o novo mapa caía no
@@ -893,6 +977,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
   dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
   Visão geral só porque o pen a desenha assim. *#227, G02.*
+- **Link repetido numa lista de grupos.** Na lista cliente → documentos, o link de cada item com o
+  nome do tipo ("Contracheque") se repete entre clientes, e a linha que agrupa é um `div` sem nome:
+  na lista de links do leitor de tela os dois soam iguais e levam a clientes diferentes (WCAG 2.4.4).
+  O grupo ganha nome acessível (`article`/`section` com `aria-label`, ou `ul/li`, como
+  `corretor/Documentos.tsx`), ou o link leva o nome do pai (`Abrir ${e.nome}`, `gerente/Imoveis.tsx`).
+  *Task 106.5, C01 "Pré-análises".*
 
 ### 7. Auditoria e documento
 
@@ -956,7 +1046,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   outro caminho de renderização (o CLI headless contra o export antigo), troca o antialias de todo o texto, não só o
   do componente: tiles perto do limite passam a reprovar e entram na allowlist com a causa errada no `why`. Antes de
   exportar, compare o PNG novo com o da `main` fora da caixa do componente mudado, e diga a deriva no `why`. *#319
-  (task 106-B), `qBToN` (180,120).*
+  (task 106-B), `qBToN` (180,120).* Aconteceu de novo na #348 (task 104), em três alvos de uma vez (`RbIGx`, `qzOpN`,
+  `ANxCt`; ~45 mil px só na navbar do `RbIGx`): o caminho que a spec escolhe para exportar é o que deriva. Meça o diff
+  fora da caixa antes de tirar uma allowlist e escreva a deriva na spec e na PR, não só no diário.
+- **Alvo da régua montado de uma story sem papel, numa tela que filtra por papel.** A story da G04 lista todos os tipos
+  de alerta de todos os papéis; o pen redesenhado a partir dela (`ANxCt`) mostra uma combinação que nenhum papel vê
+  (o Gerente só recebia "Lead enviado" depois da #356, de outra gerente; o corretor lê outro texto na "Desistência avisada"). A régua passa porque mede a
+  story. Antes de redesenhar o pen a partir de uma story, confira o papel que ela representa. *Passada aberta da #348.*
+- **Export que lê uma fonte diferente da que a pessoa vê.** O export pelo MCP do app exportava o documento aberto no
+  app, não o `.pen` pedido, e gravou um alvo velho dizendo "✓" (18/10). O export pela CLI lê o `.pen` salvo em disco:
+  com o app aberto e uma edição não salva, o "✓" sai com o desenho antigo. Diga de onde o export lê, avise quando a
+  outra fonte está aberta, e o `✓` só com o arquivo novo gravado. *#347, `scripts/fidelity/pen.ts`.*
 
 ### 9. Celular e telas estreitas
 
@@ -1009,6 +1109,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   (`SystemBars.java`): uma regra de layout presa à altura (`min-height: 600px`) liga e desliga a cada foco de
   campo, e a tela pula entre dois layouts. Gatilho de layout de computador vai pelo tipo de ponteiro
   (`pointer: fine`), que o teclado não muda. *#319 (task 106-B), D-12.*
+- **Dado do cadastro sem teto num espaço medido.** As frases da saudação foram cortadas em 22 caracteres para caber
+  no título ao lado do mascote, e o nome que entra junto não tinha limite: a API aceita 120, e uma palavra comprida
+  sem espaço não quebra, passa por baixo do mascote ou some no `overflow-hidden` do topo. Todo dado do cadastro que
+  entra num espaço de largura fixa ganha teto no código (`primeiroNome` corta em 14, com "…") e quebra onde precisar
+  (`wrap-anywhere`). Prove com o maior valor que a API aceita, em 320 px. *Codex na #333, saudação do Explorar.*
 
 ### 10. Teste que não prova o que diz
 
@@ -1031,6 +1136,19 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+- **O papel que ganha acesso, testado como "não foi recusado pelo papel".** Quando a #343 abriu ao Gerente as ações do
+  corretor, os testes viraram `expect(code).not.toBe('NAO_AUTORIZADO')`: qualquer outro erro passava, inclusive a volta
+  do escopo da carteira, que a mesma mudança tinha trocado. Quando um papel ganha acesso, o teste confere o sucesso e o
+  efeito (o registro existe, a leitura traz o dado de outra carteira), e o vermelho é voltar o escopo, não só o `papeis`.
+  *Revisão rolante da #348 (task 104).*
+- **Corrida decidida pelo relógio da infraestrutura.** O teste de duas chamadas simultâneas falhava em todo commit
+  desde 29/09: a segunda esperava ~80 ms pela conexão nova do pool frio e chegava depois do vencedor. Aquecer o pool no
+  `beforeAll` não basta (o `pg.Pool` fecha conexão ociosa em 10 s); aqueça logo antes da corrida, ou segure um lado
+  numa transação aberta de fora. *#348 (task 104), `IniciarNegociacao.corrida`.*
+- **Sonda de recurso que confere presença e não identidade.** "Qualquer resposta HTTP na porta do Supabase" contava o
+  Supabase de outro projeto como o deste, e os testes gravariam no bucket dele. A sonda pede algo que só este projeto
+  tem (o bucket dele, com a chave dele), e o teste dela usa um servidor falso em porta aleatória. *Passada aberta da
+  #348, `tests/support/recursos.ts`.*
 
 - **O auxiliar que monta o caso completo esconde o caso real.** Quando a regra passa a pedir mais (a segunda leva), e o
   auxiliar de teste passa a criar tudo, o estado intermediário que as pessoas vivem (só a primeira leva, antes do
@@ -1039,6 +1157,13 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **"Relê antes de navegar" provado por um contador.** A tela de destino lê a mesma rota ao montar, então `leituras > 0`
   passa sem a releitura. Anote a URL da página em cada GET (ou atrase o GET) e afirme que a primeira leitura saiu da
   tela de origem. *Review da #322, B10 no 500 pós-commit.*
+- **Harness de corrida que imita a escrita concorrente pela metade.** O `comSaidaDeCarteira` fazia só `update
+  cliente`; a saída real (`CarteiraDoCorretor.transferir`) muda negociação, interesse, visita e lead, e o teste
+  exigia um resultado exato que era um estado impossível (negociação aberta em nome do corretor antigo). Chame a
+  escrita real. *#349 (task 118), `IniciarNegociacao.corrida`.*
+- **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
+  `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
+  exato de cada lado. *#349 (task 118), corridas da gerente.*
 
 ### 11. Script local, banco e segredo
 
@@ -1119,6 +1244,19 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   segura a trava sem sinal nenhum chegar: em 20/10 o e2e da 31-F ficou 18 minutos com a trava do 5437 e a fila
   inteira parou até o coordenador encerrar. Quem toma uma trava compartilhada põe um prazo no próprio processo, que
   encerra o filho e solta a trava, com teste de um comando que não termina. *#308, `packages/app/e2e/rodar.ts`.*
+- **Prazo que mata o shim e deixa o neto.** No Windows, uma CLI instalada pelo npm (`pen`, `playwright`) é um `.cmd`:
+  `Bun.spawn` passa por `cmd.exe`, e `proc.kill()` derruba só ele, enquanto o `node.exe` neto segue vivo segurando os
+  pipes (e o `await` dos pipes nunca termina). Quem encerra no prazo mata a árvore (`taskkill /PID <pid> /T /F`), com
+  teste de um `cmd /c node …` que não termina e a busca do neto depois. *#347, `scripts/fidelity/pen.ts` (`rodarCli`);
+  a conferir no `packages/app/e2e/rodar.ts`.*
+- **Porta configurável que cai numa porta fixa interceptada.** A porta do e2e passou a vir de variável, e a 3101 é a
+  da API de mentira que ~60 specs interceptam com `page.route('http://localhost:3101/**')`: com o site nela, a rota
+  captura a navegação do próprio site. A porta configurável recusa as portas fixas que os testes interceptam.
+  *#347, `packages/site/e2e/portas.ts`.*
+- **Código de saída que decide um lote cujo resultado é por item.** A CLI do pen sai 0 com um id inexistente e pode
+  sair ≠ 0 depois de gravar parte do lote; lançar pelo código antes de ler cada item perdia os prontos e o relatório
+  por item. O resultado sai por item (a linha do item e o arquivo novo), o código só decide quando nenhum item deu
+  certo, e o motivo de cada item não cita a falha de outro. *#347, `exportarPelaCli`.*
 
 ## Responder na PR
 

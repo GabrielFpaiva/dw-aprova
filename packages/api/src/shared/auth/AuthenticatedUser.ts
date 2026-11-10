@@ -10,4 +10,6 @@ export interface AuthenticatedUser {
 	 * qualquer outro valor fica `undefined`, que o middleware trata como sem segundo fator (task 101-F).
 	 */
 	readonly aal?: 'aal1' | 'aal2'
+	/** O papel do banco, só quando a requisição age em outro (o modo corretor da gerente, `papelEfetivo`). */
+	readonly papelReal?: Papel
 }

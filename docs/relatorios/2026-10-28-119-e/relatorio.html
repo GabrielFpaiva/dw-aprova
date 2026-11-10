@@ -1,0 +1,240 @@
+<!doctype html>
+<!--
+  Relatório da task 119, frente E (119.3). Números copiados do diário .ferramentas/diarios/task-119.md (linhas do hook, com a hora
+  e os tokens), dos commits da branch e das saídas dos portões, cada um com a fonte ao lado. Prints só da frente, dado fixo.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascotes do conjunto da DW</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 640px) { .par, .tres { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Mascotes do conjunto da DW no app</h1>
+<p class="sub">Task 119, frente E (119.3) · PR ainda não aberta (branch <code>feat/task-119-e-mascotes</code>, empilhada sobre <code>feat/task-119-d-contato</code>, #360) · 27/10/2026 · estado: pronta para a PR, segura até as PRs #359 (A), #358 (C) e #360 (D) entrarem</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Pedido de 27/10 do Gabriel (task 119, item 119.3): o app ainda tinha mascotes do estilo antigo, e o resto da DW (site, Hub)
+usa o conjunto novo. As telas do app têm de usar os mesmos personagens, na tabela que o cartão da 119.3 desenha. Pronto quando:
+nenhuma tela do app mostra um mascote do estilo antigo, a tela de tipo de renda (05B) mostra o mascote inteiro, e o balão do
+assistente no Detalhe usa o rosto do corretor do conjunto novo.
+Fonte: a spec <code>docs/superpowers/specs/2026-10-27-task-119-ajustes-do-gabriel-design.md</code> (D-11, "Entrega E") e o plano
+<code>docs/superpowers/plans/2026-10-28-task-119-e-mascotes.md</code>, que traz a tabela de troca.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>12 telas no conjunto da DW.</strong> Cada tela troca o mascote antigo pelo da tabela abaixo; o desenho do resto da tela não muda.</li>
+  <li><strong>Três desenhos novos</strong> em <code>packages/app/public/mascote/</code>: <code>corretor-prancheta.png</code> (125×320),
+    <code>correspondente-papeis.png</code> (684×604) e <code>aperto-de-mao.png</code> (684×457). Saem 10 arquivos antigos: os 9 mascotes e o <code>assistente-dw.png</code>.</li>
+  <li><strong>A 05B mostra o mascote inteiro</strong> (print 2, antes e depois no print 3). Antes o desenho ia só até o peito (170 px) e, com o campo do estado civil, ainda era cortado numa janela de 84 px; agora a imagem tem 160 px de altura nos dois casos.</li>
+  <li><strong>O balão do assistente no Detalhe</strong> é o rosto do <code>corretor-celular</code> recortado em círculo, sem arquivo novo: a mesma imagem, ampliada pela
+    origem do topo e cortada pelo círculo.</li>
+  <li><strong>Pen e régua:</strong> o <code>.pen</code> do app aponta para os desenhos novos nos 12 nós das telas mais o <code>wuuc0</code> (04A, Identidade), e os 13 alvos foram reexportados.</li>
+  <li><strong>Um teste que guarda a tabela</strong> (<code>mascotes.test.ts</code>): confere a lista exata de arquivos de <code>public/mascote</code> e o mascote de cada tela.</li>
+</ul>
+
+<h3>A tabela de troca</h3>
+<table>
+  <tr><th>Tela</th><th>Antes</th><th>Agora</th></tr>
+  <tr><td>05A Introdução da pré-aprovação</td><td><code>pre-aprovacao</code></td><td><code>corretor-pasta</code></td></tr>
+  <tr><td>05B Tipo de renda</td><td><code>renda</code> (cortado no peito)</td><td><code>corretor-prancheta</code> (novo), inteiro</td></tr>
+  <tr><td>Analisando e Em análise</td><td><code>analise</code></td><td><code>corretor-notebook</code></td></tr>
+  <tr><td>06 Pode continuar e Dados de contato</td><td><code>pode-continuar</code></td><td><code>corretor-celular</code></td></tr>
+  <tr><td>05H Aprovada</td><td><code>pre-aprovacao-aprovada</code></td><td><code>aperto-de-mao</code> (novo)</td></tr>
+  <tr><td>07 Precisa avaliar e 05J Recusada</td><td><code>precisa-avaliar</code></td><td><code>correspondente-papeis</code> (novo)</td></tr>
+  <tr><td>04A Identidade</td><td><code>identidade</code></td><td><code>corretor-pasta</code></td></tr>
+  <tr><td>04G Identidade confirmada</td><td><code>identidade-confirmada</code></td><td><code>corretor-celular</code></td></tr>
+  <tr><td>05I Documento devolvido</td><td><code>documento-devolvido</code></td><td><code>correspondente-papeis</code></td></tr>
+  <tr><td>Balão do assistente (Detalhe)</td><td><code>assistente-dw.png</code></td><td>rosto do <code>corretor-celular</code>, em círculo</td></tr>
+</table>
+
+<h2>As telas</h2>
+<p class="sub">Alvos novos do pen, já commitados em <code>design/telas-app/</code>, com dado fixo. Não são capturas do app rodando: são
+as imagens que a régua de fidelidade usa como alvo.</p>
+
+<figure>
+  <div class="par">
+    <img src="prints/FEnhe.png" alt="05A, Pré-aprovação, introdução, com o corretor da pasta">
+    <img src="prints/t72xN7.png" alt="05B, Como você recebe seu dinheiro, com o corretor da prancheta inteiro">
+  </div>
+  <figcaption>1 · 05A Introdução (<code>FEnhe</code>): o <code>corretor-pasta</code>. &nbsp; 2 · 05B Tipo de renda (<code>t72xN7</code>): o <code>corretor-prancheta</code> inteiro, o desenho novo.</figcaption>
+</figure>
+
+<figure>
+  <div class="par">
+    <img src="prints/t72xN7-antes.png" alt="05B antes: o mascote antigo cortado no peito">
+    <img src="prints/t72xN7.png" alt="05B depois: o corretor da prancheta inteiro">
+  </div>
+  <figcaption>3 · 05B, antes e depois. À esquerda, o alvo de <code>b9d92865</code> (mascote cortado no peito, 84 px); à direita, o de agora (mascote inteiro, 160 px). Com o campo do estado civil (o estado do alvo), o
+    resto da tela desce 76 px e a tela rola (ver "Decisões"); sem o campo, o mascote antigo tinha 170 px e o resto sobe 10 px.</figcaption>
+</figure>
+
+<figure>
+  <div class="par">
+    <img src="prints/Wq5C9.png" alt="05H, Pré-aprovação concluída, com o aperto de mão">
+    <img src="prints/LFONu.png" alt="07, Vamos olhar seu caso com carinho, com o correspondente e os papéis">
+  </div>
+  <figcaption>4 · 05H Aprovada (<code>Wq5C9</code>): o <code>aperto-de-mao</code>, desenhado no Pen. &nbsp; 5 · 07 Precisa avaliar (<code>LFONu</code>): o <code>correspondente-papeis</code>.</figcaption>
+</figure>
+
+<figure>
+  <div class="tres">
+    <img src="prints/qRJer.png" alt="05J, Recusada, com o correspondente e os papéis">
+    <img src="prints/CONNP.png" alt="05I, Documento devolvido, com o correspondente e os papéis">
+    <img src="prints/w6KKiH.png" alt="04G, Identidade confirmada, com o corretor ao celular">
+  </div>
+  <figcaption>6 · 05J Recusada (<code>qRJer</code>) e 7 · 05I Documento devolvido (<code>CONNP</code>): o <code>correspondente-papeis</code>. &nbsp; 8 · 04G Identidade confirmada (<code>w6KKiH</code>): o <code>corretor-celular</code>.
+    O pen do 16 não tem balão, então não há alvo para ele: o print 9 é a captura da story do Detalhe feita pela régua na HEAD.</figcaption>
+</figure>
+
+<figure><img src="prints/y8fQz-app.png" alt="16, Detalhe do imóvel, com o balão do assistente"><figcaption>9 · 16 Detalhe (captura da story, dado fixo, régua <code>app-explorar</code> na HEAD): o balão com o rosto do <code>corretor-celular</code>. O pen não tem o balão; o <code>y8fQz</code> já reprova na main.</figcaption></figure>
+
+<h2>Como os desenhos novos nasceram</h2>
+<p>Os três desenhos que faltavam (o corretor da prancheta, o correspondente com os papéis, o aperto de mão) não estavam em nenhuma pasta desta máquina nem no GitHub.
+A pedido do Pablo (27/10), foram <strong>gerados no Pen</strong> (CLI com a conta do Pen), no estilo dos atuais, e não vieram da pasta do Gabriel.
+O correspondente é a vetorização do desenho do site; o corretor da prancheta e o aperto de mão passaram por uma segunda passada
+(corpo inteiro; bordas recortadas com fade na base). O rascunho vetorial <code>r.pen</code> ficou guardado em <code>.ferramentas/relatorios/task-119-e/mascotes/</code>.
+O P.O. aprovou a tabela (<code>119-mascotes-tabela</code>, a), a nitidez dos desenhos (<code>119-mascotes-nitidez</code>, a) e o mascote da renda (<code>119-mascote-renda</code>, a).</p>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável, no painel:</strong> a <strong>05B rola com o mascote inteiro</strong> (<code>119-05b-rola-com-o-mascote-inteiro</code>, seguiu a). Com o mascote de 160 px e o seletor de
+  estado civil, o conteúdo passa da tela e ela rola; antes cabia. A revisão achou e o P.O. decide se o mascote encolhe ou a tela rola.</p>
+<p class="contestavel"><strong>Contestável, no painel:</strong> a <strong>borda serrilhada do <code>aperto-de-mao</code></strong> (<code>119-aperto-de-mao-borda</code>, seguiu a). A serrilha vem do desenho
+  gerado no Pen, não do código; se o P.O. quiser outra borda, é um desenho novo.</p>
+<p class="contestavel"><strong>Decidido pela orquestradora:</strong> o rosto do balão do Detalhe é recortado por <code>object-cover object-top</code> com ampliação de 2× pela origem do topo e deslocamento de 10 px à esquerda (<code>origin-top scale-200 -translate-x-2.5</code>), não só por <code>object-position</code> como o plano dizia — aceito no
+  diário de 23:08, depois do conferente pedir só a saída por linha.</p>
+<p class="contestavel"><strong>Decidido pela orquestradora:</strong> no pen, <code>N5l5T</code> passou de 20 para 17 px, porque o token <code>--text-apoio</code> é 17 px (<code>estilos.css:44</code>) e o pen estava errado; e o
+  <code>wuuc0</code> (04A) entrou na troca, marcado como aceite e promovido (diário 23:25).</p>
+<ul>
+  <li>O <code>y8fQz</code> não foi reexportado: o pen do 16 não tem o balão, e o <code>y8fQz</code> já reprova na main — orquestradora (diário 23:25).</li>
+  <li>A frente fica empilhada sobre a D, porque a D renomeou a 05K para <code>DadosDeContato</code> e mudou a 05H — plano da E.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel: as duas pendências contestáveis no painel</strong> — a 05B que rola (<code>119-05b-rola-com-o-mascote-inteiro</code>) e a borda do aperto de mão (<code>119-aperto-de-mao-borda</code>). Fora do painel, para o olho dele: os três desenhos novos foram <strong>gerados no Pen</strong>, como as respostas dele à <code>119-mascote-renda</code> e à <code>119-mascotes-nitidez</code> pediram, e não vieram da pasta dele.</li>
+  <li><strong>Gabriel: a ordem do merge,</strong> por "Create a merge commit": A (#359) → C (#358) → D (#360) → E. Depois que a D entrar, a sessão de trabalho faz merge da main, reaplica
+    <code>pen-119-e-mascotes.txt</code> (repositório do método, commit <code>6e67b42</code>) no <code>.pen</code> da main, reexporta os 13 alvos, roda a régua e os testes do app e troca a base da PR para a main.</li>
+  <li>Sem migration. Sem flag a ligar. Sem mudança na API.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<p class="sub">Horas do diário (linhas do hook, no horário local), de 27/10. As fases não se sobrepõem aqui, exceto a geração dos desenhos, que antecede a frente.
+Duração = a do hook do agente da fase, não a de relógio entre o começo e o fim.</p>
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Geração dos três desenhos no Pen</td><td>22:25 → 22:47</td><td class="n">20 min</td><td><div class="barra" style="width:100%"></div></td><td>diário 22:38 (12m27) e 22:46 (7m53)</td></tr>
+  <tr><td>E1 telas e arquivos</td><td>23:00 → 23:07</td><td class="n">7 min</td><td><div class="barra" style="width:34%"></div></td><td>diário 23:07 com 6m50</td></tr>
+  <tr><td>E2 pen e régua</td><td>23:08 → 23:19</td><td class="n">11 min</td><td><div class="barra" style="width:54%"></div></td><td>diário 23:19 com 10m51</td></tr>
+  <tr><td>Portões finais</td><td>23:25 → 23:28</td><td class="n">3 min</td><td><div class="barra" style="width:15%"></div></td><td>diário 23:28 com 3m12</td></tr>
+  <tr><td>Revisão</td><td>23:25 → 23:32</td><td class="n">7 min</td><td><div class="barra" style="width:35%"></div></td><td>diário 23:32 com 6m57 e 7m10</td></tr>
+  <tr><td>Correção da revisão e 2ª rodada</td><td>23:33 → 23:39</td><td class="n">6 min</td><td><div class="barra" style="width:28%"></div></td><td>diário 23:37 (4m23), 23:38 (0m19) e 23:39 (0m54)</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<p class="sub">Tokens do diário, linha do hook de cada despacho (retomada somada à do despacho).</p>
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador (geração dos desenhos no Pen: despacho e retomada)</td><td>sonnet</td><td class="n">2</td><td class="n">136.780</td></tr>
+  <tr><td>implementador (E1, E2 e a retomada da saída da régua)</td><td>sonnet</td><td class="n">3</td><td class="n">220.002</td></tr>
+  <tr><td>conferente (E1, E2, correção do balão)</td><td>haiku</td><td class="n">3</td><td class="n">121.819</td></tr>
+  <tr><td>verificador (portões finais; prova do <code>pTiTg</code> na base)</td><td>haiku</td><td class="n">2</td><td class="n">71.936</td></tr>
+  <tr><td>revisor (lista, aberta; a da lista retomada na 2ª rodada)</td><td>opus</td><td class="n">2</td><td class="n">222.391</td></tr>
+  <tr><td>implementador (correção do balão)</td><td>sonnet</td><td class="n">1</td><td class="n">70.057</td></tr>
+  <tr><td>implementador (relatório e corpo da PR)</td><td>sonnet</td><td class="n">1</td><td class="n">120.094</td></tr>
+</table>
+<p>Agentes em paralelo: não medido nesta entrega.</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">0/3 (E1, E2 e a correção do balão voltaram CHANGES_REQUESTED)</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">3 (E1, E2, correção do balão)</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">2 (1ª lista e aberta; 2ª pontual sobre <code>39801d0b</code>)</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">0 / 3</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">0 (a 2ª rodada achou um caso novo menor: a sombra do balão sobre o botão)</td><td>0</td></tr>
+  <tr><td>Revisão ÷ implementação (tokens)</td><td class="n">0,77×</td><td>≤ 1,2×</td></tr>
+</table>
+<p class="sub">Falsos = os três CHANGES_REQUESTED que a orquestradora promoveu a MATCH com o motivo no diário: E1 (o conferente pediu a saída por linha; o portão 195/0 cobre), E2 (o <code>wuuc0</code> e o <code>N5l5T</code>
+extras eram corretos; o <code>y8fQz</code> sem reexportar tem motivo) e a correção do balão (o conferente pediu o teste antigo verde com o defeito, que é a prova do achado; os vermelhos do teste novo estão colados). "Revisão ÷ implementação" = 222.391 ÷ 290.059, o implementador das duas tasks e da correção, sem a geração dos desenhos nem o relatório. Achados já na lista da spec: não medido.</p>
+
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P2</strong> <code>Detalhe.test.tsx</code> afirmava classes sobre a tela inteira, não sobre o balão — corrigido no commit <code>39801d0b</code>, com o teste olhando o balão. Junto, o <code>isolate</code> no balão, para o recorte redondo
+    não vazar no WebKit (reforço, não achado).</li>
+  <li><strong>P2</strong> a 05B rola com o mascote inteiro e o estado civil — fica, decisão de produto no painel (<code>119-05b-rola-com-o-mascote-inteiro</code>).</li>
+  <li><strong>P2</strong> borda serrilhada do <code>aperto-de-mao</code>, que vem do desenho gerado no Pen — fica, no painel (<code>119-aperto-de-mao-borda</code>).</li>
+</ul>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th><th>Origem</th></tr>
+  <tr><td>Na HEAD (<code>f488ca79</code>)</td><td class="ok">app <code>bun test src</code> 573 pass, 1 fail (ícones); Detalhe + mascotes 24/0; tsc 0; biome 0 nos 15 arquivos tocados</td><td>rodada do consultor</td></tr>
+  <tr><td>App (<code>bun test src</code>)</td><td class="ok">573 pass, 1 fail (a conhecida dos ícones, do Windows)</td><td><code>154e6280</code>, diário 23:28</td></tr>
+  <tr><td>tsc do app</td><td class="ok">0</td><td><code>154e6280</code>, diário 23:28</td></tr>
+  <tr><td>biome</td><td>1 erro, <code>sessaoCaiu.test.ts:28</code>, da main</td><td><code>154e6280</code>, diário 23:28</td></tr>
+  <tr><td>Régua <code>app-preaprovacao</code></td><td>3 reprovando: <code>hD8oM</code>, <code>c3IGs</code>, <code>t29Pre</code>, todos da main</td><td><code>154e6280</code>, diário 23:23</td></tr>
+  <tr><td>Régua <code>app-explorar</code></td><td>6 reprovando: <code>b5q7L</code> 0.6648 (46 tiles), <code>y8fQz</code> 0.8823 (20 tiles; main 0.8813, 20; antes do <code>isolate</code> 0.8822, 20), <code>A1COVF</code> 0.9043 (5), <code>m4I76</code> 0.9043 (5), <code>imFw7</code> 0.9136 (5), <code>K24kbd</code> 0.94 (5), todos da main; <code>BFXIr</code>, <code>A96eq</code> e <code>LFONu</code> passam</td><td><code>f488ca79</code> (HEAD), rodada depois da correção</td></tr>
+  <tr><td>Régua <code>app-identidade</code></td><td>1 reprovando: <code>pTiTg</code>, da main (0.6537, 46 fora, igual na base 119-spec hoje)</td><td><code>154e6280</code>; prova na base, diário 23:21</td></tr>
+  <tr><td>Régua <code>app-compra</code></td><td>5 reprovando, da main</td><td><code>154e6280</code>, diário 23:28</td></tr>
+  <tr><td>Deriva fora da caixa do mascote</td><td>0 px em 12 dos 13 nós (<code>FEnhe</code>, <code>BFXIr</code>, <code>oSDlw</code>, <code>A96eq</code>, <code>aQA7X</code>, <code>Wq5C9</code>, <code>LFONu</code>, <code>qRJer</code>, <code>qiImT</code>, <code>wuuc0</code>, <code>w6KKiH</code>, <code>CONNP</code>); <code>t72xN7</code> desloca 76 px (o mascote foi de 84 para 160 px)</td><td>medida do executor da E2, diário 23:19</td></tr>
+  <tr><td>Alvos antigos já defasados</td><td>9 dos 13 alvos antigos já divergiam do app antes da frente (barra de status, antialias)</td><td>medida do executor da E2</td></tr>
+  <tr><td>Telas e rotas (<code>bun test src/telas src/rotas/montadas.test.tsx</code>)</td><td class="ok">195 pass, 0 fail</td><td><code>0bd7d723</code>, portão da E1, diário 23:08</td></tr>
+  <tr><td>Conflito com as PRs abertas</td><td>só o <code>.pen</code> binário, com a #359 e a #358 (ver abaixo)</td><td>merge-tree em <code>f488ca79</code></td></tr>
+</table>
+<p class="sub">O API e o site não mudaram nesta frente; não rodei as baterias deles. Não há e2e novo: a E é troca de imagem e classes, coberta pelo teste da tabela.
+As réguas são de <code>154e6280</code>, fora a <code>app-explorar</code>, rodada de novo na HEAD porque a correção mexe no balão do <code>y8fQz</code>; os testes, o tsc e o biome valem na HEAD (linha acima).</p>
+
+<h2>Conflitos com PRs abertas</h2>
+<p class="sub">Medido em 28/10 com <code>git merge-tree --write-tree --name-only</code> do <code>f488ca79</code> (a HEAD) contra cada branch.</p>
+<ul>
+  <li>#360 (D, <code>feat/task-119-d-contato</code>, <code>d9dd2f71</code>): sem conflito — é a base desta PR.</li>
+  <li>#359 (A, <code>fix/task-119-a-abertura</code>, <code>7bb695a4</code>): conflito só em <code>design/dw-aprova-e-hub.pen</code> (binário). Esperado: a A entra primeiro e esta PR reaplica o script do pen.</li>
+  <li>#358 (C, <code>feat/task-119-c-meus-documentos</code>, <code>6ad801e1</code>): conflito só no mesmo <code>.pen</code>. A spec, <code>fidelity.config.json</code>, <code>rotasDaApi.ts</code> e <code>montadas.test.tsx</code> juntam sem conflito.</li>
+  <li>#357 (B, <code>feat/task-119-b-emails</code>, <code>b83e494c</code>): sem conflito.</li>
+  <li>main (<code>f5c5b307</code>): sem conflito.</li>
+</ul>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>O recorte redondo do balão no <strong>Safari e no iOS não foi verificado</strong>: não há iPhone nem Safari nesta máquina. O <code>isolate</code> é a defesa conhecida.</li>
+  <li>A correção da revisão passou pela 2ª rodada (pontual) e fecha o achado. Caso novo, menor e aceito: com o <code>isolate</code>, a sombra do balão (<code>shadow-cartao</code>, 12% de opacidade, borrada) pinta sobre os ~15 px de cima do botão "Tenho interesse".</li>
+  <li>O último commit de código (<code>6eef7d81</code>) só corrige um comentário do <code>TipoDeRenda.tsx</code> e não passou por revisão.</li>
+  <li>Dos 13 alvos antigos, 9 já estavam defasados do app (barra de status, antialias); a régua dos nós da frente mede o mascote, não essa deriva.</li>
+  <li>As falhas da régua listadas em "Portões" são da main, já em <code>falhas-conhecidas.md</code> (<code>pTiTg</code> acrescentado nesta frente, método <code>23a4b18</code>).</li>
+  <li>A 05B rola com o mascote inteiro e a borda do <code>aperto-de-mao</code> está serrilhada (os dois no painel).</li>
+</ul>
+</main>
+</body>
+</html>

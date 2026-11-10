@@ -44,6 +44,8 @@ import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno 
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
 import { INSTANCE_REGISTRY as NOTIFICACAO_REGISTRY } from '@notificacao/registry'
+import { rotasInternas as preAnaliseInterno } from '@pre-analise/handlers'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { rotasInternas as regraInterno } from '@regra/handlers'
 import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
 import { rotasInternas as rotinaInterno } from '@rotina/handlers'
@@ -89,6 +91,7 @@ registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
 registerAll(container, REGRA_REGISTRY.real)
 registerAll(container, ROTINA_REGISTRY.real)
+registerAll(container, PRE_ANALISE_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
@@ -126,6 +129,7 @@ const app = createApp(
 		notificacaoInterno,
 		regraInterno,
 		rotinaInterno,
+		preAnaliseInterno,
 	],
 	{ origens, versao: () => lerVersao(pool) },
 )

@@ -237,7 +237,8 @@ const encerradas = sql.join(
 
 /**
  * A negociação ativa do titular com o processo mais recente dela, o contrato assinado em qualquer
- * negociação, e as pessoas. Sem negociação ativa, o corretor é o da carteira.
+ * negociação, e as pessoas. Sem negociação ativa, o corretor é o da carteira. Sem correspondente na negociação,
+ * o da pré-análise aberta (task 106.5, E-12; uma por cliente, então a junção não repete a linha).
  */
 async function situacaoDoTitular(leitor: Leitor, clienteId: string): Promise<SituacaoDoTitularLida> {
 	const { rows } = await leitor.execute<{
@@ -255,7 +256,7 @@ async function situacaoDoTitular(leitor: Leitor, clienteId: string): Promise<Sit
 				select 1 from negociacao a
 				where a.cliente_id = c.id and a.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE')
 			) as contrato_assinado,
-			coalesce(uc.nome, ucc.nome) as corretor, us.nome as correspondente
+			coalesce(uc.nome, ucc.nome) as corretor, coalesce(us.nome, upa.nome) as correspondente
 		from cliente c
 		left join negociacao n on n.cliente_id = c.id and n.etapa not in (${encerradas})
 		left join lateral (
@@ -265,6 +266,8 @@ async function situacaoDoTitular(leitor: Leitor, clienteId: string): Promise<Sit
 		left join usuario uc on uc.id = n.corretor_id
 		left join usuario ucc on ucc.id = c.corretor_id
 		left join usuario us on us.id = n.correspondente_id
+		left join pre_analise pa on pa.cliente_id = c.id and pa.encerrada_em is null
+		left join usuario upa on upa.id = pa.correspondente_id
 		where c.id = ${clienteId}
 		limit 1
 	`)

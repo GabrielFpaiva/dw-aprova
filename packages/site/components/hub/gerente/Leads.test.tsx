@@ -1,9 +1,11 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { corretoresDoEnvio } from '@/lib/hub/envioDoLead'
 import { espaco } from '@/lib/hub/escala'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/leads' })
 const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito, OrdenadoPorRecentes } = await import(
 	'./Leads.stories'
 )
@@ -15,10 +17,20 @@ const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
 
 /** Task 53: a fila de leads do Gerente. */
 describe('hub · A02 leads do Gerente', () => {
-	it('é só leitura: nem "Registrar", nem "Liberar", nem o botão verde (decisão 11)', () => {
+	it('nem "Registrar", nem "Liberar" (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')
+	})
+
+	/**
+	 * 06/11 (a gerente no celular): o "Novo lead" também aqui, e não só na visão geral, onde a decisão 11
+	 * o deixou. Quem cadastra pelo telefone vai à tela de Leads, não acha o botão e cadastra pelo "Novo
+	 * cliente", que pede tudo.
+	 */
+	it('com aoNovoLead, o botão verde "Novo lead" está na navbar; sem ele, não', () => {
 		expect(html).not.toContain('Novo lead')
+		const comAcao = renderToStaticMarkup(<LeadsParaRecuperar {...props} aoNovoLead={() => {}} />)
+		expect(comAcao).toMatch(/data-slot="navbar"[\s\S]*data-variante="primario"[^>]*>[\s\S]*?Novo lead/)
 	})
 
 	it('a linha vencendo o prazo tem o selo e a espera em destaque; a do prazo, o selo do estado', () => {
@@ -223,6 +235,7 @@ describe('hub · A02 leads do Gerente', () => {
 	it('o lead da captura mostra o WhatsApp junto do nome; o do cliente, não', () => {
 		expect(html).toContain('Patrícia da Captura')
 		expect(html.match(/wa\.me\/5583999990000/g)).toHaveLength(1)
+		expect(html).toContain('aria-label="WhatsApp de Patrícia da Captura"')
 	})
 })
 
@@ -265,7 +278,7 @@ describe('hub · A02 · envio ao corretor', () => {
 				{ id: 'c2', nome: 'Márcia Souza', email: 'marcia@dw.com.br' },
 			],
 			escolhido: null,
-			semOpcoes: 'Não há outro corretor ativo na equipe.',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
 		}
 		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
 		expect(aberto).toContain('role="dialog"')
@@ -278,7 +291,124 @@ describe('hub · A02 · envio ao corretor', () => {
 		)
 		expect(escolhido).toContain('data-escolhida="true"')
 		const vazio = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [] }} />)
-		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
+		expect(vazio).toContain('Ninguém mais na equipe pode receber o lead.')
+	})
+
+	/** Task 118: a gerente se escolhe; o rodapé deixa de falar dos 5 minutos de um corretor. */
+	it('"Você (Nome)" em primeiro; escolhida, o rodapé diz que o lead é dela na hora (único e lote)', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			opcoes: [
+				{ id: 'g', nome: 'Você (Gabriela Pires)', email: 'gabriela@dw.com.br', voce: true },
+				{ id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' },
+			],
+			escolhido: null,
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
+		}
+		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
+		expect(aberto.indexOf('Você (Gabriela Pires) · gabriela@dw.com.br')).toBeGreaterThan(-1)
+		expect(aberto.indexOf('Você (Gabriela Pires)')).toBeLessThan(aberto.indexOf('Rafael Lima · '))
+		expect(aberto).toContain('5 minutos para aceitar')
+
+		const aSi = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'g' }} />)
+		expect(aSi).toContain('O lead passa a ser seu na hora.')
+		expect(aSi).not.toContain('5 minutos')
+		const lote = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'g', emLote: true }} />,
+		)
+		expect(lote).toContain('Os leads passam a ser seus na hora.')
+		const outro = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'c1' }} />,
+		)
+		expect(outro).toContain('5 minutos para aceitar')
+	})
+
+	/**
+	 * Review da task 118: a escolha que saiu das opções numa releitura (500 pós-commit com a própria, que já é a
+	 * responsável; `CORRETOR_INVALIDO` com o corretor que sumiu) não deixa o primário armado.
+	 */
+	it('escolhido fora das opções: o primário fica desligado, nos dois casos', () => {
+		const base = {
+			titulo: 'Redistribuir lead',
+			subtitulo: 'Ana · hoje com Gabriela Pires',
+			busca: '',
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
+		}
+		const primario = (html: string) => /<button[^>]*disabled=""[^>]*>[\s\S]*?Enviar lead/.test(html)
+		const rafael = { id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' }
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+		// 500 pós-commit: o lead já é dela, "Você" saiu das opções e o `escolhido` segue com o id dela
+		const aPropria = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				envio={{ ...base, opcoes: corretoresDoEnvio([rafael], voce, '', 'g'), escolhido: 'g' }}
+			/>,
+		)
+		expect(primario(aPropria)).toBe(true)
+		// CORRETOR_INVALIDO: o corretor sumiu da lista relida
+		const sumiu = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...base, opcoes: [rafael], escolhido: 'c2' }} />,
+		)
+		expect(primario(sumiu)).toBe(true)
+		const valido = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...base, opcoes: [rafael], escolhido: 'c1' }} />,
+		)
+		expect(primario(valido)).toBe(false)
+	})
+
+	it('com "Você" nas opções: "Quem recebe" e "Escolha quem recebe o lead."; sem, "Corretor" e "Escolha um corretor."', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			escolhido: null,
+			semOpcoes: 'x',
+		}
+		const rafael = { id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' }
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+		const comVoce = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				envio={{ ...dialogo, opcoes: corretoresDoEnvio([rafael], voce, '', null) }}
+			/>,
+		)
+		expect(comVoce).toContain('<legend>Quem recebe</legend>')
+		expect(comVoce).toContain('Escolha quem recebe o lead.')
+		expect(comVoce).not.toContain('Escolha um corretor.')
+		const semVoce = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [rafael] }} />,
+		)
+		expect(semVoce).toContain('<legend>Corretor</legend>')
+		expect(semVoce).toContain('Escolha um corretor.')
+	})
+
+	/** Task 118 (C-12): sem corretor ativo, a gerente vê só "Você"; o `semOpcoes` é de quando nem ela é opção. */
+	it('sem corretor ativo: só "Você (Nome)", sem o semOpcoes; com o lead já dela, o semOpcoes aparece', () => {
+		const voce = { id: 'g', nome: 'Gabriela Pires', email: 'gabriela@dw.com.br' }
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			escolhido: null,
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
+		}
+		const semCorretores = corretoresDoEnvio([], voce, '', null)
+		expect(semCorretores.map(c => c.nome)).toEqual(['Você (Gabriela Pires)'])
+		const soVoce = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: semCorretores }} />,
+		)
+		expect(soVoce).toContain('Você (Gabriela Pires) · gabriela@dw.com.br')
+		expect(soVoce).not.toContain('Ninguém mais na equipe pode receber o lead.')
+
+		const jaDela = corretoresDoEnvio([], voce, '', 'g')
+		expect(jaDela).toEqual([])
+		const semNinguem = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: jaDela }} />,
+		)
+		expect(semNinguem).toContain('Ninguém mais na equipe pode receber o lead.')
+		expect(semNinguem).not.toContain('Você (')
 	})
 })
 
@@ -370,5 +500,25 @@ describe('hub · A02 · layout e ações', () => {
 		expect(linha).toMatch(/data-forma="botao"[^>]*>Vincular</)
 		// na coluna AÇÕES, um embaixo do outro (task 80)
 		expect(linha).toContain('class="dwhub-tabela-acoes" data-empilhadas')
+	})
+})
+
+/** Task 118 (C-6): o lead que outra gerente enviou a ela; o aceite é na B02, no modo corretor. */
+describe('A02 · o aviso dos envios para a gerente', () => {
+	it('com o aviso, um botão "Atender como corretor" acima dos indicadores; sem ele, nada', () => {
+		const comAviso = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				enviosParaVoce={{
+					titulo: 'Um lead foi enviado a você',
+					detalhe: 'Aceite até 14:03 no modo corretor.',
+					aoAtender: () => {},
+				}}
+			/>,
+		)
+		expect(comAviso).toMatch(
+			/<button type="button" class="dwhub-cartao-pre-aprovacoes" data-slot="envios-para-voce">.*Um lead foi enviado a você.*Atender como corretor.*<\/button>.*dwhub-indicadores/,
+		)
+		expect(html).not.toContain('envios-para-voce')
 	})
 })

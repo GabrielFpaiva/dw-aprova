@@ -20,6 +20,13 @@ export interface DialogoDeVinculoProps {
 	erroDoCpf?: string
 	vinculando?: boolean
 	erro?: string
+	/**
+	 * O corretor completa o lead de que é responsável (pedido de 04/11): o cliente novo fica na carteira dele, e o
+	 * de fora dela é recusado. Muda só os textos.
+	 */
+	doCorretor?: boolean
+	/** Onde o foco cai ao fechar se o link que abriu saiu da página (o "Informar CPF" some com o vínculo). */
+	focoDeRetorno?: () => HTMLElement | null
 	aoEscolher?: (escolha: EscolhaDoVinculo) => void
 	aoDigitarCpf?: (cpf: string) => void
 	aoCancelar?: () => void
@@ -47,6 +54,7 @@ export function DialogoDeVinculo(props: DialogoDeVinculoProps) {
 		<Dialogo
 			topo={107}
 			icone={Link2}
+			focoDeRetorno={props.focoDeRetorno}
 			tom="navy"
 			titulo="Vincular ao cliente"
 			subtitulo={props.subtitulo}
@@ -96,16 +104,25 @@ export function DialogoDeVinculo(props: DialogoDeVinculoProps) {
 					autoComplete="off"
 					value={props.cpf}
 					erro={props.erroDoCpf}
-					ajuda="O CPF que a pessoa informou ao corretor."
+					ajuda={
+						props.doCorretor ? 'O CPF que a pessoa informou.' : 'O CPF que a pessoa informou ao corretor.'
+					}
 					readOnly={props.vinculando}
 					onChange={e => props.aoDigitarCpf?.(e.target.value)}
 				/>
 			) : null}
-			<Nota icone={ShieldCheck}>
-				Se o CPF já tem cadastro, o lead passa a ser desse cliente (e, se ele já tinha lead, os dois viram um
-				só). Se não tem, o cliente é cadastrado com o nome e o WhatsApp da captura. O corretor do lead passa a
-				ser o do cliente, e os pedidos sobre os dados da pessoa vão junto.
-			</Nota>
+			{props.doCorretor ? (
+				<Nota icone={ShieldCheck}>
+					Se o CPF não tem cadastro, a pessoa vira cliente na sua carteira, com o nome e o WhatsApp do lead.
+					Se já é cliente seu, o lead passa a ser dele. Cliente de outra carteira fica com o Gerente.
+				</Nota>
+			) : (
+				<Nota icone={ShieldCheck}>
+					Se o CPF já tem cadastro, o lead passa a ser desse cliente (e, se ele já tinha lead, os dois viram
+					um só). Se não tem, o cliente é cadastrado com o nome e o WhatsApp da captura. O corretor do lead
+					passa a ser o do cliente, e os pedidos sobre os dados da pessoa vão junto.
+				</Nota>
+			)}
 		</Dialogo>
 	)
 }

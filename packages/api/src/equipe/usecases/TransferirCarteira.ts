@@ -1,5 +1,6 @@
 import type { Usuario } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
+import { carregaCarteira } from '@equipe/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { CarteiraDoCorretor, type CarteiraMovida, UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
@@ -28,7 +29,7 @@ export const TransferirCarteiraOutputSchema = z.object({
 })
 
 /**
- * O destino é corretor ativo e não é a própria origem; a origem é corretor, ativo ou não — é assim
+ * O destino é corretor ativo e não é a própria origem; a origem é corretor ou gerente (task 118), ativo ou não — é assim
  * que se destrava a carteira de quem saiu antes da fase 2B. Mora aqui, e `DesativarUsuario` a
  * chama, pelo mesmo motivo de `garantirQueNaoEOUltimoGerente`: duas cópias da regra acabam divergindo.
  */
@@ -57,7 +58,7 @@ export async function transferirCarteira(
 
 	const origem = travados.get(origemId)
 	if (!origem) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
-	if (origem.papel !== Papel.CORRETOR) {
+	if (!carregaCarteira(origem.papel)) {
 		throw new BaseError<ApplicationErrors>('ORIGEM_INVALIDA', { papel: origem.papel })
 	}
 

@@ -92,8 +92,8 @@ export const abrirDocumentos = (router: Router, veioDaMinhaCompra = true) =>
 
 /**
  * A seta da 20.1 é desfazer, como a do detalhe: com a Minha compra atrás, volta a ela; aberta por link direto (o toque
- * na notificação, a 31-F), troca a entrada pela Minha compra. A negociação que acabou (404 na lista) também volta por
- * aqui (I4).
+ * na notificação, a 31-F), troca a entrada pela Minha compra. O 404 na lista (só da API de antes, com a negociação
+ * cancelada; a nova responde 200 com a consulta) também volta por aqui (I4).
  */
 export function voltarAMinhaCompra(router: Router) {
 	const { compra } = atrasDaqui(router)

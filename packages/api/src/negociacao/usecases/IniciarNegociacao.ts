@@ -1,5 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UsuarioRepository } from '@equipe/repositories'
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
@@ -49,7 +51,7 @@ export class IniciarNegociacao extends Handler<
 > {
 	readonly name = 'iniciar_negociacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = IniciarNegociacaoInputSchema
 	readonly outputSchema = IniciarNegociacaoOutputSchema
 
@@ -61,6 +63,7 @@ export class IniciarNegociacao extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly empreendimentos: EmpreendimentoRepository,
 		private readonly provaDeVida: ProvaDeVidaProvider,
+		private readonly usuarios: UsuarioRepository,
 	) {
 		super()
 	}
@@ -90,6 +93,20 @@ export class IniciarNegociacao extends Handler<
 				})
 			}
 
+			/**
+			 * Quem vai em `corretor_id`, travado antes do cliente (`FOR SHARE`, revisão da task 118): o trigger da carteira
+			 * trava essa linha no INSERT da negociação, e a saída de carteira trava o usuário e depois reescreve os clientes
+			 * dele. A trava de crédito logo abaixo pega o cliente; travar o usuário só no INSERT fechava o círculo (40P01).
+			 * O corretor é quem chama (o alcance da carteira é o interesse dele); a gerente grava o corretor do cliente,
+			 * lido sem trava, ou ela. Se uma transferência mudar o dono entre esta leitura e a trava do cliente, o trigger
+			 * trava o novo depois, como antes desta correção.
+			 */
+			const gerente = usuario.papel === Papel.GERENTE
+			const dono = gerente
+				? (await this.clientes.findById(visto.clienteId.value, transaction))?.corretorId?.value
+				: undefined
+			await this.usuarios.findByIdCompartilhado(dono ?? usuario.id, transaction)
+
 			await exigirCreditoLiberado(
 				this.clientes,
 				this.jornadas,
@@ -97,6 +114,16 @@ export class IniciarNegociacao extends Handler<
 				transaction,
 				this.provaDeVida.configurado,
 			)
+
+			/**
+			 * A gerente que inicia para cliente sem corretor fica com ele (task 118, D-4), e quem decide é o cliente
+			 * relido aqui, com a linha travada: o aceite de um envio ao corretor trava a mesma linha (`AceitarLead`), e
+			 * quem chega depois lê o dono que o outro gravou. A trava de crédito acima já segura a linha (`FOR UPDATE`);
+			 * esta, `FOR NO KEY UPDATE` como a do aceite, não pede nada a mais. Linha de um cliente só, sem tocar
+			 * interesse: não entra no círculo da unidade (#133).
+			 */
+			if (gerente) await this.clientes.travarSemChave(visto.clienteId.value, transaction)
+			const relido = gerente ? await this.clientes.findById(visto.clienteId.value, transaction) : null
 
 			/**
 			 * O alcance de novo, com o cliente travado: a leitura de cima é de antes de esperar a trava, e o
@@ -141,8 +168,10 @@ export class IniciarNegociacao extends Handler<
 			const negociacao = Negociacao.criar({
 				...alvoDoInteresse(lido),
 				clienteId: lido.clienteId.value,
-				// Gerente do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
-				corretorId: lido.corretorId?.value ?? usuario.id,
+				// O corretor do interesse, não de quem chama: é ele quem precisa continuar vendo a negociação. A gerente inicia em nome do corretor do cliente relido (#343); sem ele, no dela, que assume o cliente abaixo.
+				corretorId: gerente
+					? (relido?.corretorId?.value ?? usuario.id)
+					: (lido.corretorId?.value ?? usuario.id),
 				interesseId: lido.id.value,
 				correspondenteId: null,
 			})
@@ -164,6 +193,16 @@ export class IniciarNegociacao extends Handler<
 				throw erro
 			}
 
+			/**
+			 * Depois de a negociação ser desta transação (quem perdeu a unidade não chega aqui, #133) e antes de reler o
+			 * interesse travado: o `atribuirCorretorSeVazio` leva junto os interesses vivos e as visitas agendadas sem
+			 * dono, e a entidade de origem lida antes seria gravada de volta com o corretor nulo.
+			 */
+			const assumiu =
+				gerente &&
+				!relido?.corretorId &&
+				(await this.clientes.atribuirCorretorSeVazio(negociacao.clienteId.value, usuario.id, transaction))
+
 			/** A etapa conferida acima, agora com a linha travada: outra aba pode ter mudado no meio. */
 			const interesse = await this.interesses.findByIdTravado(lido.id.value, transaction)
 			if (interesse?.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
@@ -180,7 +219,7 @@ export class IniciarNegociacao extends Handler<
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: negociacao.alvo,
+				dados: { ...negociacao.alvo, ...(assumiu ? { clienteAssumido: true as const } : {}) },
 			})
 
 			return { id: negociacao.id.value }

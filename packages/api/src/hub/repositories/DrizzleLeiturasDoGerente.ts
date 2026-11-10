@@ -3,6 +3,7 @@ import { mascararCpf, mesCivil } from '@hub/objects'
 import { type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
+import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
 import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
@@ -135,6 +136,7 @@ function ordemDaFila(ordem: OrdemDaFila | undefined, vencendo: SQL): SQL {
 export async function leadsDoGerente(
 	agora: Date,
 	filtro: FiltroDosLeadsDoGerente,
+	gerenteId: string,
 ): Promise<LeadsDoGerenteLidos> {
 	const { leadSemContatoDias } = await prazosVigentes()
 	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS).toISOString()
@@ -244,19 +246,49 @@ export async function leadsDoGerente(
 	const { rows: corretores } = await db.execute<{ id: string; nome: string }>(sql`
 		select u.id, u.nome
 		from usuario u
-		where u.papel = 'CORRETOR'
-			and (u.ativo or exists (
+		where (u.papel = 'CORRETOR' and u.ativo)
+			-- task 118: a gerente com carteira entra só quando é responsável de lead na fila
+			or (u.papel in ('CORRETOR', ${sql.join(
+				GERENTE_NO_BANCO.map(p => sql`${p}`),
+				sql`, `,
+			)}) and exists (
 				select 1 from lead l left join cliente c on c.id = l.cliente_id
 				where ${responsavel} = u.id and ${NA_FILA_DO_GERENTE}
 			))
 		order by u.nome, u.id
 	`)
 
-	/** Para quem o Gerente envia (task 63): só corretor ativo, o que o `EnviarLead` aceita. */
+	/** A gerente que pede, quando ativa (task 118). */
+	const {
+		rows: [voce],
+	} = await db.execute<{ id: string; nome: string; email: string }>(sql`
+		select u.id, u.nome, u.email from usuario u
+		where u.id = ${gerenteId} and u.papel in (${sql.join(
+			GERENTE_NO_BANCO.map(p => sql`${p}`),
+			sql`, `,
+		)}) and u.ativo
+	`)
+
+	/**
+	 * Para quem o Gerente envia (task 63): o corretor ativo e a outra gerente ativa, o que o `EnviarLead` aceita (a
+	 * outra aceita no modo corretor, pendência `118-envio-a-outra-gerente`). A própria é o `voce`.
+	 */
 	const { rows: paraEnviar } = await db.execute<{ id: string; nome: string; email: string }>(sql`
 		select u.id, u.nome, u.email from usuario u
-		where u.papel = 'CORRETOR' and u.ativo
+		where u.ativo and u.id <> ${gerenteId} and (u.papel = 'CORRETOR' or u.papel in (${sql.join(
+			GERENTE_NO_BANCO.map(p => sql`${p}`),
+			sql`, `,
+		)}))
 		order by u.nome, u.id
+	`)
+
+	/** Os envios de outra gerente esperando o aceite dela, o que vence primeiro antes: a A02 diz onde aceitar. */
+	const { rows: paraVoce } = await db.execute<{ expira_em: Date | string }>(sql`
+		select e.expira_em from envio_de_lead e
+			join lead l on l.id = e.lead_id
+			left join cliente c on c.id = l.cliente_id
+		where e.corretor_id = ${gerenteId} and ${envioAguardando(agora)} and ${LEAD_NA_FILA_DO_GERENTE}
+		order by e.expira_em asc, e.id asc
 	`)
 
 	/** Para quem o Gerente pode delegar a triagem (task 62): o correspondente ativo, como o `DelegarTriagem` exige. */
@@ -322,6 +354,8 @@ export async function leadsDoGerente(
 				: null,
 		})),
 		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
+		voce: voce ? { id: voce.id, nome: voce.nome, email: voce.email } : null,
+		enviosParaVoce: paraVoce.map(e => new Date(e.expira_em)),
 	}
 }
 
@@ -433,6 +467,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 		id: string
 		nome: string
 		ativo: boolean
+		recebe_meta: boolean
 		meta: number | null
 		vendas: number
 		vgv: string
@@ -449,7 +484,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 				and n.vendedor_id is not null
 			group by n.vendedor_id
 		)
-		select u.id, u.nome, u.ativo, m.quantidade as meta, coalesce(v.vendas, 0) as vendas,
+		select u.id, u.nome, u.ativo, (u.papel = 'CORRETOR') as recebe_meta, m.quantidade as meta, coalesce(v.vendas, 0) as vendas,
 			coalesce(v.vgv, 0)::numeric(14, 2)::text as vgv,
 			coalesce(v.comissao, 0)::numeric(14, 2)::text as comissao,
 			coalesce(v.vendas_sem_comissao, 0) as vendas_sem_comissao
@@ -463,6 +498,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 		id: r.id,
 		nome: r.nome,
 		ativo: r.ativo,
+		recebeMeta: r.recebe_meta,
 		meta: r.meta,
 		vendas: r.vendas,
 		vgv: r.vgv,

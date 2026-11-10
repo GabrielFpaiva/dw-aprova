@@ -15,8 +15,13 @@ export interface DesativarCorretorProps {
 	 * Sem ela, é o corretor e a carteira, como no pen.
 	 */
 	doCorrespondente?: boolean
-	/** Os ativos do mesmo papel que podem receber, sem o próprio (`destinosDaCarteira`). */
+	/**
+	 * Quem pode receber, sem o próprio (`destinosDaOrigem`): os ativos do mesmo papel, ou os corretores
+	 * ativos quando quem sai é a gerente (task 118).
+	 */
 	destinos: { valor: string; rotulo: string }[]
+	/** A lista de destinos ainda carrega (a gerente lê os corretores à parte): o campo diz isso. */
+	carregandoDestinos?: boolean
 	destinoId: string
 	enviando?: boolean
 	/** O texto do erro da API (`mensagemDoErroDaEquipe`), abaixo da nota. */
@@ -80,8 +85,8 @@ export function DesativarCorretor(props: DesativarCorretorProps) {
 					<CampoDeEscolha
 						rotulo={t.rotulo}
 						icone={UserRoundCheck}
-						ajuda={t.ajuda}
-						vazio={t.vazio}
+						ajuda={props.carregandoDestinos ? 'Carregando os corretores…' : t.ajuda}
+						vazio={props.carregandoDestinos ? 'Carregando…' : t.vazio}
 						opcoes={props.destinos}
 						value={props.destinoId}
 						onChange={e => props.aoEscolherDestino?.(e.target.value)}

@@ -55,7 +55,8 @@ export type ApplicationErrors =
 	| 'CLIENTE_DE_OUTRO_CORRETOR'
 	/**
 	 * A correção a pedido do titular (task 75) daria ao lead da captura o WhatsApp de outro lead da captura
-	 * (`lead_captura_telefone_unq`): os dois seriam a mesma pessoa, que o Gerente vincula.
+	 * (`lead_captura_telefone_unq`): os dois seriam a mesma pessoa, que o Gerente vincula. O "Novo lead" sem
+	 * CPF (04/11) com o WhatsApp de um lead da captura na fila recusa pelo mesmo motivo.
 	 */
 	| 'TELEFONE_DE_OUTRO_LEAD'
 	/**

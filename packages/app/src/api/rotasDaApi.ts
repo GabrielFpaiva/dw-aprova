@@ -6,7 +6,6 @@ import type {
 	Empreendimento,
 	EstadoCivil,
 	ItemDaVitrine,
-	ItemDosMeusDocumentos,
 	Jornada,
 	MeuFinanciamento,
 	MeuInteresse,
@@ -18,6 +17,7 @@ import type {
 	RespostaDaVerificacao,
 	RespostaDoContato,
 	RespostaDoCredito,
+	RespostaDosMeusDocumentos,
 	SessaoDeIdentidade,
 	SituacaoDaIdentidade,
 	TipoRenda,
@@ -62,7 +62,7 @@ export function criarApi(c: Cliente) {
 		 */
 		encerrarSessao: (refreshToken: string) =>
 			c.pedir<{ encerrada: true }>('/clientes/sessao/encerrar', post({ refreshToken }), publico),
-		listarMeusDocumentos: () => c.pedir<{ itens: ItemDosMeusDocumentos[] }>('/meus-documentos'),
+		listarMeusDocumentos: () => c.pedir<RespostaDosMeusDocumentos>('/meus-documentos'),
 		iniciarEnvioDaLeva: (p: {
 			tipo: string
 			nomeArquivo: string
@@ -103,8 +103,11 @@ export function criarApi(c: Cliente) {
 				post({}),
 			),
 		enviarParaAnalise: () => c.pedir<RespostaDaJornada>('/jornada/analise', post({})),
-		criarConta: (p: { nome: string; whatsapp: string }) =>
-			c.pedir<RespostaDaJornada>('/jornada/conta', post(p)),
+		/** Task 119 (D-2): o nome e o WhatsApp do cadastro, em qualquer estado. Repetir grava o mesmo valor. */
+		informarContatoDaJornada: (p: { nome: string; whatsapp: string }) =>
+			c.pedir<RespostaDaJornada>('/jornada/contato', post(p)),
+		/** Task 119 (D-3): sem corpo; o contato já está no cadastro (senão, 409 `CONTATO_NAO_INFORMADO`). */
+		criarConta: () => c.pedir<RespostaDaJornada>('/jornada/conta', post({})),
 	}
 }
 

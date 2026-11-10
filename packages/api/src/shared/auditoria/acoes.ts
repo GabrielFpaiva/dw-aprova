@@ -21,6 +21,21 @@ const ALVO = {
 	unidadeId: z.string().nullable(),
 }
 
+/**
+ * Quem tinha e quem ficou com o acesso da pré-análise do cliente nesta ação (task 106.5, E-12, LGPD): o que
+ * `reavaliarPreAnalise` devolve, pelo `trocaNaTrilha`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
+ * caminho dela não reavalia (a repetição do envio, a decisão da identidade que não anda).
+ *
+ * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente: é o sinal do aviso aos
+ * Gerentes (E-3b). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
+ * falha aqui em vez de sumir.
+ */
+const TROCA_DA_PRE_ANALISE = z.object({
+	correspondenteAntes: z.string().nullable(),
+	correspondenteDepois: z.string().nullable(),
+	ficouOrfa: z.literal(true).optional(),
+})
+
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	/**
@@ -91,6 +106,11 @@ export const DADOS_POR_ACAO = {
 	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
 	/** A conta sem senha do app (task 29, frente 4); nunca o nome nem o telefone. `repetida` é o toque duplo. */
 	criar_conta: z.object({ repetida: z.boolean() }),
+	/**
+	 * O nome e o WhatsApp que o app gravou (task 119, D-3); nunca nenhum dos dois. `repetida` é o contato que já estava
+	 * completo: nada foi gravado, e o `Handler` que registra exige um evento por execução.
+	 */
+	contato_informado: z.object({ repetida: z.boolean() }),
 	/** A recusa explícita da pré-aprovação e o motivo, que o detalhe mostra ao Gerente (task 29, frente 4). */
 	/**
 	 * A revisão do corretor na pré-aprovação do app (task 29, frente 4): conferir (não aprova, #297) e devolver, e o
@@ -100,18 +120,28 @@ export const DADOS_POR_ACAO = {
 		tipo: z.string(),
 		situacao: z.string(),
 		desfecho: z.string().nullable(),
+		preAnalise: TROCA_DA_PRE_ANALISE,
 	}),
 	devolver_documento_da_pre_aprovacao: z.object({
 		tipo: z.string(),
 		situacao: z.string(),
 		motivo: z.string(),
 		desfecho: z.string().nullable(),
+		preAnalise: TROCA_DA_PRE_ANALISE,
 	}),
-	recusar_pre_aprovacao: z.object({ motivo: z.string() }),
+	recusar_pre_aprovacao: z.object({ motivo: z.string(), preAnalise: TROCA_DA_PRE_ANALISE }),
 	/** O Gerente liberou a recusada depois da conversa (task 29, frente 4, R3). */
-	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string() }),
-	/** O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo. */
-	enviar_para_analise: z.object({ repetida: z.boolean() }),
+	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string(), preAnalise: TROCA_DA_PRE_ANALISE }),
+	/**
+	 * O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo, que não
+	 * reavalia a pré-análise e por isso não leva `preAnalise` (task 106.5).
+	 */
+	enviar_para_analise: z.object({ repetida: z.boolean(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
+	/**
+	 * O Gerente atribuiu à mão a pré-análise órfã (task 106.5, E-3b): de ninguém ao correspondente escolhido. A entidade
+	 * do evento é a `pre_analise`.
+	 */
+	atribuir_pre_analise: z.object({ preAnalise: TROCA_DA_PRE_ANALISE }),
 	informar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
@@ -168,6 +198,10 @@ export const DADOS_POR_ACAO = {
 		corretorId: z.string(),
 		corretorNome: z.string(),
 		expiraEm: z.string(),
+		/** A gerente que envia o lead a si mesma: o lead é dela na hora, sem aceite (task 118). */
+		aceitoNaHora: z.literal(true).optional(),
+		/** Só com `aceitoNaHora`: o responsável de antes, nulo quando não havia. */
+		deId: z.string().nullable().optional(),
 	}),
 	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
 	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
@@ -211,13 +245,19 @@ export const DADOS_POR_ACAO = {
 	}),
 	// interesse — o alvo: o empreendimento e a preferência de andar (task 93); a unidade, só o de antes
 	registrar_interesse: z.object({ ...ALVO, estado: z.string() }),
-	registrar_interesse_do_corretor: z.object({ ...ALVO, estado: z.string() }),
+	/** `clienteAssumido`: o cliente não tinha corretor e a gerente o assumiu ao registrar (task 118). */
+	registrar_interesse_do_corretor: z.object({
+		...ALVO,
+		estado: z.string(),
+		clienteAssumido: z.literal(true).optional(),
+	}),
 	abrir_negociacao_direta: z.object({ ...ALVO, estado: z.string() }),
 	avancar_interesse: z.object({ ...ALVO, estado: z.string() }),
 	encerrar_interesse: z.object({ ...ALVO, estado: z.string() }),
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
-	iniciar_negociacao: z.object(ALVO),
+	/** `clienteAssumido`: o cliente não tinha corretor e a gerente o assumiu ao iniciar (task 118). */
+	iniciar_negociacao: z.object({ ...ALVO, clienteAssumido: z.literal(true).optional() }),
 	/**
 	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
 	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
@@ -251,11 +291,15 @@ export const DADOS_POR_ACAO = {
 	 * que ele tratou (review da #250: é por ele, e não pela hora, que o aviso sai da A01 e da A06).
 	 */
 	manter_venda: z.object({ etapa: z.string(), motivo: z.string(), avisoId: z.string() }),
-	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
+	/**
+	 * Documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente. `preAnalise`
+	 * (task 106.5): o processo aberto encerra a pré-análise do cliente, e o acesso dela sai da trilha aqui (E-12).
+	 */
 	sinalizar_documentacao_anexada: z.object({
 		processoId: z.string(),
 		correspondenteId: z.string(),
 		atribuido: z.boolean(),
+		preAnalise: TROCA_DA_PRE_ANALISE,
 	}),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
@@ -266,11 +310,15 @@ export const DADOS_POR_ACAO = {
 	convidar_usuario: z.object({ papel: z.string() }),
 	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
-	/** `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62). */
+	/**
+	 * `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62).
+	 * `preAnalisesOrfas`: os clientes cuja pré-análise aberta era dele e ficou sem correspondente (task 106.5, E-11).
+	 */
 	editar_permissoes: z.object({
 		de: z.string(),
 		para: z.string(),
 		triagensDevolvidas: z.array(z.string()).optional(),
+		preAnalisesOrfas: z.array(z.string()).optional(),
 	}),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
 	/**
@@ -284,6 +332,11 @@ export const DADOS_POR_ACAO = {
 		processoIds: z.array(z.string()).optional(),
 		/** Os leads cuja triagem estava delegada ao correspondente que saiu e voltou ao Gerente (task 62). */
 		triagensDevolvidas: z.array(z.string()).optional(),
+		/**
+		 * Os clientes cuja pré-análise aberta era do correspondente que saiu e ficou sem correspondente (task 106.5,
+		 * E-11, E-12): quem perdeu o acesso é a entidade do evento; quem fica com ele é o Gerente que atribuir.
+		 */
+		preAnalisesOrfas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	/** O número não entra (dado pessoal): o evento só diz que a pessoa trocou o próprio WhatsApp (task 92). */
@@ -325,22 +378,47 @@ export const DADOS_POR_ACAO = {
 		vagaNova: z.boolean(),
 	}),
 	enviar_documento_do_onboarding: z.object({ tipo: z.string(), situacao: z.string() }),
+	/**
+	 * `preAnalise` (task 106.5): só quando o cliente já tem pré-análise, que o confirmar reavalia; sem ela, a pré-análise
+	 * não nasce aqui (nasce no envio para análise) e a chave fica de fora.
+	 */
 	confirmar_documento_do_onboarding: z.object({
 		tipo: z.string(),
 		situacao: z.string(),
 		retomada: z.boolean(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
 	/** O envio da segunda leva, ou do devolvido, pelo app (task 31). `retomada`: o mesmo arquivo pedido de novo. */
 	iniciar_envio_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
 	/** A confirmação do envio do app (task 31). `retomada`: o app confirmou de novo o que já estava confirmado. */
 	confirmar_documento_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
-	aprovar_documento: z.object({ tipo: z.string(), situacao: z.string() }),
-	devolver_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
+	/**
+	 * A decisão do correspondente (task 106.5, E-8, E-12). Em documento do onboarding grava o desfecho que ela deu na
+	 * pré-aprovação (nulo se não decidiu) e a troca da pré-análise, como `conferir_`/`devolver_documento_da_pre_aprovacao`;
+	 * em documento de negociação, que não passa por isso, os dois ficam de fora.
+	 */
+	aprovar_documento: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		desfecho: z.string().nullable().optional(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
+	}),
+	devolver_documento: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		motivo: z.string(),
+		desfecho: z.string().nullable().optional(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
+	}),
 	obter_documento: z.object({ tipo: z.string() }),
 	abrir_arquivo_do_documento: z.object({ tipo: z.string() }),
 	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),
 	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui
-	abrir_processo_caixa: z.object({ etapa: z.string() }),
+	/**
+	 * `preAnalise` (task 106.5, E-12): o processo aberto encerra a pré-análise do cliente, e quem perdeu o acesso fica
+	 * na trilha, como na recusa. Opcional: os eventos de antes não a têm.
+	 */
+	abrir_processo_caixa: z.object({ etapa: z.string(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
 	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
 	/** O banco entrou com a task 33; o evento de antes dela não tem o campo. */
 	registrar_envio_a_caixa: z.object({
@@ -477,6 +555,8 @@ export const DADOS_POR_ACAO = {
 		resultado: z.string(),
 		repetida: z.boolean(),
 		documentoId: z.string().nullable(),
+		/** Só quando o RG novo reavaliou a pré-análise que o cliente já tinha (task 106.5, o R4). */
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({

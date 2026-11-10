@@ -10,7 +10,7 @@ import {
 	enviadosPara,
 } from './apoio'
 
-test('CPF novo: aceite, e-mail, código e a análise', async ({ page }) => {
+test('CPF novo: aceite, e-mail, código e a tela do contato (a análise vem depois dela)', async ({ page }) => {
 	const { cpf, email } = NOVOS.email
 	await ateOCpf(page)
 	await page.getByLabel('CPF').fill(cpf)
@@ -21,7 +21,7 @@ test('CPF novo: aceite, e-mail, código e a análise', async ({ page }) => {
 	await page.getByRole('button', { name: 'Continuar' }).click()
 	await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible()
 	await digitarCodigo(page, await codigoMandadoPara(email, marcador))
-	await expect(page).toHaveURL(/\/analisando$/)
+	await expect(page).toHaveURL(/\/contato$/)
 })
 
 test('CPF cadastrado, colado com pontos: o código vai ao e-mail do cadastro, mascarado, e colado com espaço vale', async ({
@@ -52,7 +52,7 @@ test('o cliente que entra pelo link do corretor nasce com o corretor do link (C1
 	await page.getByRole('button', { name: 'Continuar' }).click()
 	await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible()
 	await digitarCodigo(page, await codigoMandadoPara(email, marcador))
-	await expect(page).toHaveURL(/\/analisando$/)
+	await expect(page).toHaveURL(/\/contato$/)
 	expect(await corretorDoCliente(cpf)).toBe(CORRETOR_DO_LINK.id)
 })
 

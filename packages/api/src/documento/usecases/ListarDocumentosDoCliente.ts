@@ -16,6 +16,8 @@ import {
 import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
@@ -96,6 +98,7 @@ const MotivoDeAcessoSchema = z.discriminatedUnion('alcanca', [
 			'CONCESSAO',
 			'CARTEIRA',
 			'ATRIBUIDO',
+			'PRE_ANALISE',
 			'PROPRIO',
 		]),
 	}),
@@ -227,6 +230,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		private readonly acessos: AcessoDocumentoRepository,
 		private readonly usuarios: UsuarioRepository,
 		private readonly vagas: DocumentoPersonalizadoRepository,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -275,6 +279,7 @@ export class ListarDocumentosDoCliente extends Handler<
 					const contexto = await contextoDoDocumento(
 						this.negociacoes,
 						this.acessos,
+						this.preAnalises,
 						item.documento,
 						cliente.corretorId?.value ?? null,
 						usuario.id,

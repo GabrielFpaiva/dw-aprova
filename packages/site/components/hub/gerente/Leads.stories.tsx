@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { corretoresDoEnvio } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { comTodos } from '@/lib/hub/filtrosNaUrl'
 import {
@@ -241,6 +242,48 @@ export const OrdenadoPorRecentes: StoryObj<typeof LeadsParaRecuperar> = {
  */
 export const ComSelecaoEmLote: StoryObj<typeof LeadsParaRecuperar> = {
 	args: { ...Padrao.args, aoDelegarEmLote: () => {}, aoEnviarEmLote: () => {} },
+}
+
+/** A gerente logada que a leitura traz (task 118: `voce`), e os corretores ativos do "Enviar lead". */
+const VOCE = { id: 'g1', nome: 'Gabriela Pires', email: 'gabriela@dwhub.com.br' }
+const PARA_ENVIAR = [
+	{ id: 'c1', nome: 'Camila Rocha', email: 'camila@dwhub.com.br' },
+	{ id: 'c2', nome: 'Diego Barros', email: 'diego@dwhub.com.br' },
+]
+
+/**
+ * O "Enviar lead" com a própria gerente escolhida (task 118): "Você (Nome)" em primeiro, e o rodapé diz que o
+ * lead é dela na hora, sem os 5 minutos. Fora do pen (o diálogo não existe lá), sem régua de fidelidade.
+ */
+export const EnvioASiMesma: StoryObj<typeof LeadsParaRecuperar> = {
+	name: 'Envio a si mesma',
+	args: {
+		...Padrao.args,
+		envio: {
+			titulo: 'Enviar lead',
+			subtitulo: 'Patrícia da Captura · sem corretor',
+			busca: '',
+			opcoes: corretoresDoEnvio(PARA_ENVIAR, VOCE, '', null),
+			escolhido: VOCE.id,
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
+		},
+	},
+}
+
+/**
+ * Envios esperando o aceite da gerente logada (task 118): o cartão do topo leva ao modo corretor. Fora do pen;
+ * existe para a e2e de celular medir o cartão a 390 px.
+ */
+export const EnviosParaVoce: StoryObj<typeof LeadsParaRecuperar> = {
+	name: 'Envios para você',
+	args: {
+		...Padrao.args,
+		enviosParaVoce: {
+			titulo: '2 leads foram enviados a você',
+			detalhe: 'O primeiro vence às 14:32. Aceite no modo corretor.',
+			aoAtender: () => {},
+		},
+	},
 }
 
 /** Ninguém para recuperar: a frase no lugar das linhas. */

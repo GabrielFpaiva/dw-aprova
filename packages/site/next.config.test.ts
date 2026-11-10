@@ -36,8 +36,8 @@ describe('next.config', () => {
 		expect(configDoSite(undefined).images?.remotePatterns).toEqual([])
 	})
 
-	it('o maior candidato é 1920 w: nenhuma foto da landing passa de 1440 px, e 2048 w e 3840 w só repetiriam o arquivo na cota', () => {
-		expect(config.images?.deviceSizes).toEqual([640, 750, 828, 1080, 1200, 1920])
+	it('o maior candidato é 2560 w: as fotos da home têm 2880 px, e 2048 w e 3840 w só gastariam a cota', () => {
+		expect(config.images?.deviceSizes).toEqual([640, 750, 828, 1080, 1200, 1920, 2560])
 		expect(config.images?.imageSizes).toBeUndefined()
 	})
 

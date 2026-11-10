@@ -22,5 +22,5 @@ export const SessaoTerminou: StoryObj<typeof Abertura> = {
 	args: { aviso: 'Sua sessão terminou. Entre de novo com o seu CPF.' },
 	parameters: { fidelity: { pen: 'qBToN' } },
 }
-/** Girando, como no aparelho: troca a cada 6 s, e o dedo na tela segura. */
+/** Girando, como no aparelho: troca a cada 3 s, e o dedo na tela segura. */
 export const Girando: StoryObj<typeof Abertura> = { args: { girar: true } }

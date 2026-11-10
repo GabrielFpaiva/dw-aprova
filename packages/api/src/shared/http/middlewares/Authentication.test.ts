@@ -38,8 +38,11 @@ function app(cenario: Cenario = {}) {
 	return hono
 }
 
-async function chamar(hono: Hono<HonoEnv>, header?: string) {
-	const res = await hono.request('/quem', header ? { headers: { authorization: header } } : undefined)
+async function chamar(hono: Hono<HonoEnv>, header?: string, extras: Record<string, string> = {}) {
+	const res = await hono.request(
+		'/quem',
+		header ? { headers: { authorization: header, ...extras } } : undefined,
+	)
 	const corpo = (await res.json()) as {
 		usuario: AuthenticatedUser | null
 		contaDesativada: { id: string; papel: Papel } | null
@@ -241,5 +244,68 @@ describe('middleware de autenticação · exigência do segundo fator', () => {
 		const { usuario } = await chamar(app({ verificar: comAal('aal1') }), 'Bearer token-bom')
 
 		expect(usuario?.id).toBe(ID)
+	})
+})
+
+/** Task 118, passo 3 (C-1): o papel efetivo sai depois das travas, que olham o papel do banco. */
+describe('middleware de autenticação · modo corretor da gerente', () => {
+	const gerente = { perfil: { papel: Papel.GERENTE, ativo: true } }
+	const modo = { 'X-Hub-Modo': 'corretor' }
+
+	it('a gerente com o cabeçalho age como corretor, com o mesmo id e o papel real guardado', async () => {
+		const { usuario } = await chamar(app(gerente), 'Bearer token-bom', modo)
+
+		expect(usuario).toEqual({ ...doToken, papel: Papel.CORRETOR, papelReal: Papel.GERENTE })
+	})
+
+	it('o nome do cabeçalho vale em qualquer caixa', async () => {
+		const { usuario } = await chamar(app(gerente), 'Bearer token-bom', { 'x-hub-modo': 'corretor' })
+
+		expect(usuario?.papel).toBe(Papel.CORRETOR)
+	})
+
+	it('sem o cabeçalho, a gerente segue gerente e sem papel real', async () => {
+		const { usuario } = await chamar(app(gerente), 'Bearer token-bom')
+
+		expect(usuario?.papel).toBe(Papel.GERENTE)
+		expect(usuario).not.toHaveProperty('papelReal')
+	})
+
+	it('o cabeçalho não muda o papel de quem não é gerente', async () => {
+		const { usuario } = await chamar(
+			app({ perfil: { papel: Papel.CORRESPONDENTE, ativo: true } }),
+			'Bearer token-bom',
+			modo,
+		)
+
+		expect(usuario?.papel).toBe(Papel.CORRESPONDENTE)
+		expect(usuario).not.toHaveProperty('papelReal')
+	})
+
+	it('a gerente desativada leva a marca com o papel do banco', async () => {
+		const { usuario, contaDesativada } = await chamar(
+			app({ perfil: { papel: Papel.GERENTE, ativo: false } }),
+			'Bearer token-bom',
+			modo,
+		)
+
+		expect(usuario).toBeNull()
+		expect(contaDesativada).toEqual({ id: ID, papel: Papel.GERENTE })
+	})
+
+	it('com o segundo fator exigido, a gerente aal1 no modo segue anônima', async () => {
+		const original = process.env.AUTH_EXIGIR_AAL2
+		process.env.AUTH_EXIGIR_AAL2 = 'true'
+		try {
+			const { usuario } = await chamar(
+				app({ ...gerente, verificar: async () => ({ ...doToken, aal: 'aal1' }) }),
+				'Bearer token-bom',
+				modo,
+			)
+			expect(usuario).toBeNull()
+		} finally {
+			if (original === undefined) delete process.env.AUTH_EXIGIR_AAL2
+			else process.env.AUTH_EXIGIR_AAL2 = original
+		}
 	})
 })

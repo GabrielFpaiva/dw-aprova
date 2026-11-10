@@ -5,9 +5,13 @@ import { TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
+import { MockProcessosDoCorrespondente, MockUsuarioRepository } from '@equipe/repositories'
+import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
@@ -232,10 +236,17 @@ describe('envio de documento do onboarding', () => {
 				clienteId: CLIENTE,
 			})
 		const confirmar = (id: string) =>
-			new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage, clientes).execute(
-				{ id },
-				{ clienteId: CLIENTE },
-			)
+			new ConfirmarDocumentoDoOnboarding(
+				documentos,
+				jornadas,
+				storage,
+				clientes,
+				new MockPreAnaliseRepository(),
+				new MockNegociacaoRepository(),
+				new MockProcessoCaixaRepository(new MockNegociacaoRepository()),
+				new MockUsuarioRepository(),
+				new MockProcessosDoCorrespondente(),
+			).execute({ id }, { clienteId: CLIENTE })
 
 		it('entra com a renda escolhida e, confirmado, não conta como contracheque', async () => {
 			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)

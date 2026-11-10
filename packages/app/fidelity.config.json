@@ -29,6 +29,9 @@
 			{ "node": "LFONu", "label": "07 · Resultado — precisa avaliar" },
 			{ "node": "m4I76", "label": "13 · Explorar" },
 			{ "node": "b5q7L", "label": "13 · Explorar — com aviso" },
+			{ "node": "A1COVF", "label": "13 · Explorar — com notificação" },
+			{ "node": "K24kbd", "label": "13 · Explorar — notificações abertas" },
+			{ "node": "imFw7", "label": "13 · Explorar — notificações abertas, sem nenhuma" },
 			{ "node": "y8fQz", "label": "16 · Detalhe do imóvel" },
 			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" },
 			{ "node": "t31Avs", "label": "17 · Confirmar interesse — pedido do aviso" }
@@ -42,7 +45,8 @@
 			{ "node": "w11ER", "label": "C2 · Corretor — sem WhatsApp (fala com a DW)" },
 			{ "node": "t31Doc", "label": "20.1 · Meus documentos" },
 			{ "node": "ya6Df", "label": "20.1 · Meus documentos — falta o estado civil" },
-			{ "node": "oIOwy", "label": "20.1 · Meus documentos — identidade pelo corretor" }
+			{ "node": "oIOwy", "label": "20.1 · Meus documentos — identidade pelo corretor" },
+			{ "node": "Z7P4x", "label": "20.1 · Meus documentos — consulta" }
 		],
 		"app-identidade": [
 			{ "node": "qiImT", "label": "04A · Identidade — por que confirmar" },
@@ -67,7 +71,7 @@
 			{ "node": "Wq5C9", "label": "05H · Aprovada" },
 			{ "node": "CONNP", "label": "05I · Documento devolvido" },
 			{ "node": "qRJer", "label": "05J · Recusada" },
-			{ "node": "aQA7X", "label": "05K · Criar meu acesso" },
+			{ "node": "aQA7X", "label": "05K · Seus dados de contato" },
 			{ "node": "c3IGs", "label": "13 · Explorar — em análise" },
 			{ "node": "hD8oM", "label": "13 · Explorar — recusada" },
 			{ "node": "t29Pre", "label": "13 · Explorar — continue a pré-aprovação" }

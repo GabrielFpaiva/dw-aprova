@@ -98,8 +98,14 @@ describe('CadastrarLeadPeloHub', () => {
 		await bed.destroy()
 	})
 
+	/** O cadastro com CPF: o cliente nasce junto, e o id dele vem sempre. */
+	const comCpf = async (...args: Parameters<CadastrarLeadPeloHub['execute']>) => {
+		const saida = await usecase.execute(...args)
+		return { ...saida, clienteId: saida.clienteId as string }
+	}
+
 	it('cria o cliente do Hub na carteira de quem cadastra e o lead dele em NOVO', async () => {
-		const { clienteId, leadId } = await usecase.execute(pedido(), corretor)
+		const { clienteId, leadId } = await comCpf(pedido(), corretor)
 
 		const salvo = await clientes.findById(clienteId)
 		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
@@ -117,8 +123,8 @@ describe('CadastrarLeadPeloHub', () => {
 
 	/** Task 84 (reunião de 08/10): o "Novo lead" também cadastra o cliente, então pergunta o primeiro imóvel. */
 	it('grava a resposta do primeiro imóvel no cliente', async () => {
-		const nao = await usecase.execute(pedido(), corretor)
-		const sim = await usecase.execute(pedido({ cpf: '15350946056', primeiroImovel: true }), corretor)
+		const nao = await comCpf(pedido(), corretor)
+		const sim = await comCpf(pedido({ cpf: '15350946056', primeiroImovel: true }), corretor)
 
 		expect((await clientes.findById(nao.clienteId))?.primeiroImovel).toBe(false)
 		expect((await clientes.findById(sim.clienteId))?.primeiroImovel).toBe(true)
@@ -134,7 +140,7 @@ describe('CadastrarLeadPeloHub', () => {
 	})
 
 	it('o e-mail é opcional', async () => {
-		const { clienteId } = await usecase.execute(pedido({ email: undefined }), corretor)
+		const { clienteId } = await comCpf(pedido({ email: undefined }), corretor)
 
 		expect((await clientes.findById(clienteId))?.email).toBeNull()
 	})
@@ -148,7 +154,7 @@ describe('CadastrarLeadPeloHub', () => {
 		it('com o bureau configurado, não consulta, não inicia jornada e responde credito null', async () => {
 			bureau.cenario = 'LIBERA'
 
-			const saida = await usecase.execute(pedido(), corretor)
+			const saida = await comCpf(pedido(), corretor)
 
 			expect(saida.credito).toBeNull()
 			expect(bureau.consultados).toHaveLength(0)
@@ -158,8 +164,8 @@ describe('CadastrarLeadPeloHub', () => {
 		})
 
 		it('cadastra sem o consentimento; o que o site de antes manda é aceito e não vai à auditoria', async () => {
-			const semNada = await usecase.execute(pedido({ consentimento: undefined }), corretor)
-			const comOAntigo = await usecase.execute(pedido({ cpf: '15350946056', consentimento: true }), corretor)
+			const semNada = await comCpf(pedido({ consentimento: undefined }), corretor)
+			const comOAntigo = await comCpf(pedido({ cpf: '15350946056', consentimento: true }), corretor)
 
 			expect(await leads.findByClienteId(semNada.clienteId)).not.toBeNull()
 			expect(await leads.findByClienteId(comOAntigo.clienteId)).not.toBeNull()
@@ -170,7 +176,7 @@ describe('CadastrarLeadPeloHub', () => {
 
 		/** Review da #183: sem jornada não há o que liberar, e a B02 não oferece o botão. */
 		it('na B02, o lead novo não fica com crédito pendente nem com o que liberar', async () => {
-			await usecase.execute(pedido(), corretor)
+			await comCpf(pedido(), corretor)
 
 			const [naFila] = (await leadsDoCorretor(new Date(), CORRETOR_ID)).leads
 			expect(naFila).toMatchObject({ estado: 'NOVO', motivoDoBloqueio: null, podeLiberar: false })
@@ -193,11 +199,11 @@ describe('CadastrarLeadPeloHub', () => {
 	})
 
 	it('guarda a origem e a observação, que são opcionais, e mostra a origem na B02', async () => {
-		const { leadId } = await usecase.execute(
+		const { leadId } = await comCpf(
 			pedido({ origem: OrigemDoLead.INDICACAO, observacao: 'Indicada pela Ana, quer 2 quartos' }),
 			corretor,
 		)
-		const semNada = await usecase.execute(pedido({ cpf: '15350946056', nome: 'Outra Pessoa' }), corretor)
+		const semNada = await comCpf(pedido({ cpf: '15350946056', nome: 'Outra Pessoa' }), corretor)
 
 		const gravados = await db.select().from(lead)
 		const doPrimeiro = gravados.find(l => l.id === leadId)
@@ -216,7 +222,7 @@ describe('CadastrarLeadPeloHub', () => {
 	})
 
 	it('aparece na B02 de quem cadastrou, e só na dele', async () => {
-		const { leadId } = await usecase.execute(pedido(), corretor)
+		const { leadId } = await comCpf(pedido(), corretor)
 
 		const meus = await leadsDoCorretor(new Date(), CORRETOR_ID)
 		expect(meus.leads.map(l => l.id)).toEqual([leadId])
@@ -230,7 +236,7 @@ describe('CadastrarLeadPeloHub', () => {
 	 * jornada a destravar. Liberar não tem o que fazer, e diz isso; o lead segue na fila.
 	 */
 	it('liberar o lead do Hub responde que não há o que liberar, e o lead fica como estava', async () => {
-		const { leadId } = await usecase.execute(pedido(), corretor)
+		const { leadId } = await comCpf(pedido(), corretor)
 
 		const erro = await erroDe(liberar.execute({ id: leadId, motivo: 'Conversamos por telefone' }, corretor))
 
@@ -239,7 +245,7 @@ describe('CadastrarLeadPeloHub', () => {
 	})
 
 	it('deixa um evento de auditoria no cliente, sem CPF, nome, telefone nem e-mail', async () => {
-		const { clienteId, leadId } = await usecase.execute(pedido(), corretor)
+		const { clienteId, leadId } = await comCpf(pedido(), corretor)
 
 		const eventos = await eventosDe('cadastrar_lead_pelo_hub')
 		expect(eventos).toHaveLength(1)
@@ -262,7 +268,7 @@ describe('CadastrarLeadPeloHub', () => {
 	 */
 	describe('CPF já cadastrado', () => {
 		it('na carteira de quem cadastra: CLIENTE_JA_CADASTRADO com o id, e nada novo gravado', async () => {
-			const { clienteId } = await usecase.execute(pedido(), corretor)
+			const { clienteId } = await comCpf(pedido(), corretor)
 
 			const erro = (await erroDe(usecase.execute(pedido({ nome: 'Outro Nome' }), corretor))) as BaseError
 
@@ -274,7 +280,7 @@ describe('CadastrarLeadPeloHub', () => {
 		})
 
 		it('na carteira de outro corretor: CLIENTE_FORA_DA_CARTEIRA, sem dado nenhum', async () => {
-			await usecase.execute(pedido(), corretor)
+			await comCpf(pedido(), corretor)
 
 			const erro = (await erroDe(usecase.execute(pedido(), outroCorretor))) as BaseError
 
@@ -319,7 +325,7 @@ describe('CadastrarLeadPeloHub', () => {
 	 */
 	describe('o Gerente cadastra', () => {
 		it('o cliente fica sem corretor e o lead, sem corretor de origem, fora da B02 de todos', async () => {
-			const { clienteId, leadId } = await usecase.execute(pedido(), gerente)
+			const { clienteId, leadId } = await comCpf(pedido(), gerente)
 
 			const salvo = await clientes.findById(clienteId)
 			expect(salvo?.corretorId).toBeNull()
@@ -334,13 +340,13 @@ describe('CadastrarLeadPeloHub', () => {
 		it('sem corretor ativo, cadastra do mesmo jeito', async () => {
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.papel, Papel.CORRETOR))
 
-			await usecase.execute(pedido(), gerente)
+			await comCpf(pedido(), gerente)
 
 			expect(await db.select().from(lead)).toHaveLength(1)
 		})
 
 		it('CPF já cadastrado em qualquer carteira leva o id: o Gerente vê todos os clientes', async () => {
-			const { clienteId } = await usecase.execute(pedido(), outroCorretor)
+			const { clienteId } = await comCpf(pedido(), outroCorretor)
 
 			const erro = (await erroDe(usecase.execute(pedido(), gerente))) as BaseError
 
@@ -349,11 +355,81 @@ describe('CadastrarLeadPeloHub', () => {
 		})
 
 		it('audita o Gerente como autor, sem corretor', async () => {
-			await usecase.execute(pedido(), gerente)
+			await comCpf(pedido(), gerente)
 
 			const [evento] = await eventosDe('cadastrar_lead_pelo_hub')
 			expect(evento?.autorId).toBe(ADMIN_ID)
 			expect(evento?.dados).toEqual({ estado: EstadoLead.NOVO, corretorId: null })
+		})
+	})
+
+	/**
+	 * Pedido da corretora em 04/11: no primeiro contato o cliente só deixa nome e WhatsApp. Sem CPF não há
+	 * cliente, e o lead nasce como o da captura; o CPF entra depois pelo vínculo.
+	 */
+	describe('sem CPF', () => {
+		const semCpf = (extra: Record<string, unknown> = {}) => {
+			const { cpf: _, email: __, primeiroImovel: ___, ...resto } = pedido(extra)
+			return resto
+		}
+
+		it('o corretor cadastra: lead sem cliente, com o contato, e ele como responsável e de origem', async () => {
+			const saida = await usecase.execute(
+				semCpf({ origem: OrigemDoLead.INDICACAO, observacao: 'Quer 2 quartos' }),
+				corretor,
+			)
+
+			expect(saida.clienteId).toBeNull()
+			expect(await db.select().from(cliente)).toHaveLength(0)
+			const [linha] = await db.select().from(lead).where(eq(lead.id, saida.leadId))
+			expect(linha).toMatchObject({
+				clienteId: null,
+				nome: 'Marcos Vieira',
+				telefone: '83998765432',
+				estado: 'NOVO',
+				origem: OrigemDoLead.INDICACAO,
+				observacao: 'Quer 2 quartos',
+				responsavelId: CORRETOR_ID,
+				corretorOrigemId: CORRETOR_ID,
+			})
+			const meus = await leadsDoCorretor(new Date(), CORRETOR_ID)
+			expect(meus.leads.map(l => [l.id, l.cliente, l.telefone])).toEqual([
+				[saida.leadId, 'Marcos Vieira', '83998765432'],
+			])
+		})
+
+		it('o Gerente cadastra: o lead fica sem responsável, na fila dele', async () => {
+			const { leadId } = await usecase.execute(semCpf(), gerente)
+
+			const [linha] = await db.select().from(lead).where(eq(lead.id, leadId))
+			expect(linha).toMatchObject({ clienteId: null, responsavelId: null, corretorOrigemId: null })
+			expect((await leadsDoCorretor(new Date(), CORRETOR_ID)).leads).toHaveLength(0)
+		})
+
+		it('o primeiro imóvel só é exigido com CPF', async () => {
+			const { primeiroImovel: _, ...comCpfSemResposta } = pedido()
+			expect(await erroDe(usecase.execute(comCpfSemResposta, corretor))).toBeInstanceOf(ZodError)
+			expect((await usecase.execute(semCpf(), corretor)).leadId).toBeString()
+		})
+
+		it('o mesmo WhatsApp já na fila sem CPF: TELEFONE_DE_OUTRO_LEAD, e nada novo gravado', async () => {
+			await usecase.execute(semCpf(), gerente)
+
+			expect((await erroDe(usecase.execute(semCpf(), corretor))).code).toBe('TELEFONE_DE_OUTRO_LEAD')
+			expect(await db.select().from(lead)).toHaveLength(1)
+		})
+
+		it('audita sem nome nem telefone', async () => {
+			const { leadId } = await usecase.execute(semCpf(), corretor)
+
+			const [evento] = await eventosDe('cadastrar_lead_pelo_hub')
+			expect(evento).toMatchObject({
+				entidadeId: leadId,
+				clienteId: null,
+				dados: { estado: EstadoLead.NOVO, corretorId: CORRETOR_ID },
+			})
+			const gravado = JSON.stringify(evento?.dados)
+			for (const pessoal of ['Marcos', '83998765432']) expect(gravado).not.toContain(pessoal)
 		})
 	})
 

@@ -176,6 +176,11 @@ export interface PassoLido {
 	detalhe: string | null
 }
 
+export interface PreAnaliseOrfaLida {
+	id: string
+	correspondentes: { id: string; nome: string; disponivel: boolean }[]
+}
+
 export interface DetalheDoClienteLido {
 	cliente: {
 		id: string
@@ -230,6 +235,12 @@ export interface DetalheDoClienteLido {
 	 * não a abre: as abas dizem que ela ficou com ele, em vez de "ainda não tem" (review da task 44).
 	 */
 	negociacaoDeOutroCorretor: { unidade: string } | null
+	/**
+	 * A pré-análise aberta e sem correspondente (task 106.5, E-3b), com os correspondentes ativos a quem o Gerente a
+	 * atribui, por nome; `disponivel` falso é só informação (os documentos esperam). Nulo sem órfã, e sempre para o
+	 * corretor (`corretorId`): atribuir é do Gerente.
+	 */
+	preAnaliseOrfa: PreAnaliseOrfaLida | null
 	/**
 	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
 	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
@@ -481,7 +492,8 @@ export interface TrilhaLida {
  * fora daqui (dispositivo, notificação) só aparece em "Todos os eventos" — a trilha não esconde.
  */
 export const CATEGORIAS_DA_TRILHA = {
-	DOCUMENTOS: ['documento', 'documento_personalizado'],
+	/** `pre_analise`: a atribuição do Gerente dá ao correspondente os documentos do onboarding (task 106.5, E-3b). */
+	DOCUMENTOS: ['documento', 'documento_personalizado', 'pre_analise'],
 	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
 	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
 	FINANCEIRO: ['financeiro'],
@@ -1021,6 +1033,17 @@ export interface VisaoGeralDoCorrespondenteLida {
 		situacao: SituacaoDoCorrespondente
 		acao: (typeof ACOES_DA_VISAO_GERAL)[number]
 	}[]
+	/**
+	 * As pré-análises abertas com ele (task 106.5, C-E17), a que espera há mais tempo primeiro. `documentos` são os do
+	 * onboarding aguardando a revisão dele; `aguardando` é a contagem.
+	 */
+	preAnalises: {
+		clienteId: string
+		cliente: string
+		abertaEm: Date
+		aguardando: number
+		documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida }[]
+	}[]
 }
 
 export const ACOES_DO_PROCESSO = [
@@ -1497,8 +1520,15 @@ export interface LeadsDoGerenteLidos {
 		/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 		triagemDelegadaA: { id: string; nome: string } | null
 	}[]
-	/** Os corretores ativos, para o "Enviar lead" (task 63): a tela busca por nome ou e-mail neles. */
+	/**
+	 * Os corretores e as outras gerentes ativos, para o "Enviar lead" (task 63; a gerente aceita no modo corretor, task
+	 * 118): a tela busca por nome ou e-mail neles.
+	 */
 	paraEnviar: { id: string; nome: string; email: string }[]
+	/** A gerente que pede (task 118), quando ativa: a que a tela oferece como "para mim" no envio. */
+	voce: { id: string; nome: string; email: string } | null
+	/** O prazo de cada envio esperando o aceite dela, o que vence primeiro antes (task 118): ela aceita no modo corretor. */
+	enviosParaVoce: Date[]
 }
 
 export const SITUACOES_DO_ENVIO_NA_FILA = ['AGUARDANDO', 'RECUSADO', 'EXPIRADO'] as const
@@ -1542,6 +1572,11 @@ export interface DesempenhoDoCorretorLido {
 	id: string
 	nome: string
 	ativo: boolean
+	/**
+	 * O papel dele é CORRETOR, o único que `PUT /metas/:id/:mes` aceita. A venda da Gerente (negociação
+	 * que nasceu com ela, task 118) conta no total, mas a linha dela não recebe meta.
+	 */
+	recebeMeta: boolean
 	/** A meta do mês; nula quando o Gerente não definiu. */
 	meta: number | null
 	/** Negociações com contrato assinado no mês, sem as canceladas depois. */
@@ -1570,7 +1605,11 @@ export abstract class LeiturasDoHub {
 	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
 	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
 	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
-	abstract leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos>
+	abstract leadsDoGerente(
+		agora: Date,
+		filtro: FiltroDosLeadsDoGerente,
+		gerenteId: string,
+	): Promise<LeadsDoGerenteLidos>
 	/** Os leads delegados a este correspondente para triar (task 62), na régua da fila do Gerente. */
 	abstract triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
@@ -1647,7 +1686,7 @@ export abstract class LeiturasDoHub {
 	abstract historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(
-		corretorId: string,
+		corretorId: string | undefined,
 		clienteId: string,
 		travaDoApp?: boolean,
 	): Promise<NovaNegociacaoLida | null>
@@ -1659,7 +1698,7 @@ export abstract class LeiturasDoHub {
 		empreendimentoId?: string,
 	): Promise<VisaoGeralDoCorrespondenteLida>
 	/** null quando o processo não existe ou a negociação dele não é da carteira dele. */
-	abstract simulacaoDoCorretor(id: string, corretorId: string): Promise<SimulacaoDoCorretorLida | null>
+	abstract simulacaoDoCorretor(id: string, corretorId?: string): Promise<SimulacaoDoCorretorLida | null>
 	/** null quando o processo não existe ou não é dele. */
 	abstract processoDoCorrespondente(
 		id: string,

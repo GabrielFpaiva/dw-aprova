@@ -33,6 +33,7 @@ describe('o cliente declara a renda no app (task 29, frente 4)', () => {
 	beforeEach(async () => {
 		await bed.reset()
 		await semearCliente()
+		await informarContato({ nome: 'Maria da Silva', telefone: '83998765432' })
 		const j = Jornada.create({ clienteId: CLIENTE_ID })
 		j.liberadaSemConsulta()
 		j.identidadeDecidida(true)
@@ -43,6 +44,14 @@ describe('o cliente declara a renda no app (task 29, frente 4)', () => {
 		await bed.reset()
 		await bed.destroy()
 	})
+
+	/** Nome e telefone no cadastro: sem eles, toda tela é a do contato (task 119, D-2). */
+	const informarContato = async (contato: { nome: string; telefone: string }) => {
+		const cliente = await clientes.findById(CLIENTE_ID)
+		if (!cliente) throw new Error('cliente do cenário não semeado')
+		cliente.informarDados(contato)
+		await clientes.save(cliente)
+	}
 
 	const semearJornadaEm = async (estado: EstadoJornada) => {
 		const atual = (await jornadas.findByClienteId(CLIENTE_ID)) as Jornada
@@ -60,6 +69,15 @@ describe('o cliente declara a renda no app (task 29, frente 4)', () => {
 		})
 		const [evento] = await eventosDe('informar_renda')
 		expect(evento?.dados).toEqual({ de: null, para: { tipo: TipoRenda.FORMAL, valorMensalCentavos: 250000 } })
+	})
+
+	// task 119 (C-D1): a saída segue a regra do contato
+	it('sem telefone no cadastro: grava a renda e devolve a tela do contato', async () => {
+		await informarContato({ nome: 'Maria da Silva', telefone: '   ' })
+		expect(await informar.execute({ tipo: TipoRenda.FORMAL }, CTX)).toEqual({
+			estado: EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+			telaAtual: TelaId.DADOS_DE_CONTATO,
+		})
 	})
 
 	// task 105: o informal manda o extrato pela entrada, e fica no passo dos documentos como o formal

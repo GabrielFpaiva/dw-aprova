@@ -1,17 +1,11 @@
-import {
-	ArrowDown,
-	ArrowUpRight,
-	Check,
-	Home,
-	MapPin,
-	MessageCircle,
-	ShieldCheck,
-	Smartphone,
-} from 'lucide-react'
+import { ArrowDown, ArrowUpRight, Check, Home, MapPin, ShieldCheck, Smartphone } from 'lucide-react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
+import { AcessoDoApp } from '@/components/campanha/AcessoDoApp'
 import { CapturaDaCampanha } from '@/components/captura/CapturaDaCampanha'
+import { IconeZap } from '@/components/hero/icones'
+import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
 import { capturaLigada } from '@/lib/captura'
 import { WHATSAPP } from '@/lib/conteudo'
 import '@/styles/campanha.css'
@@ -136,18 +130,21 @@ export default function SeuApartamento() {
 						Conheça o aplicativo da DW, pensado para facilitar o caminho até o seu imóvel. Nossa equipe
 						explica como funciona e orienta você sobre os próximos passos.
 					</p>
-					<a href="#cadastro">
-						Quero saber mais sobre o DW Aprova <ArrowUpRight size={19} aria-hidden="true" />
-					</a>
-					<span>Comece pela conversa. A gente apresenta o app a você.</span>
+					<AcessoDoApp />
+					<span>
+						Deixe seu contato no formulário para liberar o acesso. A gente também apresenta o app a você.
+					</span>
 				</div>
 				<div className="campanha-app-visual" aria-hidden="true">
 					<div className="campanha-app-orbita" />
 					<div className="campanha-app-simbolo">
-						<Home size={62} strokeWidth={1.4} />
-						<strong>
-							DW <span>Aprova</span>
-						</strong>
+						<Image
+							className="campanha-app-logo"
+							src="/brand/logo-aprova.png"
+							alt=""
+							width={132}
+							height={132}
+						/>
 						<p>
 							Seu próximo endereço.
 							<br />
@@ -199,7 +196,7 @@ export default function SeuApartamento() {
 				<div className="campanha-shell">
 					<p>Seu próximo endereço pode começar aqui.</p>
 					<a href="#cadastro">
-						Vamos conversar? <MessageCircle size={22} aria-hidden="true" />
+						Vamos conversar? <IconeZap tamanho={22} />
 					</a>
 				</div>
 			</section>
@@ -237,6 +234,7 @@ export default function SeuApartamento() {
 					</p>
 				</details>
 			</section>
+			<VideoDeLancamento />
 		</main>
 	)
 }

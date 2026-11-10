@@ -7,7 +7,7 @@ import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EscolherCorrespondente } from '@equipe/usecases'
+import { EscolherCorrespondente, segueNaFila } from '@equipe/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -16,6 +16,8 @@ import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { carregarNegociacaoNoAlcance } from '@negociacao/usecases'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -42,7 +44,8 @@ const ETAPAS_QUE_ADMITEM_SINALIZACAO: ReadonlySet<EtapaNegociacao> = new Set([
  * obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo nasce.
  *
  * Confere a renda e a primeira leva (`exigencias` e `oQueFalta`), escolhe o correspondente por menor carga
- * (`EscolherCorrespondente`) quando a negociação não tem um ativo e disponível, e abre o processo
+ * (`EscolherCorrespondente`) quando nem a negociação nem a pré-análise do cliente (task 106.5) têm um ativo e
+ * disponível, e abre o processo
  * por `AbrirProcessoCaixa.naSinalizacao`, que grava o correspondente depois da trava da negociação —
  * a ordem de travas do financiamento, processo antes da negociação. Tudo numa transação.
  *
@@ -68,6 +71,7 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 		private readonly escolherCorrespondente: EscolherCorrespondente,
 		private readonly usuarios: UsuarioRepository,
 		private readonly clientes: ClienteRepository,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -129,23 +133,28 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 			 * avisado, nem administrador nem Gerente: sem evento, nenhuma regra de notificação roda
 			 * (decidido em 24/09). O corretor tenta de novo quando houver alguém.
 			 *
-			 * Leituras sem trava, antes do `INSERT` do processo: não mexem na ordem das travas.
+			 * Sem correspondente na negociação, fica o da pré-análise do cliente, aberta ou já encerrada (task 106.5,
+			 * E-7): ele já analisou os documentos do onboarding. A mesma régua: ativo e disponível.
+			 *
+			 * A pré-análise é lida sem trava. A linha de quem fica é lida com `for share` (`segueNaFila`, a trava da
+			 * escolha): a saída dele espera esta sinalização, ou chegou antes e ele não segue. Tudo antes do `INSERT` do
+			 * processo, e o `usuario` antes da `pre_analise`, que só a abertura trava, por último (E-9).
 			 */
-			const atual = negociacao.correspondenteId?.value ?? null
-			const atualSegue =
-				atual !== null &&
-				(await this.usuarios.findCorrespondentesDisponiveis(transaction)).some(
-					pessoa => pessoa.id.value === atual,
-				)
+			const daNegociacao = negociacao.correspondenteId?.value ?? null
+			const atual =
+				daNegociacao ??
+				(await this.preAnalises.findDoCliente(negociacao.clienteId.value, transaction))?.correspondenteId ??
+				null
+			const atualSegue = atual !== null && (await segueNaFila(this.usuarios, atual, transaction))
 			const escolhido = atualSegue
 				? atual
 				: (await this.escolherCorrespondente.execute({}, contexto)).correspondenteId
 
-			const { id: processoId } = await this.abrirProcesso.naSinalizacao(
+			const { id: processoId, preAnalise } = await this.abrirProcesso.naSinalizacao(
 				negociacao.id.value,
 				escolhido,
 				contexto,
-				atualSegue ? null : atual,
+				atualSegue ? null : daNegociacao,
 			)
 
 			/** Relida depois da abertura: a linha já está travada por ela, e traz o correspondente que ficou. */
@@ -156,11 +165,13 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				// Atribuído por esta sinalização: o escolhido ficou, e não era quem já estava.
+				// Atribuído por esta sinalização: o escolhido ficou, e não era quem já estava na negociação (o da
+				// pré-análise reaproveitado também é atribuído: a negociação ganha dono aqui, e ele é avisado do processo).
 				dados: {
 					processoId,
 					correspondenteId,
-					atribuido: correspondenteId === escolhido && escolhido !== atual,
+					atribuido: correspondenteId === escolhido && escolhido !== daNegociacao,
+					preAnalise,
 				},
 			})
 

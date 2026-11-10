@@ -3,9 +3,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY as IDENTIDADE_REGISTRY } from '@identidade/registry'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
@@ -118,6 +122,11 @@ describe('rotinas periódicas', () => {
 				IDENTIDADE_REGISTRY,
 				INSTANCE_REGISTRY,
 				RELOGIO_FIXO,
+				// a decisão da identidade reavalia a pré-análise (task 106.5): os repositórios da escolha e dos fatos
+				EQUIPE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+				PRE_ANALISE_REGISTRY,
 			],
 			tables: TABELAS,
 		})

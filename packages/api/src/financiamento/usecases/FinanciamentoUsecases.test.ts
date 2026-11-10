@@ -2,20 +2,19 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockClienteRepository } from '@cliente/repositories'
 import { MockDocumentoRepository } from '@documento/repositories'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { EtapaFinanceiro } from '@financeiro/enums'
 import { MockFinanceiroRepository } from '@financeiro/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	abrirProcessoCom,
 	anexarPrimeiraLevaEm,
 	anexarSegundaLevaEm,
 	comRendaFormal,
@@ -31,7 +30,6 @@ import {
 	MockSimulacaoRepository,
 } from '../repositories'
 import {
-	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
 	ObterMeuFinanciamento,
 	ObterProcesso,
@@ -81,11 +79,7 @@ describe('financiamento · usecases', () => {
 		await anexarPrimeiraLevaEm(ds, n.clienteId.value, n.id.value)
 		await anexarSegundaLevaEm(ds, n.clienteId.value, n.id.value)
 	})
-	const abrir = () =>
-		new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
-			{ negociacaoId: n.id.value },
-			dono,
-		)
+	const abrir = () => abrirProcessoCom(ps, ns).execute({ negociacaoId: n.id.value }, dono)
 	/** A simulação espera a análise de crédito aprovada (task 65). */
 	const simular = async (id: string) => {
 		await new RegistrarAnaliseDeCredito(
@@ -332,22 +326,13 @@ describe('financiamento · usecases', () => {
 	})
 	describe('abrir pelo corretor e pela sinalização (fase 1D)', () => {
 		const abrirComo = (negociacaoId: string, ctx: ExecutionContext) =>
-			new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
-				{ negociacaoId },
-				ctx,
-			)
+			abrirProcessoCom(ps, ns).execute({ negociacaoId }, ctx)
 		const naSinalizacao = (
 			negociacaoId: string,
 			correspondenteId: string,
 			ctx: ExecutionContext,
 			substitui: string | null = null,
-		) =>
-			new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).naSinalizacao(
-				negociacaoId,
-				correspondenteId,
-				ctx,
-				substitui,
-			)
+		) => abrirProcessoCom(ps, ns).naSinalizacao(negociacaoId, correspondenteId, ctx, substitui)
 		/** A negociação como `IniciarNegociacao` a deixa desde a 1D: sem correspondente. */
 		const semCorrespondente = async () => {
 			const semDono = Negociacao.criar({

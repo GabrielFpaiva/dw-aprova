@@ -467,3 +467,15 @@ describe('a 0074 dos termos (task 29, frente 3)', () => {
 		expect(classifyMigration(sql)).toEqual({ verdict: 'auto', reasons: [] })
 	})
 })
+
+describe('a 0077 da pré-análise (task 106.5, E-2)', () => {
+	it('cria a tabela com FK, índice único e RLS na mesma migration: o release aplica sozinho', () => {
+		const sql = readFileSync(
+			join(import.meta.dir, '../../src/shared/db/drizzle/migrations/0077_pre_analise.sql'),
+			'utf8',
+		)
+		expect(sql).toMatch(/CREATE UNIQUE INDEX "[a-z_]+" ON "pre_analise"/)
+		expect(sql).toContain('ALTER TABLE "pre_analise" ENABLE ROW LEVEL SECURITY')
+		expect(classifyMigration(sql)).toEqual({ verdict: 'auto', reasons: [] })
+	})
+})

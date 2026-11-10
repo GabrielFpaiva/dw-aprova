@@ -1,6 +1,7 @@
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { SessaoDoApp } from '@identificacao/entities'
@@ -11,7 +12,7 @@ import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { notificacao } from '@shared/db/drizzle/schema'
+import { notificacao, preAnalise } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -19,6 +20,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	eventosDe,
+	semearCliente,
 	semearEquipeCompleta,
 	TABELAS,
 	truncar,
@@ -148,6 +150,47 @@ describe('titular · CorrigirDados', () => {
 		expect((await corrigir(id, { nome: 'Ana Paula Santos' })).avisados).toEqual([])
 		expect(await db.select().from(notificacao)).toEqual([])
 		expect((await pedidos.eventos(id)).map(e => e.tipo)).not.toContain(TipoEventoPedido.AVISO_ENVIADO)
+	})
+
+	/** Task 106.5, E-12: quem analisa os documentos do onboarding também atualiza no banco o que já mandou. */
+	describe('a pré-análise do cliente (task 106.5)', () => {
+		const comPreAnalise = async (encerradaEm: Date | null = null) => {
+			await semearCliente(cliente.id.value)
+			await db.insert(preAnalise).values({
+				id: randomUUID(),
+				clienteId: cliente.id.value,
+				correspondenteId: CORRESPONDENTE_ID,
+				abertaEm: new Date(Date.now() - 60_000),
+				encerradaEm,
+			})
+		}
+
+		it('sem negociação, avisa o correspondente da pré-análise aberta', async () => {
+			await comPreAnalise()
+			const id = await pedidoEmAnalise()
+
+			expect((await corrigir(id, { telefone: '(83) 98888-7777' })).avisados).toEqual([Papel.CORRESPONDENTE])
+			const avisos = await db.select().from(notificacao)
+			expect(avisos.map(a => [a.destinatarioId, a.tipo])).toEqual([[CORRESPONDENTE_ID, 'AVISO_LGPD']])
+		})
+
+		it('a negociação sem correspondente avisa o corretor dela e o correspondente da pré-análise', async () => {
+			await comPreAnalise()
+			await negociar(null)
+			const id = await pedidoEmAnalise()
+
+			expect((await corrigir(id, { nome: 'Ana Paula Santos' })).avisados).toEqual([
+				Papel.CORRESPONDENTE,
+				Papel.CORRETOR,
+			])
+		})
+
+		it('a pré-análise encerrada não avisa', async () => {
+			await comPreAnalise(new Date())
+			const id = await pedidoEmAnalise()
+
+			expect((await corrigir(id, { nome: 'Ana Paula Santos' })).avisados).toEqual([])
+		})
 	})
 
 	it('nada mudou é erro, e não deixa rastro', async () => {

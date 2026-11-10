@@ -21,6 +21,8 @@ export const ObterPreAprovacaoInputSchema = z.object({ clienteId: z.uuid() })
 export const ObterPreAprovacaoOutputSchema = z.object({
 	clienteId: z.string(),
 	nome: z.string().nullable(),
+	/** O WhatsApp do cliente em análise (task 119, C-D5): o Hub o mostra no bloco; nulo quando ele não informou. */
+	telefone: z.string().nullable(),
 	estado: z.enum(EstadoJornada),
 	documentos: z.array(
 		z.object({
@@ -41,7 +43,7 @@ export const ObterPreAprovacaoOutputSchema = z.object({
 	podeRevisar: z.boolean(),
 	podeRecusar: z.boolean(),
 	podeLiberar: z.boolean(),
-	/** Sem corretor ninguém revisa (J1): o Hub diz "Atribua um corretor para revisar" e leva ao envio do lead. */
+	/** Sem corretor que confira ninguém revisa (J1; a carteira da Gerente também, task 118): o Hub diz "Atribua um corretor para revisar" e leva ao envio do lead. */
 	semCorretor: z.boolean(),
 	leadId: z.string().nullable(),
 })
@@ -86,10 +88,12 @@ export class ObterPreAprovacao extends Handler<
 		)
 		const emAnalise = jornada.estado === EstadoJornada.EM_ANALISE
 		const recusada = jornada.estado === EstadoJornada.RECUSADA
-		const semCorretor = corretorId === null
+		// sem dono ativo que confira (corretor, ou a Gerente no modo corretor, task 118 D-5), falta um corretor, como no J1
+		const semCorretorQueConfira = corretorId === null || !(await this.leituras.ehCorretor(corretorId))
 		return {
 			clienteId: cliente.id.value,
 			nome: cliente.nome,
+			telefone: cliente.telefone,
 			estado: jornada.estado,
 			// o conjunto vigente e os devolvidos que esperam o reenvio, na vaga deles (o Hub mostra os dois)
 			documentos: [...leva.vigentes, ...leva.devolvidosNaLeva].map(d => ({
@@ -108,8 +112,8 @@ export class ObterPreAprovacao extends Handler<
 			podeRevisar: emAnalise && usuario.papel === Papel.CORRETOR && corretorId === usuario.id,
 			podeRecusar: emAnalise,
 			podeLiberar: recusada && usuario.papel === Papel.GERENTE,
-			semCorretor,
-			leadId: semCorretor ? await this.leituras.leadDoCliente(cliente.id.value) : null,
+			semCorretor: semCorretorQueConfira,
+			leadId: semCorretorQueConfira ? await this.leituras.leadDoCliente(cliente.id.value) : null,
 		}
 	}
 }

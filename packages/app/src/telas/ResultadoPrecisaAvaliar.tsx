@@ -13,12 +13,18 @@ export function ResultadoPrecisaAvaliar({ aoVer }: { aoVer: () => void }) {
 					<p className="w-full text-center text-ink-mute text-legenda">
 						Enquanto isso, você já pode ver os apartamentos.
 					</p>
-					<Botao onClick={aoVer}>Ver apartamentos</Botao>
+					<Botao onClick={aoVer}>Continuar</Botao>
 				</>
 			}
 		>
 			<div className="flex flex-col gap-4.5 px-6 pt-14.5">
-				<img src="/mascote/precisa-avaliar.png" alt="" width={342} height={220} className="h-auto w-full" />
+				<img
+					src="/mascote/correspondente-papeis.png"
+					alt=""
+					width={342}
+					height={220}
+					className="h-55 w-full object-contain"
+				/>
 				<h1 className="font-bold text-ink text-titulo">Vamos olhar seu caso com carinho</h1>
 				<p className="text-apoio text-ink-soft">
 					Sua análise precisa de uma olhada mais atenta. Isso não é um não: muita gente consegue comprar com

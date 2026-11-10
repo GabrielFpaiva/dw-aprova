@@ -8,6 +8,8 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { usuario } from '@shared/db/drizzle/schema'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
@@ -21,6 +23,7 @@ import {
 	TABELAS,
 	truncar,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 import { rotasInternas } from './index'
@@ -121,6 +124,23 @@ describe('lead · envio ao corretor (rotas)', () => {
 			status: 409,
 			body: { error: 'ENVIO_EM_ANDAMENTO' },
 		})
+	})
+
+	/**
+	 * Task 118: a gerente se envia o lead e ele é dela na hora (D-2 da #349); a outra gerente ativa recebe como um
+	 * corretor e aceita no modo corretor (pendência `118-envio-a-outra-gerente`).
+	 */
+	it('a gerente a si mesma e a outra gerente ativa são 201 com a resposta de sempre', async () => {
+		const lead = await criarLeadDaCaptura()
+		const proprio = await post(gerente, `/leads/${lead.id}/envios`, { corretorId: ADMIN_ID })
+		expect(proprio.status).toBe(201)
+		expect(Object.keys(proprio.body).sort()).toEqual(['envioId', 'expiraEm'])
+
+		const outroLead = await criarLeadDaCaptura()
+		await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+		const aOutra = await post(gerente, `/leads/${outroLead.id}/envios`, { corretorId: OUTRO_CORRETOR })
+		expect(aOutra.status).toBe(201)
+		expect(Object.keys(aOutra.body).sort()).toEqual(['envioId', 'expiraEm'])
 	})
 
 	/**

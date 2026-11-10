@@ -118,6 +118,49 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 	await expect(linhas(page).first().getByRole('button', { name: 'Enviar' })).toHaveCount(0)
 })
 
+/** Task 118 (C-14): a gerente se escolhe como destino. A leitura traz `voce`; o envio a si vale na hora. */
+test('a gerente se escolhe em "Você (Nome)", o lead passa a ser dela na hora, sem "Aguardando"', async ({
+	page,
+}) => {
+	const ANA = '99999999-9999-4999-8999-999999999999'
+	const voce = { id: ANA, nome: 'Ana Lima', email: 'ana.lima@dwaprova.com.br' }
+	await entrar(page, 'GERENTE')
+	let enviado = false
+	const pedidos: unknown[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
+		json(route, {
+			...fila(enviado ? { ...LEAD, corretor: 'Ana Lima', corretorId: ANA, podeEnviar: true } : LEAD),
+			voce,
+		}),
+	)
+	await page.route(`${API}/leads/l1/envios`, async route => {
+		pedidos.push(route.request().postDataJSON())
+		enviado = true
+		await json(route, { envioId: 'e2', expiraEm: daquiA(5 * 60_000) }, 201)
+	})
+
+	await page.goto('/dwhub/leads')
+	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
+
+	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
+	await expect(dialogo).toBeVisible()
+	// "Você" vem primeiro, antes dos corretores
+	const radios = dialogo.getByRole('radio')
+	await expect(radios).toHaveCount(3)
+	await expect(radios.first()).toHaveAccessibleName('Você (Ana Lima) · ana.lima@dwaprova.com.br')
+	await dialogo.getByText('Você (Ana Lima) · ana.lima@dwaprova.com.br').click()
+	// antes de enviar, o rodapé diz que o lead muda de dono na hora (e não o prazo de 5 minutos)
+	await expect(dialogo).toContainText('O lead passa a ser seu na hora.')
+	await expect(dialogo).not.toContainText('tem 5 minutos para aceitar')
+	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	expect(pedidos).toEqual([{ corretorId: ANA, responsavelEsperadoId: null }])
+	await expect(page.getByRole('status').filter({ hasText: 'O lead agora é seu.' })).toBeVisible()
+	await expect(linhas(page).first()).toContainText('Ana Lima')
+	await expect(linhas(page).first()).not.toContainText('Aguardando')
+})
+
 test('o envio que outro Gerente já fez fecha o diálogo, relê a fila e deixa o erro', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	let leituras = 0

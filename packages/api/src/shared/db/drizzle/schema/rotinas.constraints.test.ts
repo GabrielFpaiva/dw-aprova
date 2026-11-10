@@ -6,8 +6,10 @@ import { eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TABELAS, truncar } from '@test/support'
+import { soCom, TABELAS, truncar } from '@test/support'
 import { sql } from 'drizzle-orm'
+
+const cron = await soCom('pg_cron', import.meta.path)
 
 const sinal = (acao: string, entidadeId: string, desde: string) => ({
 	id: randomUUID(),
@@ -135,7 +137,7 @@ describe('rotinas · constraints', () => {
 	 * A frequência faz parte do contrato, não é detalhe: o aviso de visita tem hora marcada, e
 	 * pendurá-lo na diária faria o corte de seis horas do consumidor descartar quase tudo.
 	 */
-	it('o pg_cron tem os quatro jobs, no horário da spec', async () => {
+	cron.it('o pg_cron tem os quatro jobs, no horário da spec', async () => {
 		const jobs = await db.execute<{ jobname: string; schedule: string }>(
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)

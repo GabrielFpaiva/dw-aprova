@@ -10,6 +10,10 @@ export interface Perfil {
 	nome: string
 	/** `FINANCEIRO` (task 68): a raiz do Hub dele é a fila do financeiro (task 69). */
 	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO'
+	/** Task 118, passo 3: a gerente pode atender como corretor. Ausente na API de antes: sem o item no menu. */
+	podeAtuarComoCorretor?: boolean
+	/** A API leu o pedido no modo corretor (`papel` já é CORRETOR). Ausente na API de antes: fora do modo. */
+	noModoCorretor?: boolean
 }
 
 export interface PerfilDoHub {

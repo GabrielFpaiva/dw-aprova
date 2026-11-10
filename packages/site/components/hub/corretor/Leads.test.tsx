@@ -1,8 +1,9 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/leads' })
 const { Padrao } = await import('./Leads.stories')
 const { LeadsDoCorretor: Leads, Liberacao } = await import('./Leads')
 
@@ -48,6 +49,19 @@ describe('hub · B02 meus leads · origem e observação do "Novo lead"', () => 
  * Re-review da #183: o lead em atendimento sem jornada não tem "Liberar" nem, em `EM_AVALIACAO`,
  * "Registrar". Sem o nome como link, a linha ficava sem ação nenhuma: o nome leva ao cliente.
  */
+/** 06/11: o "Novo lead" também na tela de leads, e não só na visão geral (a gerente no celular). */
+describe('hub · B02 meus leads · o "Novo lead" na navbar', () => {
+	const base = Padrao.args as PropsDaB02
+
+	it('com aoNovoLead, o botão verde "Novo lead" está na navbar; sem ele, não', () => {
+		expect(renderToStaticMarkup(<Leads {...base} />)).not.toMatch(
+			/data-variante="primario"[^>]*>[\s\S]*?Novo lead/,
+		)
+		const html = renderToStaticMarkup(<Leads {...base} aoNovoLead={() => {}} />)
+		expect(html).toMatch(/data-slot="navbar"[\s\S]*data-variante="primario"[^>]*>[\s\S]*?Novo lead/)
+	})
+})
+
 describe('hub · B02 meus leads · o nome leva ao cliente', () => {
 	const base = Padrao.args as PropsDaB02
 	const primeiro = base.leads[0]!
@@ -197,5 +211,30 @@ describe('hub · B03 · liberando', () => {
 		const html = renderToStaticMarkup(<Liberacao {...liberacao} motivo="  " />)
 		expect(botaoCom(html, 'Liberar continuação')).toMatch(/\sdisabled=""/)
 		expect(botaoCom(html, 'Cancelar')).not.toMatch(/\sdisabled=""/)
+	})
+})
+
+/** Pedido de 04/11: o lead entra sem CPF, e o corretor o completa na linha. */
+describe('hub · B02 meus leads · informar o CPF', () => {
+	const base = Padrao.args as PropsDaB02
+	const primeiro = base.leads[0]!
+
+	it('a ação aparece só na linha que pode, e o diálogo abre por cima da lista', () => {
+		expect(renderToStaticMarkup(<Leads {...base} />)).not.toContain('Informar CPF')
+
+		const html = renderToStaticMarkup(
+			<Leads
+				{...base}
+				leads={[{ ...primeiro, podeInformarCpf: true }, ...base.leads.slice(1)]}
+				vinculo={{ subtitulo: 'Ana · WhatsApp (83) 9 9876-5432', sugestao: null, escolha: 'cpf', cpf: '' }}
+			/>,
+		)
+		expect(html).toContain('Informar CPF')
+		// na coluna do CPF, que no lead sem cliente só teria o travessão: na de ações, empurrava o "Encerrar" para
+		// fora do painel a 1440 px (largura-da-b02.spec.ts)
+		const acoes = html.match(/<span class="dwhub-tabela-acoes">.*?<\/span>(?=<\/)/g) ?? []
+		expect(acoes.some(a => a.includes('Informar CPF'))).toBe(false)
+		expect(html).toContain('Ana · WhatsApp (83) 9 9876-5432')
+		expect(html).toContain('na sua carteira')
 	})
 })

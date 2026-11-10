@@ -62,11 +62,17 @@ export async function desligarProvaDeVida() {
 	await fetch(`${LEITOR}/prova-de-vida?configurado=false&cenario=APROVADA`, { method: 'POST' })
 }
 
-/** Cliente novo pelo link do corretor (o código `APPE2E`), da abertura até o "Ver apartamentos" da 06. */
-export async function entrarComClienteNovoPeloLink(
+/** O nome e o WhatsApp da 05K (task 119): o botão só libera com os dois válidos. */
+export async function preencherContato(
 	page: Page,
-	{ cpf, email }: { cpf: string; email: string },
+	{ nome = 'Maria da Silva', whatsapp = '83998761234' }: { nome?: string; whatsapp?: string } = {},
 ) {
+	await page.getByLabel('Seu nome').fill(nome)
+	await page.getByLabel('Seu WhatsApp').fill(whatsapp)
+}
+
+/** Cliente novo pelo link do corretor (o código `APPE2E`), da abertura até a 05K (os dados de contato), sem preencher. */
+export async function ateOContatoDoClienteNovo(page: Page, { cpf, email }: { cpf: string; email: string }) {
 	await ateOCpf(page, `/abertura?c=${CORRETOR_DO_LINK.codigo}`)
 	await page.getByLabel('CPF').fill(cpf)
 	await page.getByRole('button', { name: 'Iniciar análise' }).click()
@@ -76,8 +82,22 @@ export async function entrarComClienteNovoPeloLink(
 	await page.getByRole('button', { name: 'Continuar' }).click()
 	await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible()
 	await digitarCodigo(page, await codigoMandadoPara(email, marcador))
+	await expect(page.getByRole('heading', { name: 'Seus dados de contato' })).toBeVisible()
+}
+
+/**
+ * Cliente novo pelo link do corretor, da abertura até o "Continuar" da 06: o código, a 05K preenchida (task 119: o
+ * contato vem logo depois do código, antes da análise) e a 06. Quem segue daí é o teste.
+ */
+export async function entrarComClienteNovoPeloLink(
+	page: Page,
+	{ cpf, email, nome, whatsapp }: { cpf: string; email: string; nome?: string; whatsapp?: string },
+) {
+	await ateOContatoDoClienteNovo(page, { cpf, email })
+	await preencherContato(page, { nome, whatsapp })
+	await page.getByRole('button', { name: 'Continuar' }).click()
 	await expect(page.getByRole('heading', { name: 'Ótima notícia! Você pode continuar' })).toBeVisible()
-	await page.getByRole('button', { name: 'Ver apartamentos' }).click()
+	await page.getByRole('button', { name: 'Continuar' }).click()
 }
 
 /** O id do cliente que nasceu pelo app (o leitor do `api-percurso`): o Hub revisa por ele. */

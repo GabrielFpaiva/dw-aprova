@@ -8,9 +8,13 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
+import { DrizzleProcessosDoCorrespondente, DrizzleUsuarioRepository } from '@equipe/repositories'
+import { DrizzleProcessoCaixaRepository } from '@financiamento/repositories'
 import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { DrizzleNegociacaoRepository } from '@negociacao/repositories'
+import { DrizzlePreAnaliseRepository } from '@pre-analise/repositories'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
@@ -86,7 +90,17 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 				contentType: 'application/pdf',
 			})
 		}
-		const confirmar = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage, clientes)
+		const confirmar = new ConfirmarDocumentoDoOnboarding(
+			documentos,
+			jornadas,
+			storage,
+			clientes,
+			new DrizzlePreAnaliseRepository(),
+			new DrizzleNegociacaoRepository(),
+			new DrizzleProcessoCaixaRepository(),
+			new DrizzleUsuarioRepository(),
+			new DrizzleProcessosDoCorrespondente(),
+		)
 		await Promise.all([...ids, ...ids].map(id => confirmar.execute({ id }, { clienteId: CLIENTE_ID })))
 		expect((await jornadas.findByClienteId(CLIENTE_ID))?.documentosEnviados).toBe(2)
 		expect((await documentos.findDoCliente(CLIENTE_ID)).every(d => d.situacao === 'AGUARDANDO_REVISAO')).toBe(

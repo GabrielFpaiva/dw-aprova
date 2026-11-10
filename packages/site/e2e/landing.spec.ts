@@ -160,7 +160,6 @@ test.describe('home', () => {
 			await page.waitForTimeout(300)
 			const medida = await page.evaluate(() => ({
 				jsMotion: document.documentElement.classList.contains('js-motion'),
-				lenis: document.documentElement.classList.contains('lenis'),
 				alturaHero: (document.querySelector('.lp-hero') as HTMLElement).offsetHeight,
 				tela: window.innerHeight,
 				animacoes: document.querySelector('.lp-casa')?.getAnimations({ subtree: true }).length,
@@ -177,7 +176,6 @@ test.describe('home', () => {
 				textura: getComputedStyle(document.querySelector('.lp-hero .mv-textura') as HTMLElement).display,
 			}))
 			expect(medida.jsMotion).toBe(false)
-			expect(medida.lenis).toBe(false)
 			expect(medida.alturaHero).toBe(medida.tela)
 			expect(medida.animacoes).toBe(0)
 			expect(medida.deslocados).toBe(0)
@@ -262,7 +260,6 @@ test.describe('home', () => {
 	test('com movimento, a foto abre na carga e vira cartão ao rolar, sem prender a tela', async ({ page }) => {
 		await page.goto('/?motion=1')
 		await expect(page.locator('html')).toHaveClass(/js-motion/)
-		await expect(page.locator('html')).toHaveClass(/lenis/)
 		const tela = await page.evaluate(() => window.innerHeight)
 		expect(await page.evaluate(() => (document.querySelector('.lp-hero') as HTMLElement).offsetHeight)).toBe(
 			tela,
@@ -963,11 +960,11 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 		}
 	}
 
-	// o Lenis tomava toda roda com algum vertical e o gesto de lado do trackpad não rolava a faixa
+	// com o Lenis (até 27/10) o gesto de lado do trackpad não rolava a faixa; a rolagem nativa rola
 	test('o gesto de lado do trackpad rola a faixa de depoimentos', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 })
 		await page.goto('/?motion=1')
-		await expect(page.locator('html')).toHaveClass(/lenis/)
+		await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
 		const faixa = page.locator('.lp-depoimentos')
 		await faixa.scrollIntoViewIfNeeded()
 		const caixa = await faixa.boundingBox()
@@ -984,7 +981,6 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 		test('o ?motion=1 não segue para a rota seguinte', async ({ page }) => {
 			await page.goto('/?motion=1')
 			await expect(page.locator('html')).toHaveClass(/forca-motion/)
-			await expect(page.locator('html')).toHaveClass(/lenis/)
 			await page
 				.getByRole('navigation', { name: 'Seções' })
 				.getByRole('link', { name: 'Dúvidas', exact: true })
@@ -992,7 +988,6 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 			await expect(page).toHaveURL('/duvidas')
 			await expect(page.locator('html')).not.toHaveClass(/forca-motion/)
 			await expect(page.locator('html')).not.toHaveClass(/js-motion/)
-			await expect(page.locator('html')).not.toHaveClass(/lenis/)
 		})
 
 		test('a seta do botão do hero não anda no hover', async ({ page }) => {
@@ -1009,10 +1004,10 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 		})
 	})
 
-	// a página que desistiu do movimento (JavaScript depois dos 4 s) fica parada, rolagem inclusive.
+	// a página que desistiu do movimento (JavaScript depois dos 4 s) fica parada.
 	// O `next dev` segura o script em linha atrás dos chunks, então o atraso de rede não reproduz a
 	// corrida: aqui o temporizador "dispara" assim que o script põe a classe, antes de hidratar
-	test('hidratada depois da desistência, a página não liga a rolagem suave', async ({ page }) => {
+	test('hidratada depois da desistência, a página não religa o movimento', async ({ page }) => {
 		await page.addInitScript(() => {
 			const vigia = new MutationObserver(() => {
 				const html = document.documentElement
@@ -1028,6 +1023,5 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 		await expect(page.locator('html')).toHaveAttribute('data-motion-desistiu', '')
 		await page.waitForTimeout(300)
 		await expect(page.locator('html')).not.toHaveClass(/js-motion/)
-		await expect(page.locator('html')).not.toHaveClass(/lenis/)
 	})
 })

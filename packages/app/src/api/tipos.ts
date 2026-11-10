@@ -157,6 +157,12 @@ export type ItemDosMeusDocumentos = {
 	enviaPeloApp: boolean
 }
 
+/**
+ * A resposta de `GET /meus-documentos`. `consulta` (task 119, D-4): sem negociação, a lista é a da pré-aprovação, só para
+ * ler. Pode faltar (a API de antes): vale como falso.
+ */
+export type RespostaDosMeusDocumentos = { itens: ItemDosMeusDocumentos[]; consulta?: boolean }
+
 /** `SITUACOES_DA_IDENTIDADE` (`identidade/entities/SessaoDeIdentidade.ts`), de `GET /identidade/sessao`. */
 export type SituacaoDaIdentidade =
 	| 'AGUARDANDO'

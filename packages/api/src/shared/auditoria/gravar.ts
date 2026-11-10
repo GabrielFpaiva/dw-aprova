@@ -138,7 +138,12 @@ export async function gravarEventos(
 			...(await derivarNotificacoes(
 				evento,
 				eventoId,
-				{ tipo: autor.tipo, id: autor.id, nome: autor.nome },
+				{
+					tipo: autor.tipo,
+					id: autor.id,
+					nome: autor.nome,
+					...(ctx.usuario?.papelReal ? { noModoCorretor: true as const } : {}),
+				},
 				tx,
 			)),
 		)

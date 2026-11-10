@@ -12,12 +12,17 @@ import {
 	TrilhaDosDocumentos,
 } from '@documento/repositories'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
-import { UsuarioRepository } from '@equipe/repositories'
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+import { DrizzleProcessoCaixaRepository } from '@financiamento/repositories'
+import { DrizzleJornadaRepository } from '@jornada/repositories'
+import { AvisoDaPreAprovacao } from '@jornada/usecases/AvisoDaPreAprovacao'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { DrizzlePreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { usuario } from '@shared/db/drizzle/schema'
+import { MockEmailProvider } from '@shared/email'
 import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
 import {
@@ -74,13 +79,29 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 		eventos: bed.resolve<EventoDocumentoRepository>(EventoDocumentoRepository),
 		trilha: bed.resolve<TrilhaDosDocumentos>(TrilhaDosDocumentos),
 		usuarios: bed.resolve<UsuarioRepository>(UsuarioRepository),
+		preAnalises: new DrizzlePreAnaliseRepository(),
 	})
 
+	/** O que a decisão do correspondente usa além do alcance (task 106.5); aqui os documentos são de negociação. */
+	const daDecisao = (r: ReturnType<typeof repos>) =>
+		[
+			r.preAnalises,
+			new DrizzleJornadaRepository(),
+			new DrizzleProcessoCaixaRepository(),
+			r.usuarios,
+			bed.resolve<ProcessosDoCorrespondente>(ProcessosDoCorrespondente),
+			new AvisoDaPreAprovacao(new MockEmailProvider()),
+		] as const
+
 	const historico = (quem: Quem = corretor, id = clienteId, r = repos()) =>
-		new HistoricoDosDocumentos(r.clientes, r.documentos, r.negociacoes, r.acessos, r.trilha).execute(
-			{ id },
-			quem,
-		)
+		new HistoricoDosDocumentos(
+			r.clientes,
+			r.documentos,
+			r.negociacoes,
+			r.acessos,
+			r.trilha,
+			r.preAnalises,
+		).execute({ id }, quem)
 
 	/** Troca o papel de alguém da equipe, como `EditarPermissoes` faria. */
 	const trocarPapel = (id: string, papel: Papel) =>
@@ -97,23 +118,27 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			bytes: new Uint8Array(1_000),
 			contentType: 'application/pdf',
 		})
-		await new ConfirmarAnexo(r.documentos, r.negociacoes, r.clientes, storage, r.acessos).execute(
-			{ id: documentoId },
-			corretor,
-		)
+		await new ConfirmarAnexo(
+			r.documentos,
+			r.negociacoes,
+			r.clientes,
+			storage,
+			r.acessos,
+			r.preAnalises,
+		).execute({ id: documentoId }, corretor)
 		return documentoId
 	}
 
 	const devolver = (id: string, motivo: string) => {
 		const r = repos()
-		return new DevolverDocumento(r.documentos, r.negociacoes, r.clientes, r.acessos).execute(
+		return new DevolverDocumento(r.documentos, r.negociacoes, r.clientes, r.acessos, ...daDecisao(r)).execute(
 			{ id, motivo },
 			correspondente,
 		)
 	}
 	const aprovar = (id: string) => {
 		const r = repos()
-		return new AprovarDocumento(r.documentos, r.negociacoes, r.clientes, r.acessos).execute(
+		return new AprovarDocumento(r.documentos, r.negociacoes, r.clientes, r.acessos, ...daDecisao(r)).execute(
 			{ id },
 			correspondente,
 		)
@@ -129,6 +154,7 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			r.acessos,
 			r.usuarios,
 			new MockCarimbador(),
+			r.preAnalises,
 		).execute({ id }, quem)
 	}
 
@@ -191,6 +217,7 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			storage,
 			new MockCarimbador(),
 			r.acessos,
+			r.preAnalises,
 		).execute(
 			{ id, finalidade: FinalidadeDownload.OUTRO, descricao: 'mandar ao cartório do CPF 529...' },
 			corretor,
@@ -538,10 +565,14 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 				bytes: new Uint8Array(1_000),
 				contentType: 'application/pdf',
 			})
-			await new ConfirmarAnexo(r.documentos, r.negociacoes, r.clientes, storage, r.acessos).execute(
-				{ id: documentoId },
-				corretor,
-			)
+			await new ConfirmarAnexo(
+				r.documentos,
+				r.negociacoes,
+				r.clientes,
+				storage,
+				r.acessos,
+				r.preAnalises,
+			).execute({ id: documentoId }, corretor)
 		}
 
 		it('dois pedidos devolvidos: o reenvio do mais novo segue na vaga dele, e não na do mais antigo', async () => {
@@ -612,10 +643,14 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 					bytes: new Uint8Array(1_000),
 					contentType: 'application/pdf',
 				})
-				await new ConfirmarAnexo(r.documentos, r.negociacoes, r.clientes, storage, r.acessos).execute(
-					{ id },
-					corretor,
-				)
+				await new ConfirmarAnexo(
+					r.documentos,
+					r.negociacoes,
+					r.clientes,
+					storage,
+					r.acessos,
+					r.preAnalises,
+				).execute({ id }, corretor)
 			}
 			const primeiro = await iniciar('julho.pdf')
 			await confirmar(primeiro)

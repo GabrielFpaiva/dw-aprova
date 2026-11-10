@@ -1,6 +1,6 @@
 import { CanalDoCodigo } from '@identificacao/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EmailProvider } from '@shared/email'
+import { EmailProvider, layoutDoEmail } from '@shared/email'
 import { injectable } from 'tsyringe-neo'
 import { EnvioDeCodigo } from './EnvioDeCodigo'
 
@@ -15,8 +15,14 @@ export class EnvioDeCodigoPorEmail extends EnvioDeCodigo {
 		await this.email.enviar({
 			para: destino,
 			assunto: 'Seu código de acesso à DW Imóveis',
-			html: `<p>Seu código de acesso é <strong style="font-size:20px;letter-spacing:4px">${codigo}</strong>.</p>
-<p>Ele vale por 10 minutos. Se não foi você que pediu, ignore este e-mail.</p>`,
+			...layoutDoEmail({
+				titulo: 'Seu código de acesso',
+				paragrafos: [
+					'Use o código abaixo para entrar.',
+					'Ele vale por 10 minutos. Se não foi você que pediu, ignore este e-mail.',
+				],
+				codigo,
+			}),
 		})
 	}
 }

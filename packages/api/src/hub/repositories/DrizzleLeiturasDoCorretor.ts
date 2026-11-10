@@ -851,7 +851,7 @@ export async function interessesDoCorretor(
  * usecase, dentro da transação.
  */
 export async function novaNegociacao(
-	corretorId: string,
+	corretorId: string | undefined,
 	clienteId: string,
 	/** A Didit configurada: o cliente do app espera a pré-aprovação (task 29, frente 4). */
 	travaDoApp = false,
@@ -870,7 +870,7 @@ export async function novaNegociacao(
 			)
 		) as credito_pendente,
 		${preAprovacaoPendenteSql('c.id', travaDoApp)} as pre_aprovacao_pendente
-		from cliente c where c.id = ${clienteId} and c.corretor_id = ${corretorId}
+		from cliente c where c.id = ${clienteId} ${corretorId ? sql`and c.corretor_id = ${corretorId}` : sql``}
 	`)
 	const dono = donos[0]
 	if (!dono) return null
@@ -1016,7 +1016,7 @@ export function acoesDoCorretor(
  */
 export async function simulacaoDoCorretor(
 	id: string,
-	corretorId: string,
+	corretorId?: string,
 ): Promise<SimulacaoDoCorretorLida | null> {
 	const [p] = (
 		await db.execute<{
@@ -1036,7 +1036,7 @@ export async function simulacaoDoCorretor(
 			join cliente c on c.id = n.cliente_id
 			left join unidade u on u.id = n.unidade_id
 			join empreendimento e on e.id = n.empreendimento_id
-			where p.id = ${id} and n.corretor_id = ${corretorId}
+			where p.id = ${id} ${corretorId ? sql`and n.corretor_id = ${corretorId}` : sql``}
 		`)
 	).rows
 	if (!p) return null

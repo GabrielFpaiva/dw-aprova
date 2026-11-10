@@ -2,25 +2,23 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import type { MockClienteRepository } from '@cliente/repositories'
 import { MockDocumentoRepository } from '@documento/repositories'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { anexarPrimeiraLevaEm, comAsLevasAprovadas, PDF_MINIMO } from '@test/support/financiamento'
+import {
+	abrirProcessoCom,
+	anexarPrimeiraLevaEm,
+	comAsLevasAprovadas,
+	PDF_MINIMO,
+} from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R } from '../enums'
 import { MockProcessoCaixaRepository } from '../repositories'
-import {
-	AbrirProcessoCaixa,
-	BaixarPrintDaAnalise,
-	IniciarPrintDaAnalise,
-	RegistrarAnaliseDeCredito,
-} from './index'
+import { BaixarPrintDaAnalise, IniciarPrintDaAnalise, RegistrarAnaliseDeCredito } from './index'
 
 const id = () => crypto.randomUUID()
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
@@ -60,12 +58,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 	})
 
 	const abrir = async () =>
-		(
-			await new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
-				{ negociacaoId: n.id.value },
-				correspondente,
-			)
-		).id
+		(await abrirProcessoCom(ps, ns).execute({ negociacaoId: n.id.value }, correspondente)).id
 	const iniciar = (processoId: string, contentType = 'image/png', quem = correspondente) =>
 		new IniciarPrintDaAnalise(ps, ns, storage, ...levas).execute(
 			{ id: processoId, contentType, tamanhoBytes: PNG.byteLength } as never,

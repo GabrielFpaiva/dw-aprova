@@ -15,6 +15,7 @@ import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
+import { type CaixaDeAvisos, criarCaixaDeAvisos, naoLidos } from '../lib/avisos'
 import type { FuncoesDeEnvio } from '../lib/envio'
 import { criarAoErroDeSessao } from '../lib/sessaoCaiu'
 import type { Push } from '../push/push'
@@ -353,6 +354,13 @@ const botaoPorNome = (rotulo: string) =>
 	[...document.querySelectorAll('button')].find(b => b.textContent?.trim() === rotulo) as
 		| HTMLButtonElement
 		| undefined
+/** A faixa do explorar começa fechada, só com o ícone: abre antes de ler o texto ou usar a ação dela. */
+const abrirFaixa = async () =>
+	(
+		await esperarAte(() =>
+			document.querySelector<HTMLButtonElement>('button[aria-label="Aviso sobre a sua pré-aprovação"]'),
+		)
+	).click()
 /** A caixa de marcar pelo texto do `label` que a envolve (é assim que o leitor de tela a anuncia). */
 const caixaPorTexto = (texto: RegExp) =>
 	[...document.querySelectorAll('input[type="checkbox"]')].find(c =>
@@ -607,6 +615,7 @@ describe('identidade (frente 4)', () => {
 
 	it('o explorar aberto pela seta chama de volta à 04A, e a seta da 04A desfaz, sem empilhar (coordenador, 20/10)', async () => {
 		const { router } = await montarEm('/explorar')
+		await abrirFaixa()
 		await esperarAte(() => naTela('Confirme sua identidade para continuar.'))
 		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
 		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
@@ -623,6 +632,7 @@ describe('identidade (frente 4)', () => {
 		const { router } = await montarEm('/explorar', {
 			consultarSessaoDeIdentidade: () => new Promise(() => {}),
 		})
+		await abrirFaixa()
 		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
 		await comecar()
 		await esperarAte(() => naTela('Estamos confirmando sua identidade'))
@@ -1363,6 +1373,198 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			} finally {
 				await desmontar()
 			}
+		})
+
+		/** C-C3 (task 119, C): sem negociação a 20.1 é consulta da pré-aprovação, e fica na tela. */
+		describe('a consulta da pré-aprovação (sem negociação)', () => {
+			const semCompra = {
+				...semEstadoCivil,
+				obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
+				obterInteresse: naoAchou('INTERESSE_NAO_ENCONTRADO'),
+			}
+			const botaoNa = (raiz: HTMLElement, rotulo: string) =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === rotulo)
+			const EM_REVISAO = { tipo: 'RG_CPF', situacao: 'EM_REVISAO', documentoId: 'd1', enviaPeloApp: false }
+			const APROVADO = { tipo: 'CONTRACHEQUE', situacao: 'APROVADO', documentoId: 'd2', enviaPeloApp: false }
+			const DEVOLVIDO = {
+				tipo: 'COMPROVANTE_RESIDENCIA',
+				situacao: 'DEVOLVIDO',
+				documentoId: 'd3',
+				enviaPeloApp: false,
+			}
+
+			it('com consulta: fica na tela, com a situação de cada documento, sem envio nem corretor', async () => {
+				const api = {
+					...semCompra,
+					listarMeusDocumentos: async () => ({ itens: [EM_REVISAO, APROVADO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Documento de identidade'))
+					await assentar()
+					expect(router.state.location.pathname).toBe('/minha-compra/documentos')
+					expect(raiz.textContent).toContain('Os documentos que você mandou na pré-aprovação.')
+					expect(raiz.textContent).toContain('Em revisão')
+					expect(raiz.textContent).toContain('Aprovado')
+					expect(raiz.querySelector('input[type="file"]')).toBeNull()
+					expect(botaoNa(raiz, 'Enviar')).toBeUndefined()
+					expect([...raiz.querySelectorAll('a')].some(a => a.textContent?.startsWith('Falar com'))).toBe(
+						false,
+					)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o devolvido com a jornada numa tela de reenvio (05I): "Reenviar" leva ao envio da pré-aprovação', async () => {
+				const api = {
+					...semCompra,
+					obterJornada: async () => ({ estado: 'PENDENTE', telaAtual: '05I-preaprovacao-pendente' }),
+					listarMeusDocumentos: async () => ({ itens: [DEVOLVIDO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					const reenviar = await esperarAte(() => botaoNa(raiz, 'Reenviar'))
+					expect(raiz.textContent).toContain('Reenvie pela pré-aprovação.')
+					expect([...raiz.querySelectorAll('a')].some(a => a.textContent?.startsWith('Falar com'))).toBe(
+						false,
+					)
+					expect(botaoNa(raiz, 'Enviar de novo')).toBeUndefined()
+					reenviar.click()
+					await esperarAte(() => router.state.location.pathname === '/pre-aprovacao/documentos')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o devolvido com a jornada na identidade (04A): "Reenviar" leva a /identidade', async () => {
+				const api = {
+					...semCompra,
+					obterJornada: async () => ({
+						estado: 'PODE_CONTINUAR',
+						telaAtual: '04A-identidade-por-que-confirmar',
+					}),
+					listarMeusDocumentos: async () => ({ itens: [DEVOLVIDO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					const reenviar = await esperarAte(() => botaoNa(raiz, 'Reenviar'))
+					reenviar.click()
+					await esperarAte(() => router.state.location.pathname === '/identidade')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			/** Revisão da C, P1: fora de uma tela de reenvio, `/` levaria ao explorar ou à conta, onde não há envio. */
+			it('o devolvido com a jornada em outro estado (a devolução depois da aprovação): o texto do corretor, sem botão', async () => {
+				const api = {
+					...semCompra,
+					obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+					listarMeusDocumentos: async () => ({ itens: [DEVOLVIDO], consulta: true }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() =>
+						raiz.textContent?.includes('Seu corretor vai combinar com você como mandar de novo.'),
+					)
+					await assentar()
+					expect(botaoNa(raiz, 'Reenviar')).toBeUndefined()
+					expect(raiz.textContent).not.toContain('Reenvie pela pré-aprovação.')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o devolvido com a jornada ainda carregando ou com erro: o texto do corretor, sem botão', async () => {
+				for (const obterJornada of [() => new Promise(() => {}), () => Promise.reject(new ErroDeRede())]) {
+					const api = {
+						...semCompra,
+						obterJornada,
+						listarMeusDocumentos: async () => ({ itens: [DEVOLVIDO], consulta: true }),
+					} as unknown as Api
+					const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+					try {
+						await esperarAte(() =>
+							raiz.textContent?.includes('Seu corretor vai combinar com você como mandar de novo.'),
+						)
+						await assentar()
+						expect(botaoNa(raiz, 'Reenviar')).toBeUndefined()
+					} finally {
+						await desmontar()
+					}
+				}
+			})
+
+			it('sem documento a mostrar: "Nenhum documento da pré-aprovação para mostrar."; com negociação, o texto de hoje', async () => {
+				const vazia = {
+					...semCompra,
+					listarMeusDocumentos: async () => ({ itens: [], consulta: true }),
+				} as unknown as Api
+				const a = await montarEm('/minha-compra/documentos', vazia)
+				try {
+					await esperarAte(() =>
+						a.raiz.textContent?.includes('Nenhum documento da pré-aprovação para mostrar.'),
+					)
+					expect(a.raiz.textContent).not.toContain('Nada para enviar agora')
+					expect(a.raiz.textContent).not.toContain('Você ainda não mandou documentos.')
+				} finally {
+					await a.desmontar()
+				}
+				const comCompra = {
+					...comNegociacao,
+					listarMeusDocumentos: async () => ({ itens: [], consulta: false }),
+				} as unknown as Api
+				const b = await montarEm('/minha-compra/documentos', comCompra)
+				try {
+					await esperarAte(() => b.raiz.textContent?.includes('Nada para enviar agora.'))
+					expect(b.raiz.textContent).not.toContain('Nenhum documento da pré-aprovação para mostrar.')
+				} finally {
+					await b.desmontar()
+				}
+			})
+
+			/** D-14 (opção b): a API nova não dá mais 404; a negociação que acaba de ser cancelada relê a lista como consulta. */
+			it('aberta com negociação, a releitura que volta 200 com consulta fica na tela e mostra a consulta', async () => {
+				let cancelada = false
+				const api = {
+					...comNegociacao,
+					listarMeusDocumentos: async () =>
+						cancelada ? { itens: [EM_REVISAO], consulta: true } : { itens: [FALTA], consulta: false },
+				} as unknown as Api
+				const { raiz, router, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+					expect(botaoNa(raiz, 'Enviar')).toBeDefined()
+					cancelada = true
+					void queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
+					await esperarAte(() =>
+						raiz.textContent?.includes('Os documentos que você mandou na pré-aprovação.'),
+					)
+					await assentar()
+					expect(router.state.location.pathname).toBe('/minha-compra/documentos')
+					expect(raiz.textContent).toContain('Documento de identidade')
+					expect(botaoNa(raiz, 'Enviar')).toBeUndefined()
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o pedido do estado civil continua no topo da consulta quando falta', async () => {
+				const api = {
+					...semCompra,
+					obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar', estadoCivil: null }),
+					listarMeusDocumentos: async () => ({ itens: [EM_REVISAO], consulta: true }),
+				} as unknown as Api
+				const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Falta o seu estado civil'))
+					expect(raiz.querySelector('select')).not.toBeNull()
+					expect(router.state.location.pathname).toBe('/minha-compra/documentos')
+				} finally {
+					await desmontar()
+				}
+			})
 		})
 
 		/** I4: o 409 que se repete não fica num "tente de novo": o texto do código, e a lista relida. */
@@ -2859,6 +3061,7 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
 				}),
 		})
+		await abrirFaixa()
 		;(await esperarAte(() => botaoPorNome('Continuar pré-aprovação'))).click()
 		await esperarAte(() => naTela('Seus dois últimos contracheques'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
@@ -2868,50 +3071,554 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		await montarCom('/explorar', {
 			obterJornada: async () => ({ ...pendente(), estado: 'RECUSADA', telaAtual: '13-explorar' }),
 		})
+		await abrirFaixa()
 		;(await esperarAte(() => botaoPorNome('Ver detalhes'))).click()
 		await esperarAte(() => naTela('Isso não é o fim'))
 	})
 
-	it('05H → 05K: o acesso sai com o nome e o WhatsApp em dígitos, um pedido só, e vai ao explorar', async () => {
-		const pedidos: unknown[] = []
+	it('05H: "Ver apartamentos" cria a conta sem corpo, num pedido só, e vai ao explorar (task 119, D-3)', async () => {
+		const pedidos: unknown[][] = []
 		let criada = false
 		const router = await montarCom('/conta', {
 			obterJornada: async () =>
 				criada
 					? { ...pendente(), estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
 					: { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-conta-liberada' },
-			criarConta: async (p: unknown) => {
-				pedidos.push(p)
+			criarConta: async (...args: unknown[]) => {
+				pedidos.push(args)
 				await new Promise(r => setTimeout(r, 30))
 				criada = true
 				return { estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
 			},
 		})
-		;(await esperarAte(() => botaoPorNome('Criar meu acesso'))).click()
-		const [nome, whatsapp] = await esperarAte(() => {
-			const campos = [...document.querySelectorAll('input')] as HTMLInputElement[]
-			return campos.length === 2 ? campos : null
-		})
-		const digitar = (campo: HTMLInputElement, valor: string) => {
-			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-			setter?.call(campo, valor)
-			campo.dispatchEvent(new Event('input', { bubbles: true }))
-		}
-		digitar(nome as HTMLInputElement, 'Maria da Silva')
-		digitar(whatsapp as HTMLInputElement, '(83) 9 9876-1234')
-		await esperarAte(() => (whatsapp as HTMLInputElement).value === '(83) 9 9876-1234')
-		const criar = await esperarAte(() => {
-			const b = botaoPorNome('Criar meu acesso')
-			return b && !b.getAttribute('aria-disabled') ? b : null
-		})
-		criar.click()
-		criar.click()
-		// com o pedido em voo, o que se vê é o que foi enviado (revisar-pr §3)
-		await esperarAte(
-			() => (nome as HTMLInputElement).readOnly && (whatsapp as HTMLInputElement).readOnly,
-			1_000,
-		)
+		await esperarAte(() => naTela('Agora é só escolher o seu apartamento.'))
+		expect(naTela('Criar meu acesso')).toBe(false)
+		const ver = await esperarAte(() => botaoPorNome('Ver apartamentos'))
+		ver.click()
+		ver.click()
+		await esperarAte(() => botaoPorNome('Ver apartamentos')?.getAttribute('aria-busy') === 'true', 1_000)
 		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(pedidos).toEqual([[]])
+	})
+
+	// o 409 que diz "esta tela não é a sua" não vira texto: relê a jornada, e a guarda leva à tela do contato
+	it('05H: sem nome ou WhatsApp no cadastro (CONTATO_NAO_INFORMADO), relê a jornada e a guarda leva a /contato', async () => {
+		let chamadas = 0
+		let semContato = false
+		const router = await montarCom('/conta', {
+			obterJornada: async () =>
+				semContato
+					? { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-dados-de-contato' }
+					: { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-conta-liberada' },
+			obterMeusDados: async () => ({ nome: null, telefone: null }),
+			criarConta: async () => {
+				chamadas++
+				semContato = true
+				throw new ErroDaApi(409, 'CONTATO_NAO_INFORMADO')
+			},
+		})
+		;(await esperarAte(() => botaoPorNome('Ver apartamentos'))).click()
+		await esperarAte(() => router.state.location.pathname === '/contato')
+		await esperarAte(() => naTela('Seus dados de contato'))
+		expect(chamadas).toBe(1)
+		expect(naTela('Complete o seu nome e o seu WhatsApp para continuar.')).toBe(false)
+	})
+})
+
+describe('os dados de contato (task 119, 119.5)', () => {
+	let desmontar: (() => Promise<void>) | undefined
+	afterEach(async () => {
+		await desmontar?.()
+		desmontar = undefined
+	})
+	const semContato = (estado = 'EM_ANALISE') => ({
+		estado,
+		telaAtual: '05K-dados-de-contato',
+		tipoRenda: 'FORMAL',
+		documentosEnviados: 2,
+		documentosExigidos: 2,
+		comprovanteEnviado: true,
+		devolvidos: [],
+		faltamDaRenda: [],
+	})
+	const dados = (extra: object = {}) => ({
+		nome: null,
+		cpfMascarado: '***.982.247-**',
+		email: null,
+		telefone: null,
+		renda: null,
+		...extra,
+	})
+	async function montarCom(
+		caminho: string,
+		api: Partial<Record<keyof Api, unknown>>,
+		extra: Partial<Contexto> = {},
+	) {
+		const montado = await montar(
+			{ vitrine: async () => ({ empreendimentos: [] }), ...api } as unknown as Api,
+			caminho,
+			extra,
+		)
+		desmontar = montado.desmontar
+		return montado.router
+	}
+	const campos = () =>
+		esperarAte(() => {
+			const lista = [...document.querySelectorAll('input')] as HTMLInputElement[]
+			return lista.length === 2 ? (lista as [HTMLInputElement, HTMLInputElement]) : null
+		})
+	const digitar = (campo: HTMLInputElement, valor: string) => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+		setter?.call(campo, valor)
+		campo.dispatchEvent(new Event('input', { bubbles: true }))
+	}
+
+	it('a guarda leva à tela do contato quando a jornada diz DADOS_DE_CONTATO, até para quem já está em análise', async () => {
+		const router = await montarCom('/', {
+			obterJornada: async () => semContato('EM_ANALISE'),
+			obterMeusDados: async () => dados(),
+		})
+		await esperarAte(() => naTela('Seus dados de contato'))
+		expect(router.state.location.pathname).toBe('/contato')
+		expect(naTela('Confira o seu nome e o seu WhatsApp. O e-mail você já confirmou.')).toBe(true)
+		expect(botaoPorNome('Continuar')).toBeDefined()
+		expect(botaoPorNome('Sair')).toBeDefined()
+	})
+
+	it('a faixa do explorar diz "Complete seus dados" e leva à tela do contato', async () => {
+		const router = await montarCom('/explorar', {
+			obterJornada: async () => semContato('CONTA_CRIADA'),
+			obterMeusDados: async () => dados(),
+		})
+		await abrirFaixa()
+		await esperarAte(() => naTela('Complete seus dados'))
+		;(await esperarAte(() => botaoPorNome('Completar dados'))).click()
+		await esperarAte(() => naTela('Seus dados de contato'))
+		expect(router.state.location.pathname).toBe('/contato')
+	})
+
+	it('vem preenchida pelo cadastro, o telefone na máscara; o envio sai com os dígitos, num pedido só, e vai à tela da jornada', async () => {
+		const pedidos: unknown[] = []
+		let informado = false
+		const router = await montarCom('/contato', {
+			obterJornada: async () =>
+				informado ? { estado: 'EM_ANALISE', telaAtual: '13-explorar' } : semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				await new Promise(r => setTimeout(r, 30))
+				informado = true
+				return { estado: 'EM_ANALISE', telaAtual: '13-explorar' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		await esperarAte(() => nome.value === 'Maria' && whatsapp.value === '(83) 9 9876-1234')
+		// os dois campos vêm do cadastro e estão travados: o que se digita não muda o que se vê nem o que sai
+		digitar(nome, 'Maria da Silva')
+		const continuar = await esperarAte(() => botaoPorNome('Continuar'))
+		continuar.click()
+		continuar.click()
+		// com o pedido em voo, o que se vê é o que foi enviado (revisar-pr §3)
+		await esperarAte(() => nome.readOnly && whatsapp.readOnly, 1_000)
+		expect(continuar.getAttribute('aria-busy')).toBe('true')
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(nome.value).toBe('Maria')
+		expect(pedidos).toEqual([{ nome: 'Maria', whatsapp: '83998761234' }])
+	})
+
+	it('o GET /cliente que falha abre a tela vazia, e o que a pessoa digita basta para enviar', async () => {
+		const pedidos: unknown[] = []
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => {
+				throw new ErroDeRede()
+			},
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		expect([nome.value, whatsapp.value]).toEqual(['', ''])
+		const continuar = await esperarAte(() => botaoPorNome('Continuar'))
+		continuar.click()
+		// vazio: o botão está bloqueado e nada sai
+		await new Promise(r => setTimeout(r, 50))
+		expect(pedidos).toEqual([])
+		digitar(nome, 'Joana')
+		digitar(whatsapp, '8332225555')
+		await esperarAte(() => whatsapp.value === '(83) 3222-5555')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Joana', whatsapp: '8332225555' }])
+	})
+
+	it('o nome que o cadastro já tem vale mais que o rascunho digitado antes de o GET /cliente responder', async () => {
+		const pedidos: unknown[] = []
+		let chegou: (v: unknown) => void = () => {}
+		const resposta = new Promise(r => {
+			chegou = r
+		})
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: () => resposta,
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(nome, 'M')
+		await esperarAte(() => nome.value === 'M')
+		chegou(dados({ nome: 'Maria', telefone: null }))
+		await esperarAte(() => nome.readOnly && nome.value === 'Maria')
+		digitar(whatsapp, '83998761234')
+		await esperarAte(() => whatsapp.value === '(83) 9 9876-1234')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Maria', whatsapp: '83998761234' }])
+	})
+
+	it('o telefone que o cadastro já tem vale mais que o rascunho digitado antes de o GET /cliente responder', async () => {
+		const pedidos: unknown[] = []
+		let chegou: (v: unknown) => void = () => {}
+		const resposta = new Promise(r => {
+			chegou = r
+		})
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: () => resposta,
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(whatsapp, '839')
+		await esperarAte(() => whatsapp.value.replace(/\D/g, '') === '839')
+		chegou(dados({ nome: null, telefone: '83998761234' }))
+		await esperarAte(() => whatsapp.readOnly && whatsapp.value === '(83) 9 9876-1234')
+		digitar(nome, 'Joana')
+		await esperarAte(() => nome.value === 'Joana')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
+		expect(pedidos).toEqual([{ nome: 'Joana', whatsapp: '83998761234' }])
+	})
+
+	it('o nome de um caractere ou o WhatsApp curto não saem (a régua do Zod)', async () => {
+		const pedidos: unknown[] = []
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados(),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(nome, 'M')
+		digitar(whatsapp, '839987612')
+		await esperarAte(() => whatsapp.value === '(83) 9987-612')
+		botaoPorNome('Continuar')?.click()
+		digitar(nome, 'Ma')
+		await esperarAte(() => nome.value === 'Ma')
+		botaoPorNome('Continuar')?.click()
+		await new Promise(r => setTimeout(r, 50))
+		expect(pedidos).toEqual([])
+	})
+
+	it('a recusa de formato (400) mostra o texto e libera os campos; a rede que cai também, e repetir manda de novo', async () => {
+		let chamadas = 0
+		const falhas: unknown[] = [new ErroDaApi(400, 'ENTRADA_INVALIDA'), new ErroDeRede()]
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados(),
+			informarContatoDaJornada: async () => {
+				chamadas++
+				const falha = falhas.shift()
+				if (falha) throw falha
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		digitar(nome, 'Maria')
+		digitar(whatsapp, '83998761234')
+		await esperarAte(() => nome.value === 'Maria' && whatsapp.value === '(83) 9 9876-1234')
+		;(await esperarAte(() => botaoPorNome('Continuar'))).click()
+		await esperarAte(() => naTela('Confira os dados e tente de novo.'))
+		expect(nome.readOnly || whatsapp.readOnly).toBe(false)
+		digitar(nome, 'Maria S')
+		await esperarAte(() => !naTela('Confira os dados e tente de novo.'))
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => naTela('Sem conexão. Confira a internet e tente de novo.'))
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => chamadas === 3)
+	})
+
+	// a API só preenche o que falta e ignora o campo presente: o que o cadastro já tem não se edita aqui
+	it('o campo que o cadastro já tem fica readOnly, com o aviso; o que falta segue editável, e o envio só precisa dele', async () => {
+		const pedidos: unknown[] = []
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria da Silva', telefone: null }),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		await esperarAte(() => nome.value === 'Maria da Silva')
+		expect(nome.readOnly).toBe(true)
+		expect(whatsapp.readOnly).toBe(false)
+		expect(document.body.textContent?.split('Para mudar, fale com a DW.').length).toBe(2)
+		digitar(whatsapp, '83998761234')
+		await esperarAte(() => whatsapp.value === '(83) 9 9876-1234')
+		botaoPorNome('Continuar')?.click()
+		await esperarAte(() => pedidos.length === 1)
 		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
+	})
+
+	it('com o GET /cliente que falha, os dois campos seguem editáveis e sem o aviso', async () => {
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => {
+				throw new ErroDeRede()
+			},
+		})
+		const [nome, whatsapp] = await campos()
+		expect([nome.readOnly, whatsapp.readOnly]).toEqual([false, false])
+		expect(naTela('Para mudar, fale com a DW.')).toBe(false)
+	})
+
+	it('quem já tem nome e WhatsApp não fica em /contato: a guarda leva à tela que a jornada diz', async () => {
+		const router = await montarCom('/contato', {
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+		})
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(naTela('Seus dados de contato')).toBe(false)
+	})
+
+	it('com o "Sair" em andamento, o "Continuar" não manda o POST (e fica aria-disabled, nunca disabled)', async () => {
+		const pedidos: unknown[] = []
+		let soltar = () => {}
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: async (p: unknown) => {
+				pedidos.push(p)
+				return { estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' }
+			},
+			encerrarSessao: () => new Promise<unknown>(r => (soltar = () => r({ encerrada: true }))),
+		})
+		const [nome] = await campos()
+		await esperarAte(() => nome.value === 'Maria')
+		;(await esperarAte(() => botaoPorNome('Sair'))).click()
+		await esperarAte(() => botaoPorNome('Sair')?.getAttribute('aria-busy') === 'true')
+		const continuar = botaoPorNome('Continuar') as HTMLButtonElement
+		expect(continuar.getAttribute('aria-disabled')).toBe('true')
+		expect(continuar.disabled).toBe(false)
+		continuar.click()
+		await new Promise(r => setTimeout(r, 50))
+		expect(pedidos).toEqual([])
+		// solta o encerramento pendente, para o teste não deixar a promessa no ar
+		soltar()
+		await esperarAte(() => botaoPorNome('Sair')?.getAttribute('aria-busy') !== 'true')
+	})
+
+	it('com o "Continuar" em andamento, o "Sair" não encerra a sessão', async () => {
+		let encerrou = 0
+		let soltar = () => {}
+		await montarCom('/contato', {
+			obterJornada: async () => semContato(),
+			obterMeusDados: async () => dados({ nome: 'Maria', telefone: '83998761234' }),
+			informarContatoDaJornada: () =>
+				new Promise<unknown>(
+					r => (soltar = () => r({ estado: 'EM_ANALISE', telaAtual: '05K-dados-de-contato' })),
+				),
+			encerrarSessao: async () => {
+				encerrou++
+				return { encerrada: true }
+			},
+		})
+		const [nome] = await campos()
+		await esperarAte(() => nome.value === 'Maria')
+		;(await esperarAte(() => botaoPorNome('Continuar'))).click()
+		await esperarAte(() => botaoPorNome('Continuar')?.getAttribute('aria-busy') === 'true')
+		const sairBotao = botaoPorNome('Sair') as HTMLButtonElement
+		expect(sairBotao.getAttribute('aria-disabled')).toBe('true')
+		expect(sairBotao.disabled).toBe(false)
+		sairBotao.click()
+		await new Promise(r => setTimeout(r, 50))
+		expect(encerrou).toBe(0)
+		soltar()
+	})
+
+	it('"Sair" encerra a sessão com o refresh do cofre e volta à abertura', async () => {
+		let guardado: string | null = 'r-do-cofre'
+		const cofre: Cofre = {
+			ler: async () => guardado,
+			gravar: async v => {
+				guardado = v
+			},
+			apagar: async () => {
+				guardado = null
+			},
+		}
+		const encerrados: string[] = []
+		const router = await montarCom(
+			'/contato',
+			{
+				obterJornada: async () => semContato(),
+				obterMeusDados: async () => dados(),
+				encerrarSessao: async (r: string) => {
+					encerrados.push(r)
+					return { encerrada: true }
+				},
+			},
+			{ sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r' })) },
+		)
+		;(await esperarAte(() => botaoPorNome('Sair'))).click()
+		await esperarAte(() => router.state.location.pathname === '/abertura')
+		expect(encerrados).toEqual(['r-do-cofre'])
+		expect(guardado).toBeNull()
+	})
+})
+
+describe('o sino do Explorar (task 112)', () => {
+	const nunca = () => new Promise(() => {})
+	const visitaAmanha = { titulo: 'Sua visita é amanhã', corpo: 'Amanhã, 23/10 às 10h.', chegouEm: Date.now() }
+
+	async function montarOExplorar(caixa: CaixaDeAvisos) {
+		const api = {
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+			vitrine: async () => ({ empreendimentos: [] }),
+			obterMeusDados: async () => ({ nome: null }),
+			obterNegociacao: nunca,
+			obterInteresse: nunca,
+			obterFinanciamento: nunca,
+		} as unknown as Api
+		const queryClient = new QueryClient()
+		const router = criarRouterDoApp(
+			{
+				queryClient,
+				sessao: new Sessao(comSessao, async () => ({ token: 't', refreshToken: 'r' })),
+				api,
+				avisos: caixa,
+			},
+			{ history: createMemoryHistory({ initialEntries: ['/explorar'] }) },
+		)
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		)
+		const sino = () => raiz.querySelector<HTMLButtonElement>('button[aria-controls="painel-de-notificacoes"]')
+		await esperarAte(sino)
+		const desmontar = async () => {
+			root.unmount()
+			raiz.remove()
+			await new Promise(r => setTimeout(r, 50))
+		}
+		return { raiz, router, sino: () => sino() as HTMLButtonElement, desmontar }
+	}
+
+	it('o aviso que chega balança o sino e mostra o número; o Esc fecha o painel, com tudo lido', async () => {
+		const caixa = criarCaixaDeAvisos(null)
+		const t = await montarOExplorar(caixa)
+		try {
+			expect(t.sino().getAttribute('aria-label')).toBe('Notificações')
+			expect(t.raiz.querySelector('.sino-balancando')).toBeNull()
+			caixa.receber([visitaAmanha])
+			await esperarAte(() => t.sino().getAttribute('aria-label') === '1 notificação nova')
+			await esperarAte(() => t.raiz.querySelector('.sino-balancando'))
+			t.sino().click()
+			await esperarAte(() => t.raiz.querySelector('#painel-de-notificacoes'))
+			expect(t.raiz.querySelector('#painel-de-notificacoes')?.textContent).toContain('Sua visita é amanhã')
+			// aberto, ainda não lido: a marca do novo aparece no painel
+			expect(naoLidos(caixa.avisos())).toBe(1)
+			document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+			await esperarAte(() => !t.raiz.querySelector('#painel-de-notificacoes'))
+			expect(naoLidos(caixa.avisos())).toBe(0)
+			expect(t.sino().getAttribute('aria-label')).toBe('Notificações')
+			expect(document.activeElement).toBe(t.sino())
+		} finally {
+			await t.desmontar()
+		}
+	})
+
+	it('com o movimento reduzido, o número aparece e o sino não balança', async () => {
+		const original = window.matchMedia
+		window.matchMedia = ((consulta: string) => ({
+			matches: consulta.includes('reduce'),
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		})) as unknown as typeof window.matchMedia
+		const caixa = criarCaixaDeAvisos(null)
+		const t = await montarOExplorar(caixa)
+		try {
+			caixa.receber([visitaAmanha])
+			await esperarAte(() => t.sino().getAttribute('aria-label') === '1 notificação nova')
+			await assentar()
+			expect(t.raiz.querySelector('.sino-balancando')).toBeNull()
+		} finally {
+			window.matchMedia = original
+			await t.desmontar()
+		}
+	})
+
+	/**
+	 * revisar-pr §9 e §6: o painel cobre a busca. O Tab que sai do painel para a busca a deixaria escondida debaixo dele,
+	 * e o Esc que outro controle já usou não fecha o painel junto.
+	 */
+	it('o foco que sai do sino e do painel fecha o painel; o Esc já usado por outro controle, não', async () => {
+		const caixa = criarCaixaDeAvisos(null)
+		caixa.receber([visitaAmanha])
+		const t = await montarOExplorar(caixa)
+		try {
+			t.sino().click()
+			const aviso = await esperarAte(() =>
+				t.raiz.querySelector<HTMLButtonElement>('#painel-de-notificacoes li button'),
+			)
+			const usado = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			usado.preventDefault()
+			document.dispatchEvent(usado)
+			await assentar()
+			expect(t.raiz.querySelector('#painel-de-notificacoes')).not.toBeNull()
+			// dentro do painel, o foco anda sem fechar
+			aviso.focus()
+			await assentar()
+			expect(t.raiz.querySelector('#painel-de-notificacoes')).not.toBeNull()
+			t.raiz.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+			await esperarAte(() => !t.raiz.querySelector('#painel-de-notificacoes'))
+			expect(naoLidos(caixa.avisos())).toBe(0)
+		} finally {
+			await t.desmontar()
+		}
+	})
+
+	it('o toque fora fecha o painel; tocar num aviso leva à Minha compra', async () => {
+		const caixa = criarCaixaDeAvisos(null)
+		caixa.receber([visitaAmanha])
+		const t = await montarOExplorar(caixa)
+		try {
+			t.sino().click()
+			await esperarAte(() => t.raiz.querySelector('#painel-de-notificacoes'))
+			t.raiz.querySelector('h1')?.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+			await esperarAte(() => !t.raiz.querySelector('#painel-de-notificacoes'))
+			t.sino().click()
+			const aviso = await esperarAte(() =>
+				t.raiz.querySelector<HTMLButtonElement>('#painel-de-notificacoes li button'),
+			)
+			aviso.click()
+			await esperarAte(() => t.router.state.location.pathname === '/minha-compra')
+			expect(naoLidos(caixa.avisos())).toBe(0)
+		} finally {
+			await t.desmontar()
+		}
 	})
 })

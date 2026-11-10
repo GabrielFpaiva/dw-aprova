@@ -48,6 +48,19 @@ describe('a faixa do explorar vem do estado (task 85, frente 4)', () => {
 		expect(faixaDoExplorar({ estado: 'ESTADO_NOVO_DA_API', telaAtual: TelaId.EXPLORAR })).toBeNull()
 	})
 
+	it('sem nome ou WhatsApp no cadastro (DADOS_DE_CONTATO), a faixa chama aos dados, em qualquer estado (task 119, D-2)', () => {
+		for (const estado of [
+			// os quatro que sem a regra teriam outra faixa: a identidade (Didit desligada), a pré-aprovação, a análise e a recusa
+			EstadoJornada.PODE_CONTINUAR,
+			EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+			EstadoJornada.EM_ANALISE,
+			EstadoJornada.RECUSADA,
+			EstadoJornada.CONTA_CRIADA,
+		])
+			expect(faixaDoExplorar({ estado, telaAtual: TelaId.DADOS_DE_CONTATO })).toBe('COMPLETE_OS_DADOS')
+		expect(TEXTO_DA_FAIXA.COMPLETE_OS_DADOS).toBe('Complete seus dados')
+	})
+
 	it('os textos são os da spec e do pen', () => {
 		expect(TEXTO_DA_FAIXA.CONFIRME_A_IDENTIDADE).toBe('Confirme sua identidade para continuar.')
 		expect(TEXTO_DA_FAIXA.IDENTIDADE_EM_BREVE).toBe(

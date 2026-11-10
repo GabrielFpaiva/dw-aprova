@@ -1,6 +1,8 @@
 import {
 	AlarmClock,
 	ArrowDownWideNarrow,
+	ArrowRight,
+	BriefcaseBusiness,
 	ClipboardCheck,
 	Landmark,
 	ListChecks,
@@ -28,7 +30,7 @@ import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
-import { NAVBAR_DO_GERENTE } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
 
@@ -131,6 +133,10 @@ export interface AcoesDaTriagem {
 
 export interface LeadsParaRecuperarProps {
 	iniciais: string
+	/** O "Novo lead" da navbar, como na visão geral (06/11: no celular, a gerente cadastrava pelo "Novo cliente"). */
+	aoNovoLead?: () => void
+	/** Task 118: o lead que outra gerente enviou a ela, que aceita no modo corretor (`avisoDosEnviosParaVoce`). */
+	enviosParaVoce?: { titulo: string; detalhe: string; aoAtender: () => void } | null
 	naFila: { valor: number; detalhe: string }
 	contatoPendente: { valor: number; detalhe: string }
 	recuperadosNoMes: { valor: number; detalhe: string }
@@ -225,11 +231,19 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 		sairDaSelecao()
 	}
 	return (
-		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_GERENTE,
+				ativa: 'leads',
+				iniciais: props.iniciais,
+				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
+			}}
+		>
 			<Cabecalho
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
 			></Cabecalho>
+			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
 			<div className="dwhub-indicadores-com-filtros">
 				<div className="dwhub-indicadores">
 					<Indicador
@@ -493,7 +507,7 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 	return (
 		<span className="dwhub-lead-com-origem">
 			<span>{lead.nome}</span>
-			{lead.whatsapp ? <BotaoWhatsApp telefone={lead.whatsapp} forma="link" /> : null}
+			{lead.whatsapp ? <BotaoWhatsApp telefone={lead.whatsapp} forma="link" de={lead.nome} /> : null}
 		</span>
 	)
 }
@@ -541,5 +555,40 @@ function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: A
 				</span>
 			) : null}
 		</span>
+	)
+}
+
+/**
+ * O lead enviado a ela por outra gerente (task 118): o aceite é na B02, no modo corretor, e o link do aviso traz a
+ * gerente para cá. O cartão da visão geral (`CartaoDePreAprovacoes`) como molde, em botão: entra no modo, sem API.
+ */
+function CartaoDeEnviosParaVoce({
+	titulo,
+	detalhe,
+	aoAtender,
+}: {
+	titulo: string
+	detalhe: string
+	aoAtender: () => void
+}) {
+	return (
+		<button
+			type="button"
+			className="dwhub-cartao-pre-aprovacoes"
+			data-slot="envios-para-voce"
+			onClick={aoAtender}
+		>
+			<span className="dwhub-cartao-pre-aprovacoes-icone">
+				<BriefcaseBusiness size={22} />
+			</span>
+			<span className="dwhub-cartao-pre-aprovacoes-copy">
+				<strong>{titulo}</strong>
+				<span>{detalhe}</span>
+			</span>
+			<span className="dwhub-cartao-pre-aprovacoes-acao">
+				Atender como corretor
+				<ArrowRight size={18} />
+			</span>
+		</button>
 	)
 }

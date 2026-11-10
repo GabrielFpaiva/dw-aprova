@@ -50,6 +50,8 @@ const DAS_ROTAS_DO_APP = [
 	'TIPO_RENDA_NAO_ESCOLHIDO',
 	// task 106 (D): `cliente/handlers/external.ts`, `PUT /cliente/estado-civil`
 	'ESTADO_CIVIL_JA_DECLARADO',
+	// task 119 (D-3): `POST /jornada/conta` sem corpo e sem nome ou WhatsApp no cadastro
+	'CONTATO_NAO_INFORMADO',
 ]
 
 describe('mensagemDoErro', () => {

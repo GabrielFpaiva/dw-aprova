@@ -45,11 +45,11 @@ export function DocumentoDevolvido({
 		>
 			<div className="flex flex-col gap-4.5 px-6 pt-14">
 				<img
-					src="/mascote/documento-devolvido.png"
+					src="/mascote/correspondente-papeis.png"
 					alt=""
 					width={342}
 					height={220}
-					className="h-auto w-full"
+					className="h-55 w-full object-contain"
 				/>
 				<Titulo>{titulo}</Titulo>
 				<Apoio>Veja o que precisa mudar e mande de novo. O resto da sua lista continua valendo.</Apoio>

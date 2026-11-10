@@ -32,8 +32,21 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return row ? toEntity(row) : null
 	}
 
+	/**
+	 * `FOR NO KEY UPDATE`, e não `FOR UPDATE` (review da 106.5, P2): `FOR UPDATE` bloqueia o `KEY SHARE` que toda FK
+	 * para `usuario` toma ao gravar (aviso `notificacao.destinatario_id`, trilha). A confirmação do documento trava a
+	 * `pre_analise` e depois grava o aviso para o correspondente X; a saída de X segurava `usuario` X e depois
+	 * escrevia na `pre_analise`: círculo, 40P01. Aviso e trilha não podem esperar a saída. Quem protege "atribuir a
+	 * quem sai" é o `FOR SHARE` em código e os gatilhos 0038/0055, que conflitam com `NO KEY UPDATE`. Nenhum chamador
+	 * apaga `usuario` nem muda coluna de chave.
+	 */
 	async findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null> {
-		const [row] = await tx.select().from(usuarioTable).where(eq(usuarioTable.id, id)).limit(1).for('update')
+		const [row] = await tx
+			.select()
+			.from(usuarioTable)
+			.where(eq(usuarioTable.id, id))
+			.limit(1)
+			.for('no key update')
 		return row ? toEntity(row) : null
 	}
 
@@ -93,9 +106,14 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 	}
 
 	/**
-	 * `for update` nas linhas dos Gerentes ativos. A segunda transação que pedir a
-	 * mesma contagem espera esta terminar, e então lê o número já com a saída aplicada — que
-	 * é a diferença entre recusar a desativação do último e ficar sem nenhum.
+	 * `for no key update` nas linhas dos Gerentes ativos. A segunda transação que pedir a
+	 * mesma contagem espera esta terminar (um NKU contra outro conflita), e então lê o número já com a saída
+	 * aplicada — que é a diferença entre recusar a desativação do último e ficar sem nenhum.
+	 *
+	 * Não é `for update` (review da 106.5, mesma classe do `findByIdTravado`): quem chega aqui já segurou o alvo
+	 * com `no key update`, e subir para `for update` na mesma linha esperava o `KEY SHARE` alheio das FKs para
+	 * `usuario` (aviso aos Gerentes, num INSERT só, em ordem sem `ORDER BY`) já com outra linha travada: 40P01.
+	 * Nenhum chamador apaga `usuario` nem muda coluna de chave.
 	 */
 	async travarGerentesAtivos(tx: Transaction): Promise<string[]> {
 		const rows = await tx
@@ -103,7 +121,7 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 			.from(usuarioTable)
 			.where(and(inArray(usuarioTable.papel, [...GERENTE_NO_BANCO]), eq(usuarioTable.ativo, true)))
 			.orderBy(asc(usuarioTable.id))
-			.for('update')
+			.for('no key update')
 		return rows.map(row => row.id)
 	}
 

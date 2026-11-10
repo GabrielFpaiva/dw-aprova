@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, Search, Send, Timer } from 'lucide-react'
+import { notaDoEnvio } from '@/lib/hub/envioDoLead'
 import { Campo } from '../Campo'
 import { Dialogo } from '../Dialogo'
 import { Nota } from '../Nota'
@@ -11,11 +12,13 @@ export interface DialogoDeEnvioProps {
 	/** "Ana Paula Moreira · hoje com Rafael Lima" */
 	subtitulo: string
 	busca: string
-	/** Os corretores que casam com a busca, sem o responsável de hoje (`corretoresQueCasam`). */
-	opcoes: readonly { id: string; nome: string; email: string }[]
+	/** Os corretores e as outras gerentes que casam com a busca, sem o responsável de hoje (`corretoresQueCasam`). */
+	opcoes: readonly { id: string; nome: string; email: string; voce?: boolean }[]
+	/** O envio em lote: o rodapé da gerente que se escolhe diz "Os leads passam a ser seus". */
+	emLote?: boolean
 	/** O id escolhido; `null` enquanto ninguém escolheu. */
 	escolhido: string | null
-	/** A busca não achou ninguém, ou a equipe não tem outro corretor ativo. */
+	/** A busca não achou ninguém, ou a equipe não tem mais ninguém ativo que receba o lead. */
 	semOpcoes: string
 	enviando?: boolean
 	erro?: string
@@ -33,6 +36,12 @@ export interface DialogoDeEnvioProps {
  * O campo fica `readOnly` enquanto envia (lista do review: o que se digita não seria o que foi enviado).
  */
 export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
+	/**
+	 * A escolha vale só se ainda está nas opções: a releitura pode tirá-la (a própria gerente que acabou de
+	 * virar a responsável; o corretor que deixou de estar ativo), e o primário não fica armado sem rádio marcado.
+	 */
+	const escolhaValida = props.opcoes.some(c => c.id === props.escolhido)
+	const comVoce = props.opcoes.some(c => c.voce)
 	return (
 		<Dialogo
 			topo={107}
@@ -48,8 +57,8 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				rotulo: 'Enviar lead',
 				icone: Send,
 				carregando: props.enviando,
-				desabilitado: !props.escolhido,
-				dica: props.escolhido ? undefined : 'Escolha um corretor.',
+				desabilitado: !escolhaValida,
+				dica: escolhaValida ? undefined : comVoce ? 'Escolha quem recebe o lead.' : 'Escolha um corretor.',
 				aoClicar: props.aoConfirmar,
 			}}
 		>
@@ -65,7 +74,7 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				<p className="dwhub-dialogo-explicacao">{props.semOpcoes}</p>
 			) : (
 				<fieldset className="dwhub-opcoes">
-					<legend>Corretor</legend>
+					<legend>{comVoce ? 'Quem recebe' : 'Corretor'}</legend>
 					{props.opcoes.map(c => (
 						<label
 							key={c.id}
@@ -90,7 +99,10 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				</fieldset>
 			)}
 			<Nota icone={Timer}>
-				O corretor recebe um aviso e tem 5 minutos para aceitar. Sem resposta, o lead volta para a sua fila.
+				{notaDoEnvio(
+					props.opcoes.some(c => c.voce && c.id === props.escolhido),
+					!!props.emLote,
+				)}
 			</Nota>
 		</Dialogo>
 	)

@@ -9,11 +9,23 @@ import { ateOCodigo, codigoMandadoPara, digitarCodigo } from './apoio'
  */
 test.use({ timezoneId: 'America/Recife' })
 
-async function entrar(page: Page, cliente: { cpf: string; email: string }) {
+/**
+ * `semNome` simula o `GET /cliente` sem nome: desde a task 119 a API manda quem não tem nome à 05K, então o seed dá
+ * nome a todos e o "Olá!" sem nome (a leitura que volta vazia) só se alcança pela rota. O `GET /jornada` segue real.
+ */
+async function entrar(page: Page, cliente: { cpf: string; email: string }, { semNome = false } = {}) {
 	await page.clock.install({ time: new Date('2026-10-22T09:00:00-03:00') })
 	const marcador = await ateOCodigo(page, cliente.cpf, cliente.email)
 	await digitarCodigo(page, await codigoMandadoPara(cliente.email, marcador))
 	await page.waitForURL(u => !u.pathname.endsWith('/codigo'))
+	if (semNome)
+		await page.route(
+			u => u.pathname === '/cliente',
+			async rota => {
+				const resposta = await rota.fetch()
+				await rota.fulfill({ response: resposta, json: { ...(await resposta.json()), nome: null } })
+			},
+		)
 	await page.goto('/explorar')
 }
 
@@ -30,7 +42,7 @@ const FRASES_DA_MANHA = new RegExp(
 test('sem nome no cadastro: "Olá!" e uma frase da manhã, digitada uma vez só nesta abertura', async ({
 	page,
 }) => {
-	await entrar(page, COMPRA.negociacao)
+	await entrar(page, COMPRA.negociacao, { semNome: true })
 	await expect(titulo(page)).toHaveAccessibleName(/^Olá! /)
 	const frase = (await paraOLeitor(page)).replace(/^Olá! /, '')
 	expect(frase).toMatch(FRASES_DA_MANHA)
@@ -57,7 +69,7 @@ test('com nome no cadastro: só o primeiro, "Olá, Ana!"', async ({ page }) => {
 
 test('com o movimento reduzido, a frase já vem inteira e sem cursor', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' })
-	await entrar(page, COMPRA.envio)
+	await entrar(page, COMPRA.envio, { semNome: true })
 	await expect(titulo(page)).toHaveAccessibleName(/^Olá! /)
 	await expect(naTela(page)).toHaveText(await paraOLeitor(page))
 	await expect(cursor(page)).toHaveCount(0)

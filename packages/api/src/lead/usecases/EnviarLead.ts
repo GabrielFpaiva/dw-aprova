@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { EnvioDoLead } from '@lead/entities'
 import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -14,6 +14,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { assumirOLead } from './assumirOLead'
 import { garantirNaFilaDoGerente } from './filaDoGerente'
 
 export const EnviarLeadInputSchema = z.object({
@@ -44,6 +45,11 @@ export const EnviarLeadOutputSchema = z.object({
  * lead com `FOR UPDATE`, que serializa dois Gerentes enviando o mesmo lead: o segundo vê o envio do
  * primeiro e recebe `ENVIO_EM_ANDAMENTO`. "Um envio vivo por lead" depende do relógio e não cabe num
  * índice; é esta trava que garante.
+ *
+ * A gerente que vende (task 118, D-2) envia o lead a si mesma: o envio nasce aceito e os efeitos do aceite
+ * (`assumirOLead`) acontecem nesta transação, com as travas do `AceitarLead` (o cliente com `travarSemChave`
+ * antes do lead). A outra gerente ativa recebe como um corretor, com os 5 minutos, e aceita no modo corretor
+ * (pendência `118-envio-a-outra-gerente`).
  */
 @injectable()
 export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof EnviarLeadOutputSchema> {
@@ -59,6 +65,7 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 		private readonly usuarios: UsuarioRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly negociacoes: NegociacaoRepository,
+		private readonly carteira: CarteiraDoCorretor,
 	) {
 		super()
 	}
@@ -66,12 +73,27 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const destino = await this.usuarios.findByIdCompartilhado(input.corretorId, tx)
-			if (!destino || destino.papel !== Papel.CORRETOR || !destino.ativo) {
+			const paraGerente = destino?.papel === Papel.GERENTE
+			const paraSiMesma = paraGerente && input.corretorId === ctx.usuario!.id
+			if (!destino?.ativo || (destino.papel !== Papel.CORRETOR && !paraGerente)) {
 				throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
 			}
 
+			/**
+			 * No caso próprio o envio é também o aceite, e trava como ele (`AceitarLead`): o cliente com
+			 * `travarSemChave` antes do lead, lido sem trava para travar na ordem e conferido de novo com o lead
+			 * travado.
+			 */
+			const clienteId = paraSiMesma
+				? ((await this.leads.findByIdNoEscopo(input.id, tx))?.clienteId?.value ?? null)
+				: null
+			if (clienteId) await this.clientes.travarSemChave(clienteId, tx)
+
 			const lead = await this.leads.findById(input.id, { tipo: 'TODOS' }, tx)
 			if (!lead) throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			if (paraSiMesma && (lead.clienteId?.value ?? null) !== clienteId) {
+				throw new BaseError<ApplicationErrors>('LEAD_FORA_DA_FILA')
+			}
 			await garantirNaFilaDoGerente(lead, this.negociacoes, tx)
 
 			/** O responsável: o do cliente (decisão 4) ou, no lead da captura, o do próprio lead. */
@@ -97,13 +119,18 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 			const ultimo = await this.envios.ultimoDoLead(lead.id.value, tx)
 			if (ultimo?.aguardando(agora)) throw new BaseError<ApplicationErrors>('ENVIO_EM_ANDAMENTO')
 
-			const envio = EnvioDoLead.enviar({
-				leadId: lead.id.value,
-				corretorId: input.corretorId,
-				enviadoPor: ctx.usuario!.id,
-				agora,
-			})
+			const envio = paraSiMesma
+				? EnvioDoLead.assumir({ leadId: lead.id.value, gerenteId: input.corretorId, agora })
+				: EnvioDoLead.enviar({
+						leadId: lead.id.value,
+						corretorId: input.corretorId,
+						enviadoPor: ctx.usuario!.id,
+						agora,
+					})
 			await this.envios.insert(envio, tx)
+			const assumido = paraSiMesma
+				? await assumirOLead(lead, clienteId, input.corretorId, this.carteira, this.leads, tx)
+				: null
 
 			await this.auditar(tx, ctx, {
 				entidade: 'lead',
@@ -114,6 +141,7 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 					corretorId: input.corretorId,
 					corretorNome: destino.nome,
 					expiraEm: envio.expiraEm.toISOString(),
+					...(assumido ? { aceitoNaHora: true, deId: assumido.deId } : {}),
 				},
 			})
 

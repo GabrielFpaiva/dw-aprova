@@ -1,10 +1,11 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ComponentProps, ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
+mockarNavegacao()
 const { CancelarNegociacao } = await import('./DialogosDaNegociacao')
 const { Visita } = await import('./corretor/Visita')
 const { Liberacao } = await import('./corretor/Leads')

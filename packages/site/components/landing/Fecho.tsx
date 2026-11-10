@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Escalona } from '@/components/motion/Escalona'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { CREDENCIAIS, WHATSAPP } from '@/lib/conteudo'
@@ -19,6 +20,9 @@ export function Fecho() {
 					<li key={c.termo}>{c.detalhe ? `${c.termo} ${c.detalhe}` : c.termo}</li>
 				))}
 			</Escalona>
+			<Link className="lp-fecho-hub" href="/dwhub">
+				DW Hub
+			</Link>
 		</footer>
 	)
 }

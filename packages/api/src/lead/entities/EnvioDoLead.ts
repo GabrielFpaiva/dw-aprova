@@ -62,6 +62,31 @@ export class EnvioDoLead extends AggregateRoot {
 		)
 	}
 
+	/**
+	 * A gerente que envia o lead a si mesma (task 118, D-2): o lead é dela na hora, então o envio nasce aceito.
+	 * O prazo segue o do envio a corretor, porque o banco pede `expira_em > enviada_em` (CHECK `prazo`).
+	 */
+	static assumir({
+		leadId,
+		gerenteId,
+		agora,
+	}: {
+		leadId: string
+		gerenteId: string
+		agora: Date
+	}): EnvioDoLead {
+		return new EnvioDoLead(
+			new Id(),
+			new Id(leadId),
+			new Id(gerenteId),
+			new Id(gerenteId),
+			agora,
+			new Date(agora.getTime() + PRAZO_DO_ACEITE_MS),
+			agora,
+			null,
+		)
+	}
+
 	static restore(props: EnvioDoLeadProps): EnvioDoLead {
 		return new EnvioDoLead(
 			new Id(props.id),

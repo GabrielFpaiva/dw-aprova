@@ -477,6 +477,14 @@
                     "url": "images/cliente-explorar.png",
                     "mode": "contain"
                   }
+                },
+                {
+                  "id": "Ald96",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65
                 }
               ]
             },
@@ -1470,16 +1478,31 @@
           "fill": "$bg-warm"
         },
         {
-          "type": "rectangle",
-          "id": "Tu22Q",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "B58ru",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "p5AGOf",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -2135,10 +2158,15 @@
           "justifyContent": "center",
           "children": [
             {
-              "id": "QOPIc",
-              "type": "ref",
-              "ref": "YKr8J",
-              "name": "Mascote análise — pose concentrada",
+              "type": "rectangle",
+              "id": "IDt2o",
+              "name": "Mascote — notebook",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-notebook.png",
+                "mode": "contain"
+              },
               "width": 326,
               "height": 220
             },
@@ -2247,10 +2275,15 @@
           ],
           "children": [
             {
-              "id": "fihL5",
-              "type": "ref",
-              "ref": "t2lFnG",
-              "name": "Mascote aprovado — braços conectados",
+              "type": "rectangle",
+              "id": "CRqUk",
+              "name": "Mascote — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -2311,7 +2344,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Ver apartamentos"
+                  "content": "Continuar"
                 }
               }
             }
@@ -2354,10 +2387,15 @@
           ],
           "children": [
             {
-              "id": "XDJHU",
-              "type": "ref",
-              "ref": "GbyQp",
-              "name": "Mascote avaliação — pose acolhedora",
+              "type": "rectangle",
+              "id": "VeYgG",
+              "name": "Mascote — correspondente",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/correspondente-papeis.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -2434,7 +2472,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Ver apartamentos"
+                  "content": "Continuar"
                 }
               }
             }
@@ -21451,10 +21489,15 @@
           ],
           "children": [
             {
-              "id": "oFmpE",
-              "type": "ref",
-              "ref": "uLbYO",
-              "name": "Mascote — pose escudo",
+              "type": "rectangle",
+              "id": "GfGYk",
+              "name": "Mascote — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 186
             },
@@ -22554,10 +22597,15 @@
           ],
           "children": [
             {
-              "id": "z3ydRL",
-              "type": "ref",
-              "ref": "T47T87",
-              "name": "Mascote — pose comemorando",
+              "type": "rectangle",
+              "id": "rJRmS",
+              "name": "Mascote — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -22810,10 +22858,15 @@
           ],
           "children": [
             {
-              "id": "e0TOct",
-              "type": "ref",
-              "ref": "oeAXC",
-              "name": "Mascote — pose apresentando",
+              "type": "rectangle",
+              "id": "TZYQC",
+              "name": "Mascote — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 160
             },
@@ -22989,12 +23042,17 @@
           ],
           "children": [
             {
-              "id": "EsDB9",
-              "type": "ref",
-              "ref": "FGAGQ",
-              "name": "Mascote — pose renda",
+              "type": "rectangle",
+              "id": "BvXjP",
+              "name": "Mascote — prancheta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-prancheta.png",
+                "mode": "contain"
+              },
               "width": 342,
-              "height": 84
+              "height": 160
             },
             {
               "type": "text",
@@ -23020,7 +23078,7 @@
               "content": "Isso muda só os documentos que vamos pedir.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 20,
+              "fontSize": 17,
               "fontWeight": "normal"
             },
             {
@@ -24111,10 +24169,15 @@
           "justifyContent": "center",
           "children": [
             {
-              "id": "I32mjQ",
-              "type": "ref",
-              "ref": "YKr8J",
-              "name": "Mascote — pose análise",
+              "type": "rectangle",
+              "id": "uxWdC",
+              "name": "Mascote — notebook",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-notebook.png",
+                "mode": "contain"
+              },
               "width": 326,
               "height": 220
             },
@@ -24266,10 +24329,15 @@
           ],
           "children": [
             {
-              "id": "H6roN",
-              "type": "ref",
-              "ref": "w2LbQ2",
-              "name": "Mascote — pose chave",
+              "type": "rectangle",
+              "id": "Z0Vl2",
+              "name": "Mascote — aperto de mão",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/aperto-de-mao.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24294,7 +24362,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Seus documentos foram aprovados. Agora é só criar o seu acesso.",
+              "content": "Seus documentos foram aprovados. Agora é só escolher o seu apartamento.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -24396,7 +24464,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar meu acesso"
+                  "content": "Ver apartamentos"
                 }
               }
             }
@@ -24439,10 +24507,15 @@
           ],
           "children": [
             {
-              "id": "UBl1l",
-              "type": "ref",
-              "ref": "ItjRS",
-              "name": "Mascote — pose acenando",
+              "type": "rectangle",
+              "id": "P4nmuT",
+              "name": "Mascote — correspondente",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/correspondente-papeis.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24598,10 +24671,15 @@
           ],
           "children": [
             {
-              "id": "ag6iV",
-              "type": "ref",
-              "ref": "GbyQp",
-              "name": "Mascote — pose acolhedora",
+              "type": "rectangle",
+              "id": "OSccq",
+              "name": "Mascote — correspondente",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/correspondente-papeis.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24698,17 +24776,22 @@
           "layout": "vertical",
           "gap": 18,
           "padding": [
-            58,
+            40,
             24,
             0,
             24
           ],
           "children": [
             {
-              "id": "GLPU2",
-              "type": "ref",
-              "ref": "t2lFnG",
-              "name": "Mascote — pose comemorando com chave",
+              "type": "rectangle",
+              "id": "a16lzT",
+              "name": "Mascote — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 220
             },
@@ -24719,7 +24802,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Falta pouco para criar seu acesso",
+              "content": "Seus dados de contato",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 32,
@@ -24796,6 +24879,7 @@
           "name": "Acoes",
           "width": "fill_container",
           "layout": "vertical",
+          "gap": 12,
           "padding": [
             0,
             24,
@@ -24811,7 +24895,19 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar meu acesso"
+                  "content": "Continuar"
+                }
+              }
+            },
+            {
+              "id": "do0QZ",
+              "type": "ref",
+              "ref": "vrLoE",
+              "name": "CTA Sair",
+              "width": "fill_container",
+              "descendants": {
+                "GMizc": {
+                  "content": "Sair"
                 }
               }
             }
@@ -27022,6 +27118,14 @@
                     "url": "images/cliente-explorar.png",
                     "mode": "contain"
                   }
+                },
+                {
+                  "id": "fivyf",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65
                 }
               ]
             },
@@ -27956,7 +28060,6 @@
       "height": 844,
       "fill": "$bg-warm",
       "layout": "vertical",
-      "justifyContent": "center",
       "alignItems": "center",
       "children": [
         {
@@ -28002,16 +28105,31 @@
           ]
         },
         {
-          "type": "rectangle",
-          "id": "QVVk2",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "S8W58h",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "C9rqeW",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -28047,6 +28165,7 @@
           "id": "FeDCF",
           "name": "Mensagem",
           "width": "fill_container",
+          "height": 173,
           "layout": "vertical",
           "gap": 10,
           "padding": [
@@ -28735,10 +28854,15 @@
           ],
           "children": [
             {
-              "id": "VfUZR",
-              "type": "ref",
-              "ref": "uLbYO",
-              "name": "Mascote — pose escudo",
+              "type": "rectangle",
+              "id": "BMLqB",
+              "name": "Mascote — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 186
             },
@@ -29618,6 +29742,14 @@
                     "url": "images/cliente-explorar.png",
                     "mode": "contain"
                   }
+                },
+                {
+                  "id": "BDAWh",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65
                 }
               ]
             },
@@ -29957,6 +30089,14 @@
                     "url": "images/cliente-explorar.png",
                     "mode": "contain"
                   }
+                },
+                {
+                  "id": "fOtp6",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65
                 }
               ]
             },
@@ -30325,6 +30465,14 @@
                     "url": "images/cliente-explorar.png",
                     "mode": "contain"
                   }
+                },
+                {
+                  "id": "K1JUW",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65
                 }
               ]
             },
@@ -30693,6 +30841,14 @@
                     "url": "images/cliente-explorar.png",
                     "mode": "contain"
                   }
+                },
+                {
+                  "id": "HJJi6",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65
                 }
               ]
             },
@@ -32127,16 +32283,31 @@
           "fill": "$bg-warm"
         },
         {
-          "type": "rectangle",
-          "id": "PcvSA",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "Py4H3",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "zhdDD",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -32323,16 +32494,31 @@
           "fill": "$bg-warm"
         },
         {
-          "type": "rectangle",
-          "id": "lEtTT",
-          "fill": {
-            "type": "image",
-            "enabled": true,
-            "url": "images/logo-dw-claro.png",
-            "mode": "contain"
-          },
-          "width": 85,
-          "height": 77
+          "type": "frame",
+          "id": "YpoNY",
+          "name": "Logo",
+          "layout": "vertical",
+          "padding": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "g7BHNr",
+              "name": "Logo DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/logo-dw-claro.png",
+                "mode": "contain"
+              },
+              "width": 96,
+              "height": 96
+            }
+          ]
         },
         {
           "type": "frame",
@@ -32921,6 +33107,1914 @@
                     "TTMRZ": {
                       "fill": "$green-dark",
                       "icon": "file-check"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Aprovado",
+                      "fill": "$green-dark"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "O184o7",
+      "x": 14280,
+      "y": 1000,
+      "name": "C2 · Sino",
+      "reusable": true,
+      "width": 44,
+      "height": 44,
+      "fill": "$surface",
+      "cornerRadius": 22,
+      "effect": {
+        "type": "shadow",
+        "shadowType": "outer",
+        "color": "#14213A24",
+        "offset": {
+          "x": 0,
+          "y": 6
+        },
+        "blur": 20
+      },
+      "layout": "none",
+      "children": [
+        {
+          "type": "icon",
+          "id": "peHqZ",
+          "x": 10,
+          "y": 10,
+          "name": "Icone",
+          "width": 24,
+          "height": 24,
+          "icon": "bell-fill",
+          "library": "phosphor",
+          "fill": "$green-dark"
+        },
+        {
+          "type": "frame",
+          "id": "FsNaK",
+          "x": 26,
+          "y": -4,
+          "name": "Contador",
+          "enabled": false,
+          "width": 20,
+          "height": 20,
+          "fill": "$navy",
+          "cornerRadius": 10,
+          "stroke": "$green-soft",
+          "strokeWidth": 2,
+          "strokeAlignment": "outer",
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "VDoxa",
+              "name": "Numero",
+              "fill": "$surface",
+              "content": "2",
+              "fontFamily": "$font",
+              "fontSize": 11,
+              "fontWeight": "800"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "A1COVF",
+      "x": 5410,
+      "y": 2477,
+      "name": "13 · Explorar — com notificação",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$surface",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "b5nvL",
+          "name": "Topo",
+          "width": "fill_container",
+          "height": 330,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Yxsp8",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "B4fK3",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "vYB1A",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "K3BoY1",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "tLFs6",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "X9XOb",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                },
+                {
+                  "id": "x9JgO",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65,
+                  "descendants": {
+                    "peHqZ": {
+                      "icon": "bell-ringing-fill"
+                    },
+                    "FsNaK": {
+                      "enabled": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "FJC5F",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "FRDG6",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
+                  "fill": "$green-dark"
+                },
+                {
+                  "type": "text",
+                  "id": "D2QPwD",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "500"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "pluYb",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            8,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "U4xwa1",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ey8l4",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Ssj1b",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "pwZ1M",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "SCXFS",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "O2yl6",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "nMCXe",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "DXBS8",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "O7OjL",
+          "type": "ref",
+          "ref": "zr7Nu",
+          "name": "Tab Bar",
+          "width": "fill_container"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "K24kbd",
+      "x": 5860,
+      "y": 2477,
+      "name": "13 · Explorar — notificações abertas",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$surface",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "rmO6g",
+          "name": "Topo",
+          "width": "fill_container",
+          "height": 330,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "P7jl1i",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "ayILn",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "GkkCt",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "qAkpn",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "pP3TU",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "GSgE4",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                },
+                {
+                  "id": "X68Ioj",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65,
+                  "fill": "$green-dark",
+                  "descendants": {
+                    "peHqZ": {
+                      "fill": "$surface"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "pexoS",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "ajCy1",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
+                  "fill": "$green-dark"
+                },
+                {
+                  "type": "text",
+                  "id": "P0fBTK",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "500"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "BoPua",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            8,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "DneO3",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "YzeRq",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "q2lI6",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "M3D6rz",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Dbvd9",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "RdxJH",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "T4rbm",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "CEGkL",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "f09hc",
+          "type": "ref",
+          "ref": "zr7Nu",
+          "name": "Tab Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "EtAJG",
+          "layoutPosition": "absolute",
+          "x": 24,
+          "y": 117,
+          "name": "Painel de notificações",
+          "width": 342,
+          "fill": "$surface",
+          "cornerRadius": "$raio-busca",
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#14213A24",
+            "offset": {
+              "x": 0,
+              "y": 6
+            },
+            "blur": 20
+          },
+          "layout": "vertical",
+          "padding": [
+            18,
+            18,
+            0,
+            18
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "B8IZcg",
+              "name": "Titulo",
+              "fill": "$ink",
+              "content": "Notificações",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 18,
+              "fontWeight": "800"
+            },
+            {
+              "type": "frame",
+              "id": "fbK2B",
+              "name": "Aviso · LEMBRETE_2H",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [
+                14,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "P6u0s5",
+                  "name": "Icone",
+                  "width": 40,
+                  "height": 40,
+                  "fill": "$green-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "S9HZvL",
+                      "name": "Simbolo",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "alarm-fill",
+                      "library": "phosphor",
+                      "fill": "$green-dark"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "bSpeE",
+                  "name": "Texto",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "lGZWe",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sua visita é daqui a pouco",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "d9qtBr",
+                      "name": "Detalhe",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Hoje, 22/10, 14:00.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "WKUKa",
+                      "name": "Tempo",
+                      "fill": "$ink-mute",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "há 5 min",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "n2eaU",
+                  "name": "Nao lida",
+                  "fill": "$green",
+                  "width": 10,
+                  "height": 10
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "PPNXd",
+              "name": "Divisor",
+              "fill": "$divider",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "qD6WG",
+              "name": "Aviso · LEMBRETE_24H",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [
+                14,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "C7xUv",
+                  "name": "Icone",
+                  "width": 40,
+                  "height": 40,
+                  "fill": "$green-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "gTqNY",
+                      "name": "Simbolo",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "calendar-fill",
+                      "library": "phosphor",
+                      "fill": "$green-dark"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "zwBRo",
+                  "name": "Texto",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "rzusB",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sua visita é amanhã",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "C7E9e",
+                      "name": "Detalhe",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Amanhã, 22/10, 14:00. Até lá!",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Z9u4q",
+                      "name": "Tempo",
+                      "fill": "$ink-mute",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "há 22 horas",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "TpZsu",
+                  "name": "Nao lida",
+                  "fill": "$green",
+                  "width": 10,
+                  "height": 10
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "u4lHXQ",
+              "name": "Divisor",
+              "fill": "$divider",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "T2GeR",
+              "name": "Aviso · AVISO_ALTERACAO",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [
+                14,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "YOfft",
+                  "name": "Icone",
+                  "width": 40,
+                  "height": 40,
+                  "fill": "$green-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "pOJQw",
+                      "name": "Simbolo",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "clock-clockwise-fill",
+                      "library": "phosphor",
+                      "fill": "$green-dark"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "oEpIV",
+                  "name": "Texto",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "G6skn",
+                      "name": "Titulo",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sua visita mudou de horário",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Xx6ow",
+                      "name": "Detalhe",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Agora é 22/10, 14:00.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "FqPuJ",
+                      "name": "Tempo",
+                      "fill": "$ink-mute",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "20/10",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "SWAsY",
+              "name": "Divisor",
+              "fill": "$divider",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "H115q",
+              "name": "Aviso · CONFIRMACAO",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [
+                14,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "GhzhV",
+                  "name": "Icone",
+                  "width": 40,
+                  "height": 40,
+                  "fill": "$green-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "w8i2Zs",
+                      "name": "Simbolo",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "calendar-check-fill",
+                      "library": "phosphor",
+                      "fill": "$green-dark"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "X3C3i",
+                  "name": "Texto",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "bbj21",
+                      "name": "Titulo",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Visita marcada",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xyijv",
+                      "name": "Detalhe",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sua visita ficou para 22/10, 10:00.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "KorCi",
+                      "name": "Tempo",
+                      "fill": "$ink-mute",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "19/10",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "f1ZLpc",
+              "name": "Divisor",
+              "fill": "$divider",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "q1uOA",
+              "name": "Aviso · AVISO_CANCELAMENTO",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [
+                14,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "P1CDJ",
+                  "name": "Icone",
+                  "width": 40,
+                  "height": 40,
+                  "fill": "$green-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "Dwgqy",
+                      "name": "Simbolo",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "calendar-x-fill",
+                      "library": "phosphor",
+                      "fill": "$green-dark"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ITTps",
+                  "name": "Texto",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "imWFD",
+                      "name": "Titulo",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sua visita foi cancelada",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "MUANn",
+                      "name": "Detalhe",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Fale com seu corretor para remarcar.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "y3J4y",
+                      "name": "Tempo",
+                      "fill": "$ink-mute",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "18/10",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "G1c3pU",
+              "name": "Divisor",
+              "fill": "$divider",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "d9Boi",
+              "name": "Rodape",
+              "width": "fill_container",
+              "padding": [
+                12,
+                0,
+                16,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "hjUwz",
+                  "name": "Nota",
+                  "fill": "$ink-mute",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Aqui aparecem os avisos das suas visitas.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "imFw7",
+      "x": 6310,
+      "y": 2477,
+      "name": "13 · Explorar — notificações abertas, sem nenhuma",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$surface",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "VvRjo",
+          "name": "Topo",
+          "width": "fill_container",
+          "height": 330,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Z2mXD",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "OdGzj",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "sVvl4",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Yke9F",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "blHTt",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "sTYdE",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                },
+                {
+                  "id": "nNvXP",
+                  "type": "ref",
+                  "ref": "O184o7",
+                  "name": "Sino",
+                  "x": 322,
+                  "y": 65,
+                  "fill": "$green-dark",
+                  "descendants": {
+                    "peHqZ": {
+                      "fill": "$surface"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "KJqS9",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "URxSS",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
+                  "fill": "$green-dark"
+                },
+                {
+                  "type": "text",
+                  "id": "MI19V",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "500"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "RkKgt",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            8,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "zdlTt",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "xN0ec",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "DXGUx",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Mvbpn",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "LOCV5",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "YxrPt",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "MrZP3",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "r2CQL",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "K6Ymzt",
+          "type": "ref",
+          "ref": "zr7Nu",
+          "name": "Tab Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "C3dSkK",
+          "layoutPosition": "absolute",
+          "x": 24,
+          "y": 117,
+          "name": "Painel de notificações",
+          "width": 342,
+          "fill": "$surface",
+          "cornerRadius": "$raio-busca",
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#14213A24",
+            "offset": {
+              "x": 0,
+              "y": 6
+            },
+            "blur": 20
+          },
+          "layout": "vertical",
+          "gap": 6,
+          "padding": [
+            18,
+            18,
+            20,
+            18
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "DYJLq",
+              "name": "Titulo",
+              "fill": "$ink",
+              "content": "Notificações",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 18,
+              "fontWeight": "800"
+            },
+            {
+              "type": "text",
+              "id": "qIyMD",
+              "name": "Vazio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Nenhuma notificação por enquanto.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "pyy6w",
+              "name": "Nota",
+              "fill": "$ink-mute",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Aqui aparecem os avisos das suas visitas.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "Z7P4x",
+      "x": 2652,
+      "y": 8104,
+      "name": "20.1 · Meus documentos — consulta",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "h6yi6n",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "dMltC",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Minha compra"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "VZnq4",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "GqM13",
+              "name": "Titulo",
+              "fill": "$ink",
+              "content": "Meus documentos",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "B8pSZd",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Os documentos que você mandou na pré-aprovação.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "HbCzO",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "gPvGQ",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Comprovante de residência",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$warn-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$warn-text",
+                      "icon": "file-x-fill",
+                      "library": "phosphor"
+                    },
+                    "qdDrA": {
+                      "content": "Comprovante de residência"
+                    },
+                    "Y9IvyR": {
+                      "content": "Precisa enviar de novo",
+                      "fill": "$warn-text"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "id": "EI0Zm",
+                  "name": "Motivo",
+                  "fill": "$ink-soft",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Reenvie pela pré-aprovação.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "N2TZ1f",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Reenviar",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Reenviar",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Q8G7gm",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "fZOao",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Em revisão",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "MCnni",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "A5UQ4j",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$green-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$green-dark",
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheque"

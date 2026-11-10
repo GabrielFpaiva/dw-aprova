@@ -63,7 +63,9 @@ const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 	{ caminho: '/identidade/sessao', corpo: { consentimento: ACEITE } },
 	{ caminho: '/jornada/renda', corpo: { tipo: 'FORMAL' } },
 	{ caminho: '/jornada/analise', corpo: {} },
+	{ caminho: '/jornada/contato', corpo: { nome: 'Maria', whatsapp: '83998765432' } },
 	{ caminho: '/jornada/conta', corpo: { nome: 'Maria', whatsapp: '83998765432' } },
+	{ caminho: '/jornada/conta', corpo: {} },
 ]
 
 describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {

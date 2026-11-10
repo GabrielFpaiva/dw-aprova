@@ -32,10 +32,19 @@ import {
 	type PedidoDeAbrirDireto,
 	textoSemReleitura,
 } from '@/lib/hub/negociacaoDoCliente'
+import {
+	atribuirPreAnalise,
+	avisoDeAtribuida,
+	correspondenteEscolhido,
+	type DesfechoDaAtribuicao,
+	mensagemDeAtribuirPreAnalise,
+	type PreAnaliseOrfaLida,
+} from '@/lib/hub/preAnaliseOrfa'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAvisar } from '../../AvisoDoHub'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
@@ -45,6 +54,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { LinkDeAcao } from '../../LinkDeAcao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
+import { DialogoDeAtribuirPreAnalise } from '../DialogoDeAtribuirPreAnalise'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 import { HistoricoConectada, InteressesDoClienteConectada, VisitasConectada } from './AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from './documentos'
@@ -114,6 +124,11 @@ interface DetalheLido {
 	negociacaoCancelada?: NegociacaoCanceladaLida | null
 	/** A que conta, com o corretor antigo e fora do alcance de quem lê; a API de antes não manda. */
 	negociacaoDeOutroCorretor?: { unidade: string } | null
+	/**
+	 * A pré-análise órfã, com os correspondentes a quem o Gerente a atribui (task 106.5, E-3b). Sinal de presença: a API
+	 * de antes não manda a chave, e sem ela (ou nula) não há painel.
+	 */
+	preAnaliseOrfa?: PreAnaliseOrfaLida | null
 }
 
 /** Como a situação da unidade se lê do ponto de vista deste cliente. */
@@ -341,6 +356,74 @@ export function ClienteConectada({
 		if (passaAEsperarPreAprovacao && devolverFocoAoPasso.current && document.activeElement === document.body)
 			tituloDoPasso.current?.focus({ preventScroll: true })
 	}, [passaAEsperarPreAprovacao])
+	/**
+	 * A pré-análise órfã (task 106.5, E-3b): a escolha no painel, a confirmação no diálogo. O PUT relê a B16 antes de o
+	 * diálogo fechar (atribuída, o painel some); a recusa terminal e a falha depois do commit relêem, fecham e deixam o
+	 * texto sobre a tela; o resto fica no diálogo (`atribuirPreAnalise`).
+	 */
+	const atribuicao = useAcao(mensagemDeAtribuirPreAnalise)
+	const [escolhaDaPreAnalise, setEscolhaDaPreAnalise] = useState<string | null>(null)
+	/**
+	 * Quem o diálogo aberto vai atribuir, congelado ao abrir: a leitura viva (30 s e foco) relê o detalhe com o diálogo
+	 * aberto, e o escolhido que o painel recalcula a cada leitura (desativado, ou um disponível que entra antes por
+	 * nome) não pode trocar o título nem o `correspondenteId` do PUT por baixo da pessoa. Se ele saiu, a API recusa
+	 * com `CORRESPONDENTE_INVALIDO`.
+	 */
+	const [confirmandoAtribuicao, setConfirmandoAtribuicao] = useState<{
+		/** A pré-análise órfã que o diálogo abriu: o diálogo só vale enquanto a leitura traz esta mesma. */
+		preAnaliseId: string
+		id: string
+		nome: string
+		disponivel: boolean
+	} | null>(null)
+	const [erroDaAtribuicao, setErroDaAtribuicao] = useState<string | undefined>()
+	const orfa = !doCorretor && leitura.estado === 'pronta' ? (leitura.dados.preAnaliseOrfa ?? null) : null
+	const escolhidoNaOrfa = orfa ? correspondenteEscolhido(orfa.correspondentes, escolhaDaPreAnalise) : null
+	const escolhidoLido = orfa?.correspondentes.find(c => c.id === escolhidoNaOrfa)
+	/**
+	 * A releitura depois do PUT não veio: a lista na tela é a de antes, e o "Atribuir" do painel fica desligado, com o
+	 * texto de atualizar a página (como o `semReleitura` do card do passo). Sai quando uma leitura nova chega.
+	 */
+	const [orfaSemReleitura, setOrfaSemReleitura] = useState(false)
+	const dadosLidos = leitura.estado === 'pronta' ? leitura.dados : null
+	const { leiturasBemSucedidas } = leitura
+	// A leitura que chega com o detalhe igual não troca o objeto (o SWR guarda a referência): a contagem das leituras
+	// bem-sucedidas é o gatilho dela, além do objeto novo (o `atualizarCache` do `reler` troca o dado sem contar).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: os dois são gatilhos, não valores lidos
+	useEffect(() => setOrfaSemReleitura(false), [dadosLidos, leiturasBemSucedidas])
+	// O diálogo aberto é desta órfã: se ela some da leitura (outra pessoa atribuiu) ou outra toma o lugar, a escolha
+	// congelada morre com ela. Sem isto, a órfã que voltasse reabriria o diálogo sozinho, com o destinatário velho.
+	const orfaId = orfa?.id ?? null
+	const preAnaliseDoDialogo = confirmandoAtribuicao?.preAnaliseId ?? null
+	useEffect(() => {
+		if (preAnaliseDoDialogo !== null && preAnaliseDoDialogo !== orfaId) setConfirmandoAtribuicao(null)
+	}, [orfaId, preAnaliseDoDialogo])
+	async function confirmarAtribuicao() {
+		if (!orfa || !confirmandoAtribuicao) return
+		const { id: correspondenteId, nome } = confirmandoAtribuicao
+		let desfecho: DesfechoDaAtribuicao | undefined
+		const concluiu = await atribuicao.executar('atribuir', async () => {
+			desfecho = await atribuirPreAnalise(orfa.id, correspondenteId, {
+				chamar: (caminho, corpo) => chamarApi(caminho, { metodo: 'PUT', corpo }),
+				// a releitura leva a lista de agora, para o aviso da recusa falar dela (vazia: não há o que escolher)
+				reler: async () => {
+					try {
+						const nova = await chamarApi<DetalheLido>(caminhoDoCliente(id))
+						await leitura.atualizarCache(() => nova)
+						return { preAnaliseOrfa: nova.preAnaliseOrfa ?? null }
+					} catch {
+						return false
+					}
+				},
+			})
+		})
+		// o resto (rede, 5xx) fica no diálogo, com o erro do `useAcao`
+		if (!concluiu || !desfecho) return
+		setConfirmandoAtribuicao(null)
+		setOrfaSemReleitura(!desfecho.relida)
+		if (desfecho.tipo === 'FECHA') setErroDaAtribuicao(desfecho.texto)
+		else avisar(avisoDeAtribuida(nome))
+	}
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -635,6 +718,27 @@ export function ClienteConectada({
 				esperaPreAprovacao={esperaPreAprovacao}
 				// só o cliente do app que espera a pré-aprovação tem o bloco (em análise ou recusada): o do Hub não lê nada
 				preAprovacao={esperaPreAprovacao ? <PreAprovacaoConectada clienteId={id} /> : undefined}
+				preAnaliseOrfa={
+					orfa
+						? {
+								correspondentes: orfa.correspondentes,
+								escolhido: escolhidoNaOrfa,
+								desatualizado: orfaSemReleitura,
+								aoEscolher: setEscolhaDaPreAnalise,
+								aoAtribuir: () => {
+									if (!escolhidoLido) return
+									atribuicao.limparErro()
+									setErroDaAtribuicao(undefined)
+									setConfirmandoAtribuicao({
+										preAnaliseId: orfa.id,
+										id: escolhidoLido.id,
+										nome: escolhidoLido.nome,
+										disponivel: escolhidoLido.disponivel,
+									})
+								},
+							}
+						: undefined
+				}
 				aoAbrirNegociacao={doCorretor ? iniciarNegociacao : undefined}
 				aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
 				aoEditarContato={() => {
@@ -688,6 +792,22 @@ export function ClienteConectada({
 					aoSalvar={salvarContato}
 				/>
 			)}
+			{confirmandoAtribuicao && orfa ? (
+				<DialogoDeAtribuirPreAnalise
+					correspondente={confirmandoAtribuicao.nome}
+					disponivel={confirmandoAtribuicao.disponivel}
+					cliente={cliente.nome}
+					enviando={atribuicao.ocupada === 'atribuir'}
+					erro={atribuicao.erro}
+					aoCancelar={() => setConfirmandoAtribuicao(null)}
+					aoConfirmar={() => void confirmarAtribuicao()}
+					// atribuída, o painel some com o "Atribuir" que abriu o diálogo: o foco vai à aba ativa
+					focoDeRetorno={() =>
+						document.querySelector<HTMLElement>('.dwhub-abas-lista [role="tab"][aria-selected="true"]')
+					}
+				/>
+			) : null}
+			<ErroFlutuante texto={erroDaAtribuicao} />
 		</>
 	)
 }

@@ -192,8 +192,10 @@ export function validarCaptura(v: ValoresDaCaptura): Partial<Record<CampoDaCaptu
 }
 
 /** O corpo do `POST /leads/captura`, sem máscara e sem o que veio em branco. */
-export function corpoDaCaptura(v: ValoresDaCaptura, origem: OrigemDaCaptura) {
+export function corpoDaCaptura(v: ValoresDaCaptura, origem: OrigemDaCaptura, campanhaPadrao?: string) {
 	const corpo: Record<string, string> = { nome: v.nome.trim(), telefone: semDdi(v.whatsapp) }
+	// a `utm_campaign` da URL vence a campanha da página
+	origem = { ...origem, campanha: origem.campanha ?? campanhaPadrao }
 	for (const [chave, valor] of Object.entries(origem)) if (valor) corpo[chave] = valor
 	return corpo
 }
@@ -286,3 +288,11 @@ export const TEXTOS_DA_CAPTURA = {
 	abrirDeNovo: 'Abrir o WhatsApp',
 	direto: 'Prefere não deixar o contato? Fale direto pelo WhatsApp',
 } as const
+
+/** Quem embute o formulário sem abrir o WhatsApp (`semConversa`) não pode prometê-lo no botão. */
+export const TEXTOS_SEM_CONVERSA = { acao: 'Liberar meu acesso', recebido: 'Recebemos seu contato.' } as const
+
+/** Depois do 201 a captura segue para o WhatsApp, salvo quem a embute e mostra outro desfecho. */
+export function seguirParaConversa(semConversa?: boolean): boolean {
+	return !semConversa
+}

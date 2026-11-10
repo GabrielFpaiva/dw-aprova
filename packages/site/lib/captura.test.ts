@@ -18,7 +18,10 @@ import {
 	origemDaCaptura,
 	origemDoUtm,
 	ROTA_DA_CAPTURA,
+	seguirParaConversa,
 	semDdi,
+	TEXTOS_DA_CAPTURA,
+	TEXTOS_SEM_CONVERSA,
 	validarCaptura,
 } from './captura'
 import { WHATSAPP } from './conteudo'
@@ -262,5 +265,37 @@ describe('captura · envio', () => {
 			)) as unknown as typeof fetch
 		expect(await enviarCaptura(corpo, { api: 'http://api', buscar: parado, esperaMs: 10 })).toBe('rede')
 		expect(await enviarCaptura(corpo, { api: '', buscar: respondendo(201) })).toBe('falha')
+	})
+})
+
+describe('captura · campanha padrão do formulário', () => {
+	const v = { nome: 'Ana', whatsapp: '(83) 99999-0000' }
+	const sem = 'https://dwimoveisjp.com.br/'
+	it('sem utm_campaign, vai a da prop, com origem SITE', () => {
+		const c = corpoDaCaptura(v, origemDaCaptura(sem), 'home-acesso-app')
+		expect(c.campanha).toBe('home-acesso-app')
+		expect(c.origem).toBe('SITE')
+	})
+	it('utm_campaign da URL prevalece', () => {
+		expect(corpoDaCaptura(v, origemDaCaptura(`${sem}?utm_campaign=x`), 'home-acesso-app').campanha).toBe('x')
+	})
+	it('sem a prop nada muda', () => {
+		expect(corpoDaCaptura(v, origemDaCaptura(sem)).campanha).toBeUndefined()
+	})
+})
+
+describe('captura · seguir para a conversa', () => {
+	it('segue por padrão e não segue com semConversa', () => {
+		expect(seguirParaConversa()).toBe(true)
+		expect(seguirParaConversa(false)).toBe(true)
+		expect(seguirParaConversa(true)).toBe(false)
+	})
+})
+
+describe('captura · textos sem conversa', () => {
+	it('não prometem o WhatsApp e o padrão da /contato segue igual', () => {
+		expect(TEXTOS_SEM_CONVERSA.acao).toBe('Liberar meu acesso')
+		expect(Object.values(TEXTOS_SEM_CONVERSA).join(' ')).not.toMatch(/whatsapp/i)
+		expect(TEXTOS_DA_CAPTURA.acao).toBe('Continuar no WhatsApp')
 	})
 })

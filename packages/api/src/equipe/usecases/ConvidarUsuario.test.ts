@@ -95,7 +95,7 @@ describe('ConvidarUsuario', () => {
 			como(Papel.GERENTE),
 		)
 		expect(emailEnviado).toBe(true)
-		expect(email.enviados[0]?.html).toContain(`href="${link}"`)
+		expect(email.enviados[0]?.html).toContain(`href="${link.replaceAll('&', '&amp;')}"`)
 	})
 
 	/**

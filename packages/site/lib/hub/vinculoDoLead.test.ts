@@ -7,6 +7,7 @@ import {
 	erroDoCpfDoVinculo,
 	linhaDoVinculoAberto,
 	mensagemDoVinculo,
+	podeInformarCpf,
 	podeVincularAgora,
 	vinculoComLinhaVelha,
 } from './vinculoDoLead'
@@ -105,5 +106,21 @@ describe('hub · vínculo do lead da captura ao cliente (task 75)', () => {
 		expect(avisoDoVinculo({ clienteNovo: true, fundido: false })).toContain('cadastrado')
 		expect(avisoDoVinculo({ clienteNovo: false, fundido: true })).toContain('unido')
 		expect(avisoDoVinculo({ clienteNovo: false, fundido: false })).toBe('Lead vinculado ao cliente.')
+	})
+})
+
+/** Pedido de 04/11: o corretor completa o CPF do lead sem cliente de que é responsável. */
+describe('hub · o corretor informa o CPF do lead', () => {
+	it('só no lead sem cliente que ainda está na fila (não encerrado)', () => {
+		expect(podeInformarCpf({ clienteId: null, estado: 'NOVO' })).toBe(true)
+		expect(podeInformarCpf({ clienteId: null, estado: 'EM_AVALIACAO' })).toBe(true)
+		expect(podeInformarCpf({ clienteId: null, estado: 'SEM_POSSIBILIDADE' })).toBe(false)
+		expect(podeInformarCpf({ clienteId: 'c-1', estado: 'NOVO' })).toBe(false)
+	})
+
+	it('o CPF de cliente fora da carteira manda falar com o Gerente, sem dizer de quem é', () => {
+		expect(mensagemDoVinculo(erro('CLIENTE_FORA_DA_CARTEIRA'))).toBe(
+			'Este CPF é de um cliente fora da sua carteira. Fale com o Gerente.',
+		)
 	})
 })

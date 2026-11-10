@@ -333,7 +333,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 						'Acesso concedido aos documentos',
 						par('A quem', a.quem),
 						par('Motivo', a.motivo),
-						par('Até', quando(a.ate)),
+						par('Até', a.ate ? quando(a.ate) : 'enquanto a pré-análise estiver aberta'),
 					]),
 				),
 			],

@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
@@ -57,7 +58,16 @@ describe('a trava da pré-aprovação na negociação', () => {
 	}
 
 	const usecase = () =>
-		new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes, empreendimentos, didit)
+		new IniciarNegociacao(
+			negociacoes,
+			interesses,
+			unidades,
+			jornadas,
+			clientes,
+			empreendimentos,
+			didit,
+			new MockUsuarioRepository(),
+		)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.

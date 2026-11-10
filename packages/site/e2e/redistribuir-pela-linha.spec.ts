@@ -101,6 +101,82 @@ async function montar(page: Page, recusa?: string, status = 422) {
 
 const linha = (page: Page, nome: string) => page.getByRole('row').filter({ hasText: nome })
 
+/**
+ * Task 118: a D03 aberta na aba Administradores, que só traz gerentes. Os destinos da carteira da gerente vêm de uma
+ * leitura própria (`?aba=CORRETORES`), e não da aba: é o que a correção `becd5d95` fechou. A leitura dos corretores
+ * traz um desativado, que não pode aparecer entre as opções.
+ */
+async function montarAdministradores(page: Page) {
+	const chamadas: { caminho: string; corpo: unknown }[] = []
+	const leiturasDeAba: string[] = []
+	const indicadores = {
+		corretoresAtivos: 2,
+		corretoresSemLeadNaSemana: 0,
+		correspondentesAtivos: 0,
+		cargaMediaDoCorrespondente: 0,
+		convitesPendentes: 0,
+		conviteMaisAntigoEm: null,
+	}
+	const contagem = {
+		TODOS: 4,
+		CORRETORES: 3,
+		CORRESPONDENTES: 0,
+		ADMINISTRADORES: 1,
+		FINANCEIRO: 0,
+		DESATIVADOS: 1,
+	}
+	const pessoa = (id: string, nome: string, papel: string, carga: number, situacao = 'ATIVO') => ({
+		id,
+		nome,
+		email: `${id}@dw.com`,
+		papel,
+		carga,
+		ultimaAtividadeEm: null,
+		situacao,
+		acoes: ['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'],
+	})
+	const gerente = pessoa('g1', 'Beatriz Gerente', 'GERENTE', 12)
+	await page.route(`${API}/**`, async route => {
+		const req = route.request()
+		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		const url = new URL(req.url())
+		const caminho = url.pathname
+		if (caminho === '/equipe/me')
+			return responder(route, 200, { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' })
+		if (caminho === '/hub/dono/visao-geral')
+			return responder(route, 200, { equipe: {}, liberacoes: [], desistencias: [], pedidosDoTitular: [] })
+		if (caminho === '/hub/admin/equipe') {
+			const aba = url.searchParams.get('aba')
+			leiturasDeAba.push(String(aba))
+			const pessoas =
+				aba === 'CORRETORES'
+					? [
+							pessoa('c1', 'Marina Souza', 'CORRETOR', 32),
+							pessoa('c2', 'Diego Barros', 'CORRETOR', 27),
+							pessoa('c3', 'Paulo Saiu', 'CORRETOR', 0, 'DESATIVADO'),
+						]
+					: [gerente]
+			return responder(route, 200, { indicadores, contagem, pessoas })
+		}
+		if (caminho === '/equipe/g1/carteira' && req.method() === 'POST') {
+			chamadas.push({ caminho, corpo: req.postDataJSON() })
+			gerente.carga = 0
+			return responder(route, 200, {
+				movidos: { clientes: 12, negociacoes: 0, interesses: 0, visitas: 0, leads: 0 },
+			})
+		}
+		return responder(route, 404, { error: 'ROTA_FALSA_INEXISTENTE' })
+	})
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await page.goto('/dwhub/equipe?aba=ADMINISTRADORES')
+	return { chamadas, leiturasDeAba }
+}
+
 test.describe('Hub · redistribuir pela linha da equipe', () => {
 	/**
 	 * Review da #256: outro Gerente passou a carteira com o diálogo aberto. A API recusa a carteira vazia
@@ -141,6 +217,32 @@ test.describe('Hub · redistribuir pela linha da equipe', () => {
 		).toBeVisible()
 		await expect(linha(page, 'Marina Souza')).toContainText('0 clientes')
 		await expect(linha(page, 'Diego Barros')).toContainText('59 clientes')
+	})
+
+	test('a carteira da gerente, aberta na aba Administradores, lista só corretores ativos e vai ao corretor escolhido', async ({
+		page,
+	}) => {
+		const { chamadas, leiturasDeAba } = await montarAdministradores(page)
+
+		await expect(linha(page, 'Beatriz Gerente')).toContainText('12 clientes')
+		await linha(page, 'Beatriz Gerente').getByRole('button', { name: 'Redistribuir' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Passar a carteira de Beatriz Gerente' })
+		const campo = dialogo.getByLabel('Quem recebe a carteira')
+		// só os corretores ativos (vindos da leitura `?aba=CORRETORES`): nem a outra aba, nem o desativado
+		await expect(campo.getByRole('option', { name: 'Marina Souza' })).toHaveCount(1)
+		await expect(campo.getByRole('option', { name: 'Diego Barros' })).toHaveCount(1)
+		await expect(campo.getByRole('option', { name: 'Paulo Saiu' })).toHaveCount(0)
+		await expect(campo.getByRole('option', { name: 'Beatriz Gerente' })).toHaveCount(0)
+		expect(leiturasDeAba).toContain('CORRETORES')
+		await campo.selectOption({ label: 'Diego Barros' })
+		await dialogo.getByRole('button', { name: 'Passar a carteira' }).click()
+
+		await expect(dialogo).toHaveCount(0)
+		expect(chamadas).toEqual([{ caminho: '/equipe/g1/carteira', corpo: { destinoId: 'c2' } }])
+		await expect(
+			page.getByText('A carteira de Beatriz Gerente passou para Diego Barros', { exact: false }),
+		).toBeVisible()
+		await expect(linha(page, 'Beatriz Gerente')).toContainText('0 clientes')
 	})
 
 	test('os processos do Rodrigo vão todos para a Fernanda, pela origem', async ({ page }) => {

@@ -2,6 +2,7 @@ import { Check, Eye, FileText, IdCard, LockOpen, Undo2, UserRoundPlus } from 'lu
 import { diaMes } from '@/lib/hub/formatar'
 import { estadoDoBloco, linhasDaPreAprovacao, type PreAprovacaoLida } from '@/lib/hub/preAprovacao'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Selo } from '../Selo'
 
@@ -75,6 +76,9 @@ export function PreAprovacao({ leitura, ocupado, erro, ...acoes }: PreAprovacaoP
 				</div>
 				{leitura.enviadaEm ? (
 					<span className="dwhub-pre-aprovacao-enviada">Enviada em {diaMes(leitura.enviadaEm)}</span>
+				) : null}
+				{'telefone' in leitura ? (
+					<BotaoWhatsApp telefone={leitura.telefone ?? null} de={leitura.nome ?? undefined} />
 				) : null}
 			</header>
 			{linhas.map(linha => (

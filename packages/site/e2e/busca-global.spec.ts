@@ -262,14 +262,20 @@ test.describe('Hub · G01 busca global', () => {
 test.describe('Hub · G01 busca global no celular', () => {
 	test.use({ viewport: { width: 390, height: 780 } })
 
-	test('a busca fica na gaveta; o Esc fecha a lista e não a gaveta; escolher fecha tudo', async ({
+	test('a lupa abre a busca na barra; o Esc fecha a lista e não a busca; escolher fecha tudo', async ({
 		page,
 	}) => {
 		await montarApi(page, 'CORRETOR', (_, route) => json(route, RESULTADO))
 		await entrar(page)
 		await expect(campo(page)).toBeHidden()
 
+		// 06/11: a busca saiu da gaveta e virou a lupa da barra
 		await page.getByRole('button', { name: 'Abrir menu' }).click()
+		await expect(campo(page)).toBeHidden()
+		await page.keyboard.press('Escape')
+
+		await page.getByRole('button', { name: 'Buscar' }).click()
+		await expect(campo(page)).toBeFocused()
 		await expect(campo(page)).toBeInViewport()
 		await campo(page).fill('ana')
 		await expect(page.getByRole('option').first()).toBeInViewport()
@@ -283,5 +289,28 @@ test.describe('Hub · G01 busca global no celular', () => {
 		await page.getByRole('option').first().click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 		await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+		await expect(campo(page)).toBeHidden()
+	})
+
+	test('o Esc com o campo vazio fecha a busca e devolve o foco à lupa', async ({ page }) => {
+		await montarApi(page, 'CORRETOR', (_, route) => json(route, RESULTADO))
+		await entrar(page)
+		const lupa = page.getByRole('button', { name: 'Buscar' })
+		await lupa.click()
+		await expect(campo(page)).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(campo(page)).toBeHidden()
+		await expect(lupa).toBeFocused()
+	})
+
+	// Codex na #366: a lupa só aparece depois que a busca fecha; o foco dado antes disso se perdia
+	test('o X da busca fecha a busca e devolve o foco à lupa', async ({ page }) => {
+		await montarApi(page, 'CORRETOR', (_, route) => json(route, RESULTADO))
+		await entrar(page)
+		const lupa = page.getByRole('button', { name: 'Buscar' })
+		await lupa.click()
+		await page.getByRole('button', { name: 'Fechar busca' }).click()
+		await expect(campo(page)).toBeHidden()
+		await expect(lupa).toBeFocused()
 	})
 })

@@ -12,13 +12,19 @@ import {
 	MockEventoDocumentoRepository,
 } from '@documento/repositories'
 import { Usuario } from '@equipe/entities'
-import { MockUsuarioRepository } from '@equipe/repositories'
+import { MockProcessosDoCorrespondente, MockUsuarioRepository } from '@equipe/repositories'
+import { MockProcessoCaixaRepository } from '@financiamento/repositories'
+import { MockJornadaRepository } from '@jornada/repositories'
+import { AvisoDaPreAprovacao } from '@jornada/usecases/AvisoDaPreAprovacao'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { PreAnalise } from '@pre-analise/entities'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
+import { MockEmailProvider } from '@shared/email'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -73,6 +79,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	let storage: MockDocumentoStorage
 	let acessos: MockAcessoDocumentoRepository
 	let usuarios: MockUsuarioRepository
+	let preAnalises: MockPreAnaliseRepository
+	let jornadas: MockJornadaRepository
 	let negociacaoId: string
 
 	beforeEach(async () => {
@@ -85,6 +93,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		storage = new MockDocumentoStorage()
 		acessos = new MockAcessoDocumentoRepository()
 		usuarios = new MockUsuarioRepository()
+		preAnalises = new MockPreAnaliseRepository()
+		jornadas = new MockJornadaRepository()
 
 		await clientes.save(
 			Cliente.restore({
@@ -118,18 +128,32 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			bytes: new Uint8Array(1000),
 			contentType: 'application/pdf',
 		})
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos, preAnalises).execute(
 			{ id: documentoId },
 			ctx,
 		)
 		return documentoId
 	}
 
+	/** O que a decisão do correspondente usa além do alcance (task 106.5): a pré-aprovação e a reavaliação. */
+	const daDecisao = () =>
+		[
+			preAnalises,
+			jornadas,
+			new MockProcessoCaixaRepository(negociacoes),
+			usuarios,
+			new MockProcessosDoCorrespondente(),
+			new AvisoDaPreAprovacao(new MockEmailProvider()),
+		] as const
+
 	const aprovar = (id: string, ctx = correspondente) =>
-		new AprovarDocumento(documentos, negociacoes, clientes, acessos).execute({ id }, ctx)
+		new AprovarDocumento(documentos, negociacoes, clientes, acessos, ...daDecisao()).execute({ id }, ctx)
 
 	const devolver = (id: string, motivo: string, ctx = correspondente) =>
-		new DevolverDocumento(documentos, negociacoes, clientes, acessos).execute({ id, motivo }, ctx)
+		new DevolverDocumento(documentos, negociacoes, clientes, acessos, ...daDecisao()).execute(
+			{ id, motivo },
+			ctx,
+		)
 
 	const listarDoCliente = (ctx = corretor, clienteId = CLIENTE) =>
 		new ListarDocumentosDoCliente(
@@ -139,6 +163,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			acessos,
 			usuarios,
 			new MockDocumentoPersonalizadoRepository(),
+			preAnalises,
 		).execute({ id: clienteId }, ctx)
 
 	/** Os itens das duas levas e os de fora da regra, numa lista só: quem procura um tipo não liga para a seção. */
@@ -163,10 +188,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		)
 
 	const obter = (id: string, ctx = correspondente) =>
-		new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
+		new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos, preAnalises).execute({ id }, ctx)
 
 	const listarParaRevisao = (ctx = correspondente) =>
-		new ListarParaRevisao(documentos, negociacoes).execute({}, ctx)
+		new ListarParaRevisao(documentos, negociacoes, preAnalises).execute({}, ctx)
 
 	const listarDevolvidos = (ctx = corretor) =>
 		new ListarDevolvidosDoCorretor(documentos, negociacoes).execute({}, ctx)
@@ -175,9 +200,9 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	 * O documento que o cliente mandou pelo app antes de haver negociação: `negociacaoId` nulo, sem
 	 * quem anexou. Direto no repositório, porque `EnviarDocumentoDoOnboarding` pede a jornada.
 	 */
-	const doOnboarding = async (tipo = TipoDocumento.RG_CPF) => {
+	const doOnboarding = async (tipo = TipoDocumento.RG_CPF, clienteId = CLIENTE) => {
 		const documento = Documento.criar({
-			clienteId: CLIENTE,
+			clienteId,
 			negociacaoId: null,
 			tipo,
 			origem: OrigemDocumento.APP,
@@ -209,7 +234,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		})
 		await negociacoes.save(outra)
 		const alheio = await anexarEConfirmar(TipoDocumento.CERTIDAO_NASCIMENTO, outra.id.value)
-		const handler = new ListarParaRevisao(documentos, negociacoes)
+		const handler = new ListarParaRevisao(documentos, negociacoes, preAnalises)
 		const fila = await handler.execute({ limite: 1, offset: 0 }, correspondente)
 		expect(fila.documentos.map(d => d.id)).toEqual([proprio])
 		const inteira = await handler.execute({}, correspondente)
@@ -218,7 +243,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 	/** Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"). */
 	it('o Gerente não revisa documento, nem vê a fila', async () => {
-		const handler = new ListarParaRevisao(documentos, negociacoes)
+		const handler = new ListarParaRevisao(documentos, negociacoes, preAnalises)
 		const { error } = await tryCatchAsync(() =>
 			handler.execute({}, { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }),
 		)
@@ -741,6 +766,35 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(fila).toHaveLength(1)
 			expect(fila[0]?.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
 			expect(fila[0]?.id).toBe(aguardando)
+		})
+
+		/** Task 106.5 (C-E7): o cliente sem negociação, com a pré-análise aberta dele, entra na fila dele. */
+		it('inclui os documentos do onboarding das pré-análises abertas dele, e só enquanto abertas', async () => {
+			const daPreAnalise = await doOnboarding(TipoDocumento.RG_CPF, OUTRO_CLIENTE)
+			const preAnalise = PreAnalise.abrir({
+				clienteId: OUTRO_CLIENTE,
+				correspondenteId: CORRESPONDENTE,
+				agora: new Date('2026-10-20T12:00:00Z'),
+			})
+			await preAnalises.save(preAnalise)
+
+			const ids = async (ctx: typeof correspondente) =>
+				(await listarParaRevisao(ctx)).documentos.map(d => d.id)
+			expect(await ids(correspondente)).toContain(daPreAnalise)
+			expect(await ids(outroCorrespondente)).not.toContain(daPreAnalise)
+
+			preAnalise.encerrar(new Date('2026-10-21T12:00:00Z'))
+			await preAnalises.save(preAnalise)
+			expect(await ids(correspondente)).not.toContain(daPreAnalise)
+		})
+
+		it('a pré-análise e a negociação ativa do mesmo cliente não duplicam o documento na fila', async () => {
+			const id = await doOnboarding(TipoDocumento.RG_CPF)
+			await preAnalises.save(
+				PreAnalise.abrir({ clienteId: CLIENTE, correspondenteId: CORRESPONDENTE, agora: new Date() }),
+			)
+
+			expect((await listarParaRevisao(correspondente)).documentos.filter(d => d.id === id)).toHaveLength(1)
 		})
 	})
 

@@ -1,13 +1,14 @@
 'use client'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import useSWR, { type KeyedMutator, mutate } from 'swr'
 // `cliente`, e não o índice `../auth`: o índice reexporta o `login.ts`, que lê o perfil por aqui (D-15)
 import { obterClienteAuth } from '../auth/cliente'
 import { comDestino } from '../auth/destino'
 import { loginComSessaoEncerrada, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
+import { cabecalhosDoModo } from './modo'
 import { acompanharReleituraDaEscrita, relerSemRepetir } from './releituraDaEscrita'
 
 /**
@@ -224,7 +225,7 @@ export async function lerPerfilSemCache<T>(
 	if (!base) return falha
 	try {
 		const resposta = await buscar(`${base}/equipe/me`, {
-			headers: { Authorization: `Bearer ${daSessao.token}` },
+			headers: { Authorization: `Bearer ${daSessao.token}`, ...cabecalhosDoModo() },
 			// o prazo vale também para o corpo: o `text()` abaixo rejeita com o mesmo sinal
 			signal: AbortSignal.timeout(prazoMs),
 		})
@@ -279,6 +280,8 @@ export async function chamarApi<T>(
 		headers: {
 			Authorization: `Bearer ${token}`,
 			...(init.corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+			// o modo corretor da gerente (task 118, passo 3): a API decide o papel por ele
+			...cabecalhosDoModo(),
 		},
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 		signal: init.sinal,
@@ -357,7 +360,7 @@ async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> 
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		...init,
-		headers: { ...init.headers, Authorization: `Bearer ${token}` },
+		headers: { ...init.headers, Authorization: `Bearer ${token}`, ...cabecalhosDoModo() },
 	})
 	if (!resposta.ok) {
 		const codigo = codigoDoErro(await resposta.json().catch(() => null))
@@ -681,10 +684,16 @@ export function useLeitura<T>(
 	 * O dado à vista pode ser o do cache (a volta da paginação espera por ela, review da #247).
 	 */
 	relendo: boolean
+	/**
+	 * Quantas leituras desta tela voltaram sem erro, mesmo com o dado igual ao de antes (o SWR então não troca a
+	 * referência de `dados`): quem precisa saber que a releitura chegou olha esta conta, não o objeto.
+	 */
+	leiturasBemSucedidas: number
 	recarregar: () => Promise<void>
 	recarregarComResultado: () => Promise<boolean>
 	atualizarCache: (transformar: (dados: T | undefined) => T | undefined) => Promise<void>
 } {
+	const [leiturasBemSucedidas, setLeiturasBemSucedidas] = useState(0)
 	const {
 		data,
 		error,
@@ -694,6 +703,8 @@ export function useLeitura<T>(
 		caminho,
 		opcoes.vazioNaFalha === undefined ? chamarApi<T> : leitorComVazio(opcoes.vazioNaFalha as T),
 		{
+			// o SWR guarda a mesma referência quando o dado novo é igual: só a contagem diz que a releitura veio
+			onSuccess: () => setLeiturasBemSucedidas(n => n + 1),
 			dedupingInterval: VALIDADE_DA_LEITURA_MS,
 			// O foco e o intervalo das leituras vivas são do `useReleituraSozinha`, não do SWR.
 			revalidateOnFocus: false,
@@ -748,6 +759,7 @@ export function useLeitura<T>(
 		...estadoDoCache({ data, error, isValidating, anterior: doAnterior }),
 		recarregando,
 		relendo: isValidating,
+		leiturasBemSucedidas,
 		recarregar,
 		recarregarComResultado,
 		atualizarCache,

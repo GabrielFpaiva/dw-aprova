@@ -1,4 +1,14 @@
-import { Handshake, HousePlus, type LucideIcon, UserPen, UserRoundCog } from 'lucide-react'
+import {
+	Check,
+	Handshake,
+	HousePlus,
+	Info,
+	type LucideIcon,
+	UserPen,
+	UserRoundCheck,
+	UserRoundCog,
+} from 'lucide-react'
+import Link from 'next/link'
 import type { ReactNode, Ref } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -10,6 +20,7 @@ import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { ListaPessoas, type PessoaResponsavel } from '../ListaPessoas'
 import { AREAS_DO_CORRETOR } from '../Navbar'
+import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
@@ -70,6 +81,11 @@ export interface ClienteProps {
 	 */
 	preAprovacao?: ReactNode
 	/**
+	 * A pré-análise órfã (task 106.5, E-3b, d2fJ5Q), entre o cabeçalho e as abas: a lista dos correspondentes ativos,
+	 * com um marcado, e o "Atribuir", que abre a confirmação. Só o Gerente recebe; sem ela, o painel não aparece.
+	 */
+	preAnaliseOrfa?: PainelDaPreAnaliseOrfaProps
+	/**
 	 * A pré-aprovação do app ainda em análise: o "Iniciar negociação" aparece apagado, com "espera a pré-aprovação" ao
 	 * lado (y2F4k), no lugar da ação. A API recusa a negociação até lá (`CREDITO_NAO_LIBERADO`).
 	 */
@@ -103,6 +119,102 @@ export interface ClienteProps {
 	 * recusa do "Iniciar negociação" relida já em outro passo).
 	 */
 	refDoTituloDoPasso?: Ref<HTMLHeadingElement>
+}
+
+export interface PainelDaPreAnaliseOrfaProps {
+	/** Os ativos com o papel (a régua da API); `disponivel` falso leva o selo "Indisponível", e ainda pode ser escolhido. */
+	correspondentes: readonly { id: string; nome: string; disponivel: boolean }[]
+	/** O marcado (`correspondenteEscolhido`); nulo só sem ninguém na lista. */
+	escolhido: string | null
+	aoEscolher: (id: string) => void
+	aoAtribuir: () => void
+	/**
+	 * A releitura da B16 não veio (depois da atribuição, da recusa ou da falha depois do commit): o "Atribuir" não fica
+	 * ligado sobre o dado velho, e o painel manda atualizar a página.
+	 */
+	desatualizado?: boolean
+}
+
+/**
+ * B16.1 · Pré-análise sem correspondente (PCkT0): a escolha fica no painel (o desenho vence a E-3b(2), decisão da
+ * orquestradora), e o "Atribuir" só abre a confirmação.
+ */
+function PainelDaPreAnaliseOrfa(props: PainelDaPreAnaliseOrfaProps) {
+	// ninguém ativo para receber: não há o que escolher, e o remédio é na Equipe (sem fieldset vazio nem "Atribuir" morto)
+	if (props.correspondentes.length === 0)
+		return (
+			<section
+				className="dwhub-painel"
+				aria-label="Pré-análise sem correspondente"
+				data-slot="pre-analise-orfa"
+			>
+				<header className="dwhub-painel-cabecalho">
+					<div className="dwhub-painel-copy">
+						<h2>Pré-análise sem correspondente</h2>
+						<p>
+							Nenhum correspondente ativo para receber. Ative ou convide um em{' '}
+							<Link href="/dwhub/equipe">Equipe</Link>.
+						</p>
+					</div>
+				</header>
+			</section>
+		)
+	return (
+		<section
+			className="dwhub-painel"
+			aria-label="Pré-análise sem correspondente"
+			data-slot="pre-analise-orfa"
+		>
+			<header className="dwhub-painel-cabecalho">
+				<div className="dwhub-painel-copy">
+					<h2>Pré-análise sem correspondente</h2>
+					<p>
+						Os documentos do cliente esperam análise e nenhum correspondente está com eles. Escolha quem faz a
+						pré-análise.
+					</p>
+				</div>
+				<Botao
+					variante="primario"
+					icone={UserRoundCheck}
+					desabilitado={!props.escolhido || props.desatualizado}
+					aoClicar={props.aoAtribuir}
+				>
+					Atribuir
+				</Botao>
+			</header>
+			<div className="dwhub-painel-corpo">
+				<fieldset className="dwhub-opcoes" data-slot="correspondentes-da-pre-analise">
+					<legend className="dwhub-sr">Correspondente</legend>
+					{props.correspondentes.map(c => (
+						<label
+							key={c.id}
+							className="dwhub-opcao"
+							data-slot="opcao"
+							data-escolhida={props.escolhido === c.id || undefined}
+						>
+							<input
+								type="radio"
+								name="correspondente-da-pre-analise"
+								value={c.id}
+								checked={props.escolhido === c.id}
+								onChange={() => props.aoEscolher(c.id)}
+							/>
+							<span className="dwhub-opcao-marca">
+								{props.escolhido === c.id ? <Check size={12} strokeWidth={3} /> : null}
+							</span>
+							{c.nome}
+							{c.disponivel ? null : <Selo tom="warn">Indisponível</Selo>}
+						</label>
+					))}
+				</fieldset>
+				{props.desatualizado ? (
+					<Nota tom="warn" icone={Info}>
+						Atualize a página para ver a situação de agora.
+					</Nota>
+				) : null}
+			</div>
+		</section>
+	)
 }
 
 /** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Gerente (m4HQL). */
@@ -166,6 +278,7 @@ export function Cliente(props: ClienteProps) {
 				)}
 			</CabecalhoEntidade>
 			{props.preAprovacao}
+			{props.preAnaliseOrfa ? <PainelDaPreAnaliseOrfa {...props.preAnaliseOrfa} /> : null}
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaCliente)}

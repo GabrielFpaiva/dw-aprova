@@ -11,6 +11,8 @@ const DESCRICAO = 'O painel da equipe DW Imóveis: leads, clientes, negociaçõe
 export const metadata: Metadata = {
 	title: 'DW Hub',
 	description: DESCRICAO,
+	// só o Hub instala: com o manifest na raiz (escopo `/`), o site instalado tomava os links do `/dwhub` no Android
+	manifest: '/brand/hub.webmanifest',
 	openGraph: {
 		title: 'DW Hub',
 		description: DESCRICAO,

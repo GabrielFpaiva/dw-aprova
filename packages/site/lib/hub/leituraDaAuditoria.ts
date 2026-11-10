@@ -111,6 +111,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		titulo: 'Documentos mandados para a pré-aprovação no app',
 		tipo: 'DOCUMENTO_ANEXADO',
 	},
+	// a pré-análise órfã que o Gerente deu a um correspondente (task 106.5, E-3b); os `dados.preAnalise` dizem a quem
+	atribuir_pre_analise: { titulo: 'Pré-análise atribuída pelo Gerente', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
 	// a revisão do corretor na pré-aprovação do app: conferir não aprova (o correspondente aprova depois, #297)
 	conferir_documento_da_pre_aprovacao: {
@@ -122,6 +124,11 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'ACESSO_NEGADO',
 	},
 	criar_conta: { titulo: 'Conta criada no app', tipo: 'TROCA_APROVADA' },
+	// o neutro é o repetido (nada gravado); a gravação ganha o título em `leituraDaAcao`
+	contato_informado: {
+		titulo: 'Dados de contato conferidos no app (nada mudou)',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
 	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
@@ -133,10 +140,10 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
-	// o envio do lead ao corretor, com aceite em 5 minutos (task 63)
-	enviar_lead: { titulo: 'Lead enviado a um corretor', tipo: 'LEAD_LIBERADO' },
-	aceitar_lead: { titulo: 'Lead aceito pelo corretor', tipo: 'LEAD_LIBERADO' },
-	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
+	// o envio do lead, com aceite em 5 minutos (task 63); o destino pode ser outra gerente (task 118)
+	enviar_lead: { titulo: 'Lead enviado para aceite', tipo: 'LEAD_LIBERADO' },
+	aceitar_lead: { titulo: 'Lead aceito', tipo: 'LEAD_LIBERADO' },
+	recusar_lead: { titulo: 'Lead recusado', tipo: 'ACESSO_NEGADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
 	vincular_lead: { titulo: 'Lead da captura vinculado ao cliente', tipo: 'LEAD_LIBERADO' },
@@ -249,6 +256,9 @@ export function leituraDaAcao(
 	// só a saída de CPF_INFORMADO é a liberação; o resto é o passo sem mudança (review da #177)
 	if (acao === 'liberar_jornada_sem_consulta' && dados.de === 'CPF_INFORMADO' && dados.para !== dados.de)
 		return { ...leitura, titulo: 'Jornada liberada no app' }
+	// o Gerente que se escolhe no "Enviar lead" assume o lead na hora, sem aceite (task 118)
+	if (acao === 'enviar_lead' && dados.aceitoNaHora === true)
+		return { ...leitura, titulo: 'Lead assumido pelo Gerente' }
 	// desde a task 29, frente 3, a jornada nasce na verificação do código, e não há mais `iniciar_jornada`
 	if (acao === 'verificar_codigo' && dados.jornadaIniciada === true)
 		return { ...leitura, titulo: 'Jornada iniciada no app' }
@@ -257,6 +267,9 @@ export function leituraDaAcao(
 		const leituraDoResultado = LEITURA_DA_IDENTIDADE[String(dados.resultado)]
 		if (leituraDoResultado) return leituraDoResultado
 	}
+	// o contato que o app gravou; o repetido (já completo, nada gravado) fica com o título neutro e sem tipo de troca
+	if (acao === 'contato_informado' && dados.repetida !== true)
+		return { titulo: 'Contato completado no app', tipo: 'TROCA_APROVADA' }
 	return leitura
 }
 
@@ -399,6 +412,13 @@ function doFollowUp(acao: string, dados: Record<string, unknown>): string | unde
 	return undefined
 }
 
+/** As pré-análises abertas do correspondente que saiu ou mudou de papel ficaram sem correspondente (task 106.5). */
+function preAnalisesOrfas(dados: Record<string, unknown>): string | undefined {
+	if (!Array.isArray(dados.preAnalisesOrfas) || dados.preAnalisesOrfas.length === 0) return undefined
+	const n = dados.preAnalisesOrfas.length
+	return `${n} ${n === 1 ? 'pré-análise ficou' : 'pré-análises ficaram'} sem correspondente`
+}
+
 /** O correspondente que saiu ou mudou de papel devolveu ao Gerente a triagem delegada (task 62). */
 function triagensDevolvidas(dados: Record<string, unknown>): string | undefined {
 	if (!Array.isArray(dados.triagensDevolvidas) || dados.triagensDevolvidas.length === 0) return undefined
@@ -530,6 +550,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	negociacao: 'negociação',
 	notificacao: 'notificação',
 	pedido_titular: 'pedido do titular',
+	pre_analise: 'pré-análise',
 	processo_caixa: 'financiamento',
 	prova_de_vida: 'confirmação de identidade',
 	regra_operacional: 'regras operacionais',
@@ -557,7 +578,9 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
 		evento.acao === 'redistribuir_processos' ? processosRedistribuidos(evento.dados) : undefined,
-		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
+		evento.acao === 'enviar_lead' && texto(dados.corretorNome) && evento.dados.aceitoNaHora !== true
+			? `para ${dados.corretorNome}`
+			: undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,
@@ -584,7 +607,13 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
 		triagensDevolvidas(evento.dados),
+		preAnalisesOrfas(evento.dados),
 		doFollowUp(evento.acao, evento.dados),
+		// task 118: o registro da gerente em cliente sem corretor o deixou com ela
+		(evento.acao === 'iniciar_negociacao' || evento.acao === 'registrar_interesse_do_corretor') &&
+		evento.dados.clienteAssumido === true
+			? 'o cliente passou a ser de quem registrou'
+			: undefined,
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
 }
@@ -631,12 +660,21 @@ const ROTULO_DO_DADO: Record<string, string> = {
 	processoId: 'Processo (id)',
 	processoIds: 'Processos (ids)',
 	leadId: 'Lead (id)',
+	// task 118: o Gerente que assume o lead (`enviar_lead`) e o cliente que o registro dele deixou com ele
+	deId: 'De (id)',
+	aceitoNaHora: 'Assumido na hora',
+	clienteAssumido: 'Cliente assumido',
 	clientes: 'Clientes',
 	negociacoes: 'Negociações',
 	interesses: 'Interesses',
 	visitas: 'Visitas',
 	leads: 'Leads',
 	triagensDevolvidas: 'Triagens devolvidas',
+	// task 106.5: quem tinha e quem ficou com o acesso da pré-análise, e as que a saída deixou sem correspondente
+	preAnalise: 'Pré-análise',
+	// o desfecho da pré-aprovação que a decisão do documento deu (aprovar/devolver_documento, E-12)
+	desfecho: 'Desfecho',
+	preAnalisesOrfas: 'Pré-análises sem correspondente (clientes)',
 	consentimento: 'Consentimento',
 	plataforma: 'Plataforma',
 	expiraEm: 'Expira em',
@@ -679,8 +717,28 @@ export interface ParDoEvento {
 
 const comInicialMaiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
+const curto = (id: string) => (UUID.test(id) ? `${id.slice(0, 8)}…` : id)
+const idOuNulo = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+
+/**
+ * A troca da pré-análise (task 106.5, E-12): quem tinha e quem ficou com o acesso aos documentos do onboarding.
+ * Os correspondentes vêm pelo id (a trilha não guarda o nome), encurtado, com o inteiro à parte.
+ */
+function trocaDaPreAnalise(valor: Record<string, unknown>): Omit<ParDoEvento, 'rotulo'> {
+	if (valor.ficouOrfa === true) return { valor: 'ficou sem correspondente: o Gerente atribui' }
+	const antes = idOuNulo(valor.correspondenteAntes)
+	const depois = idOuNulo(valor.correspondenteDepois)
+	if (antes === null && depois === null) return { valor: 'sem correspondente com acesso' }
+	if (antes === depois) return { valor: `segue com ${curto(depois as string)}`, inteiro: depois as string }
+	if (antes === null) return { valor: `acesso dado a ${curto(depois as string)}`, inteiro: depois as string }
+	if (depois === null) return { valor: `acesso de ${curto(antes)} encerrado`, inteiro: antes }
+	return { valor: `acesso passou de ${curto(antes)} para ${curto(depois)}`, inteiro: `${antes} → ${depois}` }
+}
+
 function valorDoDado(entidade: string, chave: string, valor: unknown): Omit<ParDoEvento, 'rotulo'> {
 	if (valor === null || valor === undefined || valor === '') return { valor: '—' }
+	if (chave === 'preAnalise' && typeof valor === 'object' && !Array.isArray(valor))
+		return trocaDaPreAnalise(valor as Record<string, unknown>)
 	if (typeof valor === 'boolean') return { valor: valor ? 'Sim' : 'Não' }
 	if (typeof valor === 'number') return { valor: valor.toLocaleString('pt-BR') }
 	if (valor instanceof Date) return { valor: dataHora(valor) }

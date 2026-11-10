@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mutate } from 'swr'
 import type { PerfilSemCache } from '../hub/api'
+import { CHAVE_DO_MODO } from '../hub/modo'
 import { guardarPerfilDoLogin, perfilLidoNoLoginEm } from '../hub/perfil'
 import {
 	emailDaSessao,
@@ -431,5 +432,34 @@ describe('auth · o e-mail da sessão, para a ativação dizer de quem é a cont
 	it('sem sessão, nenhum', async () => {
 		const { cliente } = clienteFalso({ nivel: SEM_FATOR, comSessao: false })
 		expect(await emailDaSessao({ cliente })).toBeNull()
+	})
+})
+
+/** Task 118, passo 3 (C-13): o modo corretor sai antes de tudo no login, e a leitura do perfil já vai sem ele. */
+describe('auth · o login apaga o modo corretor', () => {
+	it('a chave sai antes da senha, e o perfil do login é lido fora do modo', async () => {
+		const dados = new Map([[CHAVE_DO_MODO, 'corretor']])
+		const original = (globalThis as { localStorage?: unknown }).localStorage
+		;(globalThis as { localStorage?: unknown }).localStorage = {
+			getItem: (k: string) => dados.get(k) ?? null,
+			setItem: (k: string, v: string) => void dados.set(k, v),
+			removeItem: (k: string) => void dados.delete(k),
+		}
+		try {
+			const { cliente } = clienteFalso({ nivel: SEM_FATOR })
+			let chaveNaLeitura: string | undefined = 'não leu'
+			await entrar(credenciais, {
+				cliente,
+				exigir2fa: false,
+				lerPerfil: async () => {
+					chaveNaLeitura = dados.get(CHAVE_DO_MODO)
+					return { tipo: 'perfil', perfil: { papel: 'GERENTE' } }
+				},
+			})
+			expect(chaveNaLeitura).toBeUndefined()
+			expect(dados.has(CHAVE_DO_MODO)).toBe(false)
+		} finally {
+			;(globalThis as { localStorage?: unknown }).localStorage = original
+		}
 	})
 })

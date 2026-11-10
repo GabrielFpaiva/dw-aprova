@@ -54,6 +54,8 @@ describe('AvaliarCreditoDaJornada', () => {
 		bureau.cenario = 'BLOQUEIA'
 		bureau.consultados.length = 0
 		const cliente = Cliente.create({ cpf: '52998224725' })
+		// com nome e telefone: sem eles, toda tela é a do contato (task 119, D-2)
+		cliente.informarDados({ nome: 'Maria da Silva', telefone: '83998765432' })
 		await bed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
 		clienteId = cliente.id.value
 		await jornadas.save(Jornada.create({ clienteId }))
@@ -139,5 +141,22 @@ describe('AvaliarCreditoDaJornada', () => {
 			didit.configurado = true
 		}
 		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.IDENTIDADE_INTRO)
+	})
+
+	it('sem nome ou sem telefone no cadastro, a tela do contato, antes da regra da Didit (task 119, C-D1)', async () => {
+		const clientes = bed.resolve<ClienteRepository>(ClienteRepository)
+		const sem = Cliente.create({ cpf: '11144477735' })
+		await clientes.save(sem)
+		await jornadas.save(Jornada.create({ clienteId: sem.id.value }))
+		const didit = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
+		didit.configurado = false
+		try {
+			expect(await usecase.execute({}, { clienteId: sem.id.value })).toEqual({
+				estado: EstadoJornada.PODE_CONTINUAR,
+				telaAtual: TelaId.DADOS_DE_CONTATO,
+			})
+		} finally {
+			didit.configurado = true
+		}
 	})
 })

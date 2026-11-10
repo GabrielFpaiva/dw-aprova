@@ -58,6 +58,24 @@ export const IdentidadePeloCorretor: StoryObj<typeof MeusDocumentos> = {
 	},
 }
 
+/** Task 119 (C): sem negociação, a 20.1 só consulta a pré-aprovação; o devolvido reenvia por lá (`Z7P4x`). */
+export const Consulta: StoryObj<typeof MeusDocumentos> = {
+	parameters: { fidelity: { pen: 'Z7P4x' } },
+	args: {
+		consulta: { aoReenviar: () => {} },
+		itens: [
+			{ tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'DEVOLVIDO', documentoId: 'd2', enviaPeloApp: false },
+			{ tipo: 'CONTRACHEQUE', situacao: 'EM_REVISAO', documentoId: 'd3', enviaPeloApp: false },
+			{ tipo: 'CONTRACHEQUE', situacao: 'APROVADO', documentoId: 'd4', enviaPeloApp: false },
+		],
+	},
+}
+
+/** A consulta com a jornada fora de uma tela de reenvio: o devolvido diz que o corretor combina, sem botão. */
+export const ConsultaSemReenvio: StoryObj<typeof MeusDocumentos> = {
+	args: { ...Consulta.args, consulta: {} },
+}
+
 /** Depois da #297 (task 105), a segunda leva pede a certidão e o FGTS: a tela só lê o tipo que vem. */
 export const CertidaoEFgts: StoryObj<typeof MeusDocumentos> = {
 	args: {

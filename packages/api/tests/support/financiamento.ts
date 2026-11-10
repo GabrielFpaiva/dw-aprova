@@ -6,21 +6,33 @@ import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
 import { DocumentoRepository, MockDocumentoRepository } from '@documento/repositories'
+import { INSTANCE_REGISTRY as EQUIPE } from '@equipe/registry'
+import { MockProcessosDoCorrespondente, MockUsuarioRepository } from '@equipe/repositories'
 import { Unidade } from '@estoque/entities'
 import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
-import { UnidadeRepository } from '@estoque/repositories'
+import { MockUnidadeRepository, UnidadeRepository } from '@estoque/repositories'
 import { INSTANCE_REGISTRY as FINANCEIRO } from '@financeiro/registry'
 import type { ProcessoCaixa } from '@financiamento/entities'
 import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
-import { IniciarFormulario, LiberarFormulario, RegistrarAssinadoRecebido } from '@financiamento/usecases'
+import type { ProcessoCaixaRepository } from '@financiamento/repositories'
+import {
+	AbrirProcessoCaixa,
+	IniciarFormulario,
+	LiberarFormulario,
+	RegistrarAssinadoRecebido,
+} from '@financiamento/usecases'
 import { INSTANCE_REGISTRY as FOLLOWUP } from '@followup/registry'
 import { Interesse } from '@interesse/entities'
 import { DrizzleInteresseRepository } from '@interesse/repositories'
+import { INSTANCE_REGISTRY as JORNADA } from '@jornada/registry'
+import { MockJornadaRepository } from '@jornada/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { INSTANCE_REGISTRY as NEGOCIACAO } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { AvancarEtapa } from '@negociacao/usecases'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { empreendimento, unidade, usuario } from '@shared/db/drizzle/schema'
@@ -39,6 +51,22 @@ import {
 	TABELAS,
 } from './semear'
 import { TestBed, type TestMode } from './TestBed'
+
+/**
+ * O `AbrirProcessoCaixa` montado à mão, como os testes do financiamento o fazem, com a unidade em Mock. A reavaliação
+ * da pré-análise (task 106.5) recebe repositórios Mock vazios: estes testes não têm pré-análise, e ela não nasce aqui.
+ */
+export const abrirProcessoCom = (ps: ProcessoCaixaRepository, ns: NegociacaoRepository) =>
+	new AbrirProcessoCaixa(
+		ps,
+		ns,
+		new AvancarEtapa(ns, new MockUnidadeRepository()),
+		new MockDocumentoRepository(),
+		new MockJornadaRepository(),
+		new MockPreAnaliseRepository(),
+		new MockUsuarioRepository(),
+		new MockProcessosDoCorrespondente(),
+	)
 
 export const correspondente = {
 	usuario: { id: OUTRO_CORRETOR, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -283,6 +311,9 @@ export async function prepararFinanciamento(
 			// O envio à Caixa lê a renda do cliente e a segunda leva de documentos (task 03).
 			CLIENTE,
 			DOCUMENTO,
+			// A abertura do processo reavalia a pré-análise do cliente (task 106.5): lê a jornada e a equipe.
+			JORNADA,
+			EQUIPE,
 		],
 		tables: TABELAS,
 	})

@@ -1,0 +1,137 @@
+<!doctype html>
+<!--
+  Relatório da PR 2 da task 106.5 (telas). Números copiados do diário (.ferramentas/diarios/task-106.md), dos commits e
+  da saída dos portões. Prints: a captura da régua de fidelidade das stories (design/fidelity/current), com dado fixo.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telas da pré-análise</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Pré-análise do correspondente (parte 2: as telas)</h1>
+<p class="sub">Task 106.5 da supertask 106 (ajustes de 21/10) · branch <code>feat/task-106-e-telas</code>, empilhada sobre a
+parte 1 (#338) · 23/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Quando o cliente manda pelo app os documentos para análise, um correspondente já começa a analisar, sem esperar o
+corretor sinalizar e sem precisar de uma negociação aberta (pedido do Pablo e decisão do P.O. de 21/10). Quando não há
+correspondente disponível, o Gerente escolhe à mão quem faz a pré-análise (decisão do P.O. de 22/10).</p>
+<p>A parte 1 (#338) entregou a regra no sistema. Esta parte entrega o que cada pessoa vê e faz.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>Correspondente:</strong> na visão geral, um quadro "Pré-análises" com os clientes que estão com ele e os
+    documentos esperando, cada um com o link para revisar. Ao decidir o documento, ele volta à visão geral já
+    atualizada.</li>
+  <li><strong>Gerente:</strong> na ficha do cliente, quando a pré-análise está sem correspondente, um quadro com os
+    correspondentes ativos (o indisponível aparece marcado) e o botão "Atribuir", com uma confirmação antes de gravar.
+    Sem nenhum correspondente ativo, o quadro diz isso e aponta para a Equipe.</li>
+  <li><strong>Avisos:</strong> o correspondente escolhido recebe o aviso do documento para revisar; quando uma
+    pré-análise fica sem correspondente, os Gerentes recebem um aviso (um só por ação, que abre o primeiro cliente),
+    inclusive o Gerente que causou a situação.</li>
+  <li><strong>Leitor de tela:</strong> os links repetidos nas listas passaram a dizer de qual cliente são, e o link de
+    WhatsApp de cada linha diz "WhatsApp de &lt;nome&gt;".</li>
+</ul>
+
+<h2>As telas</h2>
+<figure>
+  <img src="prints/Nq1sM.png" alt="Visão geral do correspondente com o quadro de pré-análises">
+  <figcaption>1 · Correspondente, visão geral: o quadro "Pré-análises" com os clientes dele e os documentos esperando.</figcaption>
+</figure>
+<figure>
+  <img src="prints/RE0lx.png" alt="Visão geral do correspondente sem pré-análises">
+  <figcaption>2 · O mesmo quadro sem nenhuma pré-análise: "Nenhuma pré-análise com você."</figcaption>
+</figure>
+<figure>
+  <img src="prints/d2fJ5Q.png" alt="Ficha do cliente vista pelo Gerente com a pré-análise sem correspondente">
+  <figcaption>3 · Gerente, ficha do cliente: a pré-análise sem correspondente, a lista para escolher (o indisponível marcado) e "Atribuir".</figcaption>
+</figure>
+<figure>
+  <img src="prints/s9YuJ.png" alt="Confirmação da atribuição da pré-análise">
+  <figcaption>4 · A confirmação antes de gravar. Ela não muda de pessoa se a tela se atualizar enquanto está aberta, e cabe em tela de notebook.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel">Sem quadro das pré-análises sem correspondente na visão geral do Gerente: ele fica sabendo pelo
+aviso e pela ficha do cliente. <strong>Confirmado pelo P.O.</strong> (Gabriel, pelo painel, 23/10).</p>
+<p class="contestavel">Vários clientes sem correspondente de uma vez geram um aviso só, que abre o primeiro.
+<strong>Confirmado pelo P.O.</strong> (Gabriel, 23/10).</p>
+<ul>
+  <li>A lista de correspondentes fica no quadro e a janela só confirma (o desenho vence a spec); o correspondente
+    indisponível pode receber; a pré-análise encerrada vence a atribuição. Decidido pela sessão de trabalho.</li>
+  <li>O aviso de pré-análise sem correspondente vai também ao Gerente que a causou: com um Gerente só, ninguém era
+    avisado. Decidido pela sessão de trabalho.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel:</strong> as duas partes entram juntas — aplicar a migração da parte 1 em produção, mesclar a #338
+    e, logo depois, esta. Depois dos dois deploys, uma consulta em produção confere se sobrou pré-análise sem
+    correspondente do intervalo entre eles (cada uma, o Gerente atribui na ficha).</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Conferência e revisão</h2>
+<ul>
+  <li>Cada task e cada correção passou por um conferente antes do commit e por uma revisão logo depois (revisão rolante).
+    Ali saíram e foram corrigidos: os links repetidos sem o nome do cliente (e a mesma classe no WhatsApp de quatro
+    listas), o quadro sem saída com a lista vazia, a tela que não conferia a releitura, textos que afirmavam uma causa,
+    o indisponível marcado por padrão, e o aviso que não chegava ao Gerente autor.</li>
+  <li>Revisão da parte inteira, em duas passadas: 1 P1 (a confirmação saía da tela em notebook) e 5 P2 (a confirmação
+    trocava de pessoa com a atualização automática; dois contracheques com o mesmo nome; uma consulta a mais no cabeçalho
+    da negociação; texto de recusa pedindo escolha sem ninguém para escolher; a falta de lista das pré-análises sem
+    correspondente, decidida acima).</li>
+  <li>2ª rodada: as correções fecham; 2 P2 (a confirmação reabria sozinha; o aviso de "atualize a página" não saía com
+    dado igual). 3ª rodada: limpa.</li>
+  <li>A regra da atribuição foi conferida contra um oráculo independente em 820 casos: confere.</li>
+</ul>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Tipos da API, do site e do app</td><td class="ok">sem erro</td></tr>
+  <tr><td>Lint nos 55 arquivos da parte</td><td class="ok">sem erro</td></tr>
+  <tr><td>Régua de fidelidade, grupos correspondente e gerente</td><td class="ok">12 e 21 telas, nenhuma reprovada</td></tr>
+  <tr><td>Bateria da API nas áreas tocadas (131 arquivos)</td><td>1744 passam; 14 falhas, todas conhecidas</td></tr>
+  <tr><td>Testes do site e e2e no código final</td><td class="ok">site 1558 · 629 · 38, nenhuma falha; 44 e2e passam</td></tr>
+  <tr><td>Conflito com a <code>main</code></td><td class="ok">nenhum</td></tr>
+</table>
+<p class="sub">Frente E2, schema <code>dw_aprova_106_e2</code>, site na porta 3231.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Se outro Gerente atribuir a mesma pré-análise no meio da recusa, o texto ainda pode pedir para escolher outra
+    pessoa (milissegundos; a tela se corrige na atualização seguinte).</li>
+  <li>Outras janelas de confirmação do Hub com o topo fixo não foram medidas em notebook (fora desta parte).</li>
+</ul>
+</main>
+</body>
+</html>

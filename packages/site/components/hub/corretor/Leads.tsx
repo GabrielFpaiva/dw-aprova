@@ -12,6 +12,7 @@ import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
+import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
@@ -19,7 +20,7 @@ import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DialogoDeEncerrarLead, type DialogoDeEncerrarLeadProps } from './DialogoDeEncerrarLead'
 
 /** Os estados que a fila do corretor mostra — a A02 troca `SEM_POSSIBILIDADE` por `RECUPERADO`. */
@@ -84,6 +85,8 @@ export interface LeadDoCorretor {
 	href?: string | null
 	/** O WhatsApp do lead da captura (task 63), já formatado: sem cliente, é o contato que ele tem. */
 	whatsapp?: string | null
+	/** O lead sem CPF que o corretor pode completar (pedido de 04/11). */
+	podeInformarCpf?: boolean
 }
 
 /** Um envio do Gerente esperando o aceite do corretor (task 63). */
@@ -100,6 +103,8 @@ export interface EnviadoAoCorretor {
 
 export interface LeadsDoCorretorProps {
 	iniciais: string
+	/** O "Novo lead" da navbar, como na visão geral (06/11: no celular, a gerente cadastrava pelo "Novo cliente"). */
+	aoNovoLead?: () => void
 	/** "7 pessoas bloqueadas na simulação que ainda podem virar cliente" */
 	subtitulo: string
 	contagem: Record<AbaDeLeads, number>
@@ -114,6 +119,9 @@ export interface LeadsDoCorretorProps {
 	aoBuscar?: (texto: string) => void
 	aoLiberar?: (id: string) => void
 	aoEncerrar?: (id: string) => void
+	/** Aberto, o "Informar CPF" (o vínculo ao cliente, 04/11) por cima da lista. */
+	vinculo?: DialogoDeVinculoProps
+	aoInformarCpf?: (id: string) => void
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
 	registrandoContato?: string | null
@@ -137,6 +145,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'leads',
 				iniciais: props.iniciais,
+				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
 			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
@@ -275,7 +284,14 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 									) : (
 										nome
 									),
-									lead.cpf,
+									// no lead sem cliente o CPF é o que falta: a ação mora aqui, não na coluna de ações, que tem 230 px
+									lead.podeInformarCpf ? (
+										<LinkDeAcao key="cpf" aoClicar={() => props.aoInformarCpf?.(lead.id)}>
+											Informar CPF
+										</LinkDeAcao>
+									) : (
+										lead.cpf
+									),
 									lead.motivo,
 									lead.espera,
 									<Selo key="estado" tom={ESTADO[lead.estado].tom}>
@@ -318,6 +334,11 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			<AnimatePresence>
 				{props.encerramento ? (
 					<DialogoDeEncerrarLead {...props.encerramento} focoDeRetorno={focoDeRetorno} />
+				) : null}
+			</AnimatePresence>
+			<AnimatePresence>
+				{props.vinculo ? (
+					<DialogoDeVinculo {...props.vinculo} doCorretor focoDeRetorno={focoDeRetorno} />
 				) : null}
 			</AnimatePresence>
 		</TelaHub>

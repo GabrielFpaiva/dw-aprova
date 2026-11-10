@@ -121,7 +121,7 @@ export const conversaNoWhatsapp = (destino: string, mensagem: string) => {
 export const conversaSobreImovel = (imovel: Imovel) =>
 	conversaNoWhatsapp(
 		WHATSAPP,
-		`Olá! Tenho interesse no ${imovel.nome}, em ${imovel.bairro}. Pode me contar mais?`,
+		`Olá! Tenho interesse no ${imovel.nome}${imovel.bairro.trim() ? `, em ${imovel.bairro.trim()}` : ''}. Pode me contar mais?`,
 	)
 
 /**

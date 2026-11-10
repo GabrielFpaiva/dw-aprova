@@ -6,7 +6,7 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { eventoPedidoTitular, pedidoTitular } from '@shared/db/drizzle/schema'
+import { eventoPedidoTitular, pedidoTitular, preAnalise } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -399,6 +399,35 @@ describe('hub · A15/A16 pedidos do titular', () => {
 			corretor: 'Corretor de Teste',
 			correspondente: null,
 		})
+	})
+
+	/** Task 106.5, E-12: sem correspondente na negociação, quem analisa os documentos é o da pré-análise aberta. */
+	it('sem negociação ativa, a situação traz o correspondente da pré-análise aberta', async () => {
+		const bruna = await criarCliente({ nome: 'Bruna Ferraz', corretorId: CORRETOR_ID })
+		await db.insert(preAnalise).values({
+			id: randomUUID(),
+			clienteId: bruna.id,
+			correspondenteId: CORRESPONDENTE_ID,
+			abertaEm: new Date(),
+		})
+		const pedido = await criarPedidoTitular({ clienteId: bruna.id, registradoPor: ADMIN_ID })
+
+		const detalhe = await bed
+			.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+			.execute({ id: pedido.id }, admin)
+
+		expect(detalhe.titular.situacao).toMatchObject({
+			negociacao: null,
+			corretor: 'Corretor de Teste',
+			correspondente: 'Correspondente de Teste',
+		})
+
+		// encerrada, o acesso dela acabou: ninguém analisa os documentos por ela
+		await db.update(preAnalise).set({ encerradaEm: new Date() }).where(eq(preAnalise.clienteId, bruna.id))
+		const depois = await bed
+			.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+			.execute({ id: pedido.id }, admin)
+		expect(depois.titular.situacao?.correspondente).toBeNull()
 	})
 
 	it('pedido de cópia mostra a cópia pelas contagens, e a apagada pela rotina como expirada', async () => {

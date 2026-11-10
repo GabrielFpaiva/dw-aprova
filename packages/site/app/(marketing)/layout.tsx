@@ -4,7 +4,7 @@ import { SCRIPT_DE_MOVIMENTO } from '@/lib/movimento'
 
 /**
  * As rotas da landing. O script em linha decide o movimento antes da primeira pintura (ver
- * `lib/movimento.ts`); o provedor liga a rolagem suave. O Hub (`/dwhub`) fica de fora dos dois.
+ * `lib/movimento.ts`); o provedor confirma a classe na hidratação. O Hub (`/dwhub`) fica de fora dos dois.
  */
 export default function LayoutDaLanding({ children }: { children: ReactNode }) {
 	return (

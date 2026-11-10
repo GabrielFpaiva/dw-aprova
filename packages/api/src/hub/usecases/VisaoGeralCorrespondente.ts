@@ -34,6 +34,22 @@ export const VisaoGeralCorrespondenteOutputSchema = z.object({
 			acao: z.enum(ACOES_DA_VISAO_GERAL),
 		}),
 	),
+	/** Task 106.5 (C-E17): as pré-análises abertas com ele, com os documentos do onboarding aguardando. */
+	preAnalises: z.array(
+		z.object({
+			clienteId: z.string(),
+			cliente: z.string(),
+			abertaEm: z.date(),
+			aguardando: z.number(),
+			documentos: z.array(
+				z.object({
+					id: z.string(),
+					tipo: z.string(),
+					situacao: z.enum(['AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO']),
+				}),
+			),
+		}),
+	),
 })
 
 /** C01 · Visão geral do correspondente: os processos abertos dele, o que espera ele primeiro. */

@@ -1,8 +1,9 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/desempenho', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/desempenho' })
 const { Padrao, MesEncerrado } = await import('./Desempenho.stories')
 const { Desempenho } = await import('./Desempenho')
 const { DialogoDeMeta } = await import('./DialogoDeMeta')
@@ -33,6 +34,37 @@ describe('hub · metas e desempenho', () => {
 		expect(html.match(/Tirar a meta/g)).toHaveLength(1)
 		expect(html).toMatch(/Paulo Nunes(?:(?!<\/tr>)[\s\S])*Tirar a meta/)
 		expect(html).not.toMatch(/Rafael Lima(?:(?!<\/tr>)[\s\S])*Tirar a meta/)
+	})
+
+	/**
+	 * Task 118: a venda da Gerente conta e a linha dela aparece, mas `PUT /metas` só aceita corretor. Sem
+	 * "Definir meta" nem "Tirar a meta" para quem a API marca com `recebeMeta: false`; a linha sem o
+	 * campo (API de antes) segue como era.
+	 */
+	it('a linha da gerente (recebeMeta falso) não oferece meta; as outras seguem com a ação', () => {
+		const comGerente = renderToStaticMarkup(
+			<Desempenho
+				{...props}
+				corretores={[
+					...props.corretores,
+					{
+						id: '6',
+						nome: 'Gabriela Gerente',
+						ativo: true,
+						recebeMeta: false,
+						progresso: '1 · sem meta',
+						metaBatida: false,
+						temMeta: false,
+						vgv: 'R$ 300.000',
+						comissao: 'R$ 15.000',
+					},
+				]}
+			/>,
+		)
+
+		expect(comGerente).toContain('Gabriela Gerente')
+		expect(comGerente.match(/Definir meta/g)).toHaveLength(3)
+		expect(comGerente).not.toMatch(/Gabriela Gerente(?:(?!<\/tr>)[\s\S])*(?:Definir meta|Tirar a meta)/)
 	})
 
 	it('o mês que acabou não oferece "Definir meta"', () => {

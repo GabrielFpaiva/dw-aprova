@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { erroDe } from '@test/support/erro'
+import { soCom } from '@test/support/recursos'
 import type { DocumentoStorage } from './DocumentoStorage'
 import { MockDocumentoStorage } from './MockDocumentoStorage'
 import { SupabaseDocumentoStorage } from './SupabaseDocumentoStorage'
@@ -58,9 +59,10 @@ function contrato(
 	nome: string,
 	criar: () => DocumentoStorage,
 	enviar: (storage: DocumentoStorage, path: string) => Promise<void>,
+	itRede: typeof it,
 ) {
 	describe(`${nome} · contrato`, () => {
-		it('assina a URL de envio com prazo no futuro', async () => {
+		itRede('assina a URL de envio com prazo no futuro', async () => {
 			const storage = criar()
 
 			const { url, expiresAt } = await storage.signedUploadUrl(caminhoNovo())
@@ -69,14 +71,14 @@ function contrato(
 			expect(expiresAt.getTime()).toBeGreaterThan(Date.now())
 		})
 
-		it('assinar upload não cria arquivo nem metadados', async () => {
+		itRede('assinar upload não cria arquivo nem metadados', async () => {
 			const storage = criar()
 			const path = caminhoNovo()
 			await storage.signedUploadUrl(path)
 			expect(await erroDe(storage.metadados(path))).toMatchObject({ code: 'ARQUIVO_NAO_ENCONTRADO' })
 		})
 
-		it('lê o tamanho e MIME reais sem baixar o corpo', async () => {
+		itRede('lê o tamanho e MIME reais sem baixar o corpo', async () => {
 			const storage = criar()
 			const path = caminhoNovo()
 			await enviar(storage, path)
@@ -86,7 +88,7 @@ function contrato(
 			})
 		})
 
-		it('assina leitura de arquivo que existe, com o prazo pedido', async () => {
+		itRede('assina leitura de arquivo que existe, com o prazo pedido', async () => {
 			const storage = criar()
 			const path = caminhoNovo()
 			await enviar(storage, path)
@@ -98,7 +100,7 @@ function contrato(
 			expect(expiresAt.getTime()).toBeLessThan(Date.now() + 70_000)
 		})
 
-		it('recusa assinar leitura de arquivo que não existe', async () => {
+		itRede('recusa assinar leitura de arquivo que não existe', async () => {
 			const storage = criar()
 
 			const { error } = await tryCatchAsync(() => storage.signedDownloadUrl(caminhoNovo(), 60))
@@ -106,7 +108,7 @@ function contrato(
 			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
 		})
 
-		it('baixa os bytes e o content-type do que foi enviado', async () => {
+		itRede('baixa os bytes e o content-type do que foi enviado', async () => {
 			const storage = criar()
 			const path = caminhoNovo()
 			await enviar(storage, path)
@@ -117,7 +119,7 @@ function contrato(
 			expect(contentType).toBe('application/pdf')
 		})
 
-		it('recusa baixar chave que não existe', async () => {
+		itRede('recusa baixar chave que não existe', async () => {
 			const storage = criar()
 
 			const { error } = await tryCatchAsync(() => storage.baixar(caminhoNovo()))
@@ -133,7 +135,7 @@ function contrato(
 			expect(codigo(error)).toBe('CHAVE_INVALIDA')
 		})
 
-		it('remove o arquivo', async () => {
+		itRede('remove o arquivo', async () => {
 			const storage = criar()
 			const path = caminhoNovo()
 			await enviar(storage, path)
@@ -144,7 +146,7 @@ function contrato(
 			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
 		})
 
-		it('erra ao remover o que não está lá', async () => {
+		itRede('erra ao remover o que não está lá', async () => {
 			const storage = criar()
 
 			const { error } = await tryCatchAsync(() => storage.remove(caminhoNovo()))
@@ -157,19 +159,22 @@ function contrato(
 		 * `certidão.pdf` no primeiro dia. A recusa é explícita para o chamador saber que a
 		 * chave do objeto é dele para gerar — o nome original é dado do agregado.
 		 */
-		it('enviar pela API guarda o arquivo, e baixar devolve os mesmos bytes (task 29, frente 4)', async () => {
-			const storage = criar()
-			const path = caminhoNovo('rg.pdf')
-			const bytes = new TextEncoder().encode(CONTEUDO)
+		itRede(
+			'enviar pela API guarda o arquivo, e baixar devolve os mesmos bytes (task 29, frente 4)',
+			async () => {
+				const storage = criar()
+				const path = caminhoNovo('rg.pdf')
+				const bytes = new TextEncoder().encode(CONTEUDO)
 
-			await storage.enviar(path, bytes, 'application/pdf')
+				await storage.enviar(path, bytes, 'application/pdf')
 
-			const baixado = await storage.baixar(path)
-			expect(new TextDecoder().decode(baixado.bytes)).toBe(CONTEUDO)
-			expect(baixado.contentType).toBe('application/pdf')
-		})
+				const baixado = await storage.baixar(path)
+				expect(new TextDecoder().decode(baixado.bytes)).toBe(CONTEUDO)
+				expect(baixado.contentType).toBe('application/pdf')
+			},
+		)
 
-		it('enviar pela API não sobrescreve o que já está lá', async () => {
+		itRede('enviar pela API não sobrescreve o que já está lá', async () => {
 			const storage = criar()
 			const path = caminhoNovo('rg.pdf')
 			await storage.enviar(path, new TextEncoder().encode(CONTEUDO), 'application/pdf')
@@ -198,11 +203,13 @@ function contrato(
 	})
 }
 
-contrato('MockDocumentoStorage', () => new MockDocumentoStorage(), enviarNoMock)
-contrato('SupabaseDocumentoStorage', () => new SupabaseDocumentoStorage(), enviarDeVerdade)
+const supabase = await soCom('Supabase local', import.meta.path)
+
+contrato('MockDocumentoStorage', () => new MockDocumentoStorage(), enviarNoMock, it)
+contrato('SupabaseDocumentoStorage', () => new SupabaseDocumentoStorage(), enviarDeVerdade, supabase.it)
 
 describe('SupabaseDocumentoStorage · bucket privado', () => {
-	it('sobe pela URL assinada e lê de volta o mesmo conteúdo', async () => {
+	supabase.it('sobe pela URL assinada e lê de volta o mesmo conteúdo', async () => {
 		const storage = new SupabaseDocumentoStorage()
 		const path = caminhoNovo()
 		await enviarDeVerdade(storage, path)
@@ -219,7 +226,7 @@ describe('SupabaseDocumentoStorage · bucket privado', () => {
 	 * foto do cliente virou link aberto, e o acesso que expira das telas B09 e C03 deixou de
 	 * significar coisa alguma.
 	 */
-	it('não entrega o arquivo pela mesma URL sem o token', async () => {
+	supabase.it('não entrega o arquivo pela mesma URL sem o token', async () => {
 		const storage = new SupabaseDocumentoStorage()
 		const path = caminhoNovo()
 		await enviarDeVerdade(storage, path)
@@ -230,7 +237,7 @@ describe('SupabaseDocumentoStorage · bucket privado', () => {
 		expect((await fetch(semToken)).ok).toBe(false)
 	})
 
-	it('não entrega o arquivo pela rota pública do bucket', async () => {
+	supabase.it('não entrega o arquivo pela rota pública do bucket', async () => {
 		const storage = new SupabaseDocumentoStorage()
 		const path = caminhoNovo()
 		await enviarDeVerdade(storage, path)
@@ -241,7 +248,7 @@ describe('SupabaseDocumentoStorage · bucket privado', () => {
 	})
 
 	/** Espaço e parênteses o storage aceita; o que ele recusa é o caractere fora do ASCII. */
-	it('trata caminho com espaço e parênteses', async () => {
+	supabase.it('trata caminho com espaço e parênteses', async () => {
 		const storage = new SupabaseDocumentoStorage()
 		const path = caminhoNovo('comprovante de renda (marco).pdf')
 		await enviarDeVerdade(storage, path)

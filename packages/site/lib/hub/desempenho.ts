@@ -9,6 +9,8 @@ export interface DesempenhoLido {
 		id: string
 		nome: string
 		ativo: boolean
+		/** Ausente na API de antes da task 118: recebe meta, como sempre. */
+		recebeMeta?: boolean
 		meta: number | null
 		vendas: number
 		vgv: string

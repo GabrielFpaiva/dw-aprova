@@ -86,6 +86,31 @@ export const IDENTIDADE = {
 	recarregar: { cpf: '82827941805', email: 'identidade.recarregar@exemplo.com' },
 } as const
 
+/**
+ * O contato logo depois do código (task 119, D5): um CPF e um e-mail por teste. Os clientes novos nascem na verificação;
+ * `emAnalise` é cadastrado, com a jornada em análise e **sem nome nem WhatsApp** (o seed o grava assim).
+ */
+export const CONTATO = {
+	novo: { cpf: '73184620590', email: 'contato.novo@exemplo.com' },
+	bloqueado: { cpf: '20948516720', email: 'contato.bloqueado@exemplo.com' },
+	recarregar: { cpf: '51830294741', email: 'contato.recarregar@exemplo.com' },
+	duploToque: { cpf: '64019735875', email: 'contato.duplo@exemplo.com' },
+	erro: { cpf: '37290581695', email: 'contato.erro@exemplo.com' },
+	sair: { cpf: '90541726307', email: 'contato.sair@exemplo.com' },
+	lead: { cpf: '18652073490', email: 'contato.lead@exemplo.com' },
+	emAnalise: {
+		id: 'f5a6b7c8-d9e0-4f1a-8b2c-4d5e6f7a8b9c',
+		cpf: '45709138223',
+		email: 'contato.emanalise@exemplo.com',
+	},
+} as const
+
+/** O lead da página de captura que já tem este WhatsApp: quem digita o mesmo número na 05K não é recusado (D-13). */
+export const LEAD_DA_CAPTURA = { nome: 'Pessoa da Captura', telefone: '83977770001' } as const
+
+/** O contato que o seed dá a todo cadastrado do e2e: sem ele, a guarda leva cada entrada à 05K. */
+export const CONTATO_DO_SEED = { nome: 'Cliente do E2E', telefone: '83988880000' } as const
+
 /** A pré-aprovação (task 29, frente 4, PR F2): um CPF e um e-mail por teste, todos novos e pelo link. */
 export const PRE_APROVACAO = {
 	conta: { cpf: '62096654203', email: 'preaprovacao.conta@exemplo.com' },

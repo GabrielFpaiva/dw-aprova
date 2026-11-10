@@ -1,0 +1,212 @@
+<!doctype html>
+<!-- Relatório da task 103 (ts-orquestrar, Passo 5). Números copiados do diário (.ferramentas/diarios/task-103.md),
+     das notificações dos agentes (usage) e dos commits (git log --date). Arquivo local, nunca Artifact. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porta do e2e e export do pen</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Porta do e2e por variável e alvos da régua pela CLI do pen</h1>
+<p class="sub">Task 103 (<a href="https://app.clickup.com/t/86e3t07u7">ClickUp</a>) · branch <code>chore/task-103-a-e2e-e-pen</code> · 23/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Duas ferramentas de teste rodavam, sem avisar, contra a coisa errada. O e2e do site fixava a porta 3100 e
+reaproveitava qualquer servidor que já estivesse nela: duas cópias de trabalho ao mesmo tempo testavam o código uma da
+outra (aconteceu em 18/10, na task 101). E o export dos desenhos para a régua de fidelidade falava com o app Pen, que
+exporta o desenho que estiver <em>aberto</em> nele: em 18/10 gravou um desenho velho dizendo "✓".</p>
+<p>Pronto quando: a porta sai de uma variável, com 3100 como padrão; duas cópias rodam juntas sem se ver; o export sai
+do arquivo do repositório com o app fechado ou aberto em outro desenho; e a régua dá o mesmo resultado nos grupos
+reexportados.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>Porta do e2e:</strong> <code>PLAYWRIGHT_PORT=3150 bun x playwright test …</code> sobe e testa na 3150. Sem a
+    variável, tudo fica como antes (3100). Com ela, o teste nunca reaproveita servidor: se a porta estiver tomada, ele
+    para com erro em vez de testar o código de outra cópia. Valor inválido (letra, porta baixa, a 3101 dos testes) para
+    com uma mensagem clara. O e2e do celular segue a mesma variável (porta + 2) e passa a aceitar o Chrome do sistema.</li>
+  <li><strong>Export do pen:</strong> <code>bun fidelity:pen export</code> e <code>html</code> passam a usar a ferramenta
+    de linha de comando do pen.dev sobre o arquivo do repositório, sem o app. O resultado é por desenho: só diz "✓"
+    quando o arquivo novo foi mesmo gravado; um desenho que falha aparece com o motivo, o alvo antigo fica intacto e o
+    comando termina com erro. Se a ferramenta trava, ela é encerrada inteira no prazo. Ela pede login uma vez
+    (<code>pen login</code> ou a variável <code>PEN_CLI_KEY</code>).</li>
+  <li>O <code>CLAUDE.md</code> e os comentários de cabeçalho deixam de dizer "com o app Pen aberto" e descrevem a porta.</li>
+</ul>
+
+<h2>As provas</h2>
+<figure>
+  <div class="par">
+    <img src="prints/01-tfrcj-app-fechado.png" alt="Cartão das pré-aprovações exportado com o app Pen fechado">
+    <img src="prints/02-tfrcj-app-em-outro-pen.png" alt="O mesmo cartão exportado com o app Pen aberto em outro desenho">
+  </div>
+  <figcaption>1 · O mesmo desenho (TFrcJ, cartão das pré-aprovações) exportado com o app Pen fechado e com ele aberto
+    em outro arquivo: os dois PNGs são idênticos byte a byte (<code>cmp</code>). Antes, o segundo caso gravava o desenho do
+    arquivo aberto.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/03-tfrcj-main.png" alt="Alvo commitado, exportado pelo app">
+    <img src="prints/03-tfrcj-cli.png" alt="O mesmo alvo exportado pela linha de comando">
+  </div>
+  <figcaption>2 · O alvo que está no repositório (exportado pelo app, à esquerda) e o mesmo desenho pela linha de comando
+    (à direita). Mudam só o serrilhado das letras e a compressão; a régua deu 0,9678 com o da esquerda e 0,9675 com o da
+    direita. Os alvos reexportados não foram commitados: sem mudança de desenho, alvo não muda.</figcaption>
+</figure>
+
+<h3>Duas cópias ao mesmo tempo</h3>
+<table>
+  <tr><th>Rodada</th><th>Resultado</th></tr>
+  <tr><td>Antes (sem a variável): a cópia B com um servidor na 3100; a cópia A roda o e2e</td><td class="alerta">A passou 7/7 testando o servidor de B: um só servidor na 3100, e nenhum de A. É o defeito.</td></tr>
+  <tr><td>Depois: A com <code>PLAYWRIGHT_PORT=3150</code> e B com <code>3160</code>, juntas</td><td class="ok">7/7 nas duas, dois servidores, cada um da sua cópia (a 1ª rodada fria teve 1 teste lento em A; a 2ª, 7/7)</td></tr>
+  <tr><td>Depois: a 3150 já ocupada, roda com <code>PLAYWRIGHT_PORT=3150</code></td><td class="ok">Para com "http://localhost:3150 is already used", sem reaproveitar</td></tr>
+  <tr><td>Depois: sem a variável, 3100 livre</td><td class="ok">7/7, como antes</td></tr>
+  <tr><td>Celular com <code>PLAYWRIGHT_PORT=3150</code></td><td class="ok">Storybook na 3152, 2/2</td></tr>
+</table>
+
+<h3>A régua antes e depois do reexport</h3>
+<table>
+  <tr><th>Nó</th><th class="n">Antes</th><th class="n">Depois</th></tr>
+  <tr><td>TFrcJ · cartão das pré-aprovações</td><td class="n">0,9678</td><td class="n">0,9675</td></tr>
+  <tr><td>UDoEj · fila das pré-aprovações</td><td class="n">0,991</td><td class="n">0,991</td></tr>
+  <tr><td>y2F4k · B16 pré-aprovação</td><td class="n">0,9862</td><td class="n">0,9865</td></tr>
+  <tr><td>RhGrt · B16 recusada</td><td class="n">0,9869</td><td class="n">0,9871</td></tr>
+  <tr><td>CrnpO · C03 documento no celular</td><td class="n">0,9401</td><td class="n">0,9451</td></tr>
+  <tr><td>S8M8LB · C05</td><td class="n">0,9736</td><td class="n">0,9738</td></tr>
+  <tr><td>YjEGi · C04</td><td class="n">0,9756</td><td class="n">0,9759</td></tr>
+  <tr><td>EZdkb · C03 baixar</td><td class="n">0,976</td><td class="n">0,976</td></tr>
+  <tr><td>JD0Ua · C06</td><td class="n">0,9792</td><td class="n">0,9794</td></tr>
+  <tr><td>Nq1sM · C01 com pré-análises</td><td class="n">0,9803</td><td class="n">0,9803</td></tr>
+  <tr><td>P4p8F · C01</td><td class="n">0,9833</td><td class="n">0,9839</td></tr>
+  <tr><td>RE0lx · C01 sem pré-análises</td><td class="n">0,9833</td><td class="n">0,9833</td></tr>
+  <tr><td>RB0YL · C03</td><td class="n">0,9847</td><td class="n">0,9849</td></tr>
+  <tr><td>Wmnrt · C04 anexo lido</td><td class="n">0,9862</td><td class="n">0,9863</td></tr>
+  <tr><td>q9qzN · C04 anexo não reconhecido</td><td class="n">0,9869</td><td class="n">0,987</td></tr>
+  <tr><td>D9JHcC · C02</td><td class="n">0,991</td><td class="n">0,9915</td></tr>
+</table>
+<p class="sub">Grupos <code>hub-preaprovacao</code> e <code>correspondente</code>, mínimo 0,85; 16 de 16 aprovados antes e depois,
+nenhum bloco reprovado. "Antes" de y2F4k e RhGrt vem da 2ª medida (na 1ª, a tela da B16 não montou: falha intermitente
+do Storybook, sem relação com o alvo).</p>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> os e2e do percurso e da auditoria (<code>api-real</code>) ficaram com
+portas fixas. A tarefa pedia "fazer o mesmo nos outros configs", mas os dois já rodam um de cada vez na máquina (dividem
+o banco local e uma trava), então a porta variável não deixaria rodar dois juntos; e uma porta ocupada já para com erro
+neles. Decidido pela sessão de trabalho (advisor), 23/10.</p>
+<ul>
+  <li>A API de mentira dos testes continua na 3101 em qualquer porta: nada escuta nela, os testes a interceptam no navegador.
+    E a 3101 é recusada como porta do site, para o site não cair em cima dela — advisor e revisão, 23/10.</li>
+  <li>Com a variável definida, o e2e nunca reaproveita um servidor — advisor, 23/10.</li>
+  <li>A régua foi medida em dois grupos (4 + 12 telas), e os alvos reexportados não entram no commit — advisor e sessão de trabalho, 23/10.</li>
+  <li>Os testes novos desta tarefa (porta e export) rodam na verificação da tarefa, não no CI: o CI não cobre essas pastas — advisor, 23/10.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel:</strong> o merge, por "Create a merge commit". Não há migration, flag nem deploy.</li>
+  <li>Quem exporta alvo precisa da CLI do pen.dev logada uma vez (<code>npm i -g @pen.dev/cli</code> e <code>pen login</code>, ou
+    <code>PEN_CLI_KEY</code>). No Mac do Gabriel o caminho do app deixa de importar.</li>
+  <li>Depois do merge, as regras do método passam a usar a variável em vez da cópia temporária do config.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (com a pré-revisão)</td><td>17:45 → 18:17</td><td class="n">32 min</td><td><div class="barra" style="width:70%"></div></td><td>diário, commits b8641c7a e 34d5e08c</td></tr>
+  <tr><td>Implementação (com conferência)</td><td>18:19 → 18:32</td><td class="n">13 min</td><td><div class="barra" style="width:28%"></div></td><td>commits 606860d0 → 1779bcbc</td></tr>
+  <tr><td>Provas, revisão e correção</td><td>18:26 → 19:12</td><td class="n">46 min</td><td><div class="barra" style="width:100%"></div></td><td>commits e5b72bff, 66fa6015, c020012a; diário</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos (voltas)</th><th class="n">Tokens</th></tr>
+  <tr><td>Revisor (pré-revisão, rolantes, final em duas passadas, pontuais)</td><td>opus</td><td class="n">5 (7)</td><td class="n">564 mil</td></tr>
+  <tr><td>Implementador</td><td>sonnet</td><td class="n">4 (6)</td><td class="n">389 mil</td></tr>
+  <tr><td>Implementador (troca mecânica e textos)</td><td>haiku</td><td class="n">3 (4)</td><td class="n">212 mil</td></tr>
+  <tr><td>Conferente</td><td>haiku</td><td class="n">5 (10)</td><td class="n">248 mil</td></tr>
+  <tr><td>Verificador (régua, portões, sondas)</td><td>haiku</td><td class="n">7</td><td class="n">264 mil</td></tr>
+  <tr><td>Lógica (oráculo às cegas do código)</td><td>sonnet</td><td class="n">1 (6)</td><td class="n">98 mil</td></tr>
+  <tr><td>Testes de ponta a ponta</td><td>sonnet</td><td class="n">1</td><td class="n">80 mil</td></tr>
+</table>
+<p>Em paralelo: até 5 agentes ao mesmo tempo (implementação, revisão rolante, oráculo e e2e juntos, 18:27–18:38). Tokens somados do <code>usage</code> de cada notificação; agente retomado contado uma vez, pelo total.</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira (tasks com código)</td><td class="n">3/5</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">0</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão (além das rolantes)</td><td class="n">2</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2 no código</td><td class="n">0 / 5</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P1 / P2 no plano (antes do código)</td><td class="n">1 / 9</td><td>—</td></tr>
+  <tr><td>Achados já na checklist da spec</td><td class="n">1</td><td>0</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">1</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">≈ 2×</td><td>≤ 1,2×</td></tr>
+</table>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P1 (pré-revisão do plano)</strong> no Windows, encerrar a ferramenta do pen no prazo deixava o processo dela vivo — corrigido antes do código (encerra a árvore inteira), com teste.</li>
+  <li><strong>P2 (revisão rolante)</strong> a porta 3101 faria o site cair na API de mentira dos testes — recusada, com teste; <code>e5b72bff</code>.</li>
+  <li><strong>P2 (revisão rolante)</strong> se a ferramenta do pen falhasse no meio de um lote, os desenhos já gravados se perdiam e o relatório por desenho sumia — agora copia os prontos e lista os que faltaram; <code>c020012a</code>.</li>
+  <li><strong>Conferência</strong> o e2e do celular não aceitava o Chrome do sistema, e a prova da porta dele não rodava nesta máquina — aceita, como o principal; <code>66fa6015</code>.</li>
+  <li><strong>P2 (revisão final, lista)</strong> o "✓" dado a um alvo velho, o defeito que gerou a tarefa, não tinha teste que ficasse vermelho se voltasse, nem o export de HTML — testes novos, provados com a regra antiga de volta; <code>734950c0</code>.</li>
+  <li><strong>P2 (revisão final, lista)</strong> o motivo de um desenho sem resposta citava a falha de outro desenho — nasceu da correção anterior; <code>734950c0</code>.</li>
+  <li><strong>P2 (revisão final, aberta)</strong> o export lê o arquivo salvo: com o app aberto e uma edição não salva, sairia "✓" com o desenho antigo — agora avisa que o app está aberto e pede para salvar antes; <code>734950c0</code>.</li>
+  <li>A 2ª rodada, sobre as correções, fechou os três sem achado novo.</li>
+</ul>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Tipos (site, app, API)</td><td class="ok">0 erros</td></tr>
+  <tr><td>Tipos da raiz</td><td class="ok">só os 4 de dentro de <code>node_modules</code>, que já vêm da main</td></tr>
+  <tr><td>Lint dos arquivos tocados</td><td class="ok">0</td></tr>
+  <tr><td>Lint do repositório inteiro</td><td>1, fora do diff (<code>sessaoCaiu.test.ts</code>, igual na main)</td></tr>
+  <tr><td>Testes da porta</td><td class="ok">15</td></tr>
+  <tr><td>Testes da régua e do export</td><td>51 passam; 1 falha que já vem da main (caminho do Windows num teste antigo)</td></tr>
+  <tr><td>Testes do site (lib, componentes)</td><td class="ok">1558 e 641</td></tr>
+  <tr><td>Testes do site (app)</td><td>38 passam; 1 falha que já vem da main (pega um teste de navegador pelo nome)</td></tr>
+  <tr><td>Lista do e2e (principal e celular)</td><td class="ok">555 e 102 testes, iguais</td></tr>
+</table>
+<p class="sub">Da frente <code>dw-aprova-103-a</code>, HEAD <code>734950c0</code>, sem banco; e2e nas portas 3150, 3152 e 3160. Cada falha "da main" foi repetida numa cópia limpa da main (<code>2f3d44b8</code>) com a mesma contagem.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Não medido: o encerramento no prazo no macOS (só Windows aqui); um grupo de 36 desenhos numa sessão só; duas sessões da ferramenta do pen ao mesmo tempo.</li>
+  <li>Os dois testes novos rodam só na verificação da tarefa, e os do export só no Windows: nenhum CI os pega.</li>
+  <li>A pasta da segunda cópia de trabalho usada na prova ficou presa por um arquivo em uso; sai no fechamento.</li>
+  <li>Lições novas para a lista de revisão do repo: ferramenta chamada por atalho <code>.cmd</code> no Windows sobrevive ao encerramento; porta configurável que cai numa porta fixa interceptada; código de saída de um lote cujo resultado é por item; export que lê uma fonte diferente da que a pessoa vê.</li>
+  <li>Depois do merge: as regras do método passam a usar a variável no lugar da cópia do config, e o export pela ferramenta em vez do script guardado.</li>
+</ul>
+</main>
+</body>
+</html>

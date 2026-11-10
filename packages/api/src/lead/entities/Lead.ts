@@ -159,8 +159,9 @@ export class Lead extends AggregateRoot {
 	static capturar({
 		nome,
 		telefone,
+		observacao,
 		...origem
-	}: { nome: string; telefone: string } & DadosDaOrigemComercial): Lead {
+	}: { nome: string; telefone: string; observacao?: string | null } & DadosDaOrigemComercial): Lead {
 		const nomeLimpo = textoOuNulo(nome)
 		const telefoneLimpo = textoOuNulo(telefone)
 		if (!nomeLimpo || !telefoneLimpo) throw new BaseError<DomainErrors>('CONTATO_OBRIGATORIO')
@@ -172,7 +173,7 @@ export class Lead extends AggregateRoot {
 			null,
 			null,
 			OrigemComercial.criar(origem),
-			null,
+			textoOuNulo(observacao),
 			nomeLimpo,
 			telefoneLimpo,
 		)

@@ -34,4 +34,8 @@ describe('mapa de telas', () => {
 		// em análise, o cliente vê os imóveis com a faixa (task 85)
 		expect(rotaDaTela(TelaId.PREAPROVACAO_EM_ANALISE)).toBe('/explorar')
 	})
+
+	it('o contato tem rota própria (task 119, D-2)', () => {
+		expect(rotaDaTela(TelaId.DADOS_DE_CONTATO)).toBe('/contato')
+	})
 })

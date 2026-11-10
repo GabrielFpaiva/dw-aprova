@@ -16,15 +16,6 @@ export function querMovimento(busca: string, reduzido: boolean): { ligar: boolea
 	return { ligar: !reduzido, forcar: false }
 }
 
-/**
- * O `virtualScroll` do Lenis: ele suaviza só o gesto que é mais vertical que de lado. Sem isto,
- * toda roda com um pouco de vertical era dele, e o gesto de lado do trackpad sobre uma faixa que
- * rola para o lado (os depoimentos) não a movia; com `false` o Lenis deixa a rolagem nativa.
- */
-export function lenisSuavizaOGesto({ deltaX, deltaY }: { deltaX: number; deltaY: number }): boolean {
-	return Math.abs(deltaY) > Math.abs(deltaX)
-}
-
 /** Depois disto sem hidratar, a página desiste do movimento e mostra o estado final. */
 export const DESISTIR_DO_MOVIMENTO_MS = 4000
 

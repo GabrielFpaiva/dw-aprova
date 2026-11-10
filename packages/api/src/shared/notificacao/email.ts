@@ -1,15 +1,6 @@
 import { Papel, papelVigente } from '@shared/auth/Papel'
-import type { EnvioDeEmail } from '@shared/email'
+import { type EnvioDeEmail, layoutDoEmail } from '@shared/email'
 import { origemDoHub } from '@shared/http/origemDoHub'
-
-function escaparHtml(texto: string): string {
-	return texto
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;')
-		.replaceAll("'", '&#39;')
-}
 
 function linkNoHub(caminho: string): string {
 	return `${origemDoHub()}${caminho}`
@@ -47,6 +38,8 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 		case 'documento':
 			if (papel === Papel.CORRESPONDENTE) return `/dwhub/documentos/${alvo.entidadeId}`
 			if (papel === Papel.CORRETOR && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}/documentos`
+			// a Gerente dona da carteira (task 118): a lista de documentos é só do corretor; a ficha abre para ela
+			if (papel === Papel.GERENTE && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}`
 			return '/dwhub'
 		// quem recebeu a carteira ou os processos de outra pessoa (task 98): a lista dele
 		case 'usuario':
@@ -70,17 +63,13 @@ export const TITULOS_NO_RESUMO = 20
 export function emailDoResumo(para: string, titulos: readonly string[]): EnvioDeEmail {
 	const listados = titulos.slice(0, TITULOS_NO_RESUMO)
 	const restantes = titulos.length - listados.length
-	const itens = listados.map(titulo => `<li>${escaparHtml(titulo)}</li>`).join('\n')
-	const link = linkNoHub('/dwhub')
-	return {
-		para,
-		assunto: 'DW Hub · Resumo do dia',
-		html: `<p><strong>${titulos.length === 1 ? '1 notificação' : `${titulos.length} notificações`} desde o último resumo</strong></p>
-<ul>
-${itens}
-</ul>
-${restantes > 0 ? `<p>e mais ${restantes}.</p>\n` : ''}<p><a href="${escaparHtml(link)}">Abrir o DW Hub</a></p>`,
-	}
+	const { html, texto } = layoutDoEmail({
+		titulo: `${titulos.length === 1 ? '1 notificação' : `${titulos.length} notificações`} desde o último resumo`,
+		paragrafos: [],
+		lista: restantes > 0 ? [...listados, `e mais ${restantes}.`] : listados,
+		acao: { texto: 'Abrir no DW Hub', url: linkNoHub('/dwhub') },
+	})
+	return { para, assunto: 'DW Hub · Resumo do dia', html, texto }
 }
 
 /**
@@ -89,14 +78,12 @@ ${restantes > 0 ? `<p>e mais ${restantes}.</p>\n` : ''}<p><a href="${escaparHtml
  * permissão dele. O `caminho` sai de `caminhoNoHub`; sem ele, o início do Hub.
  */
 export function emailDaNotificacao(para: string, titulo: string, caminho = '/dwhub'): EnvioDeEmail {
-	const link = linkNoHub(caminho)
-	return {
-		para,
-		assunto: `DW Hub · ${titulo}`,
-		html: `<p><strong>${escaparHtml(titulo)}</strong></p>
-<p>Você tem uma nova notificação no DW Hub.</p>
-<p><a href="${escaparHtml(link)}">Abrir no DW Hub</a></p>`,
-	}
+	const { html, texto } = layoutDoEmail({
+		titulo,
+		paragrafos: ['Você tem uma nova notificação no DW Hub.'],
+		acao: { texto: 'Abrir no DW Hub', url: linkNoHub(caminho) },
+	})
+	return { para, assunto: `DW Hub · ${titulo}`, html, texto }
 }
 
 const FALE_COM_O_CORRETOR = 'Qualquer dúvida, fale com seu corretor.'
@@ -113,11 +100,9 @@ export function emailDoLembrete(
 	lembreteId: string,
 ): EnvioDeEmail {
 	const jaManda = /fale com seu corretor/i.test(aviso.corpo)
-	return {
-		para,
-		assunto: aviso.titulo,
-		idempotencia: `lembrete-${lembreteId}`,
-		html: `<p><strong>${escaparHtml(aviso.titulo)}</strong></p>
-<p>${escaparHtml(aviso.corpo)}</p>${jaManda ? '' : `\n<p>${FALE_COM_O_CORRETOR}</p>`}`,
-	}
+	const { html, texto } = layoutDoEmail({
+		titulo: aviso.titulo,
+		paragrafos: jaManda ? [aviso.corpo] : [aviso.corpo, FALE_COM_O_CORRETOR],
+	})
+	return { para, assunto: aviso.titulo, idempotencia: `lembrete-${lembreteId}`, html, texto }
 }

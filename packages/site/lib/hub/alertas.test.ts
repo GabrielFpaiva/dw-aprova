@@ -12,7 +12,10 @@ describe('hub · G04', () => {
 		expect(ALERTAS.PENDENCIA_DO_CORRESPONDENTE.detalhe).toBe(
 			'O correspondente ou o banco pediu correção e a tarefa é sua',
 		)
-		expect(ALERTAS.SOLICITACAO_ADMINISTRATIVA.detalhe).toBe('Pedido de acesso esperando decisão')
+		// task 106.5 (E-3b): o mesmo tipo avisa a pré-análise que ficou sem correspondente
+		expect(ALERTAS.SOLICITACAO_ADMINISTRATIVA.detalhe).toBe(
+			'Pedido de acesso esperando decisão, ou pré-análise sem correspondente para atribuir',
+		)
 	})
 })
 
@@ -50,9 +53,9 @@ describe('hub · G04 com o envio do lead (task 63)', () => {
 })
 
 describe('hub · G04: o que cada papel recebe (review da #189)', () => {
-	it('o lead enviado só aparece para o corretor, o único que o recebe', () => {
+	it('o lead enviado aparece para o corretor e para a gerente, que recebe envio de outra (task 118)', () => {
 		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRETOR')).toBe(true)
-		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(true)
 		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRESPONDENTE')).toBe(false)
 		expect(tipoNaG04Do('LEAD_ENVIADO', undefined)).toBe(false)
 	})

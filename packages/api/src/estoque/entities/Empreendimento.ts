@@ -40,7 +40,7 @@ function validarValor(valor: string | null): string | null {
 }
 
 function validarEndereco(endereco: Endereco): void {
-	if (!endereco.uf || endereco.uf.length !== 2 || !/^\d{5}-?\d{3}$/.test(endereco.cep)) {
+	if (!/^(?:[A-Za-z]{2})?$/.test(endereco.uf) || !/^(?:\d{5}-?\d{3})?$/.test(endereco.cep)) {
 		throw new BaseError<DomainErrors>('EMPREENDIMENTO_CORROMPIDO', { motivo: 'endereço inválido', endereco })
 	}
 }

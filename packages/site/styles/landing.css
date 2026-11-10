@@ -325,10 +325,12 @@
 	font-size: 18px;
 	line-height: 1.5;
 	color: #fff;
-	--mv-atraso: 1.3s;
+	--mv-atraso: 0.8s;
 }
 .lp-hero-acao-caixa {
-	--mv-atraso: 1.42s;
+	--mv-atraso: 0.9s;
+	flex-wrap: wrap;
+	gap: 12px;
 }
 .lp-hero-acao-caixa,
 .lp-hero-acao-caixa .mv-magnetico,
@@ -377,6 +379,15 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 /* a seção seguinte passa por cima do hero, que encolhe por baixo dela */
 .lp-casa > .lp-porque {
 	z-index: 1;
+}
+/* o cartão do hero desce até 30% além do hero: a seção de acesso cobre ele */
+.lp-casa > .lp-acesso {
+	position: relative;
+	z-index: 1;
+	background: var(--color-surface);
+	/* a seção tem 1120 de largura; a sombra estende o fundo até as bordas da tela, sem criar rolagem lateral */
+	box-shadow: 0 0 0 100vmax var(--color-surface);
+	clip-path: inset(0 -100vmax);
 }
 /* o "fim da capa": a barra ganha fundo quando ele passa por baixo dela (Barra.tsx) */
 .fim-da-capa {
@@ -548,7 +559,9 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	width: 100%;
 	height: 300px;
 	padding: 24px;
-	background: var(--color-bg-warm);
+	/* branco com borda fina: o creme da seção não separa o cartão do fundo */
+	background: #fff;
+	border: 1px solid rgb(11 27 51 / 0.08);
 	border-radius: 12px;
 }
 .lp-depoimentos p {
@@ -675,6 +688,18 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	font-size: 18px;
 	box-shadow: none;
 }
+/* link discreto para o Hub: pequeno, da cor das credenciais, sublinha só no foco e no hover */
+.lp-fecho-hub {
+	justify-self: start;
+	font-size: var(--text-legenda);
+	color: #c9d5e6;
+	text-decoration: none;
+	opacity: 0.7;
+}
+.lp-fecho-hub:hover {
+	opacity: 1;
+	text-decoration: underline;
+}
 .lp-credenciais {
 	display: grid;
 	gap: 16px;
@@ -752,6 +777,11 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 .lp-foto-secao .lp-dois-tons .lp-forte,
 .lp-foto-secao .lp-mais {
 	color: #fff;
+}
+/* o rótulo sobre foto sai do tamanho de legenda: no fundo escuro ele some */
+.lp-foto-secao .lp-rotulo {
+	font-size: 16px;
+	text-shadow: 0 1px 2px rgb(11 27 51 / 0.5);
 }
 .lp-foto-secao .lp-suave {
 	color: rgb(255 255 255 / 0.7);
@@ -1266,4 +1296,124 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 .lp-capa-cinema + * {
 	position: relative;
 	z-index: 1;
+}
+
+/* ---- Acesso ao app ---- */
+.lp-acesso {
+	display: grid;
+	gap: 32px;
+	scroll-margin-top: 80px;
+}
+.lp-acesso-marca {
+	width: 79px;
+	height: auto;
+}
+.lp-acesso-texto {
+	max-width: 560px;
+	margin-inline: auto;
+	width: 100%;
+	display: grid;
+	gap: 16px;
+	align-content: start;
+}
+.lp-acesso-texto p {
+	margin: 0;
+	color: var(--color-ink-soft);
+}
+.lp-acesso-botoes {
+	display: grid;
+	gap: 12px;
+}
+.lp-acesso-btn {
+	min-height: 48px;
+	justify-content: center;
+}
+.lp-acesso-passos {
+	margin: 16px 0 0;
+	padding-left: 24px;
+	display: grid;
+	gap: 8px;
+	color: var(--color-ink);
+}
+.lp-acesso :focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 2px;
+}
+@media (min-width: 768px) {
+	.lp-acesso-botoes {
+		grid-template-columns: repeat(auto-fit, minmax(0, max-content));
+	}
+}
+
+/* Vídeo de lançamento: dialog modal, no máximo uma tela de altura (100dvh), sem rolagem lateral. */
+.lp-video {
+	width: min(100vw, 960px);
+	max-width: 100vw;
+	max-height: 100dvh;
+	margin: auto;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	background: var(--color-navy, #000);
+	color: #fff;
+}
+.lp-video::backdrop {
+	background: rgb(0 0 0 / 0.8);
+}
+.lp-video-titulo {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.lp-video-player {
+	display: block;
+	width: 100%;
+	max-height: calc(100dvh - 72px);
+	object-fit: contain;
+}
+.lp-video-barra {
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
+	padding: 12px 16px;
+}
+.lp-video-btn {
+	min-height: 48px;
+	min-width: 48px;
+}
+.lp-video :focus-visible {
+	outline-color: var(--color-lime);
+}
+/* No celular o vídeo ocupa a tela toda, sem faixas: o 9:16 cobre a janela (o corte lateral é de margem do desenho). */
+@media (max-width: 600px) {
+	.lp-video {
+		width: 100vw;
+		height: 100dvh;
+		max-height: none;
+		margin: 0;
+		background: #000;
+	}
+	.lp-video-player {
+		position: absolute;
+		inset: 0;
+		height: 100%;
+		max-height: none;
+		object-fit: cover;
+	}
+	.lp-video-barra {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: 1;
+		padding: 12px 12px 0;
+	}
+}
+
+.lp-hero-video {
+	min-height: 48px;
+	background: none;
+	color: var(--color-surface);
+	text-decoration: underline;
 }

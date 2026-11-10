@@ -1,4 +1,5 @@
 import { Cliente } from '@cliente/entities'
+import type { ApplicationErrors as ErrosDoCliente } from '@cliente/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -25,7 +26,7 @@ export const VincularLeadAoClienteInputSchema = z
 	.object({
 		/** O lead da captura, pelo caminho (`/leads/:id/vinculo`). */
 		id: z.uuid(),
-		/** O CPF que o Gerente informou: acha o cliente, ou o cria. */
+		/** O CPF que o Gerente (ou o corretor responsável) informou: acha o cliente, ou o cria. */
 		cpf: CPFSchema.optional(),
 		/** O cliente da sugestão do mesmo WhatsApp (A02): o Gerente confirma que é a mesma pessoa. */
 		clienteId: z.uuid().optional(),
@@ -46,7 +47,14 @@ export const VincularLeadAoClienteOutputSchema = z.object({
 })
 
 /**
- * O Gerente liga o lead da página de captura (sem CPF, task 60) ao cliente do CPF (task 75). É ação dele, e
+ * O Gerente liga o lead da página de captura (sem CPF, task 60) ao cliente do CPF (task 75).
+ *
+ * **O corretor responsável também** (pedido de 04/11, quando o "Novo lead" passou a aceitar lead sem CPF): só
+ * no lead de que é responsável (o dos outros é `LEAD_NAO_ENCONTRADO`), e só com cliente novo ou da carteira
+ * dele. O cliente de outro corretor, ou ainda sem corretor, é `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum,
+ * como no "Novo cliente": sem isso, saber um CPF bastaria para puxar o cliente para si. Quem decide esses é o
+ * Gerente.
+ * É ação dele, e
  * explícita, na A02: o WhatsApp igual é só uma sugestão (o mesmo número pode ser de outra pessoa da família),
  * e ligar os dados de duas pessoas seria o pior erro possível num sistema que entrega "tudo sobre você" a quem
  * pede (a cópia do titular).
@@ -87,7 +95,7 @@ export class VincularLeadAoCliente extends Handler<
 > {
 	readonly name = 'vincular_lead'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.GERENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = VincularLeadAoClienteInputSchema
 	readonly outputSchema = VincularLeadAoClienteOutputSchema
 
@@ -112,13 +120,20 @@ export class VincularLeadAoCliente extends Handler<
 			await this.pedidos.travarDoLead(input.id, tx)
 			/** Sem trava: só para saber quem travar, na ordem. É relido travado mais abaixo. */
 			const visto = await this.leads.findByIdNoEscopo(input.id, tx)
-			if (!visto) throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			const corretor = ctx.usuario?.papel === Papel.CORRETOR ? ctx.usuario.id : null
+			// o corretor só vê o lead de que é responsável; o dos outros não existe para ele
+			if (!visto || (corretor && visto.responsavelId?.value !== corretor)) {
+				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			}
 			if (visto.clienteId) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
 			const responsavelId = visto.responsavelId?.value ?? null
 
 			if (responsavelId) {
 				const responsavel = await this.usuarios.findByIdCompartilhado(responsavelId, tx)
-				if (!responsavel?.ativo || responsavel.papel !== Papel.CORRETOR) {
+				if (
+					!responsavel?.ativo ||
+					(responsavel.papel !== Papel.CORRETOR && responsavel.papel !== Papel.GERENTE)
+				) {
 					throw new BaseError<ApplicationErrors>('RESPONSAVEL_MUDOU')
 				}
 			}
@@ -147,6 +162,9 @@ export class VincularLeadAoCliente extends Handler<
 			const corretorDoClienteId = novo
 				? null
 				: ((await this.clientes.findById(cliente.id.value, tx))?.corretorId?.value ?? null)
+			if (corretor && !novo && corretorDoClienteId !== corretor) {
+				throw new BaseError<ErrosDoCliente>('CLIENTE_FORA_DA_CARTEIRA')
+			}
 			if (corretorDoClienteId && responsavelId && corretorDoClienteId !== responsavelId) {
 				throw new BaseError<ApplicationErrors>('CLIENTE_DE_OUTRO_CORRETOR')
 			}

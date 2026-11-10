@@ -93,11 +93,15 @@ describe('lead · vínculo ao cliente (rota)', () => {
 		})
 	})
 
-	it('mapeia as recusas: 400 sem CPF nem cliente, 403 fora do Gerente, 404 e 409', async () => {
+	it('mapeia as recusas: 400 sem CPF nem cliente, 404 e 409', async () => {
 		const lead = await criarLeadDaCaptura({ responsavelId: CORRETOR_ID })
 		expect((await post(gerente, `/leads/${lead.id}/vinculo`, {})).status).toBe(400)
 		expect((await post(gerente, `/leads/${lead.id}/vinculo`, { cpf: '11111111111' })).status).toBe(400)
-		expect((await post(corretor, `/leads/${lead.id}/vinculo`, { cpf: CPF })).status).toBe(403)
+		const deOutroCorretor = await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+		expect(await post(corretor, `/leads/${deOutroCorretor.id}/vinculo`, { cpf: CPF })).toEqual({
+			status: 404,
+			body: { error: 'LEAD_NAO_ENCONTRADO' },
+		})
 		expect(
 			await post(gerente, `/leads/${lead.id}/vinculo`, { clienteId: '0e7c9b1a-2d3f-4a5b-8c6d-7e8f9a0b1c2d' }),
 		).toEqual({ status: 404, body: { error: 'CLIENTE_NAO_ENCONTRADO' } })
@@ -110,6 +114,10 @@ describe('lead · vínculo ao cliente (rota)', () => {
 		expect(await post(gerente, `/leads/${lead.id}/vinculo`, { clienteId: deOutro.id })).toEqual({
 			status: 409,
 			body: { error: 'CLIENTE_DE_OUTRO_CORRETOR' },
+		})
+		expect(await post(corretor, `/leads/${lead.id}/vinculo`, { cpf: CPF })).toEqual({
+			status: 409,
+			body: { error: 'CLIENTE_FORA_DA_CARTEIRA' },
 		})
 
 		await criarLead({ clienteId: deOutro.id })

@@ -17,6 +17,7 @@ import { rotaDaTela } from '../lib/telas'
 import { tiposParaORoteador } from '../lib/transicoes'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import { InstalarNoCelular } from '../ui/InstalarNoCelular'
 import { RotaDaMinhaCompra, RotaDoPerfil, RotaDosMeusDocumentos } from './compra'
 import {
 	RotaDaAbertura,
@@ -28,15 +29,31 @@ import {
 } from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
 import { RotaDaEspera, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
-import { RotaDaConta, RotaDaPreAprovacao, RotaDaRecusa, RotaDosDocumentos } from './preaprovacao'
+import {
+	RotaDaConta,
+	RotaDaPreAprovacao,
+	RotaDaRecusa,
+	RotaDoContato,
+	RotaDosDocumentos,
+} from './preaprovacao'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
 	return <TelaDeErro erro={error} aoAgir={acao => void agirNoErro(router, acao)} />
 }
 
+/** O aviso de instalar é global (vem do link da landing, em qualquer rota): a raiz é o único ponto sem tocar rota. */
+function RaizDoApp() {
+	return (
+		<>
+			<Outlet />
+			<InstalarNoCelular />
+		</>
+	)
+}
+
 const raiz = createRootRouteWithContext<Contexto>()({
-	component: Outlet,
+	component: RaizDoApp,
 	errorComponent: ErroDaRota,
 	notFoundComponent: () => <Provisoria nome="Página não encontrada" />,
 })
@@ -198,6 +215,7 @@ export const rotas = {
 	documentos: protegida('/pre-aprovacao/documentos', RotaDosDocumentos),
 	recusa: protegida('/pre-aprovacao/recusada', RotaDaRecusa),
 	conta: protegida('/conta', RotaDaConta),
+	contato: protegida('/contato', RotaDoContato),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */

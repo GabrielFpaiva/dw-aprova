@@ -9,6 +9,8 @@ const meta: Meta<typeof Cliente> = {
 	title: 'Hub/Corretor/B16 Pré-aprovação do app',
 	component: Cliente,
 	parameters: { layout: 'fullscreen' },
+	// as leituras exportadas para o `PreAprovacao.test.tsx` não são stories: sem isto o Storybook as monta sem props
+	excludeStories: ['EM_ANALISE', 'RECUSADA'],
 }
 export default meta
 
@@ -32,6 +34,7 @@ const doc = (
 export const EM_ANALISE: PreAprovacaoLida = {
 	clienteId: 'c1',
 	nome: 'Ana Paula Santos',
+	telefone: '83999124477',
 	estado: 'EM_ANALISE',
 	documentos: [
 		doc('rg', 'RG_CPF'),

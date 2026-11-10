@@ -1,3 +1,4 @@
+import type { NotificacaoDoPush } from '../lib/avisos'
 import type { PluginDePush } from './push'
 
 /** O que o plugin usa do `firebase/messaging`, para o teste trocar por um falso. */
@@ -18,6 +19,22 @@ type Dependencias = {
 /** Para onde o toque leva, igual ao Android (`main.tsx`). */
 const DESTINO_DO_TOQUE = '/minha-compra'
 
+const ehTexto = (d: unknown): d is Record<string, string> =>
+	d !== null && typeof d === 'object' && Object.values(d).every(v => typeof v === 'string')
+
+/**
+ * Os dados da visita numa notificação ainda aberta (task 112): a que o app mostrou em primeiro plano os guarda em
+ * `dados`; a que o Firebase mostrou em segundo plano, no `FCM_MSG` que o SDK põe no `data`. Sem eles, o sino conta o
+ * aviso pelo título e pelo texto.
+ */
+function dadosDaNotificacao(data: unknown): Record<string, string> | undefined {
+	if (data === null || typeof data !== 'object') return undefined
+	const d = data as { dados?: unknown; FCM_MSG?: { data?: unknown } }
+	if (ehTexto(d.dados)) return d.dados
+	if (ehTexto(d.FCM_MSG?.data)) return d.FCM_MSG.data
+	return undefined
+}
+
 /**
  * O push no navegador (task 30). Sem service worker, `PushManager` ou `Notification`, não há push: no iPhone, o
  * Safari só tem `PushManager` com o app adicionado à tela de início.
@@ -37,6 +54,9 @@ export function suporteWeb(
  */
 export function criarPluginWeb(d: Dependencias): PluginDePush {
 	let aoToken: (token: string) => void = () => {}
+	let aoAviso: (n: NotificacaoDoPush) => void = () => {}
+	/** O service worker do aviso, de onde a bandeja é lida; só depois do primeiro `registrar`. */
+	let registro: ServiceWorkerRegistration | null = null
 	/** O `registrar` roda a cada sessão; o ouvinte do primeiro plano entra uma vez só, senão a notificação duplica. */
 	let ouvindo = false
 
@@ -51,6 +71,7 @@ export function criarPluginWeb(d: Dependencias): PluginDePush {
 		},
 		async registrar() {
 			const registration = await d.registrarSw()
+			registro = registration
 			const messaging = await d.messaging()
 			if (!ouvindo) {
 				ouvindo = true
@@ -63,8 +84,9 @@ export function criarPluginWeb(d: Dependencias): PluginDePush {
 					void registration.showNotification(m.notification?.title ?? 'DW Imóveis', {
 						body: m.notification?.body,
 						tag,
-						data: { link: DESTINO_DO_TOQUE },
+						data: { link: DESTINO_DO_TOQUE, dados: m.data },
 					})
+					aoAviso({ titulo: m.notification?.title, corpo: m.notification?.body, dados: m.data })
 				})
 			}
 			aoToken(await messaging.getToken({ vapidKey: d.vapidKey, serviceWorkerRegistration: registration }))
@@ -76,6 +98,23 @@ export function criarPluginWeb(d: Dependencias): PluginDePush {
 			navigator.serviceWorker?.addEventListener('message', e => {
 				if ((e.data as { tipo?: string } | null)?.tipo === 'notificacao-tocada') f()
 			})
+		},
+		aoReceber(f) {
+			aoAviso = f
+		},
+		async limparEntregues() {
+			if (!registro) return
+			for (const n of await registro.getNotifications()) n.close()
+		},
+		async entregues() {
+			if (!registro) return []
+			return (await registro.getNotifications()).map(n => ({
+				titulo: n.title,
+				corpo: n.body,
+				dados: dadosDaNotificacao(n.data),
+				// o `timestamp` não está em todo navegador (nem nos tipos do DOM)
+				chegouEm: (n as { timestamp?: number }).timestamp,
+			}))
 		},
 	}
 }

@@ -5,6 +5,7 @@ import { Glob } from 'bun'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ErroDaApi } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { EstadoDaTela, EstadoNaAba, EstadoSemPerfil } from './EstadoDaTela'
 
 describe('hub · EstadoDaTela', () => {
@@ -128,5 +129,43 @@ describe('hub · toda tela conectada passa a sua forma', () => {
 			}
 		}
 		expect(semForma).toEqual([])
+	})
+})
+
+/**
+ * Review da task 118 (P2-1): no modo corretor, o link de gerente (e-mail, sino) para o cliente ou a negociação de outro
+ * corretor dá 404 na tela do corretor. Sem saída, ela ficava no "Não encontramos"; agora volta ao modo gerente ali mesmo.
+ */
+describe('hub · EstadoDaTela no modo corretor', () => {
+	function noModo(erro: Error, noModoCorretor = true) {
+		return renderToStaticMarkup(
+			<PerfilDoHubContext.Provider
+				value={{
+					perfil: { id: 'g1', nome: 'Ana', papel: 'CORRETOR', noModoCorretor },
+					carregando: false,
+					erro: false,
+					iniciais: 'AN',
+					recarregar: () => {},
+				}}
+			>
+				<EstadoDaTela navbar={{ iniciais: 'AN' }} erro={erro} />
+			</PerfilDoHubContext.Provider>,
+		)
+	}
+
+	it('404 e 403 no modo oferecem "Voltar ao modo gerente"', () => {
+		const html = noModo(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))
+		expect(html).toContain('Voltar ao modo gerente')
+		// o cliente existe, fora da carteira dela: "pode ter sido removido" seria falso
+		expect(html).toContain('No modo corretor, você vê só a sua carteira.')
+		expect(html).not.toContain('Pode ter sido removido')
+		expect(noModo(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toContain('Voltar ao modo gerente')
+	})
+
+	it('fora do modo, ou na falha passageira, não', () => {
+		expect(noModo(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'), false)).not.toContain(
+			'Voltar ao modo gerente',
+		)
+		expect(noModo(new ErroDaApi(500, 'ERRO_INESPERADO'))).not.toContain('Voltar ao modo gerente')
 	})
 })

@@ -11,7 +11,7 @@ import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { Candidatos } from '@rotina/repositories'
 import { db } from '@shared/db/drizzle'
-import { notificacao, preferenciaNotificacao, usuario } from '@shared/db/drizzle/schema'
+import { cliente, notificacao, preferenciaNotificacao, usuario } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { InstanceRegistry } from '@shared/types/Registry'
@@ -241,6 +241,16 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 		await diaria()
 		expect((await avisos()).map(a => a.destinatarioId)).toEqual([ADMIN_ID])
 		expect((await eventosDe('avisar_follow_up_do_dia'))[0]?.dados.corretorId).toBeNull()
+	})
+
+	/** Task 118, passo 3 (C-5, D-4): o follow-up do cliente da gerente avisa só a ela, e não todos os Gerentes. */
+	it('vai à gerente dona do cliente, e não às outras gerentes', async () => {
+		await db.update(usuario).set({ papel: 'GERENTE' }).where(eq(usuario.id, OUTRO_CORRETOR))
+		await db.update(cliente).set({ corretorId: ADMIN_ID }).where(eq(cliente.id, cenario.c.id))
+		await agendar()
+		await diaria()
+		expect((await avisos()).map(a => a.destinatarioId)).toEqual([ADMIN_ID])
+		expect((await eventosDe('avisar_follow_up_do_dia'))[0]?.dados.corretorId).toBe(ADMIN_ID)
 	})
 
 	it('quem escolheu o resumo diário recebe o follow-up no resumo da mesma rodada; quem desligou, não', async () => {

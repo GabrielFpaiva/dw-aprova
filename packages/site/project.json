@@ -22,8 +22,16 @@
 		"test": {
 			"executor": "nx:run-commands",
 			"cache": true,
-			"inputs": ["{projectRoot}/lib/**/*", "{projectRoot}/components/**/*", "{projectRoot}/app/**/*"],
-			"options": { "command": "bun test app lib components", "cwd": "packages/site" }
+			"inputs": [
+				"{projectRoot}/lib/**/*",
+				"{projectRoot}/components/**/*",
+				"{projectRoot}/app/**/*",
+				"{projectRoot}/next.config*.ts"
+			],
+			"options": {
+				"command": "bun test ./app ./lib ./components ./next.config.test.ts",
+				"cwd": "packages/site"
+			}
 		},
 		"test-e2e": {
 			"executor": "nx:run-commands",

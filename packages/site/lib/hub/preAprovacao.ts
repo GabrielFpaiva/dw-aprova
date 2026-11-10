@@ -19,6 +19,11 @@ export interface DocumentoDaPreAprovacao {
 export interface PreAprovacaoLida {
 	clienteId: string
 	nome: string | null
+	/**
+	 * O WhatsApp do cliente (task 119, C-D5). A chave só falta com a API ainda sem publicar (o site sai primeiro): aí o
+	 * bloco não diz nada, e `null` é "sem telefone cadastrado".
+	 */
+	telefone?: string | null
 	estado: string
 	/** O conjunto vigente da primeira leva e os devolvidos que esperam o reenvio, na vaga deles. */
 	documentos: DocumentoDaPreAprovacao[]
@@ -104,11 +109,37 @@ export async function agirNaPreAprovacao(
 /** A ordem das vagas no bloco, a do desenho (`y2F4k`): o que não está aqui vai ao fim. */
 const ORDEM = ['RG_CPF', 'CONTRACHEQUE', 'EXTRATO_BANCARIO', 'COMPROVANTE_RESIDENCIA']
 
-const NOME: Record<string, string> = {
+/** Os nomes do pen para os documentos do onboarding (a C01 do correspondente os usa nas pré-análises). */
+export const NOME: Record<string, string> = {
 	RG_CPF: 'Documento de identidade',
 	CONTRACHEQUE: 'Contracheque',
 	EXTRATO_BANCARIO: 'Extrato bancário',
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+}
+
+/**
+ * O nome do pen do documento. Com mais de um contracheque, o `maisRecente` os distingue ("mais recente" e "anterior"):
+ * a regra do bloco da pré-aprovação e da C01 do correspondente. Tipo que o pen não conhece: `undefined`.
+ */
+function nomeDoDocumento(tipo: string, doTipo: number, maisRecente: boolean): string | undefined {
+	if (tipo === 'CONTRACHEQUE' && doTipo > 1)
+		return maisRecente ? 'Contracheque mais recente' : 'Contracheque anterior'
+	return NOME[tipo]
+}
+
+/**
+ * Os documentos que a C01 do correspondente lista de um cliente: só os aguardando, com o nome do pen (`nome` fica
+ * `undefined` no tipo que o pen não conhece, para quem chama escolher). A API manda do envio mais antigo ao mais
+ * recente, então o último do tipo é o mais recente.
+ */
+export function documentosDaPreAnalise<D extends { tipo: string; situacao: string }>(
+	documentos: D[],
+): { documento: D; nome: string | undefined }[] {
+	const aguardando = documentos.filter(d => d.situacao === 'AGUARDANDO_REVISAO')
+	return aguardando.map(documento => {
+		const doTipo = aguardando.filter(x => x.tipo === documento.tipo)
+		return { documento, nome: nomeDoDocumento(documento.tipo, doTipo.length, doTipo.at(-1) === documento) }
+	})
 }
 
 export interface LinhaDaPreAprovacao {
@@ -146,12 +177,7 @@ export function linhasDaPreAprovacao(l: PreAprovacaoLida): LinhaDaPreAprovacao[]
 	)
 	return ordenados.map(d => {
 		const doTipo = ordenados.filter(x => x.tipo === d.tipo)
-		const nome =
-			d.tipo === 'CONTRACHEQUE' && doTipo.length > 1
-				? doTipo[0] === d
-					? 'Contracheque mais recente'
-					: 'Contracheque anterior'
-				: (NOME[d.tipo] ?? d.tipo)
+		const nome = nomeDoDocumento(d.tipo, doTipo.length, doTipo[0] === d) ?? d.tipo
 		const devolvido = d.situacao === 'DEVOLVIDO'
 		const detalhe = devolvido
 			? `Devolvido: ${noMeioDaFrase(d.motivoDevolucao ?? 'sem motivo')}. O cliente reenvia pelo app.`
@@ -219,9 +245,11 @@ export function subtituloDasPreAprovacoes(n: number, papel: 'CORRETOR' | 'GERENT
 }
 
 /**
- * O "Atribuir corretor" do cliente do app sem corretor (J1): a A02 nos leads sem corretor, buscando pelo nome, onde
- * o Gerente envia o lead (task 63). A busca é do nome, e não do id, porque a A02 não abre um lead pela URL.
+ * O "Atribuir corretor" do cliente do app sem corretor que confira (J1; também o da Gerente desativada, task 118):
+ * a A02 buscando pelo nome, onde o Gerente envia o lead (task 63). A busca é do nome, e não do id, porque a A02 não
+ * abre um lead pela URL. Sem o recorte `SEM_CORRETOR`: o lead do cliente de dono desativado tem responsável, e esse
+ * recorte o esconderia.
  */
 export function destinoDeAtribuirCorretor(nome: string | null): string {
-	return rotaDosLeads({ estado: null, corretor: null, busca: nome ?? '', atribuicao: 'SEM_CORRETOR' })
+	return rotaDosLeads({ estado: null, corretor: null, busca: nome ?? '', atribuicao: null })
 }

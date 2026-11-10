@@ -31,7 +31,7 @@ export class DeclararEstadoCivil extends Handler<
 > {
 	readonly name = 'declarar_estado_civil'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = DeclararEstadoCivilInputSchema
 	readonly outputSchema = DeclararEstadoCivilOutputSchema
 

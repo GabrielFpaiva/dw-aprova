@@ -5,16 +5,15 @@ import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
 import { TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	abrirProcessoCom,
 	anexarPrimeiraLevaEm,
 	anexarSegundaLevaEm,
 	documentoAprovado,
@@ -31,7 +30,6 @@ import {
 	MockSimulacaoRepository,
 } from '../repositories'
 import {
-	AbrirProcessoCaixa,
 	BaixarAssinado,
 	BaixarFormulario,
 	IniciarAssinado,
@@ -105,11 +103,10 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 
 	/** Um processo com a simulação aceita pelo cliente: onde a task 03 começa. */
 	const aguardandoAssinatura = async () => {
-		const { id: processoId } = await new AbrirProcessoCaixa(
-			ps,
-			ns,
-			new AvancarEtapa(ns, new MockUnidadeRepository()),
-		).execute({ negociacaoId: n.id.value }, correspondente)
+		const { id: processoId } = await abrirProcessoCom(ps, ns).execute(
+			{ negociacaoId: n.id.value },
+			correspondente,
+		)
 		await new RegistrarAnaliseDeCredito(
 			ps,
 			ns,
@@ -179,11 +176,10 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 		})
 
 		it('antes do aceite do cliente nem a URL de envio sai', async () => {
-			const { id: processoId } = await new AbrirProcessoCaixa(
-				ps,
-				ns,
-				new AvancarEtapa(ns, new MockUnidadeRepository()),
-			).execute({ negociacaoId: n.id.value }, correspondente)
+			const { id: processoId } = await abrirProcessoCom(ps, ns).execute(
+				{ negociacaoId: n.id.value },
+				correspondente,
+			)
 			expect((await erroDe(iniciar(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 

@@ -9,7 +9,7 @@ type RotaDaBarra = (typeof NAVEGACAO)[number]['href']
 /** Largura e altura, em px do arquivo, de cada foto de capa: o `sizes` depende da proporção dela
  * (`tamanhosDaFoto`). O `capas.test.ts` confere com o arquivo; foto nova entra aqui. */
 export const DIMENSOES_DAS_FOTOS = {
-	'/empreendimentos/capa-piscina-e-blocos.jpg': { largura: 1440, altura: 1920 },
+	'/empreendimentos/hero-piscina-e-blocos.jpg': { largura: 2880, altura: 3840 },
 	'/empreendimentos/capa-pergolado-e-fachada.jpg': { largura: 1440, altura: 1920 },
 	'/empreendimentos/como-funciona-abertura.jpg': { largura: 1080, altura: 1440 },
 	'/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg': { largura: 1440, altura: 1015 },
@@ -44,7 +44,7 @@ export const TAMANHOS_DA_CAPA = '100vw'
  * Onde a foto fica e a maior escala que ela chega a ter na tela:
  * - `hero`: `.lp-hero`, `100svh` de altura (piso 600 px), largura da tela; o `mv-zoom` da abertura
  *   começa em 1,15; o `fotoEscala` do rolar vai a 1,12 em outro momento (só se somariam rolando
- *   durante os 2,4 s da abertura, e aí o quadro passa de 1,15 por instantes).
+ *   durante os 1,6 s da abertura, e aí o quadro passa de 1,15 por instantes).
  * - `capa`: `.lp-capa` das rotas internas, `min(100svh, 700px)` abaixo de 820 px (piso 560 px) e
  *   `100svh` acima; o mesmo `mv-zoom` de 1,15.
  * - `contato`: `.story-hero` do /contato, `100dvh` de piso; o ken burns termina em 1,1 e fica lá.
@@ -56,12 +56,13 @@ const AMPLIACAO: Record<CaixaDaFoto, number> = { hero: 1.15, capa: 1.15, contato
 /**
  * F-8 (decisão interina do consultor, contestável pelo P.O.; pendência `106-landing-meta-celular`):
  * com a foto inteira (1920 w, 279,3 KB) a home do celular foi a 3,9 s de LCP, contra a meta de 2,5.
- * Até a pendência fechar, o hero abaixo de 820 px pede no máximo o 828 w (102 KB), mais borrado que
- * a crua. Um px só não dá o 828 w em toda densidade (276 px dá 828 a 3x e 750 a 2,625x), então vai
+ * Até a pendência fechar, o hero abaixo de 820 px pede no máximo o 828 w, mais borrado que a crua
+ * (102 KB da foto de 1440; 93 KB da ampliada de 27/10, medido no otimizador local em WebP). Um px só não dá o 828 w em toda densidade (276 px dá 828 a 3x e 750 a 2,625x), então vai
  * por faixa: 276 px de 2,7x para cima (3x → 828; 2,75x → 759 → 828), 315 px de 2,4x a 2,7x (2,625x →
  * 827 → 828; 2,5x → 788 → 828) e 414 px abaixo (2x → 828). Densidade 3,5x pede o 1080 w. O navegador
- * que não ler o `resolution` cai no 414 px em toda densidade: a 3x, 414 × 3 = 1242 → o 1920 w, a foto
- * inteira (279,3 KB), sem o teto. Acima de 819 px nada muda.
+ * que não ler o `resolution` cai no 414 px em toda densidade: a 3x, 414 × 3 = 1242 → o 1920 w, sem
+ * o teto (363 KB da foto ampliada). Acima de 819 px nada muda: no desktop retina, desde 27/10, o
+ * hero pede o 2560 w (544 KB, contra os 279 KB do 1920 w da foto de 1440).
  */
 const TETO_DO_HERO_NO_CELULAR =
 	'(max-width: 819px) and (min-resolution: 2.7dppx) 276px, (max-width: 819px) and (min-resolution: 2.4dppx) 315px, (max-width: 819px) 414px'
@@ -80,9 +81,9 @@ const TETO_DO_HERO_NO_CELULAR =
  * é o mesmo na capa e no `new Image()` do aquecimento. Os pisos de altura (600 px no hero, 560 px
  * nas capas) ficam de fora: só pesam em tela mais baixa que eles, e aí o `sizes` pede um pouco menos.
  *
- * Com fotos de 1440 px, no celular de densidade 2 ou mais isto pede a foto inteira (o 1920 w, o
- * maior candidato do `next.config.ts`: o otimizador não amplia), a densidade da crua. A exceção é o
- * hero no celular, com o teto da F-8 (`TETO_DO_HERO_NO_CELULAR`).
+ * Com fotos de 1440 px, no celular de densidade 2 ou mais isto pede a foto inteira (o 1920 w ou o
+ * 2560 w do `next.config.ts` entregam a crua: o otimizador não amplia). A exceção é o hero, de
+ * 2880 px, que no celular fica no teto da F-8 (`TETO_DO_HERO_NO_CELULAR`).
  */
 export function tamanhosDaFoto(foto: FotoDaCapa, caixa: CaixaDaFoto): string {
 	const { largura, altura } = DIMENSOES_DAS_FOTOS[foto]

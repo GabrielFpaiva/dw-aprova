@@ -65,7 +65,9 @@ export function destinoDaNotificacao(alvo: Alvo, papel: Papel): string | null {
 			return papel === 'CORRESPONDENTE' ? `/dwhub/financiamentos/${entidadeId}` : doCliente(clienteId, papel)
 		case 'documento':
 			if (papel === 'CORRESPONDENTE') return `/dwhub/documentos/${entidadeId}`
-			return papel === 'CORRETOR' && clienteId ? `/dwhub/clientes/${clienteId}/documentos` : null
+			if (papel === 'CORRETOR' && clienteId) return `/dwhub/clientes/${clienteId}/documentos`
+			// a Gerente dona da carteira (task 118): a lista de documentos é só do corretor; a ficha abre para ela
+			return papel === 'GERENTE' && clienteId ? `/dwhub/clientes/${clienteId}` : null
 		// o envio do Gerente (task 63): o "Aceitar" é o primeiro bloco da B02
 		case 'lead':
 			return corretorOuGerente(papel) ? '/dwhub/leads' : null
@@ -222,7 +224,8 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	RETORNO_DA_CAIXA: 'CORRETOR',
 	SIMULACAO_PRONTA: 'CORRETOR',
 	CONSULTA_DE_CREDITO: 'CORRETOR',
-	LEAD_ENVIADO: 'CORRETOR',
+	// só chega a quem recebe o envio: a gerente que o recebe de outra é quem aceita (task 118)
+	LEAD_ENVIADO: 'GERENTE',
 	INTERESSE_NOVO: 'CORRETOR',
 	CLIENTE_SEM_CONTATO: 'CORRETOR',
 	FOLLOW_UP: 'CORRETOR',

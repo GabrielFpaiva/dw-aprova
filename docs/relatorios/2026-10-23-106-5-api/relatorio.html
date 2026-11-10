@@ -1,0 +1,167 @@
+<!doctype html>
+<!--
+  Relatório da PR 1 da task 106.5 (API). Números copiados do diário (.ferramentas/diarios/task-106.md), dos commits e da
+  saída dos portões.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pré-análise do correspondente</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Pré-análise do correspondente (parte 1: o sistema)</h1>
+<p class="sub">Task 106.5 da supertask 106 (ajustes de 21/10) · branch <code>feat/task-106-e-pre-analise</code>, PR para a
+<code>main</code> · 23/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Quando o cliente manda pelo app os documentos para análise, um correspondente já começa a analisar, sem esperar o
+corretor sinalizar e sem precisar de uma negociação aberta (pedido do Pablo e decisão do P.O. de 21/10).</p>
+<p>Esta é a primeira de duas partes. Ela entrega a regra no sistema; as telas (o painel "Pré-análises" do
+correspondente e a atribuição feita pelo Gerente) vêm na segunda parte, que depende desta.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>A pré-análise nasce sozinha.</strong> Quando o cliente envia os documentos, o sistema escolhe o
+    correspondente ativo e disponível com menos trabalho em andamento e entrega a ele a pré-análise.</li>
+  <li><strong>O correspondente vê e decide.</strong> Ele passa a ver os documentos do cliente na fila de revisão,
+    aprova ou devolve cada um, e o último documento decidido resolve a pré-aprovação do mesmo jeito que acontece
+    quando quem revisa é o corretor.</li>
+  <li><strong>A pré-análise continua até virar processo.</strong> Ela fica aberta enquanto houver documento esperando
+    e nenhuma negociação ou processo na Caixa. Quando o corretor sinaliza ou o processo abre, o mesmo correspondente
+    continua com o cliente, e a pré-análise se encerra.</li>
+  <li><strong>Quando o correspondente sai.</strong> Se ele for desativado ou perder o papel, as pré-análises dele
+    ficam sem correspondente, à espera de uma nova atribuição. Ficar indisponível não tira nada dele.</li>
+  <li><strong>Trilha e LGPD.</strong> Toda troca de quem tem acesso aos documentos fica registrada na auditoria. A
+    cópia de dados pedida pelo titular lista todos os correspondentes que tiveram acesso, e um pedido de correção do
+    titular também avisa esses correspondentes.</li>
+  <li><strong>Avisos.</strong> O correspondente que recebe uma pré-análise é avisado. O aviso aos Gerentes sobre
+    pré-análise sem correspondente vem na parte 2, junto com a tela em que o Gerente faz a atribuição.</li>
+</ul>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> sem correspondente disponível, a pré-análise fica sem dono, e o
+Gerente escolhe à mão quem assume (decisão do P.O., 22/10). Nesta parte essa pré-análise se comporta como hoje: quem
+revisa os documentos é o corretor. A atribuição e o aviso aos Gerentes chegam na parte 2.</p>
+<p class="contestavel">Quando um correspondente sai com vários clientes, os Gerentes recebem um aviso só, que abre
+o primeiro cliente, em vez de um aviso por cliente. Os outros aparecem no alerta de pendências do Hub e na ficha de
+cada cliente. <strong>Confirmado pelo P.O.</strong> (Gabriel, pelo painel, 23/10).</p>
+<ul>
+  <li>Duas operações ao mesmo tempo sobre o mesmo cliente (por exemplo, o cliente reenviando um documento enquanto o
+    corretor sinaliza) não deixam a pré-análise em estado errado: a decisão é tomada de novo, com os fatos relidos,
+    depois que a linha está travada. Decidido pelo consultor do método, 22/10.</li>
+  <li>A desativação de um usuário trava a linha dele de um jeito que não impede a gravação de um aviso para ele. Antes,
+    o reenvio de um documento e a saída do correspondente podiam se bloquear um ao outro, e uma das duas operações caía
+    com erro. Decidido pelo consultor do método, 23/10.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel, antes do merge:</strong> aplicar a migração <code>0077_pre_analise</code> em produção pelo
+    <code>scripts/release/manual.ts</code> (primeiro o ensaio com <code>DRY_RUN=true</code>, com
+    <code>EXPECT_MIGRATION=0077_pre_analise</code>). Ela só cria a tabela. É preciso aplicá-la antes do merge porque o
+    Render publica a <code>main</code> sozinho e a API nova sobe sem esperar a migração.</li>
+  <li><strong>Ordem de merge:</strong> esta parte entra antes da parte 2 (as telas), que está empilhada sobre ela.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec, plano e pré-revisão</td><td>22/10 09:17 → 10:04</td><td class="n">47</td><td><div class="barra" style="width:7%"></div></td><td>diário; commit a852cbf5</td></tr>
+  <tr><td>Implementação E1–E4 (com conferência e revisão rolante)</td><td>22/10 10:04 → 22:36</td><td class="n">752</td><td><div class="barra" style="width:100%"></div></td><td>commits a852cbf5 → 06c998e2</td></tr>
+  <tr><td>Revisão da branch e correções (3 rodadas)</td><td>22/10 22:36 → 00:38 e 23/10 12:39 → 13:52</td><td class="n">195</td><td><div class="barra" style="width:26%"></div></td><td>commits 077fe06a → fd14d4bf</td></tr>
+  <tr><td>Sessão parada (a sessão caiu)</td><td>23/10 00:38 → 12:39</td><td class="n">721</td><td><div class="barra" style="width:96%"></div></td><td>diário</td></tr>
+</table>
+<p class="sub">A implementação é tempo de relógio, com outras frentes da 106 rodando ao mesmo tempo e a decisão do P.O.
+sobre a órfã (13:20) no meio; não é tempo de trabalho só desta parte.</p>
+
+<h2>Agentes</h2>
+<!-- node stats-frente.mjs task-106.md E (23/10 13:52): retornos de agente da frente E, tokens das notificações. -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Retornos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador</td><td>opus</td><td class="n">11</td><td class="n">2.153.894</td></tr>
+  <tr><td>implementador</td><td>sonnet</td><td class="n">6</td><td class="n">602.731</td></tr>
+  <tr><td>revisor</td><td>opus</td><td class="n">14</td><td class="n">1.673.789</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">13</td><td class="n">761.518</td></tr>
+  <tr><td>consultor</td><td>fable</td><td class="n">4</td><td class="n">511.903</td></tr>
+  <tr><td>explorador</td><td>sonnet / haiku</td><td class="n">4</td><td class="n">395.365</td></tr>
+  <tr><td>verificador</td><td>haiku</td><td class="n">5</td><td class="n">208.616</td></tr>
+  <tr><td>lógico</td><td>sonnet</td><td class="n">4</td><td class="n">177.532</td></tr>
+  <tr><td>testador e2e</td><td>sonnet</td><td class="n">1</td><td class="n">93.553</td></tr>
+</table>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>Conferências com MATCH</td><td class="n">9 de 13</td><td>≥ 80%</td></tr>
+  <tr><td>Rodadas de revisão da branch</td><td class="n">3</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2 da revisão da branch</td><td class="n">1 condicional / 6</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">2</td><td>0</td></tr>
+</table>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>Pré-revisão do plano:</strong> 3 P1 e 8 P2 antes do código (o correspondente sem acesso no contexto do
+    cliente, encerrar cedo demais, reabertura); corrigidos no plano.</li>
+  <li><strong>1ª rodada (branch inteira, duas passadas):</strong> a renda era lida antes da trava na decisão da
+    pré-aprovação (077fe06a); a reavaliação decidia fora da trava e perdia duas corridas (a86254fa, decisão do
+    consultor); a cópia do titular não listava todos que tiveram acesso (8e2e9d90); aprovar e devolver não gravavam o
+    desfecho, e a PR prometia uma atribuição pelo Gerente que só vem na parte 2 (86f7cc5f).</li>
+  <li><strong>2ª rodada:</strong> a correção a86254fa criou um deadlock entre o reenvio de documento e a saída do
+    correspondente. Corrigido em c13b7ef9 (decisão do consultor), com teste de corrida que falha antes.</li>
+  <li><strong>3ª rodada:</strong> a correção c13b7ef9 deixou a mesma classe na saída de um Gerente. Corrigido em
+    fd14d4bf, com teste de corrida que falha antes. Pela regra do método não há 4ª rodada: este último commit não
+    passou por revisão própria.</li>
+</ul>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>Tipos da API, do site e do app</td><td class="ok">sem erro</td></tr>
+  <tr><td>Lint (biome) nos arquivos da branch</td><td class="ok">sem erro</td></tr>
+  <tr><td>Testes do site (lib/auth, lib/hub, components, app)</td><td class="ok">1532 · 612 · 38, nenhuma falha</td></tr>
+  <tr><td>Bateria da API, os 356 arquivos (em três partes)</td><td>só falhas conhecidas</td></tr>
+  <tr><td>Testes de equipe, avisos e pré-análise depois da última correção</td><td>603 passam, 12 falhas conhecidas</td></tr>
+  <tr><td>Conflito com a <code>main</code></td><td class="ok">nenhum</td></tr>
+</table>
+<p class="sub">Frente E, schema <code>dw_aprova_106_e</code>; a bateria completa rodou sobre 86f7cc5f e c13b7ef9, e a das
+áreas da última correção sobre fd14d4bf. Falhas que vêm da base:
+<code>auth.users</code> ausente no banco de teste (testes de equipe e migrações), Supabase Auth local ausente
+(<code>ConviteFimAFim</code>, <code>SupabaseContasDeAcesso</code>), armazenamento local ausente
+(<code>DocumentoStorage</code>), <code>pg_cron</code> ausente (<code>rotinas.constraints</code>),
+<code>ConfirmarAnexo.corrida</code> e a A07 de paginação; todas na lista de falhas conhecidas.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Corrida sem linha ainda: o primeiro envio do cliente ao mesmo tempo que a sinalização do corretor pode deixar a
+    pré-análise sem nascer; a escrita seguinte corrige.</li>
+  <li>A data do relógio do banco e a da API podem diferir na cópia do titular (improvável na prática).</li>
+  <li>Sem índice no campo da auditoria que a cópia do titular consulta; volume baixo hoje.</li>
+</ul>
+</main>
+</body>
+</html>

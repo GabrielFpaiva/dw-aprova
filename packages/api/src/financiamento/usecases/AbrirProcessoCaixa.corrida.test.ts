@@ -10,9 +10,9 @@ import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { db } from '@shared/db/drizzle'
-import { cliente, regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/schema'
+import { cliente, preAnalise, regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
-import { eventosDe } from '@test/support'
+import { CLIENTE_ID, criarDocumento, eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
 	anexarAsDuasLevas,
@@ -84,6 +84,30 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(falhas).toHaveLength(1)
 		expect((falhas[0]?.reason as BaseError | undefined)?.code).toBe('PROCESSO_JA_ABERTO')
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
+	/**
+	 * Task 106.5 (E-7, C-E4): o `POST /processos-caixa` do correspondente também encerra a pré-análise do cliente, na
+	 * mesma transação: a análise segue no processo.
+	 */
+	it('a abertura pelo correspondente encerra a pré-análise aberta do cliente', async () => {
+		await criarDocumento({ clienteId: CLIENTE_ID, tipo: 'RG_CPF', situacao: 'AGUARDANDO_REVISAO' })
+		await db.insert(preAnalise).values({
+			id: crypto.randomUUID(),
+			clienteId: CLIENTE_ID,
+			correspondenteId: correspondente.usuario.id,
+			abertaEm: new Date(Date.now() - 60_000),
+		})
+
+		await abrir()
+
+		const [linha] = await db.select().from(preAnalise).where(eq(preAnalise.clienteId, CLIENTE_ID))
+		expect(linha?.encerradaEm).not.toBeNull()
+		expect(linha?.correspondenteId).toBe(correspondente.usuario.id)
+		// quem perdeu o acesso fica na trilha da abertura (E-12, LGPD), como na recusa
+		expect((await eventosDe('abrir_processo_caixa'))[0]?.dados).toEqual({
+			etapa: EtapaProcesso.DOCUMENTOS_RECEBIDOS,
+			preAnalise: { correspondenteAntes: correspondente.usuario.id, correspondenteDepois: null },
+		})
 	})
 	/**
 	 * A corrida entre abrir o processo e aprovar um cancelamento.

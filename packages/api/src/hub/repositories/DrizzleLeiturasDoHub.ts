@@ -68,6 +68,7 @@ import {
 	PASSOS_DA_JORNADA,
 	PASSOS_OPCIONAIS,
 	type PassoLido,
+	type PreAnaliseOrfaLida,
 	type ProcessoDoCorrespondenteLido,
 	type RecorteDaAba,
 	type RecorteDaBusca,
@@ -334,8 +335,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doGerente.visaoGeralDoGerente(() => this.filaDePedidosDoTitular(agora, {}))
 	}
 
-	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
-		return doGerente.leadsDoGerente(agora, filtro)
+	leadsDoGerente(
+		agora: Date,
+		filtro: FiltroDosLeadsDoGerente,
+		gerenteId: string,
+	): Promise<LeadsDoGerenteLidos> {
+		return doGerente.leadsDoGerente(agora, filtro, gerenteId)
 	}
 
 	desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido> {
@@ -413,6 +418,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		id: string,
 		corretorId?: string,
 		travaDoApp = false,
+		// Só o cabeçalho da negociação (A06/B08) passa `false`: usa a jornada e descarta a órfã (review da 106.5)
+		lerAOrfa = true,
 	): Promise<DetalheDoClienteLido | null> {
 		const [base] = (
 			await db.execute<{
@@ -727,6 +734,30 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					`)
 				).rows
 
+		// A órfã (task 106.5, E-3b): só o Gerente atribui, então o corretor (`corretorId`) não a lê
+		const [orfa] =
+			corretorId || !lerAOrfa
+				? []
+				: (
+						await db.execute<{ id: string }>(sql`
+						select id from pre_analise
+						where cliente_id = ${id} and encerrada_em is null and correspondente_id is null
+					`)
+					).rows
+		const preAnaliseOrfa: PreAnaliseOrfaLida | null = orfa
+			? {
+					id: orfa.id,
+					// os ativos com o papel, a régua da recusa da atribuição; o indisponível também
+					correspondentes: (
+						await db.execute<PreAnaliseOrfaLida['correspondentes'][number]>(sql`
+							select id, nome, disponivel from usuario
+							where ativo and papel = 'CORRESPONDENTE'
+							order by nome, id
+						`)
+					).rows,
+				}
+			: null
+
 		return {
 			cliente: {
 				id: base.id,
@@ -759,6 +790,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					}
 				: null,
 			negociacaoDeOutroCorretor: deOutro ? { unidade: deOutro.unidade } : null,
+			preAnaliseOrfa,
 		}
 	}
 
@@ -817,7 +849,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		if (!linha) return null
 
-		const cliente = await this.detalheDoCliente(linha.cliente_id)
+		const cliente = await this.detalheDoCliente(linha.cliente_id, undefined, false, false)
 		const [uni] = (
 			await db.execute<Omit<DetalheDaNegociacaoLido['unidade'], 'desdeEm'>>(sql`
 				-- sem unidade (task 93), os campos dela ficam nulos e vale a preferência de andar
@@ -1055,7 +1087,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			with carga as (
 				select u.id,
 					case
-						when u.papel = 'CORRETOR' then (select count(*) from cliente c where c.corretor_id = u.id)
+						when u.papel in ('CORRETOR', 'GERENTE', 'DONO') then (select count(*) from cliente c where c.corretor_id = u.id)
 						when u.papel = 'CORRESPONDENTE' then (
 							select count(*) from processo_caixa p
 							join negociacao n on n.id = p.negociacao_id
@@ -1150,12 +1182,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		 * a mesma do `listarAbertosDe` que o "Redistribuir" move). Sem nada, a linha não oferece o botão.
 		 */
 		const ativosDo = (papel: string) => linhas.filter(l => l.ativo && l.papel === papel).map(l => l.id)
+		// a gerente também carrega carteira (task 118): a mesma régua do corretor
 		const [carteiras, processosAbertos] = await Promise.all([
-			new DrizzleCarteiraDoCorretor().tamanhosPorCorretor(ativosDo('CORRETOR')),
+			new DrizzleCarteiraDoCorretor().tamanhosPorCorretor([...ativosDo('CORRETOR'), ...ativosDo('GERENTE')]),
 			new DrizzleProcessosDoCorrespondente().contarAbertosPorCorrespondente(ativosDo('CORRESPONDENTE')),
 		])
 		const temOQuePassar = (l: { id: string; papel: string }) =>
-			((l.papel === 'CORRETOR' ? carteiras : processosAbertos).get(l.id) ?? 0) > 0
+			((l.papel === 'CORRETOR' || l.papel === 'GERENTE' ? carteiras : processosAbertos).get(l.id) ?? 0) > 0
 
 		const pessoas: EquipeLida['pessoas'] = [
 			...linhas.map(l => {
@@ -1165,7 +1198,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					nome: l.nome,
 					email: l.email,
 					papel: l.papel,
-					carga: l.carga ?? null,
+					// a gerente só mostra carga quando carrega carteira: sem ela a coluna segue vazia
+					carga: l.papel === 'GERENTE' && !temOQuePassar(l) ? null : (l.carga ?? null),
 					ultimaAtividadeEm: data(l.ultima_atividade),
 					whatsapp: l.whatsapp,
 					situacao: (!l.ativo
@@ -1175,7 +1209,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 							: 'ATIVO') as EquipeLida['pessoas'][number]['situacao'],
 					acoes: !l.ativo
 						? (['REATIVAR'] as const)
-						: (l.papel === 'CORRETOR' || l.papel === 'CORRESPONDENTE') && temOQuePassar(l)
+						: (l.papel === 'CORRETOR' || l.papel === 'GERENTE' || l.papel === 'CORRESPONDENTE') &&
+								temOQuePassar(l)
 							? (['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'] as const)
 							: (['PERMISSOES', 'DESATIVAR'] as const),
 				}
@@ -1255,7 +1290,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return dasAbas.historicoDoProcesso(processoId, correspondenteId)
 	}
 
-	async novaNegociacao(corretorId: string, clienteId: string, travaDoApp = false) {
+	async novaNegociacao(corretorId: string | undefined, clienteId: string, travaDoApp = false) {
 		return doCorretor.novaNegociacao(corretorId, clienteId, travaDoApp)
 	}
 
@@ -1284,7 +1319,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doFinanceiro.filaDoFinanceiro(etapa)
 	}
 
-	simulacaoDoCorretor(id: string, corretorId: string) {
+	simulacaoDoCorretor(id: string, corretorId?: string) {
 		return doCorretor.simulacaoDoCorretor(id, corretorId)
 	}
 

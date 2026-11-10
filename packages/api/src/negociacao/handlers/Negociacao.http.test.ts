@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
@@ -97,6 +98,7 @@ describe('negociacao · POST /negociacoes com o crédito não liberado', () => {
 		for (const registry of [
 			INSTANCE_REGISTRY,
 			CLIENTE_REGISTRY,
+			EQUIPE_REGISTRY,
 			ESTOQUE_REGISTRY,
 			INTERESSE_REGISTRY,
 			JORNADA_REGISTRY,

@@ -58,6 +58,34 @@ describe('MeuPerfil', () => {
 			papel: Papel.CORRESPONDENTE,
 			ativo: true,
 			whatsapp: null,
+			podeAtuarComoCorretor: false,
+			noModoCorretor: false,
+		})
+	})
+
+	/** Task 118, passo 3 (C-3): o site escolhe tela, navbar e guarda pelo `papel` daqui. */
+	it('a gerente pode atuar como corretor; no modo, o papel é o do modo', async () => {
+		const gerente = await criar(Papel.GERENTE, 'gerente')
+
+		const fora = await meuPerfil.execute({}, como(gerente.id.value, Papel.GERENTE))
+		expect(fora).toMatchObject({ papel: Papel.GERENTE, podeAtuarComoCorretor: true, noModoCorretor: false })
+
+		const noModo = await meuPerfil.execute(
+			{},
+			{ usuario: { ...como(gerente.id.value, Papel.CORRETOR).usuario, papelReal: Papel.GERENTE } },
+		)
+		expect(noModo).toMatchObject({ papel: Papel.CORRETOR, podeAtuarComoCorretor: true, noModoCorretor: true })
+	})
+
+	it('o corretor não pode atuar como corretor de outro modo', async () => {
+		const corretor = await criar(Papel.CORRETOR, 'corretor')
+
+		const perfil = await meuPerfil.execute({}, como(corretor.id.value, Papel.CORRETOR))
+
+		expect(perfil).toMatchObject({
+			papel: Papel.CORRETOR,
+			podeAtuarComoCorretor: false,
+			noModoCorretor: false,
 		})
 	})
 
@@ -153,6 +181,19 @@ describe('MeuPerfil', () => {
 			const [evento] = await eventosDe('definir_meu_whatsapp')
 			expect(evento).toMatchObject({ entidade: 'usuario', entidadeId: eu.id.value, clienteId: null })
 			expect(JSON.stringify(evento)).not.toContain('83988887777')
+		})
+
+		/** Task 118, passo 3 (C-7, D-3): no modo corretor, a auditoria grava o papel em que ela agiu, com o id dela. */
+		it('no modo corretor, o evento leva o papel do modo e o id da gerente', async () => {
+			const gerente = await criar(Papel.GERENTE, 'gerente')
+
+			await definir.execute(
+				{ whatsapp: '83988887777' },
+				{ usuario: { ...como(gerente.id.value, Papel.CORRETOR).usuario, papelReal: Papel.GERENTE } },
+			)
+
+			const [evento] = await eventosDe('definir_meu_whatsapp')
+			expect(evento).toMatchObject({ autorId: gerente.id.value, autorPapel: Papel.CORRETOR })
 		})
 	})
 })

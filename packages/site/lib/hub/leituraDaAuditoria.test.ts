@@ -33,6 +33,20 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		})
 	})
 
+	it('o contato que o app grava se lê pelo título, sem nome nem telefone (task 119, D-3)', () => {
+		expect(leituraDaAcao('contato_informado', { repetida: false })).toEqual({
+			titulo: 'Contato completado no app',
+			tipo: 'TROCA_APROVADA',
+		})
+	})
+
+	it('o contato que já estava completo (nada gravado) tem título neutro e tipo que não é de troca', () => {
+		expect(leituraDaAcao('contato_informado', { repetida: true })).toEqual({
+			titulo: 'Dados de contato conferidos no app (nada mudou)',
+			tipo: 'CORRESPONDENTE_ATRIBUIDO',
+		})
+	})
+
 	it('a decisão da Didit se lê pelo resultado, sem o motivo de risco; a repetida fica neutra (task 29, frente 4)', () => {
 		expect(
 			leituraDaAcao('aplicar_decisao_da_identidade', { resultado: 'CONFIRMADO', repetida: false }),
@@ -227,9 +241,9 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 
 	/** Task 63: o envio do lead ao corretor e a carteira que leva o lead da captura. */
 	it('o envio do lead diz para quem; a transferência conta o lead da captura só quando houve', () => {
-		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado a um corretor')
-		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito pelo corretor')
-		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado pelo corretor')
+		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado para aceite')
+		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito')
+		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado')
 		expect(
 			alvoDoEvento(
 				evento(
@@ -240,6 +254,31 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 				),
 			),
 		).toBe('para Rafael')
+		// task 118: a gerente que envia o lead a si mesma o assume na hora, sem o "para X"
+		const assumido = {
+			envioId: 'e1',
+			corretorId: 'g1',
+			corretorNome: 'Gabriela',
+			aceitoNaHora: true,
+			deId: 'c9',
+		}
+		expect(leituraDaAcao('enviar_lead', assumido).titulo).toBe('Lead assumido pelo Gerente')
+		expect(leituraDaAcao('enviar_lead', { ...assumido, aceitoNaHora: false }).titulo).toBe(
+			'Lead enviado para aceite',
+		)
+		expect(alvoDoEvento(evento('enviar_lead', assumido, null, 'lead'))).toBe('lead')
+		expect(alvoDoEvento(evento('enviar_lead', assumido, 'Ana Paula', 'lead'))).toBe('Ana Paula')
+		expect(
+			alvoDoEvento(evento('enviar_lead', { ...assumido, aceitoNaHora: undefined }, 'Ana Paula', 'lead')),
+		).toBe('para Gabriela · Ana Paula')
+		// o cliente que passou a ser de quem registrou (a gerente, task 118)
+		for (const acao of ['iniciar_negociacao', 'registrar_interesse_do_corretor']) {
+			expect(alvoDoEvento(evento(acao, { clienteAssumido: true }, 'Ana Paula'))).toBe(
+				'Ana Paula · o cliente passou a ser de quem registrou',
+			)
+			expect(alvoDoEvento(evento(acao, { clienteAssumido: false }, 'Ana Paula'))).toBe('Ana Paula')
+			expect(alvoDoEvento(evento(acao, {}, 'Ana Paula'))).toBe('Ana Paula')
+		}
 		const transferir = (dados: Record<string, unknown>) =>
 			alvoDoEvento(
 				evento(
@@ -311,6 +350,8 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(alvoDoEvento(evento('avancar_etapa_bancaria', {}, null, 'processo_caixa'))).toBe('financiamento')
 		expect(alvoDoEvento(evento('pedir_copia', {}, null, 'pedido_titular'))).toBe('pedido do titular')
 		expect(alvoDoEvento(evento('x', {}, null, 'regra_operacional'))).toBe('regras operacionais')
+		// a E7 (task 106) passou a gravar `pre_analise`: sem rótulo, a linha da trilha saía sem complemento
+		expect(alvoDoEvento(evento('atribuir_pre_analise', {}, null, 'pre_analise'))).toBe('pré-análise')
 		expect(alvoDoEvento(evento('x', {}, null, 'entidade_nova'))).not.toContain('_')
 	})
 
@@ -587,6 +628,21 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		])
 	})
 
+	it('as chaves da task 118 saem com rótulo em português, nenhuma com o nome cru', () => {
+		const pares = paresDoEvento({
+			entidade: 'lead',
+			dados: { corretorId: 'c1', deId: 'c9', aceitoNaHora: true, clienteAssumido: false },
+		})
+		expect(pares).toEqual([
+			{ rotulo: 'Corretor (id)', valor: 'c1' },
+			{ rotulo: 'De (id)', valor: 'c9' },
+			{ rotulo: 'Assumido na hora', valor: 'Sim' },
+			{ rotulo: 'Cliente assumido', valor: 'Não' },
+		])
+		for (const chave of ['deId', 'aceitoNaHora', 'clienteAssumido'])
+			expect(pares.map(p => p.rotulo)).not.toContain(chave)
+	})
+
 	it('os valores saem legíveis: código pelo rótulo da tela, sim e não, vazio como travessão, lista', () => {
 		expect(
 			paresDoEvento({
@@ -601,6 +657,88 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 				},
 			}).map(p => p.valor),
 		).toEqual(['Em negociação', 'Não', '—', '—', '12', 'Um, Dois'])
+	})
+
+	/** Task 106.5, E-3b: a atribuição do Gerente tem título, e os `dados` dizem a quem o acesso foi dado. */
+	it('a atribuição da pré-análise órfã se lê com título e com o acesso dado', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(leituraDaAcao('atribuir_pre_analise').titulo).toBe('Pré-análise atribuída pelo Gerente')
+		expect(
+			paresDoEvento({
+				entidade: 'pre_analise',
+				dados: { preAnalise: { correspondenteAntes: null, correspondenteDepois: X } },
+			}),
+		).toEqual([{ rotulo: 'Pré-análise', valor: 'acesso dado a 3f1a9c62…', inteiro: X }])
+	})
+
+	/** Task 106.5, E-12: quem tinha e quem ficou com o acesso da pré-análise, em português e não em JSON. */
+	it('a troca da pré-análise se lê pelo acesso: dado, encerrado, trocado, mantido e órfã', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		const Y = '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71'
+		const ler = (preAnalise: Record<string, unknown>) =>
+			paresDoEvento({ entidade: 'jornada', dados: { preAnalise } })[0]
+		expect(ler({ correspondenteAntes: null, correspondenteDepois: X })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'acesso dado a 3f1a9c62…',
+			inteiro: X,
+		})
+		expect(ler({ correspondenteAntes: X, correspondenteDepois: null })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'acesso de 3f1a9c62… encerrado',
+			inteiro: X,
+		})
+		expect(ler({ correspondenteAntes: X, correspondenteDepois: Y })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'acesso passou de 3f1a9c62… para 4e8f1a53…',
+			inteiro: `${X} → ${Y}`,
+		})
+		expect(ler({ correspondenteAntes: X, correspondenteDepois: X })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'segue com 3f1a9c62…',
+			inteiro: X,
+		})
+		expect(ler({ correspondenteAntes: null, correspondenteDepois: null })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'sem correspondente com acesso',
+		})
+		expect(ler({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'ficou sem correspondente: o Gerente atribui',
+		})
+		expect(paresDoEvento({ entidade: 'usuario', dados: { preAnalisesOrfas: [X] } })[0]?.rotulo).toBe(
+			'Pré-análises sem correspondente (clientes)',
+		)
+	})
+
+	it('a decisão do correspondente no onboarding mostra o desfecho e a troca da pré-análise (A12)', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(
+			paresDoEvento({
+				entidade: 'documento',
+				dados: {
+					tipo: 'RG_CPF',
+					situacao: 'APROVADO',
+					desfecho: 'APROVADA',
+					preAnalise: { correspondenteAntes: X, correspondenteDepois: null },
+				},
+			}).map(p => [p.rotulo, p.valor]),
+		).toEqual([
+			['Tipo', 'Rg cpf'],
+			['Situação', 'Aprovado'],
+			['Desfecho', 'APROVADA'],
+			['Pré-análise', 'acesso de 3f1a9c62… encerrado'],
+		])
+	})
+
+	it('a saída do correspondente diz quantas pré-análises ficaram sem correspondente', () => {
+		const sair = (acao: string, dados: Record<string, unknown>) =>
+			alvoDoEvento(evento(acao, dados, null, 'usuario'))
+		expect(sair('desativar_usuario', { ativo: false, preAnalisesOrfas: ['c1'] })).toBe(
+			'1 pré-análise ficou sem correspondente',
+		)
+		expect(
+			sair('editar_permissoes', { de: 'CORRESPONDENTE', para: 'CORRETOR', preAnalisesOrfas: ['c1', 'c2'] }),
+		).toBe('Correspondente → Corretor · 2 pré-análises ficaram sem correspondente')
 	})
 
 	it('id cru sai encurtado, com o inteiro à parte para quem precisa', () => {

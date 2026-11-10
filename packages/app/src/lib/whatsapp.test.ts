@@ -13,7 +13,7 @@ const EXEMPLOS = [
 	'5583998765432',
 ]
 
-describe('o WhatsApp da 05K', () => {
+describe('o WhatsApp da tela do contato (05K)', () => {
 	it('aceita com DDD, com ou sem o 55 e a máscara', () => {
 		for (const t of ['83998765432', '(83) 99876-5432', '+55 83 99876-5432', '8332225555'])
 			expect(whatsappValido(t)).toBe(true)

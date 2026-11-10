@@ -11,16 +11,20 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErroDaApi } from './api/erros'
 import { criarDependencias } from './contexto'
+import { DESTINO_DO_AVISO } from './lib/avisos'
 import { instalarRodaNaMargem } from './lib/rodaNaMargem'
 import { fraseDestaAbertura } from './lib/saudacao'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
 import { instalarTransicaoSegura } from './lib/transicoes'
 import { criarRouterDoApp } from './rotas/arvore'
+import { capturarInstalacao } from './ui/InstalarNoCelular'
 
-const { sessao, api, push } = criarDependencias()
+const { sessao, api, push, avisos } = criarDependencias()
 // a frase da saudação é da hora em que o app abriu, não da hora em que o Explorar monta (task 114)
 fraseDestaAbertura()
 instalarTransicaoSegura(document)
+// antes do React montar: o Chrome pode disparar o beforeinstallprompt já na abertura
+capturarInstalacao(window)
 
 const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 const queryClient = new QueryClient({
@@ -33,11 +37,16 @@ const queryClient = new QueryClient({
 		},
 	},
 })
-const router = criarRouterDoApp({ queryClient, sessao, api, push })
+const router = criarRouterDoApp({ queryClient, sessao, api, push, avisos })
 // o toque no aviso de visita abre a Minha compra: o app não tem tela de visita (spec da 31)
-push.aoTocarNaNotificacao = () => void router.navigate({ to: '/minha-compra' })
+push.aoTocarNaNotificacao = () => void router.navigate({ to: DESTINO_DO_AVISO })
+// o app que volta ao primeiro plano traz para o sino o que chegou à bandeja enquanto estava fechado (task 112)
+document.addEventListener('visibilitychange', () => {
+	if (document.visibilityState === 'visible') void push.lerBandeja()
+})
 const aoErroDeSessao = criarAoErroDeSessao({
 	queryClient,
+	push,
 	irParaAbertura: () => void router.navigate({ to: '/abertura', search: { aviso: 'sessao' }, replace: true }),
 })
 

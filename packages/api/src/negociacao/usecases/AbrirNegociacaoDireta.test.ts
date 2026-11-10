@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
@@ -59,7 +60,13 @@ describe('AbrirNegociacaoDireta', () => {
 			interesses,
 			jornadas,
 			visitas,
-			new RegistrarInteresseDoCorretor(interesses, clientes, unidades, empreendimentos),
+			new RegistrarInteresseDoCorretor(
+				interesses,
+				clientes,
+				unidades,
+				empreendimentos,
+				new MockUsuarioRepository(),
+			),
 			new IniciarNegociacao(
 				negociacoes,
 				interesses,
@@ -68,8 +75,10 @@ describe('AbrirNegociacaoDireta', () => {
 				clientes,
 				empreendimentos,
 				semDidit(),
+				new MockUsuarioRepository(),
 			),
 			semDidit(),
+			new MockUsuarioRepository(),
 		)
 
 	beforeEach(async () => {
@@ -207,10 +216,18 @@ describe('AbrirNegociacaoDireta', () => {
 		expect((await interesses.findById(interesse.id.value))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
 	})
 
-	it('só o corretor abre', async () => {
-		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
+	/** #343 (gerente opera como corretor): o Gerente abre a negociação do cliente de outra carteira; o correspondente segue de fora. */
+	it('o Gerente abre a negociação do cliente de outra carteira, e o correspondente é recusado', async () => {
+		const { id } = await usecase().execute({ clienteId, unidadeId }, gerente)
+		expect(await negociacoes.findById(id)).toBeTruthy()
 
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		const doCorrespondente = await tryCatchAsync(() =>
+			usecase().execute(
+				{ clienteId, unidadeId },
+				{ usuario: { id: CORRETOR, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+			),
+		)
+		expect((doCorrespondente.error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	/** Task 93 (reunião de 08/10): o corretor escolhe o empreendimento e a preferência de andar, sem unidade. */

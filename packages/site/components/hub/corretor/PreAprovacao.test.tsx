@@ -1,7 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/clientes/c1' })
 const { EM_ANALISE, RECUSADA } = await import('./PreAprovacao.stories')
 const { PreAprovacao } = await import('./PreAprovacao')
 const { Cliente } = await import('../gerente/Cliente')
@@ -45,6 +46,34 @@ describe('hub · B16 pré-aprovação do app (y2F4k)', () => {
 		expect(h).not.toContain('>Devolver<')
 		expect(h).toContain('Atribua um corretor para revisar')
 		expect(h).toContain('Atribuir corretor')
+	})
+
+	/** Task 119, C-D5: o WhatsApp do cliente no cabeçalho; a chave ausente (API velha) não diz nada. */
+	describe('o WhatsApp do cliente', () => {
+		it('com telefone, o botão leva ao wa.me do cliente, nomeado por ele', () => {
+			const h = html()
+			expect(h).toContain('href="https://wa.me/5583999124477"')
+			expect(h).toContain('aria-label="WhatsApp de Ana Paula Santos"')
+			expect(h).not.toContain('sem telefone cadastrado')
+		})
+
+		it('telefone nulo diz "sem telefone cadastrado", sem link', () => {
+			const h = html({ leitura: { ...EM_ANALISE, telefone: null } })
+			expect(h).toContain('sem telefone cadastrado')
+			expect(h).not.toContain('wa.me')
+		})
+
+		it('sem a chave (a API ainda não publicou) não mostra nada', () => {
+			const { telefone: _, ...semAChave } = EM_ANALISE
+			expect('telefone' in semAChave).toBe(false)
+			const h = html({ leitura: semAChave })
+			expect(h).not.toContain('sem telefone cadastrado')
+			expect(h).not.toContain('wa.me')
+		})
+
+		it('a recusada não leva o WhatsApp', () => {
+			expect(html({ leitura: { ...RECUSADA, telefone: '83999124477' } })).not.toContain('wa.me')
+		})
 	})
 
 	it('com uma linha em ação, as outras esperam', () => {

@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router'
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
+import { type Aviso, type CaixaDeAvisos, DESTINO_DO_AVISO } from '../lib/avisos'
 import { faixaDoExplorar } from '../lib/faixa'
 import { erroDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
@@ -24,7 +25,7 @@ import { rotaDaTela } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
 import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
 import { Detalhe } from '../telas/Detalhe'
-import { Explorar } from '../telas/Explorar'
+import { Explorar, type SinoDoExplorar } from '../telas/Explorar'
 import { ResultadoPodeContinuar } from '../telas/ResultadoPodeContinuar'
 import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
 
@@ -77,8 +78,51 @@ export function RotaDaAnalise(): JSX.Element {
 	return <Analisando />
 }
 
+const SEM_AVISOS: readonly Aviso[] = []
+const semAvisos = () => SEM_AVISOS
+const semAssinatura = () => () => {}
+
+/**
+ * O sino do Explorar (task 112) sobre a caixa de avisos do aparelho. Abrir guarda a hora (a de cada aviso conta dali);
+ * fechar marca todos como lidos, e sair do Explorar com o painel aberto também. Sem a caixa (os testes que montam o
+ * router sem ela), o sino fica vazio.
+ */
+function useSinoDoExplorar(caixa: CaixaDeAvisos | undefined, aoVer: () => void): SinoDoExplorar {
+	const avisos = useSyncExternalStore(
+		caixa?.assinar ?? semAssinatura,
+		caixa?.avisos ?? semAvisos,
+		caixa?.avisos ?? semAvisos,
+	)
+	const [abertoEm, setAbertoEm] = useState<number | null>(null)
+	const fechar = useCallback(() => {
+		setAbertoEm(null)
+		caixa?.marcarTodosComoLidos()
+	}, [caixa])
+	const aberto = useRef(false)
+	useEffect(() => {
+		aberto.current = abertoEm !== null
+	}, [abertoEm])
+	useEffect(
+		() => () => {
+			if (aberto.current) caixa?.marcarTodosComoLidos()
+		},
+		[caixa],
+	)
+	return {
+		avisos,
+		aberto: abertoEm !== null,
+		agora: abertoEm ?? 0,
+		aoAlternar: () => (abertoEm === null ? setAbertoEm(Date.now()) : fechar()),
+		aoFechar: fechar,
+		aoVerAviso: () => {
+			fechar()
+			aoVer()
+		},
+	}
+}
+
 export function RotaDoExplorar(): JSX.Element {
-	const { api } = useContexto()
+	const { api, avisos } = useContexto()
 	const router = useRouter()
 	// a busca fica na tela, sem ir à URL nesta frente
 	const [busca, setBusca] = useState('')
@@ -88,6 +132,8 @@ export function RotaDoExplorar(): JSX.Element {
 	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
 	const [frase] = useState(() => fraseDestaAbertura())
 	const digitar = useDigitarUmaVez()
+	// o toque num aviso leva aonde leva o toque na notificação; é a aba Minha compra, então troca a entrada
+	const sino = useSinoDoExplorar(avisos, () => void irParaAba(router, DESTINO_DO_AVISO))
 	// só sem dado: com dado em cache, a releitura que falhou não derruba a tela (o "Tentar de novo" não a reergueria)
 	if (vitrine.error && !vitrine.data) throw vitrine.error
 	if (jornada.error && !jornada.data) throw jornada.error
@@ -95,6 +141,9 @@ export function RotaDoExplorar(): JSX.Element {
 	const acaoDaFaixa = (f: typeof faixa): (() => void) | undefined => {
 		if (f === 'CONFIRME_A_IDENTIDADE') return () => void abrirIdentidade(router)
 		if (f === 'RECUSADA') return () => void abrirRecusa(router)
+		// a tela do contato é a que a jornada diz (`telaAtual`), com o explorar atrás como nas outras faixas
+		if (f === 'COMPLETE_OS_DADOS' && jornada.data)
+			return () => void abrirPreAprovacao(router, rotaDaTela(jornada.data.telaAtual))
 		// o passo de agora é o que a jornada diz (`telaAtual`), nunca um deduzido aqui
 		if (f === 'CONTINUE_A_PREAPROVACAO' && jornada.data)
 			return () => void abrirPreAprovacao(router, rotaDaTela(jornada.data.telaAtual))
@@ -110,6 +159,7 @@ export function RotaDoExplorar(): JSX.Element {
 			aoAbrir={id => void abrirImovel(router, id)}
 			aoIrPara={caminho => void irParaAba(router, caminho)}
 			saudacao={{ nome: primeiroNome(dados.data?.nome ?? null), frase, digitar, aguardando: dados.isPending }}
+			sino={sino}
 		/>
 	)
 }

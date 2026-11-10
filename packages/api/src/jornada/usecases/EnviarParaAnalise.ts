@@ -3,11 +3,23 @@ import { ClienteRepository } from '@cliente/repositories'
 import { primeiraLevaDoApp } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
+import { telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { reavaliarPreAnalise, trocaNaTrilha } from '@pre-analise/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthErrors } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -27,6 +39,11 @@ export const EnviarParaAnaliseOutputSchema = z.object({
  *
  * Travas: o cliente (`FOR NO KEY UPDATE`) e depois a jornada, na ordem do `InformarRenda` e da revisão (J2): a renda
  * lida aqui é a de agora, e a troca de renda de outra aba espera.
+ *
+ * A transição para `EM_ANALISE` cria (ou reavalia) a pré-análise do correspondente na mesma transação (task 106.5,
+ * E-4), antes do `auditar`, e a troca vai aos `dados` (E-12). A escolha roda aqui, no contexto do cliente, pela função
+ * (E-5), e trava `usuario` antes da `pre_analise` (E-9). Sem ninguém disponível, a pré-análise fica órfã e o envio
+ * segue (E-3b). A repetição não reavalia.
  */
 @injectable()
 export class EnviarParaAnalise extends Handler<
@@ -43,6 +60,12 @@ export class EnviarParaAnalise extends Handler<
 		private readonly jornadas: JornadaRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly documentos: DocumentoRepository,
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly processosCaixa: ProcessoCaixaRepository,
+		private readonly preAnalises: PreAnaliseRepository,
+		private readonly usuarios: UsuarioRepository,
+		private readonly processosDoCorrespondente: ProcessosDoCorrespondente,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -54,20 +77,46 @@ export class EnviarParaAnalise extends Handler<
 			await this.clientes.travarSemChave(clienteId, tx)
 			const jornada = await this.jornadas.findByClienteIdForUpdate(clienteId, tx)
 			if (!jornada) throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
+			// o cliente nas duas saídas: a renda do envio e o contato da tela (task 119, D-2)
+			const cliente = await this.clientes.findById(clienteId, tx)
+			const contato = { nome: cliente?.nome ?? null, telefone: cliente?.telefone ?? null }
 			const repetida = jornada.estado === EstadoJornada.EM_ANALISE
-			if (!repetida) {
-				const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo ?? null
-				const leva = primeiraLevaDoApp(await this.documentos.findDoCliente(clienteId, tx), renda)
-				jornada.enviarParaAnalise(renda, leva.comprovanteEnviado, leva.rendaCompleta)
-				await this.jornadas.save(jornada, tx)
+			if (repetida) {
+				await this.auditar(tx, ctx, {
+					entidade: 'jornada',
+					entidadeId: jornada.id.value,
+					clienteId,
+					dados: { repetida },
+				})
+				return {
+					estado: jornada.estado,
+					telaAtual: telaNoApp(jornada, this.provaDeVida.configurado, contato),
+				}
 			}
+			const renda = cliente?.renda?.tipo ?? null
+			const leva = primeiraLevaDoApp(await this.documentos.findDoCliente(clienteId, tx), renda)
+			jornada.enviarParaAnalise(renda, leva.comprovanteEnviado, leva.rendaCompleta)
+			await this.jornadas.save(jornada, tx)
+			const troca = await reavaliarPreAnalise(
+				{
+					documentos: this.documentos,
+					negociacoes: this.negociacoes,
+					processosCaixa: this.processosCaixa,
+					jornadas: this.jornadas,
+					preAnalises: this.preAnalises,
+					usuarios: this.usuarios,
+					processosDoCorrespondente: this.processosDoCorrespondente,
+				},
+				clienteId,
+				tx,
+			)
 			await this.auditar(tx, ctx, {
 				entidade: 'jornada',
 				entidadeId: jornada.id.value,
 				clienteId,
-				dados: { repetida },
+				dados: { repetida, preAnalise: trocaNaTrilha(troca) },
 			})
-			return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
+			return { estado: jornada.estado, telaAtual: telaNoApp(jornada, this.provaDeVida.configurado, contato) }
 		})
 	}
 }

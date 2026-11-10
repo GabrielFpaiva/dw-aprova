@@ -7,6 +7,8 @@ const CORS = {
 }
 
 async function preparar(page: Page, status = 201, corpo = '{"recebido":true}') {
+	// o vídeo de lançamento abre sozinho na primeira visita e cobriria o formulário
+	await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
 	const posts: Record<string, string>[] = []
 	const eventos: unknown[][] = []
 	let scripts = 0

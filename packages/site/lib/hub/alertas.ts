@@ -38,7 +38,8 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	INTERESSE_NOVO: { titulo: 'Interesse novo', detalhe: 'Um cliente marcou interesse numa unidade sua' },
 	SOLICITACAO_ADMINISTRATIVA: {
 		titulo: 'Solicitação ao Gerente',
-		detalhe: 'Pedido de acesso esperando decisão',
+		// task 106.5: também a pré-análise que ficou sem correspondente, que o Gerente atribui na ficha do cliente
+		detalhe: 'Pedido de acesso esperando decisão, ou pré-análise sem correspondente para atribuir',
 	},
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
 	/**
@@ -97,11 +98,11 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 
 /**
  * Os tipos que só um papel recebe (review da #189): a linha dele na G04 dos outros é um interruptor que não
- * faz nada. O `LEAD_ENVIADO` vai só ao corretor do envio; o `FOLLOW_UP`, ao corretor dono ou ao Gerente
+ * faz nada. O `LEAD_ENVIADO` vai só a quem recebe o envio, corretor ou outra gerente (task 118); o `FOLLOW_UP`, ao corretor dono ou ao Gerente
  * (task 71). O tipo fora deste mapa aparece para todos, como o desconhecido.
  */
 const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
-	LEAD_ENVIADO: ['CORRETOR'],
+	LEAD_ENVIADO: ['CORRETOR', 'GERENTE'],
 	FOLLOW_UP: ['CORRETOR', 'GERENTE'],
 	// ao corretor da negociação; inativo, aos Gerentes (`responsavelOuGerentes`, task 03)
 	FORMULARIO_LIBERADO: ['CORRETOR', 'GERENTE'],

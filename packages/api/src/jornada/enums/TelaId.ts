@@ -12,5 +12,6 @@ export enum TelaId {
 	PREAPROVACAO_PENDENTE = '05I-preaprovacao-pendente',
 	PREAPROVACAO_RECUSADA = '05J-preaprovacao-recusada',
 	CONTA_LIBERADA = '05K-conta-liberada',
+	DADOS_DE_CONTATO = '05K-dados-de-contato',
 	EXPLORAR = '13-explorar',
 }

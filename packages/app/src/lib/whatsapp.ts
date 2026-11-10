@@ -13,7 +13,7 @@ export function whatsappValido(texto: string): boolean {
 	return d.length === 10 || d.length === 11
 }
 
-/** A máscara da 05K, como no desenho: "(83) 9 9999-0000" (celular) e "(83) 3222-5555" (fixo). */
+/** A máscara da tela do contato (05K), como no desenho: "(83) 9 9999-0000" (celular) e "(83) 3222-5555" (fixo). */
 export function formatarWhatsapp(texto: string): string {
 	const d = semDdi(texto).slice(0, 11)
 	if (d.length === 0) return ''

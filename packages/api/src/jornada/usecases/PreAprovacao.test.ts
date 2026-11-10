@@ -14,7 +14,7 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import {
@@ -22,6 +22,7 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
+	semearContaDeAcesso,
 	semearCorretores,
 	TABELAS,
 	TestBed,
@@ -60,13 +61,14 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 	})
 
 	/** O cliente do app em `EM_ANALISE`, renda formal, com a primeira leva inteira aguardando revisão. */
-	const semearEmAnalise = async (corretorId: string | null = CORRETOR_ID) => {
+	const semearEmAnalise = async (corretorId: string | null = CORRETOR_ID, telefone: string | null = null) => {
 		await db.insert(cliente).values({
 			id: CLIENTE_ID,
 			cpf: '52998224725',
 			corretorId,
 			origem: 'APP',
 			rendaTipo: 'FORMAL',
+			telefone,
 		})
 		await bed.resolve<JornadaRepository>(JornadaRepository).save(
 			Jornada.restore({
@@ -161,6 +163,17 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 		})
 	})
 
+	/** Task 119, C-D5: o WhatsApp do cliente em análise vem com o detalhe, para o corretor e para o Gerente. */
+	it('o detalhe devolve o telefone do cliente, e nulo quando ele não o informou', async () => {
+		await semearEmAnalise(CORRETOR_ID, '83999124477')
+		expect(await obter.execute({ clienteId: CLIENTE_ID }, corretor)).toMatchObject({
+			telefone: '83999124477',
+		})
+		expect(await obter.execute({ clienteId: CLIENTE_ID }, gerente)).toMatchObject({ telefone: '83999124477' })
+		await db.update(cliente).set({ telefone: null }).where(eq(cliente.id, CLIENTE_ID))
+		expect((await obter.execute({ clienteId: CLIENTE_ID }, corretor)).telefone).toBeNull()
+	})
+
 	/** A 29-G: o Hub mostra o devolvido na lista (com "Ver"), na vaga dele, até o cliente reenviar. */
 	it('o detalhe lista também o devolvido que ainda espera o reenvio, com o motivo', async () => {
 		await semearEmAnalise()
@@ -220,6 +233,58 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 			await db.execute(sql`update lead set estado = 'SEM_POSSIBILIDADE' where id = ${lead.id.value}`)
 			expect((await listar.execute({}, gerente)).itens[0]?.leadId).toBeNull()
 			expect((await obter.execute({ clienteId: CLIENTE_ID }, gerente)).leadId).toBeNull()
+		})
+
+		/**
+		 * Task 118: o `corretor_id` pode ser de uma Gerente (envio a si mesma, D-4). Desde o passo 3 (D-5) ela confere
+		 * os clientes dela no modo corretor: a fila e a ficha não pedem "Atribuir corretor"; no modo gerente a ficha fica
+		 * só de leitura (`podeRevisar` é do papel CORRETOR), e no modo corretor ela revisa.
+		 */
+		it('o cliente da carteira da Gerente tem quem confira, e ela revisa no modo corretor', async () => {
+			await semearContaDeAcesso(ADMIN_ID)
+			await db.insert(usuario).values({
+				id: ADMIN_ID,
+				nome: 'Gerente de Teste',
+				email: 'gerente@dwimoveisjp.com.br',
+				papel: Papel.GERENTE,
+			})
+			await semearEmAnalise(ADMIN_ID)
+			const lead = Lead.create({ clienteId: CLIENTE_ID })
+			await bed.resolve<LeadRepository>(LeadRepository).save(lead)
+			const noModo = { usuario: { ...gerente.usuario, papel: Papel.CORRETOR, papelReal: Papel.GERENTE } }
+
+			expect((await listar.execute({}, gerente)).itens).toEqual([
+				expect.objectContaining({ clienteId: CLIENTE_ID, semCorretor: false, leadId: null }),
+			])
+			expect(await obter.execute({ clienteId: CLIENTE_ID }, gerente)).toMatchObject({
+				semCorretor: false,
+				leadId: null,
+				podeRevisar: false,
+				podeRecusar: true,
+			})
+			expect((await listar.execute({}, noModo)).itens).toEqual([
+				expect.objectContaining({ clienteId: CLIENTE_ID, semCorretor: false }),
+			])
+			expect((await obter.execute({ clienteId: CLIENTE_ID }, noModo)).podeRevisar).toBe(true)
+		})
+
+		/** D-5: o mesmo predicado na fila e na ficha, com `ativo` — a Gerente desativada não confere. */
+		it('o cliente da Gerente desativada conta como sem corretor na fila e na ficha', async () => {
+			await semearContaDeAcesso(ADMIN_ID)
+			await db.insert(usuario).values({
+				id: ADMIN_ID,
+				nome: 'Gerente de Teste',
+				email: 'gerente@dwimoveisjp.com.br',
+				papel: Papel.GERENTE,
+			})
+			await semearEmAnalise(ADMIN_ID)
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, ADMIN_ID))
+			const outra = { usuario: { id: CORRETOR_ID, email: 'c@dw.com', papel: Papel.GERENTE } }
+
+			expect((await listar.execute({}, outra)).itens).toEqual([
+				expect.objectContaining({ clienteId: CLIENTE_ID, semCorretor: true }),
+			])
+			expect((await obter.execute({ clienteId: CLIENTE_ID }, outra)).semCorretor).toBe(true)
 		})
 
 		it('com o corretor atribuído, sai da conta do "sem corretor" e o corretor revisa', async () => {
