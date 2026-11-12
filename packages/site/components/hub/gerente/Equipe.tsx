@@ -137,29 +137,27 @@ export function Equipe(props: EquipeProps) {
 				/>
 			</Cabecalho>
 			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
-				<div className="dwhub-indicadores">
-					<Indicador
-						rotulo="CORRETORES ATIVOS"
-						tom="info"
-						icone={BriefcaseBusiness}
-						valor={String(props.corretores.valor)}
-						detalhe={props.corretores.detalhe}
-					/>
-					<Indicador
-						rotulo="CORRESPONDENTES ATIVOS"
-						tom="info"
-						icone={Landmark}
-						valor={String(props.correspondentes.valor)}
-						detalhe={props.correspondentes.detalhe}
-					/>
-					<Indicador
-						rotulo="CONVITES PENDENTES"
-						tom="warn"
-						icone={Mail}
-						valor={String(props.convites.valor)}
-						detalhe={props.convites.detalhe}
-					/>
-				</div>
+				<Indicador
+					rotulo="CORRETORES ATIVOS"
+					tom="info"
+					icone={BriefcaseBusiness}
+					valor={String(props.corretores.valor)}
+					detalhe={props.corretores.detalhe}
+				/>
+				<Indicador
+					rotulo="CORRESPONDENTES ATIVOS"
+					tom="info"
+					icone={Landmark}
+					valor={String(props.correspondentes.valor)}
+					detalhe={props.correspondentes.detalhe}
+				/>
+				<Indicador
+					rotulo="CONVITES PENDENTES"
+					tom="warn"
+					icone={Mail}
+					valor={String(props.convites.valor)}
+					detalhe={props.convites.detalhe}
+				/>
 			</div>
 			<Abas
 				ativa={props.abaAtiva}
