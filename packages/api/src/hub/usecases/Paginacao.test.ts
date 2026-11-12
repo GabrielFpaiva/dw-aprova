@@ -22,13 +22,10 @@ import {
 import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
-import { CarteiraDeClientes } from './CarteiraDeClientes'
-import { CarteiraDoCorretor } from './CarteiraDoCorretor'
 import { FilaDeProcessos } from './FilaDeProcessos'
 import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
-const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
@@ -38,8 +35,8 @@ const MESMO_INSTANTE = new Date('2026-10-10T12:00:00-03:00')
 const TOTAL = 120
 
 /**
- * Task 42: as quatro listas que cortavam em 50 sem dizer (A03, B04, A07, A12) ganham página numerada e o
- * total do recorte. 120 linhas: páginas de 50, 50 e 20.
+ * Task 42: as listas que cortavam em 50 sem dizer ganham página numerada e o total do recorte. 120 linhas:
+ * páginas de 50, 50 e 20. A A03 e a B04 passaram a 10 por página na task 121 (`LeadsEClientesPaginados.test.ts`).
  */
 describe('hub · paginação das listas (task 42)', () => {
 	let bed: TestBed
@@ -55,19 +52,6 @@ describe('hub · paginação das listas (task 42)', () => {
 		await semearEquipeCompleta()
 	})
 	afterAll(() => bed.destroy())
-
-	/** Clientes da carteira do corretor, todos atualizados no mesmo instante. */
-	const semearClientes = (n: number, nome = (i: number) => `Cliente ${String(i).padStart(3, '0')}`) =>
-		db.insert(cliente).values(
-			Array.from({ length: n }, (_, i) => ({
-				id: randomUUID(),
-				cpf: String(20000000000 + i),
-				nome: nome(i),
-				corretorId: CORRETOR_ID,
-				createdAt: MESMO_INSTANTE,
-				updatedAt: MESMO_INSTANTE,
-			})),
-		)
 
 	/** As três páginas e a de depois do fim, com os ids de cada uma. */
 	async function paginas<T extends { pagina: { atual: number; porPagina: number; total: number } }>(
@@ -95,44 +79,6 @@ describe('hub · paginação das listas (task 42)', () => {
 		const ordenados = [...ids.flat()].sort()
 		expect(ids.flat()).toEqual(desempate === 'id crescente' ? ordenados : ordenados.reverse())
 	}
-
-	it('A03: 50, 50 e 20 por página, o total do recorte, e a página depois do fim vazia', async () => {
-		await semearClientes(TOTAL)
-		const ler = (pagina: number) =>
-			bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute({ pagina }, gerente)
-		const { lidas, ids } = await paginas(ler, l => l.clientes.map(c => c.id))
-		confereAsPaginas(lidas, ids, 'id crescente')
-		// sem `pagina`, a primeira
-		expect(
-			(await bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute({}, gerente)).clientes.map(
-				c => c.id,
-			),
-		).toEqual(ids[0] as string[])
-	})
-
-	it('A03: com a busca, o total é o da busca, e não o da aba', async () => {
-		await semearClientes(TOTAL, i => (i < 60 ? `Ana ${i}` : `Bruno ${i}`))
-		const lida = await bed
-			.resolve<CarteiraDeClientes>(CarteiraDeClientes)
-			.execute({ busca: 'Ana', pagina: 2 }, gerente)
-		expect(lida.pagina).toEqual({ atual: 2, porPagina: 50, total: 60 })
-		expect(lida.clientes).toHaveLength(10)
-		expect(lida.contagem.TODOS).toBe(TOTAL)
-	})
-
-	it('B04: as páginas da carteira do corretor, e o total com a busca', async () => {
-		await semearClientes(TOTAL, i => (i < 70 ? `Carla ${i}` : `Diego ${i}`))
-		const ler = (pagina: number) =>
-			bed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor).execute({ pagina }, corretor)
-		const { lidas, ids } = await paginas(ler, l => l.clientes.map(c => c.id))
-		confereAsPaginas(lidas, ids, 'id crescente')
-
-		const buscada = await bed
-			.resolve<CarteiraDoCorretor>(CarteiraDoCorretor)
-			.execute({ busca: 'Carla', pagina: 2 }, corretor)
-		expect(buscada.pagina).toEqual({ atual: 2, porPagina: 50, total: 70 })
-		expect(buscada.clientes).toHaveLength(20)
-	})
 
 	it('A07: as páginas da fila do correspondente, do mais parado para o menos', async () => {
 		const emp = await criarEmpreendimento()
@@ -187,15 +133,11 @@ describe('hub · paginação das listas (task 42)', () => {
 	it('página 0, negativa, fracionada ou que não é número é recusada', async () => {
 		for (const pagina of ['0', '-1', '1.5', 'abc'])
 			expect(
-				await erroDe(bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute({ pagina }, gerente)),
+				await erroDe(bed.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria).execute({ pagina }, gerente)),
 			).toBeInstanceOf(ZodError)
 		// da URL ela vem como texto
 		expect(
-			(await bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute({ pagina: '2' }, gerente)).pagina,
-		).toEqual({
-			atual: 2,
-			porPagina: 50,
-			total: 0,
-		})
+			(await bed.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria).execute({ pagina: '2' }, gerente)).pagina,
+		).toEqual({ atual: 2, porPagina: 50, total: 0 })
 	})
 })

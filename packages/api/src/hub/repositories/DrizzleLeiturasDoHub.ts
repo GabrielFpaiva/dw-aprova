@@ -62,6 +62,7 @@ import {
 	type InteresseDoClienteLido,
 	type LeadsDoGerenteLidos,
 	LeiturasDoHub,
+	type ListaDeLeadsDoCorretor,
 	type NegociacaoDoCorretorLida,
 	type NegociacaoDoGerenteLida,
 	type NegociacaoNaListaLida,
@@ -82,7 +83,7 @@ import {
 	type VisaoGeralDoGerenteLida,
 	type VisitaLida,
 } from './LeiturasDoHub'
-import { lerPagina } from './paginacao'
+import { lerPagina, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
@@ -392,6 +393,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			sql`${CARTEIRA} ${LINHA_DA_CARTEIRA} ${filtro}`,
 			sql`order by carteira.atualizado_em desc, carteira.id`,
 			pagina,
+			POR_PAGINA_DE_LEADS_E_CLIENTES,
 		)
 		// As opções do seletor saem do recorte do papel, não do filtro: dá para trocar de corretor.
 		const corretores = await db.execute<{ id: string; nome: string }>(sql`
@@ -1255,8 +1257,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.visaoGeralDoCorretor(agora, corretorId, dias)
 	}
 
-	async leadsDoCorretor(agora: Date, corretorId: string, estado?: EstadoNaFilaDoCorretor) {
-		return doCorretor.leadsDoCorretor(agora, corretorId, estado)
+	async leadsDoCorretor(
+		agora: Date,
+		corretorId: string,
+		estado?: EstadoNaFilaDoCorretor,
+		lista?: ListaDeLeadsDoCorretor,
+	) {
+		return doCorretor.leadsDoCorretor(agora, corretorId, estado, lista)
 	}
 
 	async carteiraDoCorretor(

@@ -7,9 +7,14 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { PaginaOpcionalInput, PaginaOutput } from './pagina'
 
 export const LeadsDoCorretorInputSchema = z.object({
 	estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).optional(),
+	/** Task 121: trecho do nome ou dígitos do CPF. Recorta só a lista, como a aba. */
+	busca: z.string().trim().max(100).optional(),
+	/** Task 121: com ela, 10 por página; sem ela, a lista inteira, sem o campo `pagina` na resposta. */
+	pagina: PaginaOpcionalInput,
 })
 
 const contagem = z.object({
@@ -19,6 +24,8 @@ const contagem = z.object({
 
 export const LeadsDoCorretorOutputSchema = z.object({
 	contagem,
+	/** Task 121: só quando a leitura pediu `pagina`. O total é o da aba e da busca, não o `contagem.TODOS`. */
+	pagina: PaginaOutput.optional(),
 	leads: z.array(
 		z.object({
 			id: z.string(),
@@ -82,6 +89,12 @@ export class LeadsDoCorretor extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = this.relogio.agora()
-		return { ...(await this.leituras.leadsDoCorretor(agora, ctx.usuario!.id, input.estado)), agora }
+		return {
+			...(await this.leituras.leadsDoCorretor(agora, ctx.usuario!.id, input.estado, {
+				busca: input.busca,
+				pagina: input.pagina,
+			})),
+			agora,
+		}
 	}
 }

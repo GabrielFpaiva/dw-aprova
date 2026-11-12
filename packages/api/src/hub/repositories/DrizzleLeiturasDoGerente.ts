@@ -23,20 +23,21 @@ import {
 	type TriagemDelegadaLida,
 	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
+import { lerPagina, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
 
 /** Onde a A15 conta "vence em até 3 dias": a visão geral mostra os mesmos pedidos. */
 const URGENTE_EM_DIAS = 3
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
-/** O corte das listas do Hub; a paginação é a task 42. A prioridade vem antes, e cabe sempre. */
+/** O corte da lista sem `pagina` (o Hub de antes da task 122). A prioridade vem antes, e cabe sempre. */
 const LINHAS_DA_FILA = 50
 
 /**
  * A busca da fila: trecho do nome, sem diferença de maiúsculas, ou dígitos do CPF (três ou mais) —
  * a mesma régua da busca da B04 (`DrizzleLeiturasDoCorretor.filtroDaBusca`). `%` e `_` são letras.
  */
-function filtroDaBusca(busca: string | undefined): SQL {
+export function filtroDaBuscaDeLeads(busca: string | undefined): SQL {
 	const texto = busca?.trim() ?? ''
 	if (!texto) return sql``
 	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
@@ -156,7 +157,7 @@ export async function leadsDoGerente(
 		? ULTIMO_ENVIO_DO_LEAD(agora)
 		: sql``
 
-	const { rows } = await db.execute<{
+	type Linha = {
 		id: string
 		cliente_id: string | null
 		cliente: string | null
@@ -178,7 +179,8 @@ export async function leadsDoGerente(
 		delegada_a: string | null
 		sugestao_id: string | null
 		sugestao_nome: string | null
-	}>(sql`
+	}
+	const consulta = sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
@@ -203,10 +205,17 @@ export async function leadsDoGerente(
 			) sugestao on true
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
-			${filtroDaBusca(filtro.busca)}
-		order by ${ordemDaFila(filtro.ordem, vencendo)}
-		limit ${LINHAS_DA_FILA}
-	`)
+			${filtroDaBuscaDeLeads(filtro.busca)}
+	`
+	const ordem = sql`order by ${ordemDaFila(filtro.ordem, vencendo)}`
+	// task 121: com `pagina`, de 10 em 10 com o total do recorte da lista; sem ela, o corte de antes
+	const { linhas: rows, pagina: lida } =
+		filtro.pagina === undefined
+			? {
+					linhas: (await db.execute<Linha>(sql`${consulta} ${ordem} limit ${LINHAS_DA_FILA}`)).rows,
+					pagina: undefined,
+				}
+			: await lerPagina<Linha>(consulta, ordem, filtro.pagina, POR_PAGINA_DE_LEADS_E_CLIENTES)
 
 	/**
 	 * A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. A régua
@@ -316,6 +325,7 @@ export async function leadsDoGerente(
 		},
 		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
 		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
+		...(lida ? { pagina: lida } : {}),
 		leads: rows.map(l => ({
 			id: l.id,
 			clienteId: l.cliente_id,

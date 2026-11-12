@@ -28,6 +28,7 @@ import {
 	creditoDoProcesso,
 	simulacoesDoProcesso,
 } from './DrizzleLeiturasDoCorrespondente'
+import { filtroDaBuscaDeLeads } from './DrizzleLeiturasDoGerente'
 import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
@@ -46,12 +47,13 @@ import {
 	type InteressesDoCorretorLidos,
 	type ItemDaFilaDoCorretor,
 	type LeadsDoCorretorLidos,
+	type ListaDeLeadsDoCorretor,
 	type NovaNegociacaoLida,
 	type PendenciaDoCorretorLida,
 	type SimulacaoDoCorretorLida,
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
-import { lerPagina } from './paginacao'
+import { lerPagina, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
 
 /**
  * As consultas das telas do corretor (B01–B10), fora de `DrizzleLeiturasDoHub` pela mesma razão
@@ -446,12 +448,16 @@ function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): bo
  * recortada na carteira, e com `SEM_POSSIBILIDADE` à vista, porque quem reabre o lead é o corretor.
  *
  * A aba escolhida filtra a lista e não a contagem: as abas precisam continuar mostrando quanto
- * existe em cada estado depois que uma delas é aberta.
+ * existe em cada estado depois que uma delas é aberta. A busca também, como na A02.
+ *
+ * Task 121: com `pagina`, a lista vem de 10 em 10 com o total do recorte dela (aba e busca). Sem ela vem
+ * inteira, como o Hub de antes da task 122 lê.
  */
 export async function leadsDoCorretor(
 	agora: Date,
 	corretorId: string,
 	estado?: EstadoNaFilaDoCorretor,
+	{ busca, pagina }: ListaDeLeadsDoCorretor = {},
 ): Promise<LeadsDoCorretorLidos> {
 	/**
 	 * A carteira do lead: a do cliente e, no lead da captura (sem cliente), a do responsável que aceitou o
@@ -463,7 +469,7 @@ export async function leadsDoCorretor(
 		and not ${NEGOCIACAO_VIVA_DO_LEAD}
 	`
 
-	const { rows } = await db.execute<{
+	type Linha = {
 		id: string
 		cliente_id: string | null
 		cliente: string | null
@@ -474,16 +480,22 @@ export async function leadsDoCorretor(
 		origem: string | null
 		observacao: string | null
 		jornada: string | null
-	}>(sql`
+	}
+	const consulta = sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf,
 			case when l.cliente_id is null then l.telefone end as telefone,
 			l.updated_at as esperando_desde_em, l.estado, l.origem, l.observacao, j.estado as jornada
 		from lead l
 			left join cliente c on c.id = l.cliente_id
 			left join jornada j on j.cliente_id = l.cliente_id
-		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
-		order by l.updated_at asc
-	`)
+		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``} ${filtroDaBuscaDeLeads(busca)}
+	`
+	// o desempate por id: sem ele, dois leads no mesmo instante trocam de lugar entre duas páginas
+	const ordem = sql`order by l.updated_at asc, l.id asc`
+	const { linhas: rows, pagina: lida } =
+		pagina === undefined
+			? { linhas: (await db.execute<Linha>(sql`${consulta} ${ordem}`)).rows, pagina: undefined }
+			: await lerPagina<Linha>(consulta, ordem, pagina, POR_PAGINA_DE_LEADS_E_CLIENTES)
 
 	const { rows: totais } = await db.execute<{ estado: EstadoNaFilaDoCorretor; quantos: number }>(sql`
 		select l.estado, count(*)::int as quantos
@@ -527,6 +539,7 @@ export async function leadsDoCorretor(
 
 	return {
 		contagem,
+		...(lida ? { pagina: lida } : {}),
 		leads: rows.map(linha => ({
 			id: linha.id,
 			clienteId: linha.cliente_id,
@@ -731,6 +744,7 @@ export async function carteiraDoCorretor(
 			${filtroDaBusca(busca)}`,
 		sql`order by carteira.atualizado_em desc, carteira.id`,
 		pagina,
+		POR_PAGINA_DE_LEADS_E_CLIENTES,
 	)
 
 	return {
