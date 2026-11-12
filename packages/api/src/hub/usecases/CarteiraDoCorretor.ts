@@ -48,7 +48,7 @@ export const CarteiraDoCorretorOutputSchema = z.object({
 			credito: z.enum(CREDITOS_NA_CARTEIRA).nullable(),
 		}),
 	),
-	/** Task 42: a lista pára em 50; o total é o do recorte dela (aba, etapa e busca). */
+	/** Task 121: 10 por página (eram 50, task 42); o total é o do recorte dela (aba, etapa e busca). */
 	pagina: PaginaOutput,
 })
 
