@@ -714,6 +714,27 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	gap: var(--espaco-8);
 }
 
+/* Cards de resumo das telas principais: retangulares e ocupando toda a largura. */
+.dwhub-indicadores-retangulares {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	width: 100%;
+}
+
+.dwhub-indicadores-retangulares > .dwhub-indicador {
+	min-width: 0;
+}
+
+.dwhub-indicadores-retangulares + .dwhub-cartao-pre-aprovacoes {
+	margin-top: var(--espaco-4);
+	padding: var(--espaco-5) var(--espaco-8);
+}
+
+.dwhub-indicadores-retangulares + .dwhub-cartao-pre-aprovacoes .dwhub-cartao-pre-aprovacoes-icone {
+	width: 36px;
+	height: 36px;
+}
+
 .dwhub-indicador {
 	display: flex;
 	flex: 1;
@@ -1601,6 +1622,10 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	flex-wrap: wrap;
 	gap: var(--espaco-2);
 	align-items: center;
+}
+
+.dwhub-filtros-cabecalho {
+	justify-content: flex-end;
 }
 
 .dwhub-filtros-contagem {
