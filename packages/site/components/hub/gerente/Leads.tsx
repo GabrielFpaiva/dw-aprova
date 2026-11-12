@@ -23,6 +23,7 @@ import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
+import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -172,6 +173,7 @@ export interface LeadsParaRecuperarProps {
 	triagem?: AcoesDaTriagem
 	/** Task 72: filtrar pela triagem e pela atribuição. */
 	filtros?: FiltrosDaFila
+	paginacao?: PaginacaoProps
 	/** Recebem os leads marcados que aceitam a ação; sem os dois, a tabela não tem seleção. */
 	aoDelegarEmLote?: (ids: string[]) => void
 	aoEnviarEmLote?: (ids: string[]) => void
@@ -192,6 +194,54 @@ export function leadsDoLote(
 		paraDelegar: comTriagem ? naLista.filter(lead => !lead.triagem && !lead.delegadaA) : [],
 		paraEnviar: naLista.filter(lead => lead.acaoDeEnvio),
 	}
+}
+
+function FiltrosDaFila({ filtros }: { filtros: FiltrosDaFila }) {
+	return (
+		<div className="dwhub-filtros dwhub-filtros-cabecalho" data-slot="filtros-da-fila">
+			<Seletor
+				icone={ClipboardCheck}
+				nome="Filtrar por triagem"
+				rotulo={filtros.triagem.rotulo}
+				opcoes={filtros.triagem.opcoes}
+				aoEscolher={filtros.aoFiltrarTriagem}
+			/>
+			<Seletor
+				icone={Send}
+				nome="Filtrar por atribuição"
+				rotulo={filtros.atribuicao.rotulo}
+				opcoes={filtros.atribuicao.opcoes}
+				aoEscolher={filtros.aoFiltrarAtribuicao}
+			/>
+			{filtros.origem ? (
+				<Seletor
+					icone={Megaphone}
+					nome="Filtrar por origem"
+					rotulo={filtros.origem.rotulo}
+					opcoes={filtros.origem.opcoes}
+					aoEscolher={filtros.aoFiltrarOrigem}
+				/>
+			) : null}
+			{filtros.credito ? (
+				<Seletor
+					icone={Landmark}
+					nome="Filtrar por crédito"
+					rotulo={filtros.credito.rotulo}
+					opcoes={filtros.credito.opcoes}
+					aoEscolher={filtros.aoFiltrarCredito}
+				/>
+			) : null}
+			{filtros.ordem ? (
+				<Seletor
+					icone={ArrowDownWideNarrow}
+					nome="Ordenar a fila"
+					rotulo={filtros.ordem.rotulo}
+					opcoes={filtros.ordem.opcoes}
+					aoEscolher={filtros.aoOrdenar}
+				/>
+			) : null}
+		</div>
+	)
 }
 
 /**
@@ -242,78 +292,32 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 			<Cabecalho
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
-			></Cabecalho>
+			>
+				{props.filtros ? <FiltrosDaFila filtros={props.filtros} /> : null}
+			</Cabecalho>
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
-			<div className="dwhub-lado-a-lado">
-				<div className="dwhub-indicadores">
-					<Indicador
-						rotulo="LEADS NA FILA"
-						tom="info"
-						icone={UsersRound}
-						valor={String(props.naFila.valor)}
-						detalhe={props.naFila.detalhe}
-					/>
-					<Indicador
-						rotulo="CONTATO PENDENTE"
-						tom="warn"
-						icone={PhoneCall}
-						valor={String(props.contatoPendente.valor)}
-						detalhe={props.contatoPendente.detalhe}
-					/>
-					<Indicador
-						rotulo="RECUPERADOS NO MÊS"
-						tom="green"
-						icone={UserRoundCheck}
-						valor={String(props.recuperadosNoMes.valor)}
-						detalhe={props.recuperadosNoMes.detalhe}
-					/>
-				</div>
-				{props.filtros ? (
-					// task 72: fora do pen; a tela sem os filtros (a story da task 53) fica como era
-					<div className="dwhub-filtros" data-slot="filtros-da-fila">
-						<Seletor
-							icone={ClipboardCheck}
-							nome="Filtrar por triagem"
-							rotulo={props.filtros.triagem.rotulo}
-							opcoes={props.filtros.triagem.opcoes}
-							aoEscolher={props.filtros.aoFiltrarTriagem}
-						/>
-						<Seletor
-							icone={Send}
-							nome="Filtrar por atribuição"
-							rotulo={props.filtros.atribuicao.rotulo}
-							opcoes={props.filtros.atribuicao.opcoes}
-							aoEscolher={props.filtros.aoFiltrarAtribuicao}
-						/>
-						{props.filtros.origem ? (
-							<Seletor
-								icone={Megaphone}
-								nome="Filtrar por origem"
-								rotulo={props.filtros.origem.rotulo}
-								opcoes={props.filtros.origem.opcoes}
-								aoEscolher={props.filtros.aoFiltrarOrigem}
-							/>
-						) : null}
-						{props.filtros.credito ? (
-							<Seletor
-								icone={Landmark}
-								nome="Filtrar por crédito"
-								rotulo={props.filtros.credito.rotulo}
-								opcoes={props.filtros.credito.opcoes}
-								aoEscolher={props.filtros.aoFiltrarCredito}
-							/>
-						) : null}
-						{props.filtros.ordem ? (
-							<Seletor
-								icone={ArrowDownWideNarrow}
-								nome="Ordenar a fila"
-								rotulo={props.filtros.ordem.rotulo}
-								opcoes={props.filtros.ordem.opcoes}
-								aoEscolher={props.filtros.aoOrdenar}
-							/>
-						) : null}
-					</div>
-				) : null}
+			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
+				<Indicador
+					rotulo="LEADS NA FILA"
+					tom="info"
+					icone={UsersRound}
+					valor={String(props.naFila.valor)}
+					detalhe={props.naFila.detalhe}
+				/>
+				<Indicador
+					rotulo="CONTATO PENDENTE"
+					tom="warn"
+					icone={PhoneCall}
+					valor={String(props.contatoPendente.valor)}
+					detalhe={props.contatoPendente.detalhe}
+				/>
+				<Indicador
+					rotulo="RECUPERADOS NO MÊS"
+					tom="green"
+					icone={UserRoundCheck}
+					valor={String(props.recuperadosNoMes.valor)}
+					detalhe={props.recuperadosNoMes.detalhe}
+				/>
 			</div>
 			<Abas
 				ativa={props.abaAtiva}
@@ -487,6 +491,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 						],
 					}))}
 				/>
+				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
 			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>

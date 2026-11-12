@@ -60,6 +60,7 @@ import {
 	vazioDaFila,
 } from '@/lib/hub/leadsDoGerente'
 import { trocarDeModo } from '@/lib/hub/modo'
+import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
 import {
 	caminhoDaDelegacao,
 	linhaVelha,
@@ -95,6 +96,7 @@ interface LeadsLidos {
 	indicadores: IndicadoresDosLeads
 	prazoDeContatoDias: number
 	contagem: Record<'TODOS' | EstadoNaFilaDoGerente, number>
+	pagina?: PaginaDaLista
 	corretores: { id: string; nome: string }[]
 	/** Para quem delegar a triagem (task 62). Ausente na API de antes da 0054. */
 	correspondentes?: { id: string; nome: string }[]
@@ -190,7 +192,8 @@ const ESPERA_DA_BUSCA_MS = 300
  */
 export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const router = useRouter()
-	const filtros = lerFiltrosDosLeads(useSearchParams())
+	const consulta = useSearchParams()
+	const filtros = lerFiltrosDosLeads(consulta)
 	const [texto, setTexto] = useState(filtros.busca)
 	const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
 	useEffect(() => () => clearTimeout(espera.current), [])
@@ -220,7 +223,14 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		if (espera.current === undefined) setTexto(atual => textoDoCampoDeBusca(atual, filtros.busca))
 	}, [filtros.busca])
 
-	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoGerente(filtros), { manterAoTrocar: true })
+	const pagina = lerPagina(consulta)
+	const caminho = caminhoDosLeadsDoGerente(filtros)
+	const caminhoComPagina = `${caminho}${caminho.includes('?') ? '&' : '?'}pagina=${pagina}`
+	const leitura = useLeitura<LeadsLidos>(caminhoComPagina, { manterAoTrocar: true })
+	const irParaPagina = (n: number) => {
+		const rota = rotaDosLeads(filtros)
+		router.push(`${rota}${rota.includes('?') ? '&' : '?'}pagina=${n}`, { scroll: false })
+	}
 	/**
 	 * O "Novo lead" também aqui, e não só na visão geral (06/11): no celular a gerente vinha à tela de Leads,
 	 * não achava o botão e cadastrava pelo "Novo cliente", que pede tudo. O lead cadastrado relê a fila.
@@ -686,6 +696,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 							}
 						: undefined
 				}
+				paginacao={{ pagina: leitura.dados.pagina, aoIrPara: irParaPagina }}
 				leads={leads.map(l => ({
 					id: l.id,
 					nome: l.cliente,

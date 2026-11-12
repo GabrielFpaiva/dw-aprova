@@ -136,7 +136,7 @@ export function Equipe(props: EquipeProps) {
 					aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaEquipe)}
 				/>
 			</Cabecalho>
-			<div className="dwhub-lado-a-lado" data-alinhar="direita">
+			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
 				<div className="dwhub-indicadores">
 					<Indicador
 						rotulo="CORRETORES ATIVOS"

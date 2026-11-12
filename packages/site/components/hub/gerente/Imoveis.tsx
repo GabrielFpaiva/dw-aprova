@@ -83,21 +83,24 @@ export function Imoveis(props: ImoveisProps) {
 					aoEscolher={id => props.aoFiltrarSituacao?.((id || null) as SituacaoEmpreendimento | null)}
 				/>
 			</Cabecalho>
-			<div className="dwhub-indicadores">
+			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
 				<Indicador
 					rotulo="PUBLICADOS"
+					tom="green"
 					icone={CircleCheck}
 					valor={String(props.publicados.valor)}
 					detalhe={props.publicados.detalhe}
 				/>
 				<Indicador
 					rotulo="PRÉ-LANÇAMENTO"
+					tom="info"
 					icone={EyeOff}
 					valor={String(props.preLancamento.valor)}
 					detalhe={props.preLancamento.detalhe}
 				/>
 				<Indicador
 					rotulo="SEM VALOR INFORMADO"
+					tom="warn"
 					icone={Banknote}
 					valor={String(props.semValor.valor)}
 					detalhe={props.semValor.detalhe}
