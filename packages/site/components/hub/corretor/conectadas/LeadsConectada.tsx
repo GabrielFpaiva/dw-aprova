@@ -3,7 +3,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
-import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { enviadosNoPrazo, mensagemDaResposta, prazoRestante } from '@/lib/hub/envioDoLead'
@@ -17,9 +16,10 @@ import {
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
+import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import {
 	avisoDoVinculo,
 	caminhoDoVinculo,
@@ -40,6 +40,7 @@ import { useNovoLead } from './useNovoLead'
 /** O que `GET /hub/corretor/leads` devolve (LeadsDoCorretorOutputSchema, na API). */
 interface LeadsLidos {
 	contagem: Record<AbaDeLeads, number>
+	pagina?: PaginaDaLista
 	leads: {
 		id: string
 		/** Nulo no lead da captura de que ele é responsável (task 63). */
@@ -132,6 +133,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const { consulta, trocar } = useFiltrosNaUrl()
 	const aba: AbaDeLeads = lerFiltro(consulta, 'estado', ESTADOS) ?? 'TODOS'
 	const busca = useBuscaNaUrl(consulta, trocar)
+	const pagina = lerPagina(consulta)
 	const [liberando, setLiberando] = useState<string | null>(null)
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
@@ -167,7 +169,11 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const limparAviso = useCallback(() => setAviso(null), [])
 	const leitura = useLeitura<LeadsLidos>(
-		caminhoComFiltros('/hub/corretor/leads', { estado: aba === 'TODOS' ? null : aba }),
+		caminhoComFiltros('/hub/corretor/leads', {
+			estado: aba === 'TODOS' ? null : aba,
+			busca: busca.aplicada,
+			pagina: String(pagina),
+		}),
 		{ manterAoTrocar: true },
 	)
 	/**
@@ -185,30 +191,25 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
-	/**
-	 * A busca é local: a fila é da carteira de um corretor só, vem inteira (sem limite de linhas) e
-	 * cabe na tela. O texto fica na URL como os filtros.
-	 */
+	const paginas = usePaginaNaUrl(consulta, trocar, dados?.pagina, dados?.leads.length ?? 0, leitura.relendo)
 	const linhas: LeadDoCorretor[] =
-		dados?.leads
-			.filter(l => casaComABusca(l.cliente, l.cpf ?? '', busca.texto))
-			.map(l => ({
-				id: l.id,
-				nome: l.cliente,
-				cpf: l.cpf || '—',
-				whatsapp: l.telefone ? mascararTelefone(l.telefone) : null,
-				// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
-				motivo: l.motivoDoBloqueio ?? '—',
-				espera: duracaoDesde(l.esperandoDesdeEm, agora),
-				estado: l.estado,
-				podeLiberar: l.podeLiberar,
-				podeEncerrar: l.podeEncerrar ?? false,
-				contato: rotuloDoContato(l.estado, l.proximoContato),
-				origem: rotuloDaOrigem(l.origem),
-				// o lead em atendimento sem jornada não tem outra ação na linha (re-review da #183)
-				href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
-				podeInformarCpf: podeInformarCpf(l),
-			})) ?? []
+		dados?.leads.map(l => ({
+			id: l.id,
+			nome: l.cliente,
+			cpf: l.cpf || '—',
+			whatsapp: l.telefone ? mascararTelefone(l.telefone) : null,
+			// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
+			motivo: l.motivoDoBloqueio ?? '—',
+			espera: duracaoDesde(l.esperandoDesdeEm, agora),
+			estado: l.estado,
+			podeLiberar: l.podeLiberar,
+			podeEncerrar: l.podeEncerrar ?? false,
+			contato: rotuloDoContato(l.estado, l.proximoContato),
+			origem: rotuloDaOrigem(l.origem),
+			// o lead em atendimento sem jornada não tem outra ação na linha (re-review da #183)
+			href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
+			podeInformarCpf: podeInformarCpf(l),
+		})) ?? []
 
 	if (!dados)
 		return (
@@ -413,6 +414,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				abaAtiva={aba}
 				busca={busca.texto}
 				leads={linhas}
+				paginacao={{ pagina: dados.pagina, aoIrPara: paginas.aoIrPara }}
 				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
 				aoBuscar={busca.aoMudar}
 				aoLiberar={abrirLiberacao}
