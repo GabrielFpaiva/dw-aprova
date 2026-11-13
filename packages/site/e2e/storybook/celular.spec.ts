@@ -247,12 +247,14 @@ test('a 390 px o menu do avatar na gaveta é uma folha de baixo com todos os ite
 	await expect(perfil).toHaveAttribute('aria-expanded', 'true')
 	const folha = navbar.locator('.dwhub-perfil-menu')
 	await expect(folha).toBeVisible()
-	// presa ao pé da tela, na largura toda
-	const caixa = await folha.boundingBox()
-	if (!caixa) throw new Error('sem medida')
-	expect(caixa.x).toBe(0)
-	expect(caixa.width).toBe(390)
-	expect(Math.round(caixa.y + caixa.height)).toBe(667)
+	// presa ao pé da tela, na largura toda. Mede depois de assentar: nos 0,55 s em que a gaveta ainda abre (o
+	// `clip-path` animado), o Chrome mede a folha fixa pela gaveta, e ela sobe com a própria animação.
+	await expect
+		.poll(async () => {
+			const caixa = await folha.boundingBox()
+			return caixa && [caixa.x, caixa.width, Math.round(caixa.y + caixa.height)]
+		})
+		.toEqual([0, 390, 667])
 	for (const nome of ['Meu perfil', 'Auditoria', 'Financeiro', 'Metas e desempenho', 'Configurações']) {
 		const item = folha.getByRole('link', { name: nome })
 		await expect(item).toBeInViewport()
