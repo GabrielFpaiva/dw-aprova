@@ -5215,6 +5215,15 @@ html:has(.dwhub-navbar-fundo) {
 	cursor: pointer;
 }
 
+/* A gaveta da Gerente também abre a 1024 (task 47): ali a folha fica na coluna da gaveta, e não na janela inteira. */
+@media (min-width: 901px) {
+	.dwhub-navbar[data-gaveta] .dwhub-perfil-menu {
+		left: auto;
+		right: var(--gaveta-direita, var(--espaco-12));
+		width: min(560px, var(--gaveta-largura, calc(100vw - 2 * var(--espaco-12))));
+	}
+}
+
 @keyframes dwhub-folha-sobe {
 	from {
 		transform: translateY(100%);
