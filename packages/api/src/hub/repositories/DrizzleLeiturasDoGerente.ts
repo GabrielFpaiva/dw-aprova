@@ -30,7 +30,7 @@ const URGENTE_EM_DIAS = 3
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
-/** O corte da lista sem `pagina` (o Hub de antes da task 122). A prioridade vem antes, e cabe sempre. */
+/** O corte das triagens delegadas ao correspondente. */
 const LINHAS_DA_FILA = 50
 
 /**
@@ -208,14 +208,13 @@ export async function leadsDoGerente(
 			${filtroDaBuscaDeLeads(filtro.busca)}
 	`
 	const ordem = sql`order by ${ordemDaFila(filtro.ordem, vencendo)}`
-	// task 121: com `pagina`, de 10 em 10 com o total do recorte da lista; sem ela, o corte de antes
-	const { linhas: rows, pagina: lida } =
-		filtro.pagina === undefined
-			? {
-					linhas: (await db.execute<Linha>(sql`${consulta} ${ordem} limit ${LINHAS_DA_FILA}`)).rows,
-					pagina: undefined,
-				}
-			: await lerPagina<Linha>(consulta, ordem, filtro.pagina, POR_PAGINA_DE_LEADS_E_CLIENTES)
+	// task 121: de 10 em 10, com o total do recorte da lista
+	const { linhas: rows, pagina: lida } = await lerPagina<Linha>(
+		consulta,
+		ordem,
+		filtro.pagina ?? 1,
+		POR_PAGINA_DE_LEADS_E_CLIENTES,
+	)
 
 	/**
 	 * A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. A régua
@@ -325,7 +324,7 @@ export async function leadsDoGerente(
 		},
 		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
 		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
-		...(lida ? { pagina: lida } : {}),
+		pagina: lida,
 		leads: rows.map(l => ({
 			id: l.id,
 			clienteId: l.cliente_id,

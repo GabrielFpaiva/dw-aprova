@@ -210,16 +210,14 @@ describe('hub · leads e clientes paginados, 10 por página (task 121)', () => {
 			bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute(input, ctx)
 		const ids = (l: { leads: { id: string }[] }) => l.leads.map(x => x.id)
 
-		it('sem `pagina`, a resposta é a de antes: a lista inteira e nenhum campo `pagina`', async () => {
-			const { doCorretor, doOutro, daGerente } = await semearAsTresCarteiras()
+		it('sem `pagina`, a primeira, como nos clientes', async () => {
+			await semearAsTresCarteiras()
 			const doGerente = await a02({})
-			expect(ids(doGerente).sort()).toEqual(
-				[...doCorretor.leads, ...doOutro.leads, ...daGerente.leads].sort(),
-			)
-			expect(doGerente).not.toHaveProperty('pagina')
+			expect(doGerente.pagina).toEqual({ atual: 1, porPagina: 10, total: TODOS })
+			expect(ids(doGerente)).toEqual(ids(await a02({ pagina: 1 })))
 			const dele = await b02({})
-			expect(ids(dele).sort()).toEqual([...doCorretor.leads].sort())
-			expect(dele).not.toHaveProperty('pagina')
+			expect(dele.pagina).toEqual({ atual: 1, porPagina: 10, total: DO_CORRETOR })
+			expect(ids(dele)).toEqual(ids(await b02({ pagina: 1 })))
 		})
 
 		it('o gerente pagina os leads de todos os corretores', async () => {
