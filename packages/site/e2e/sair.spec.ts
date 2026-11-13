@@ -169,24 +169,24 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	/**
 	 * D02: o que não é tarefa do dia fica no menu do avatar do Gerente, na ordem do pen, mais o
 	 * Financeiro (task 69, `menuDoPerfil.ts`), as Metas e desempenho (task 73) e o Meu perfil (task 92), que o
-	 * pen ainda não desenha. A 73 entrou na `main` sem atualizar este spec (review da #197; o CI não roda e2e),
+	 * pen ainda não desenha. A task 124 pôs o Meu perfil no alto e tirou os alertas (moram no Meu perfil). A 73 entrou na `main` sem atualizar este spec (review da #197; o CI não roda e2e),
 	 * e a 92 também quase (review da #221).
 	 */
-	test('o Gerente tem auditoria, financeiro, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
+	test('o Gerente tem o Meu perfil e, no grupo Imobiliária, auditoria, financeiro, metas, configurações e pedidos', async ({
 		page,
 	}) => {
 		await entrarNoHub(page, PERFIL_GERENTE)
 
 		await page.locator('[data-slot="perfil"]').click()
 
+		// task 124: o "Meu perfil" em destaque no alto; os alertas por e-mail moram no Meu perfil
 		await expect(page.locator('.dwhub-perfil-menu a')).toHaveText([
+			'Meu perfil',
 			'Auditoria',
 			'Financeiro',
 			'Metas e desempenho',
 			'Configurações',
 			'Pedidos do titular',
-			'Meu perfil',
-			'Alertas por e-mail',
 		])
 		await expect(itemSair(page)).toBeVisible()
 	})

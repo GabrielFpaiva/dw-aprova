@@ -215,12 +215,15 @@ test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o bot�
 	await expect(sair).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
-	// A story não tem sessão nem papel: os itens não chegam, e na gaveta o submenu só teria o "Sair", que lá
-	// é o direto. O toque no avatar não abre um menu vazio nem se diz aberto (review da frente A, P2-A2).
+	// Task 124: a folha do avatar nunca é vazia (o "Meu perfil" e o "Sair" estão sempre nela), mesmo sem o papel na story
 	await perfil.click()
-	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
-	await expect(navbar.locator('.dwhub-perfil-menu')).toHaveCount(0)
-	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
+	await expect(perfil).toHaveAttribute('aria-expanded', 'true')
+	const folha = navbar.locator('.dwhub-perfil-menu')
+	await expect(folha.getByRole('link', { name: 'Meu perfil' })).toBeInViewport()
+	await expect(folha.getByRole('button', { name: 'Sair' })).toBeInViewport()
+	await folha.getByRole('button', { name: 'Fechar o menu' }).click()
+	await expect(folha).toHaveCount(0)
+	await expect(perfil).toBeFocused()
 
 	// sem menu do perfil aberto, o Esc fecha a gaveta e devolve o foco ao botão dela
 	await page.keyboard.press('Escape')
@@ -228,10 +231,11 @@ test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o bot�
 })
 
 /**
- * 106.13: na gaveta, o submenu do perfil segue com os outros itens, e sem um segundo "Sair". A D02 (o menu do
- * Gerente aberto, com os itens dele) é a story que os tem.
+ * Task 124: na gaveta, o menu do avatar é uma folha que sobe de baixo, com todos os itens à vista em linhas de 48 px e o
+ * "Sair" no fim (o direto da gaveta, do 106.13, segue no rodapé). Fecha pelo Esc, pelo X, pelo toque no fundo e pelo
+ * arrasto da alça. A D02 (o menu do Gerente aberto, com os itens dele) é a story que os tem.
  */
-test('a 390 px o submenu do perfil na gaveta tem os outros itens e nenhum segundo Sair', async ({ page }) => {
+test('a 390 px o menu do avatar na gaveta é uma folha de baixo com todos os itens', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 667 })
 	await abrir(page, 'hub-gerente-d01-visão-geral--menu-do-perfil')
 
@@ -241,18 +245,49 @@ test('a 390 px o submenu do perfil na gaveta tem os outros itens e nenhum segund
 	const perfil = navbar.getByRole('button', { name: 'Perfil' })
 	await perfil.click()
 	await expect(perfil).toHaveAttribute('aria-expanded', 'true')
-	const submenu = navbar.locator('.dwhub-perfil-menu')
-	await expect(submenu).toBeVisible()
-	await expect(submenu.getByRole('link', { name: 'Auditoria' })).toBeVisible()
-	await expect(submenu.getByRole('link', { name: 'Meu perfil' })).toBeVisible()
-	await expect(submenu.getByRole('button', { name: 'Sair' })).toHaveCount(0)
-	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
-	await expect(navbar.locator('.dwhub-perfil-sair-direto')).toBeVisible()
+	const folha = navbar.locator('.dwhub-perfil-menu')
+	await expect(folha).toBeVisible()
+	// presa ao pé da tela, na largura toda
+	const caixa = await folha.boundingBox()
+	if (!caixa) throw new Error('sem medida')
+	expect(caixa.x).toBe(0)
+	expect(caixa.width).toBe(390)
+	expect(Math.round(caixa.y + caixa.height)).toBe(667)
+	for (const nome of ['Meu perfil', 'Auditoria', 'Financeiro', 'Metas e desempenho', 'Configurações']) {
+		const item = folha.getByRole('link', { name: nome })
+		await expect(item).toBeInViewport()
+		expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(48)
+	}
+	await expect(folha.getByRole('button', { name: 'Sair' })).toBeInViewport()
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
 	// o primeiro Esc fecha só o menu do perfil; o segundo, a gaveta
 	await page.keyboard.press('Escape')
 	await expect(perfil).toBeFocused()
 	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+
+	// o toque no fundo, acima da folha, fecha só a folha
+	await perfil.click()
+	await page.mouse.click(195, 40)
+	await expect(folha).toHaveCount(0)
+	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toBeVisible()
+
+	// arrastar a alça para baixo fecha; um arrasto curto devolve a folha ao lugar
+	await perfil.click()
+	const alca = folha.locator('.dwhub-perfil-alca')
+	const arrastar = async (distancia: number) => {
+		const a = await alca.boundingBox()
+		if (!a) throw new Error('sem alça')
+		await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+		await page.mouse.down()
+		await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + distancia, { steps: 5 })
+		await page.mouse.up()
+	}
+	await arrastar(30)
+	await expect(folha).toBeVisible()
+	await arrastar(160)
+	await expect(folha).toHaveCount(0)
+
 	await page.keyboard.press('Escape')
 	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
 })
