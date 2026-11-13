@@ -12,6 +12,7 @@ import {
 	useState,
 } from 'react'
 import { ENTRADA_DO_CORPO, semDeslize } from '@/lib/hub/movimento'
+import { AvisoDoModoCorretor } from './AvisoDoModoCorretor'
 import { BarraDeAtividade } from './BarraDeAtividade'
 import { CobertoContext } from './cobertura'
 import { Navbar, type NavbarProps } from './Navbar'
@@ -69,6 +70,7 @@ export function QuadroDoHub({ children, coberto = false }: { children: ReactNode
 						// antes do papel, o lugar da navbar: o corpo não pula quando ela chega
 						<span className="dwhub-osso dwhub-esqueleto-navbar" aria-hidden="true" />
 					)}
+					<AvisoDoModoCorretor />
 					<motion.div key={`corpo ${rota}`} className="dwhub-tela-corpo" {...entrada}>
 						{children}
 					</motion.div>

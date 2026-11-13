@@ -1316,7 +1316,7 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	font-weight: 700;
 }
 
-.dwhub-perfil-formulario {
+.dwhub-painel-formulario {
 	display: flex;
 	flex-direction: column;
 	gap: var(--espaco-8);
@@ -1324,7 +1324,7 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	padding: var(--espaco-8) var(--espaco-10) var(--espaco-10);
 }
 
-.dwhub-perfil-formulario > :not(.dwhub-botao) {
+.dwhub-painel-formulario > :not(.dwhub-botao) {
 	align-self: stretch;
 }
 
@@ -1332,6 +1332,24 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	.dwhub-perfil-blocos {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
+
+/* Task 124: no modo corretor, o aviso com a volta fica entre a navbar e a tela, em toda tela do modo. */
+.dwhub-aviso-do-modo {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2) var(--espaco-5);
+	align-items: center;
+	padding: var(--espaco-5) var(--espaco-10);
+	border-radius: var(--radius-card);
+	background: var(--info-soft);
+	color: var(--info);
+	font-weight: 600;
+}
+
+.dwhub-aviso-do-modo > span {
+	flex: 1;
+	min-width: 12rem;
 }
 
 /* Linha do tempo (A04 · I3V4Ll) */

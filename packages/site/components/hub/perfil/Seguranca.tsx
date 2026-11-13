@@ -32,7 +32,7 @@ export function Seguranca(props: SegurancaProps) {
 	})
 	return (
 		<Painel titulo="Segurança" subtitulo="A senha com que você entra no Hub">
-			<div className="dwhub-perfil-formulario">
+			<div className="dwhub-painel-formulario">
 				<Campo rotulo="Senha atual" icone={Lock} autoComplete="current-password" {...campo('atual')} />
 				<Campo
 					rotulo="Nova senha"

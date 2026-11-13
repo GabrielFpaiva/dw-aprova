@@ -61,7 +61,7 @@ export function MeuPerfil(props: MeuPerfilProps) {
 			/>
 			<div className="dwhub-perfil-blocos">
 				<Painel titulo="Contato" subtitulo="O contato rápido da equipe e dos clientes com você">
-					<div className="dwhub-perfil-formulario">
+					<div className="dwhub-painel-formulario">
 						<Campo
 							rotulo="WhatsApp"
 							icone={Phone}
