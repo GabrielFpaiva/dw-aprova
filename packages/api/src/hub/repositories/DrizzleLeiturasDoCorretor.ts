@@ -450,14 +450,13 @@ function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): bo
  * A aba escolhida filtra a lista e não a contagem: as abas precisam continuar mostrando quanto
  * existe em cada estado depois que uma delas é aberta. A busca também, como na A02.
  *
- * Task 121: com `pagina`, a lista vem de 10 em 10 com o total do recorte dela (aba e busca). Sem ela vem
- * inteira, como o Hub de antes da task 122 lê.
+ * Task 121: a lista vem de 10 em 10 com o total do recorte dela (aba e busca); sem `pagina`, a primeira.
  */
 export async function leadsDoCorretor(
 	agora: Date,
 	corretorId: string,
 	estado?: EstadoNaFilaDoCorretor,
-	{ busca, pagina }: ListaDeLeadsDoCorretor = {},
+	{ busca, pagina = 1 }: ListaDeLeadsDoCorretor = {},
 ): Promise<LeadsDoCorretorLidos> {
 	/**
 	 * A carteira do lead: a do cliente e, no lead da captura (sem cliente), a do responsável que aceitou o
@@ -492,10 +491,12 @@ export async function leadsDoCorretor(
 	`
 	// o desempate por id: sem ele, dois leads no mesmo instante trocam de lugar entre duas páginas
 	const ordem = sql`order by l.updated_at asc, l.id asc`
-	const { linhas: rows, pagina: lida } =
-		pagina === undefined
-			? { linhas: (await db.execute<Linha>(sql`${consulta} ${ordem}`)).rows, pagina: undefined }
-			: await lerPagina<Linha>(consulta, ordem, pagina, POR_PAGINA_DE_LEADS_E_CLIENTES)
+	const { linhas: rows, pagina: lida } = await lerPagina<Linha>(
+		consulta,
+		ordem,
+		pagina,
+		POR_PAGINA_DE_LEADS_E_CLIENTES,
+	)
 
 	const { rows: totais } = await db.execute<{ estado: EstadoNaFilaDoCorretor; quantos: number }>(sql`
 		select l.estado, count(*)::int as quantos
@@ -539,7 +540,7 @@ export async function leadsDoCorretor(
 
 	return {
 		contagem,
-		...(lida ? { pagina: lida } : {}),
+		pagina: lida,
 		leads: rows.map(linha => ({
 			id: linha.id,
 			clienteId: linha.cliente_id,

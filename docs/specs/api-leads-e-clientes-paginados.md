@@ -16,16 +16,15 @@ O escopo vem da sessão, nunca da query. "Dono" é o nome antigo do Gerente.
 
 ## Entrada
 
-`?pagina=N`, inteiro a partir de 1. `0`, negativa, fracionada ou texto: 400 `ENTRADA_INVALIDA`.
+`?pagina=N`, inteiro a partir de 1; sem `pagina`, a primeira, nas quatro. `0`, negativa, fracionada ou
+texto: 400 `ENTRADA_INVALIDA`.
 
 O tamanho é fixo em 10 e não se escolhe: `porPagina` (ou qualquer outro parâmetro de tamanho) na query
 é ignorado.
 
-- **Clientes (A03, B04):** sem `pagina`, a primeira.
-- **Leads (A02, B02):** a paginação só liga com `pagina` na query. Sem ela a resposta é a de antes da
-  task 121 (A02: as 50 primeiras; B02: a lista inteira) e não traz o campo `pagina`. É o que o Hub de
-  antes da 122 lê. **A 122 manda `pagina` sempre, inclusive `pagina=1`**, e remove esse modo antigo
-  quando sair.
+Até a limpeza depois da task 122, os leads (A02, B02) sem `pagina` respondiam como antes da 121 (A02: as
+50 primeiras; B02: a lista inteira), sem o campo `pagina`. Esse modo saiu: o Hub manda `pagina` desde a
+122 (PRs #382 e #384).
 
 A B02 ganhou `?busca=` (trecho do nome ou dígitos do CPF, a régua da A02). A busca local da tela só
 enxerga a página lida, então a 122 troca por esta.
@@ -46,8 +45,7 @@ Os campos de cada tela seguem os de antes. A lista vem em `leads` ou `clientes`,
 - Página depois do fim: lista vazia, com `atual` igual à pedida e o `total` certo. A tela volta para a
   última (`paginaDeVolta`, no site).
 - Lista vazia: `total: 0`.
-- Nos leads, o campo `pagina` na resposta é o sinal de que a API pagina. Sem ele (a API de antes do
-  deploy), a tela mostra a lista como hoje.
+- O campo `pagina` vem sempre, nas quatro.
 
 ## Ordem
 

@@ -618,15 +618,15 @@ export interface LeadDoCorretorLido {
 export interface ListaDeLeadsDoCorretor {
 	/** Trecho do nome ou dígitos do CPF, como na A02. */
 	busca?: string
-	/** Com ela, 10 por página e o total; sem ela, a lista inteira (o Hub de antes da task 122). */
+	/** 10 por página, a partir de 1; sem ela, a primeira. */
 	pagina?: number
 }
 
 export interface LeadsDoCorretorLidos {
 	/** A contagem das abas, sempre da fila inteira — a aba escolhida não a encolhe. */
 	contagem: Record<'TODOS' | EstadoNaFilaDoCorretor, number>
-	/** Task 121: só quando a leitura pediu `pagina`; o total é o da aba e da busca. */
-	pagina?: PaginaLida
+	/** Task 121: o total é o da aba e da busca. */
+	pagina: PaginaLida
 	leads: LeadDoCorretorLido[]
 	/** Os envios do Gerente esperando o aceite dele (task 63), o que vence primeiro no topo. */
 	enviados: EnvioParaOCorretor[]
@@ -1449,7 +1449,7 @@ export interface FiltroDosLeadsDoGerente {
 	credito?: FiltroDeCreditoDoLead
 	/** Task 95: só ordena a lista; não recorta a contagem nem os indicadores. */
 	ordem?: OrdemDaFila
-	/** Task 121: com ela, 10 por página e o total; sem ela, as 50 primeiras (o Hub de antes da task 122). */
+	/** Task 121: 10 por página, a partir de 1; sem ela, a primeira. */
 	pagina?: number
 }
 
@@ -1458,8 +1458,8 @@ export interface FiltroDosLeadsDoGerente {
  * Os estados são os da A02 — o encerrado (`SEM_POSSIBILIDADE`) é do corretor, que o reabre na B02.
  */
 export interface LeadsDoGerenteLidos {
-	/** Task 121: só quando a leitura pediu `pagina`; o total é o do recorte da lista (aba, busca e filtros). */
-	pagina?: PaginaLida
+	/** Task 121: o total é o do recorte da lista (aba, busca e filtros). */
+	pagina: PaginaLida
 	indicadores: {
 		naFila: number
 		/** Criados nos últimos 7 dias, entre os da fila. */

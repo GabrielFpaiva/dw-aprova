@@ -17,7 +17,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { PaginaOpcionalInput, PaginaOutput } from './pagina'
+import { PaginaInput, PaginaOutput } from './pagina'
 
 export const LeadsDoGerenteInputSchema = z.object({
 	estado: z.enum(ESTADOS_DA_FILA).optional(),
@@ -40,8 +40,8 @@ export const LeadsDoGerenteInputSchema = z.object({
 	 * primeiro. Uma ordem que esta API não conhece é ignorada, como os filtros.
 	 */
 	ordem: z.enum(ORDENS_DA_FILA).optional().catch(undefined),
-	/** Task 121: com ela, 10 por página; sem ela, as 50 primeiras, sem o campo `pagina` na resposta. */
-	pagina: PaginaOpcionalInput,
+	/** Task 121: 10 por página; sem ela, a primeira. */
+	pagina: PaginaInput,
 })
 
 const contagem = z.object({
@@ -60,11 +60,8 @@ export const LeadsDoGerenteOutputSchema = z.object({
 	}),
 	prazoDeContatoDias: z.number(),
 	contagem,
-	/**
-	 * Task 121: só quando a leitura pediu `pagina`. O total é o do recorte da lista (aba, busca e filtros),
-	 * não o `contagem.TODOS`.
-	 */
-	pagina: PaginaOutput.optional(),
+	/** Task 121: o total é o do recorte da lista (aba, busca e filtros), não o `contagem.TODOS`. */
+	pagina: PaginaOutput,
 	corretores: z.array(z.object({ id: z.string(), nome: z.string() })),
 	/** Para quem delegar a triagem (task 62): os correspondentes ativos. */
 	correspondentes: z.array(z.object({ id: z.string(), nome: z.string() })),
