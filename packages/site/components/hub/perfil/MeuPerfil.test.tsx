@@ -10,8 +10,89 @@ const BASE = {
 	nome: 'Ana Souza',
 	email: 'ana@dwimoveisjp.com.br',
 	papel: 'Correspondente',
+	ativo: true,
 	whatsapp: '',
+	seguranca: <section aria-label="Segurança" />,
 }
+
+/** Os blocos da tela, pelo nome acessível, na ordem do HTML (a do celular). */
+function blocos(html: string): string[] {
+	return [...html.matchAll(/<section[^>]*aria-label="([^"]+)"/g)].map(m => m[1] as string)
+}
+
+/** Task 124 (layout A): cabeçalho de identidade e os blocos em grade, na ordem do celular. */
+describe('hub · Meu perfil, o layout', () => {
+	it('o cabeçalho diz quem é: iniciais, nome, e-mail, papel e a conta ativa', () => {
+		const html = renderToStaticMarkup(<MeuPerfil {...BASE} />)
+
+		expect(html).toMatch(
+			/<header class="dwhub-entidade">.*>AS<.*Ana Souza.*Ativa.*ana@dwimoveisjp\.com\.br · Correspondente/,
+		)
+	})
+
+	it('a ordem é Contato, Segurança, Dados profissionais, Minha carteira e Preferências', () => {
+		const html = renderToStaticMarkup(
+			<MeuPerfil
+				{...BASE}
+				papel="Corretor"
+				dadosProfissionais={{ creci: '12345-F', cpf: '***.982.247-**' }}
+				carteira={[{ rotulo: 'Leads em aberto', valor: '4' }]}
+				preferencias={<section aria-label="Preferências" />}
+			/>,
+		)
+
+		expect(blocos(html)).toEqual([
+			'Contato',
+			'Segurança',
+			'Dados profissionais',
+			'Minha carteira',
+			'Preferências',
+		])
+	})
+
+	it('os dados profissionais são só de leitura, com o CPF mascarado, e quem muda é o Gerente', () => {
+		const html = renderToStaticMarkup(
+			<MeuPerfil
+				{...BASE}
+				papel="Corretor"
+				dadosProfissionais={{ creci: '12345-F', cpf: '***.982.247-**' }}
+			/>,
+		)
+
+		expect(html).toContain('12345-F')
+		expect(html).toContain('***.982.247-**')
+		expect(html).toContain('Quem muda é o Gerente')
+		expect(html).not.toMatch(/<input[^>]*value="12345-F"/)
+	})
+
+	it('o corretor sem os dados (de antes do convite com CRECI) vê "Não informado"', () => {
+		const html = renderToStaticMarkup(
+			<MeuPerfil {...BASE} papel="Corretor" dadosProfissionais={{ creci: null, cpf: null }} />,
+		)
+
+		expect(html.split('Não informado')).toHaveLength(3)
+	})
+
+	it('sem dados profissionais nem carteira (o financeiro), os blocos não aparecem', () => {
+		const html = renderToStaticMarkup(<MeuPerfil {...BASE} papel="Financeiro" />)
+
+		expect(blocos(html)).toEqual(['Contato', 'Segurança'])
+	})
+
+	it('a carteira mostra os números do papel', () => {
+		const html = renderToStaticMarkup(
+			<MeuPerfil
+				{...BASE}
+				carteira={[
+					{ rotulo: 'Leads em aberto', valor: '4' },
+					{ rotulo: 'Clientes na carteira', valor: '—' },
+				]}
+			/>,
+		)
+
+		expect(html).toMatch(/Leads em aberto.*>4<.*Clientes na carteira.*>—</)
+	})
+})
 
 /** Task 92 (reunião de 08/10): quem já tinha conta informa o WhatsApp no perfil, sem obrigar. */
 describe('hub · Meu perfil', () => {

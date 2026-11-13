@@ -1240,6 +1240,45 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	align-items: center;
 }
 
+/* Meu perfil (task 124, layout A): os blocos em duas colunas, e as Preferências na linha inteira. O pen não desenha
+   a tela; as medidas saem dos tokens. No celular, uma coluna na ordem do HTML. */
+.dwhub-perfil-blocos {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--espaco-8);
+	align-items: start;
+}
+
+.dwhub-perfil-preferencias {
+	display: flex;
+	grid-column: 1 / -1;
+	flex-direction: column;
+	gap: var(--espaco-8);
+}
+
+.dwhub-perfil-preferencias h2 {
+	font-size: var(--texto-8);
+	font-weight: 700;
+}
+
+.dwhub-perfil-formulario {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-8);
+	align-items: flex-start;
+	padding: var(--espaco-8) var(--espaco-10) var(--espaco-10);
+}
+
+.dwhub-perfil-formulario > :not(.dwhub-botao) {
+	align-self: stretch;
+}
+
+@media (max-width: 900px) {
+	.dwhub-perfil-blocos {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 /* Linha do tempo (A04 · I3V4Ll) */
 .dwhub-linha-tempo {
 	display: flex;

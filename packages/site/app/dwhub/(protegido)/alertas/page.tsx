@@ -1,13 +1,6 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
-import { AlertasConectada } from '@/components/hub/perfil/conectadas/AlertasConectada'
-
-/** G04 · alertas por e-mail: de todo papel interno, pelo menu do avatar ("Alertas por e-mail"). */
+/** Os alertas por e-mail (a G04) viraram a seção Preferências do Meu perfil (task 124): o link antigo leva para lá. */
 export default function AlertasPage() {
-	return (
-		<ExigePapel papeis={['CORRETOR', 'CORRESPONDENTE', 'GERENTE', 'FINANCEIRO']} pagina="Alertas por e-mail">
-			{iniciais => <AlertasConectada iniciais={iniciais} />}
-		</ExigePapel>
-	)
+	redirect('/dwhub/perfil')
 }
