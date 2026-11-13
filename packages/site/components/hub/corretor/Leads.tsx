@@ -15,6 +15,7 @@ import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } fr
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
+import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -131,6 +132,7 @@ export interface LeadsDoCorretorProps {
 	aoRecusar?: (envioId: string) => void
 	/** O envio sendo respondido agora: os links dele giram. */
 	respondendo?: string | null
+	paginacao?: PaginacaoProps
 }
 
 /** B02 · Corretor — meus leads (K18Emj). */
@@ -327,6 +329,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 						})}
 					/>
 				</div>
+				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 			<AnimatePresence>
 				{props.liberacao ? <Liberacao {...props.liberacao} focoDeRetorno={focoDeRetorno} /> : null}
