@@ -31,3 +31,14 @@ export class CPF extends BaseValueObject<typeof CPFSchema> {
 		return true
 	}
 }
+
+/**
+ * "52998224725" → "***.982.247-**": o CPF que a própria pessoa lê de si (o Perfil do app, task 31; o Meu perfil do
+ * Hub, task 124). Mostra mais que a máscara das leituras da equipe (`hub/objects/mascaras.ts`, `•••.982.•••-••`) de
+ * propósito: lá quem lê vê o CPF de terceiros; aqui é o dono, que só precisa reconhecer o dele.
+ */
+export function mascararCpfDoProprio(cpf: string): string {
+	const digitos = cpf.replace(/\D/g, '')
+	if (digitos.length !== 11) return '***.***.***-**'
+	return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-**`
+}

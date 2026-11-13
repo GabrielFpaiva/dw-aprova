@@ -2,6 +2,7 @@ import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
+import { mascararCpfDoProprio } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -18,6 +19,14 @@ export const MeuPerfilOutputSchema = z.object({
 	ativo: z.boolean(),
 	/** Com DDD, só dígitos; nulo para quem ainda não informou (task 92). */
 	whatsapp: z.string().nullable(),
+	/**
+	 * Os dados profissionais (task 124), só de leitura: quem muda é o Gerente. Do corretor com dados (task 64), e nulos
+	 * para os outros papéis, pelo papel de verdade: o ex-corretor guarda os dados no banco, e a gerente no modo corretor
+	 * não tem CRECI.
+	 */
+	creci: z.string().nullable(),
+	/** Já mascarado (`***.982.247-**`): o CPF completo nunca sai da API. */
+	cpf: z.string().nullable(),
 	/** A gerente pode entrar no modo corretor (task 118, passo 3): o site só oferece o modo com este campo. */
 	podeAtuarComoCorretor: z.boolean(),
 	/** A requisição veio no modo corretor: `papel` é então o do modo, e as telas são as do corretor. */
@@ -54,6 +63,7 @@ export class MeuPerfil extends Handler<typeof MeuPerfilInputSchema, typeof MeuPe
 		}
 
 		const noModoCorretor = ctx.usuario!.papelReal !== undefined
+		const dados = usuario.papel === Papel.CORRETOR ? usuario.dadosDoCorretor : null
 		return {
 			id: usuario.id.value,
 			nome: usuario.nome,
@@ -61,6 +71,8 @@ export class MeuPerfil extends Handler<typeof MeuPerfilInputSchema, typeof MeuPe
 			papel: (noModoCorretor ? ctx.usuario!.papel : usuario.papel) as PapelInterno,
 			ativo: usuario.ativo,
 			whatsapp: usuario.whatsapp,
+			creci: dados?.creci ?? null,
+			cpf: dados ? mascararCpfDoProprio(dados.cpf) : null,
 			podeAtuarComoCorretor: usuario.papel === Papel.GERENTE,
 			noModoCorretor,
 		}
