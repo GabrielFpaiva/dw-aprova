@@ -85,7 +85,10 @@ test('a gerente entra no modo corretor pelas Configurações e volta ao modo ger
 	await expect(page.locator('.dwhub-perfil-menu').getByText(/modo/)).toHaveCount(0)
 	await page.keyboard.press('Escape')
 
-	await page.getByRole('status').getByRole('button', { name: 'Voltar ao modo gerente' }).click()
+	await page
+		.getByRole('region', { name: 'Aviso do modo corretor' })
+		.getByRole('button', { name: 'Voltar ao modo gerente' })
+		.click()
 
 	await expect(navegacao.getByRole('link', { name: 'Equipe' })).toBeVisible({ timeout: 30_000 })
 	expect(await page.evaluate(() => localStorage.getItem('dwhub.modo'))).toBeNull()

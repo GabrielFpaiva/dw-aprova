@@ -44,7 +44,7 @@ const MENSAGEM_DA_SENHA: Partial<Record<AuthErrors, string>> = {
 }
 
 /** A troca de senha, com o estado dela: os campos voltam vazios depois da troca feita. */
-function SegurancaConectada() {
+function SegurancaConectada({ email }: { email: string }) {
 	const vazia = { atual: '', nova: '', confirmacao: '' }
 	const [senhas, setSenhas] = useState(vazia)
 	const [trocando, setTrocando] = useState(false)
@@ -67,6 +67,7 @@ function SegurancaConectada() {
 
 	return (
 		<Seguranca
+			email={email}
 			{...senhas}
 			trocando={trocando}
 			erro={erro}
@@ -157,7 +158,7 @@ export function MeuPerfilConectada({ iniciais }: { iniciais: string }) {
 				setErro(undefined)
 			}}
 			aoSalvar={salvar}
-			seguranca={<SegurancaConectada />}
+			seguranca={<SegurancaConectada email={lido.email} />}
 			// o corretor de verdade: a gerente no modo corretor não tem CRECI (a API manda nulo)
 			dadosProfissionais={
 				lido.papel === 'CORRETOR' && !lido.noModoCorretor

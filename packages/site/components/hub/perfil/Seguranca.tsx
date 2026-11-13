@@ -6,6 +6,8 @@ import { Painel } from '../Painel'
 export type CampoDaSenha = 'atual' | 'nova' | 'confirmacao'
 
 export interface SegurancaProps {
+	/** De quem é a senha: o usuário que o gerenciador de senhas guarda com a nova. */
+	email?: string
 	atual: string
 	nova: string
 	confirmacao: string
@@ -32,7 +34,12 @@ export function Seguranca(props: SegurancaProps) {
 	})
 	return (
 		<Painel titulo="Segurança" subtitulo="A senha com que você entra no Hub">
-			<div className="dwhub-painel-formulario">
+			{/* um formulário, para o gerenciador de senhas ligar a nova à conta; o Enter não envia (o botão é `button`) */}
+			<form className="dwhub-painel-formulario" onSubmit={e => e.preventDefault()}>
+				{props.email ? (
+					// o usuário da senha nova (a regra do convite, #322); `hidden` o tira do Tab e do leitor de tela
+					<input type="email" name="email" autoComplete="username" value={props.email} readOnly hidden />
+				) : null}
 				<Campo rotulo="Senha atual" icone={Lock} autoComplete="current-password" {...campo('atual')} />
 				<Campo
 					rotulo="Nova senha"
@@ -66,7 +73,7 @@ export function Seguranca(props: SegurancaProps) {
 				>
 					{props.trocando ? 'Trocando…' : 'Trocar senha'}
 				</Botao>
-			</div>
+			</form>
 		</Painel>
 	)
 }

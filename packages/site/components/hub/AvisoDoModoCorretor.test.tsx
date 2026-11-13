@@ -21,7 +21,9 @@ function aviso(perfil: Partial<Perfil>) {
 describe('hub · o aviso do modo corretor', () => {
 	it('no modo, diz que ela está nele e oferece a volta', () => {
 		const html = aviso({ podeAtuarComoCorretor: true, noModoCorretor: true })
-		expect(html).toContain('role="status"')
+		// uma região com nome, e não `role="status"`: está em toda tela do modo, e o status da tela ficaria ambíguo
+		expect(html).toMatch(/^<section [^>]*aria-label="Aviso do modo corretor"/)
+		expect(html).not.toContain('role="status"')
 		expect(html).toContain('modo corretor')
 		expect(html).toMatch(/<button[^>]*>.*Voltar ao modo gerente<\/button>/)
 	})

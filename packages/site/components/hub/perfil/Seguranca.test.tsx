@@ -14,6 +14,20 @@ describe('hub · Meu perfil, a segurança', () => {
 		expect(html.split('type="password"')).toHaveLength(4)
 	})
 
+	/** Review da #124 (a regra da #322): sem o usuário, o gerenciador de senhas salvaria a nova sem a conta. */
+	it('é um formulário com o e-mail de quem troca como usuário, escondido', () => {
+		const html = renderToStaticMarkup(<Seguranca {...VAZIA} email="ana@dwimoveisjp.com.br" />)
+
+		expect(html).toMatch(/^<section[^>]*>.*<form/)
+		const usuario = html.match(/<input type="email"[^>]*>/)?.[0] ?? ''
+		expect(usuario).toContain('autoComplete="username"')
+		expect(usuario).toContain('hidden=""')
+		expect(usuario).toContain('value="ana@dwimoveisjp.com.br"')
+		// antes dos campos de senha, dentro do mesmo formulário
+		expect(html.indexOf(usuario)).toBeGreaterThan(html.indexOf('<form'))
+		expect(html.indexOf(usuario)).toBeLessThan(html.indexOf('type="password"'))
+	})
+
 	it('com um campo vazio, não deixa trocar', () => {
 		const html = renderToStaticMarkup(<Seguranca atual="atual" nova="nova-senha-12" confirmacao="" />)
 
