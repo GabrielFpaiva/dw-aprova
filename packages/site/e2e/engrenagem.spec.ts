@@ -71,3 +71,16 @@ test('na gaveta, a engrenagem leva às Configurações e fecha a gaveta, também
 	// a engrenagem some com a gaveta fechada: o foco não fica nela, vai ao botão da gaveta, como no toque no fundo
 	await expect(botao).toBeFocused()
 })
+
+test('com a barra inteira, o Enter na engrenagem da própria tela deixa o foco nela', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await entrarComoGerente(page)
+	const engrenagem = page
+		.getByRole('navigation', { name: 'Hub' })
+		.getByRole('link', { name: 'Configurações' })
+	await engrenagem.click()
+	await expect(page).toHaveURL(/\/dwhub\/regras$/)
+	await engrenagem.focus()
+	await page.keyboard.press('Enter')
+	await expect(engrenagem).toBeFocused()
+})
