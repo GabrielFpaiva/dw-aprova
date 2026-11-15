@@ -249,12 +249,14 @@ test('a 390 px o menu do avatar na gaveta é uma folha de baixo com todos os ite
 	await expect(folha).toBeVisible()
 	// presa ao pé da tela, na largura toda. Mede depois de assentar: enquanto a gaveta abre, as ações dela entram com
 	// um `transform` (`dwhub-gaveta-item`), que vira o bloco de referência da folha fixa; e a folha sobe com a dela.
-	await expect
-		.poll(async () => {
-			const caixa = await folha.boundingBox()
-			return caixa && [caixa.x, caixa.width, Math.round(caixa.y + caixa.height)]
-		})
-		.toEqual([0, 390, 667])
+	const assentada = () =>
+		expect
+			.poll(async () => {
+				const caixa = await folha.boundingBox()
+				return caixa && [caixa.x, caixa.width, Math.round(caixa.y + caixa.height)]
+			})
+			.toEqual([0, 390, 667])
+	await assentada()
 	for (const nome of ['Meu perfil', 'Auditoria', 'Financeiro', 'Metas e desempenho', 'Configurações']) {
 		const item = folha.getByRole('link', { name: nome })
 		await expect(item).toBeInViewport()
@@ -278,6 +280,8 @@ test('a 390 px o menu do avatar na gaveta é uma folha de baixo com todos os ite
 	await perfil.click()
 	const alca = folha.locator('.dwhub-perfil-alca')
 	const arrastar = async (distancia: number) => {
+		// a alça medida no começo da subida ainda está abaixo da janela, e o toque ali é fora do menu, que o fecha
+		await assentada()
 		const a = await alca.boundingBox()
 		if (!a) throw new Error('sem alça')
 		await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
