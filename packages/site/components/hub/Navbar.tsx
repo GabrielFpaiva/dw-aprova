@@ -485,7 +485,8 @@ export function Navbar({
 							data-slot="configuracoes"
 							aria-label="Configurações"
 							href="/dwhub/regras"
-							onClick={() => setGavetaAberta(false)}
+							// some da barra fechada: o foco vai ao botão da gaveta, como no toque no fundo
+							onClick={fecharGaveta}
 						>
 							<Settings size={20} />
 						</Link>

@@ -3,7 +3,8 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
  * Task 124: as Configurações da gerente são a engrenagem da navbar, ao lado do sino. Na gaveta (celular), o toque nela
- * fecha a gaveta como o do sino, também na própria tela das Configurações, onde a rota não muda e a navbar não remonta.
+ * fecha a gaveta como o do sino, também na própria tela das Configurações, onde a rota não muda e a navbar não remonta;
+ * ali o foco vai ao botão da gaveta, porque a engrenagem some da barra fechada.
  *
  * `packages/api` não roda aqui: a API é falsa (`page.route`).
  */
@@ -67,4 +68,6 @@ test('na gaveta, a engrenagem leva às Configurações e fecha a gaveta, também
 	await navbar.getByRole('link', { name: 'Configurações' }).click()
 	await expect(botao).toHaveAttribute('aria-expanded', 'false')
 	await expect(page.locator('.dwhub-navbar[data-gaveta-aberta]')).toHaveCount(0)
+	// a engrenagem some com a gaveta fechada: o foco não fica nela, vai ao botão da gaveta, como no toque no fundo
+	await expect(botao).toBeFocused()
 })
