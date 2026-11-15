@@ -9,6 +9,7 @@ import {
 	Menu,
 	MousePointerClick,
 	Search,
+	Settings,
 	Users,
 	UsersRound,
 	Wallet,
@@ -476,6 +477,18 @@ export function Navbar({
 						<Sino naoLidas={notificacoes.naoLidas} aoAbrir={() => setGavetaAberta(false)} />
 					) : papel ? (
 						<SinoConectado papel={papel} aoAbrir={() => setGavetaAberta(false)} />
+					) : null}
+					{papel === 'GERENTE' ? (
+						// as Configurações (G05) da gerente, ao lado do sino; saíram do menu do avatar (task 124)
+						<Link
+							className="dwhub-navbar-configuracoes"
+							data-slot="configuracoes"
+							aria-label="Configurações"
+							href="/dwhub/regras"
+							onClick={() => setGavetaAberta(false)}
+						>
+							<Settings size={20} />
+						</Link>
 					) : null}
 					{acao ? (
 						<Botao

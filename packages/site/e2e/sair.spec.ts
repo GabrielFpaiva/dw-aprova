@@ -172,20 +172,20 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	 * pen ainda não desenha. A task 124 pôs o Meu perfil no alto e tirou os alertas (moram no Meu perfil). A 73 entrou na `main` sem atualizar este spec (review da #197; o CI não roda e2e),
 	 * e a 92 também quase (review da #221).
 	 */
-	test('o Gerente tem o Meu perfil e, no grupo Imobiliária, auditoria, financeiro, metas, configurações e pedidos', async ({
+	test('o Gerente tem o Meu perfil e, no grupo Imobiliária, auditoria, financeiro, metas e pedidos', async ({
 		page,
 	}) => {
 		await entrarNoHub(page, PERFIL_GERENTE)
 
 		await page.locator('[data-slot="perfil"]').click()
 
-		// task 124: o "Meu perfil" em destaque no alto; os alertas por e-mail moram no Meu perfil
+		// task 124: o "Meu perfil" em destaque no alto; os alertas por e-mail moram no Meu perfil, e as Configurações
+		// são a engrenagem da navbar
 		await expect(page.locator('.dwhub-perfil-menu a')).toHaveText([
 			'Meu perfil',
 			'Auditoria',
 			'Financeiro',
 			'Metas e desempenho',
-			'Configurações',
 			'Pedidos do titular',
 		])
 		await expect(itemSair(page)).toBeVisible()

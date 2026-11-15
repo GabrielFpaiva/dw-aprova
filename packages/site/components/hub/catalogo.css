@@ -390,8 +390,9 @@
 	flex-shrink: 0;
 }
 
-/* Notificações (frame solto da navbar) */
-.dwhub-notificacoes {
+/* Notificações (frame solto da navbar), e a engrenagem das Configurações da gerente ao lado (task 124) */
+.dwhub-notificacoes,
+.dwhub-navbar-configuracoes {
 	position: relative;
 	display: flex;
 	align-items: center;
@@ -4622,6 +4623,7 @@ button.dwhub-cartao-pre-aprovacoes {
 
 .dwhub-seletor,
 .dwhub-notificacoes,
+.dwhub-navbar-configuracoes,
 .dwhub-perfil,
 .dwhub-dialogo-fechar,
 .dwhub-visualizador-icone,
@@ -4642,6 +4644,7 @@ button.dwhub-cartao-pre-aprovacoes {
 }
 
 .dwhub-notificacoes:hover,
+.dwhub-navbar-configuracoes:hover,
 .dwhub-area-envio:not(:has(input:disabled)):hover {
 	background: var(--border-soft);
 }
@@ -4750,6 +4753,7 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	.dwhub-botao,
 	.dwhub-seletor,
 	.dwhub-notificacoes,
+	.dwhub-navbar-configuracoes,
 	.dwhub-perfil,
 	.dwhub-dialogo-fechar,
 	.dwhub-visualizador-icone,
@@ -5143,7 +5147,9 @@ html:has(.dwhub-navbar-fundo) {
 	order: 1;
 }
 
-.dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-acoes > .dwhub-notificacoes {
+.dwhub-navbar[data-gaveta][data-gaveta-aberta]
+	> .dwhub-navbar-acoes
+	> :is(.dwhub-notificacoes, .dwhub-navbar-configuracoes) {
 	order: 2;
 	background: transparent;
 }

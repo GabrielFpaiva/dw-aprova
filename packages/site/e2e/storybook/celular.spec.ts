@@ -257,7 +257,7 @@ test('a 390 px o menu do avatar na gaveta é uma folha de baixo com todos os ite
 			})
 			.toEqual([0, 390, 667])
 	await assentada()
-	for (const nome of ['Meu perfil', 'Auditoria', 'Financeiro', 'Metas e desempenho', 'Configurações']) {
+	for (const nome of ['Meu perfil', 'Auditoria', 'Financeiro', 'Metas e desempenho', 'Pedidos do titular']) {
 		const item = folha.getByRole('link', { name: nome })
 		await expect(item).toBeInViewport()
 		expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(48)
