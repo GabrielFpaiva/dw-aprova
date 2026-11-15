@@ -299,7 +299,7 @@ test('5 · trocar o papel de alguém da equipe (D03.6)', async ({ browser }) => 
 test('6 · convite completo: convidar, criar a senha e entrar (D03 → tela 04)', async ({ browser }) => {
 	const gerente = await entrar(browser, GERENTE)
 	await gerente.goto('/dwhub/equipe')
-	await gerente.getByRole('navigation').getByRole('button', { name: 'Convidar usuário' }).click()
+	await gerente.locator('.dwhub-botao-flutuante[aria-label="Convidar usuário"]').click()
 	const convidar = gerente.getByRole('dialog', { name: 'Convidar usuário' })
 	await convidar.getByLabel('Nome').fill('Paula Nova')
 	await convidar.getByLabel('E-mail').fill('paula.nova@dwaprova.dev')
@@ -354,7 +354,7 @@ test('7 · pedido do titular (LGPD): registrar, confirmar identidade e responder
 }) => {
 	const gerente = await entrar(browser, GERENTE)
 	await gerente.goto('/dwhub/pedidos-do-titular')
-	await gerente.getByRole('navigation').getByRole('button', { name: 'Registrar pedido' }).click()
+	await gerente.locator('.dwhub-botao-flutuante[aria-label="Registrar pedido"]').click()
 	const registrar = gerente.getByRole('dialog', { name: 'Registrar pedido do titular' })
 	await registrar.getByRole('textbox', { name: 'Titular', exact: true }).fill('Ana Paula')
 	await registrar.getByRole('button', { name: /^Ana Paula Percurso.* · CPF/ }).click()

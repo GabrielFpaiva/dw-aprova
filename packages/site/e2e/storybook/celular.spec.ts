@@ -193,14 +193,14 @@ test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o bot�
 
 	const navbar = page.getByRole('navigation', { name: 'Hub' })
 	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
-	// 06/11: a ação da tela é o botão flutuante, com o texto, no canto de baixo à direita
-	const acao = navbar.getByRole('button', { name: 'Novo cliente' })
+	// 06/11: a ação da tela é o botão flutuante, no canto de baixo à direita; no celular, só o "+" (task 124)
+	const acao = page.getByRole('button', { name: 'Novo cliente', exact: true })
 	await expect(acao).toBeInViewport()
 	const caixa = await acao.boundingBox()
 	if (!caixa) throw new Error('sem medida')
 	expect(caixa.x + caixa.width).toBeGreaterThan(390 - 40)
 	expect(caixa.y + caixa.height).toBeGreaterThan(667 - 40)
-	expect(caixa.width).toBeGreaterThan(80)
+	expect(caixa.width).toBe(48)
 
 	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
 	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')

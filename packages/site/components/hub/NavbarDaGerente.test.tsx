@@ -44,4 +44,11 @@ describe('hub · a navbar da task 124', () => {
 		for (const papel of ['CORRETOR', 'CORRESPONDENTE', 'FINANCEIRO'] as const)
 			expect(navbar(papel)).not.toContain('dwhub-navbar-configuracoes')
 	})
+
+	it('a ação da tela fica fora da barra, como o botão flutuante', () => {
+		const html = navbar('CORRETOR', true)
+		const barra = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
+		expect(barra).not.toContain('Novo lead')
+		expect(html.slice(html.indexOf('</nav>'))).toContain('class="dwhub-botao dwhub-botao-flutuante"')
+	})
 })

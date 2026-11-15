@@ -33,7 +33,7 @@ import { LARGURA_DA_GAVETA, type MedidaDaNavbar, navbarEmGaveta } from '@/lib/hu
 import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AreasDoPapel } from './areasDoPapel'
-import { Botao } from './Botao'
+import { BotaoFlutuante } from './BotaoFlutuante'
 import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 import { Sino, SinoConectado } from './SinoDeNotificacoes'
@@ -490,17 +490,6 @@ export function Navbar({
 							<Settings size={20} />
 						</Link>
 					) : null}
-					{acao ? (
-						<Botao
-							variante="primario"
-							icone={acao.icone}
-							aoClicar={acao.aoClicar}
-							desabilitado={acao.desabilitado}
-							dica={acao.dica}
-						>
-							{acao.rotulo}
-						</Botao>
-					) : null}
 					<MenuDePerfil
 						iniciais={iniciais}
 						perfilHref={perfilHref}
@@ -518,6 +507,8 @@ export function Navbar({
 					) : null}
 				</div>
 			</nav>
+			{/* a ação da tela não mora na barra: é o botão flutuante do canto (task 124) */}
+			{acao ? <BotaoFlutuante acao={acao} /> : null}
 		</>
 	)
 }
