@@ -1,6 +1,6 @@
 'use client'
 
-import { UserPlus } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
@@ -202,7 +202,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
 		iniciais,
-		acao: { rotulo: 'Convidar usuário', icone: UserPlus },
+		acao: { rotulo: 'Convidar usuário', icone: UserPlus, iconeNoCelular: Plus },
 	}
 	if (leitura.estado !== 'pronta')
 		return (

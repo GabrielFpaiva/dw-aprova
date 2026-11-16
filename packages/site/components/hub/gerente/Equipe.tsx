@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
+import { BriefcaseBusiness, Landmark, Mail, Plus, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
@@ -121,7 +121,12 @@ export function Equipe(props: EquipeProps) {
 				...(props.doGerente ? NAVBAR_DO_GERENTE : {}),
 				ativa: props.doGerente ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
-				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: props.aoConvidar ?? (() => {}) },
+				acao: {
+					rotulo: 'Convidar usuário',
+					icone: UserPlus,
+					iconeNoCelular: Plus,
+					aoClicar: props.aoConvidar ?? (() => {}),
+				},
 			}}
 		>
 			<Cabecalho

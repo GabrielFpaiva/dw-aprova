@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Glob } from 'bun'
+import { Plus, UserPlus } from 'lucide-react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ErroDaApi } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -17,6 +18,18 @@ describe('hub · EstadoDaTela', () => {
 		expect(html).toContain('role="status"')
 		expect(html).toContain('Carregando')
 		expect(html).not.toContain('role="alert"')
+	})
+
+	it('carregando, o botão flutuante sai desligado e com o ícone do celular da tela', () => {
+		const html = renderToStaticMarkup(
+			<EstadoDaTela
+				navbar={{ iniciais: 'GP', acao: { rotulo: 'Novo lead', icone: UserPlus, iconeNoCelular: Plus } }}
+			/>,
+		)
+		const botao = html.slice(html.indexOf('</nav>'))
+		expect(botao).toContain('aria-label="Novo lead"')
+		expect(botao).toContain('disabled=""')
+		expect(botao).toMatch(/lucide-plus dwhub-botao-flutuante-no-celular/)
 	})
 	it('com erro, avisa e não desenha esqueleto', () => {
 		const html = renderToStaticMarkup(<EstadoDaTela navbar={{ iniciais: 'GP' }} erro={new Error('x')} />)

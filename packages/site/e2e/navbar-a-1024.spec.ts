@@ -69,6 +69,8 @@ test.describe('Hub · a navbar entre 1024 e 1440 px (task 47)', () => {
 			const flutuante = page.getByRole('button', { name: acao, exact: true })
 			await expect(flutuante).toHaveClass(/dwhub-botao-flutuante/)
 			await expect(flutuante.locator('.dwhub-botao-flutuante-texto')).toBeVisible()
+			await expect(flutuante.locator('.dwhub-botao-flutuante-icone')).toBeVisible()
+			await expect(flutuante.locator('.dwhub-botao-flutuante-no-celular')).toBeHidden()
 
 			await expect
 				.poll(async () => {

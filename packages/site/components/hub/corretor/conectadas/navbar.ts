@@ -1,4 +1,4 @@
-import { UserPlus } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 import { type AcaoDaNavbar, AREAS_DO_CORRETOR } from '../../Navbar'
 
 /** O menu do corretor, igual em toda tela que ele abre — sem Financiamentos. */
@@ -13,6 +13,6 @@ export const NAVBAR_DO_CORRETOR = {
  */
 export function acaoNovoLead(aoClicar?: () => void): AcaoDaNavbar {
 	return aoClicar
-		? { rotulo: 'Novo lead', icone: UserPlus, aoClicar }
-		: { rotulo: 'Novo lead', icone: UserPlus, desabilitado: true }
+		? { rotulo: 'Novo lead', icone: UserPlus, iconeNoCelular: Plus, aoClicar }
+		: { rotulo: 'Novo lead', icone: UserPlus, iconeNoCelular: Plus, desabilitado: true }
 }

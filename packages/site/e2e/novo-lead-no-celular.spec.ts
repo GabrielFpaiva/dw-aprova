@@ -216,6 +216,7 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 			expect(a.y + a.height).toBeGreaterThan(844 - 40)
 			expect(a.width).toBe(48)
 			await expect(acao.locator('.dwhub-botao-flutuante-texto')).toBeHidden()
+			await expect(acao.locator('.dwhub-botao-flutuante-no-celular.lucide-plus')).toBeVisible()
 			const rola = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 			expect(rola).toBe(false)
 		})

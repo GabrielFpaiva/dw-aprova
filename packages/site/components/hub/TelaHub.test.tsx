@@ -25,6 +25,12 @@ describe('hub · a navbar do quadro na troca de rota', () => {
 		expect(naTroca?.iniciais).toBe('GP')
 	})
 
+	it('desligada na troca, a ação guarda o ícone do celular, para o botão flutuante não trocar de ícone', () => {
+		const comIcone = { ...navbar, acao: { ...navbar.acao, iconeNoCelular: Plus } }
+		const naTroca = navbarDoQuadro({ navbar: comIcone, rota: '/dwhub/clientes' }, '/dwhub/clientes/1')
+		expect(naTroca?.acao?.iconeNoCelular).toBe(Plus)
+	})
+
 	it('sem navbar entregue, não há navbar (o quadro guarda o lugar)', () => {
 		expect(navbarDoQuadro(null, '/dwhub')).toBeNull()
 		expect(navbarDoQuadro({ navbar: null, rota: '/dwhub' }, '/dwhub/clientes')).toBeNull()

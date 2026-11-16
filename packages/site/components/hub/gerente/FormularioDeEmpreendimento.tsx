@@ -8,6 +8,7 @@ import {
 	Map as MapaIcone,
 	MapPin,
 	Navigation,
+	Plus,
 	Save,
 	ShieldCheck,
 	TriangleAlert,
@@ -186,10 +187,16 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				acao: props.aoNovoEmpreendimento
-					? { rotulo: 'Novo empreendimento', icone: Building2, aoClicar: props.aoNovoEmpreendimento }
+					? {
+							rotulo: 'Novo empreendimento',
+							icone: Building2,
+							iconeNoCelular: Plus,
+							aoClicar: props.aoNovoEmpreendimento,
+						}
 					: {
 							rotulo: 'Novo empreendimento',
 							icone: Building2,
+							iconeNoCelular: Plus,
 							desabilitado: true,
 							dica: 'Você já está no cadastro',
 						},

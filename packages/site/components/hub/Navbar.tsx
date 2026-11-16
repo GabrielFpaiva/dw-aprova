@@ -160,8 +160,11 @@ const ROTULO_DO_PAPEL = {
 	FINANCEIRO: 'Financeiro',
 } as const
 
-/** Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). */
-export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
+/**
+ * Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). `iconeNoCelular` é o único
+ * ícone do botão flutuante até 900 px: o `Plus` de quem cria; sem ele, vai o `icone`, que já diz a ação.
+ */
+export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon; iconeNoCelular?: LucideIcon } & (
 	| { aoClicar: () => void; desabilitado?: never; dica?: never }
 	| { desabilitado: true; dica?: string; aoClicar?: never }
 )

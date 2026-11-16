@@ -8,6 +8,7 @@ import {
 	type LucideIcon,
 	Mail,
 	Phone,
+	Plus,
 	ShieldAlert,
 	ShieldCheck,
 	TriangleAlert,
@@ -446,10 +447,11 @@ export function NovoCliente(props: NovoClienteProps) {
 				perfilHref: props.perfilHref,
 				areas: props.doGerente ? AREAS_DO_GERENTE : AREAS_DO_CORRETOR,
 				acao: props.aoNovoCliente
-					? { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente }
+					? { rotulo: 'Novo cliente', icone: UserPlus, iconeNoCelular: Plus, aoClicar: props.aoNovoCliente }
 					: {
 							rotulo: 'Novo cliente',
 							icone: UserPlus,
+							iconeNoCelular: Plus,
 							desabilitado: true,
 							dica: 'Você já está no cadastro',
 						},

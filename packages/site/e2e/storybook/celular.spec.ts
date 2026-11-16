@@ -183,6 +183,18 @@ for (const codigo of ['B01', 'B02']) {
 	})
 }
 
+test('a 390 px, a ação que não cria leva o próprio ícone ao botão flutuante, nunca o "+"', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const c06 = (await storiesDe(page, ['C06'])).find(e => e.id.endsWith('--padrao'))
+	await abrir(page, (c06 as Entrada).id)
+
+	const acao = page.getByRole('button', { name: 'Pausar recebimento', exact: true })
+	await expect(acao.locator('.dwhub-botao-flutuante-no-celular.lucide-pause')).toBeVisible()
+	await expect(acao.locator('.lucide-plus')).toHaveCount(0)
+})
+
 test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o botão flutuante', async ({
 	page,
 }) => {
@@ -193,7 +205,7 @@ test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o bot�
 
 	const navbar = page.getByRole('navigation', { name: 'Hub' })
 	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
-	// 06/11: a ação da tela é o botão flutuante, no canto de baixo à direita; no celular, só o "+" (task 124)
+	// 06/11: a ação da tela é o botão flutuante, no canto de baixo à direita; no celular, só o ícone (task 124)
 	const acao = page.getByRole('button', { name: 'Novo cliente', exact: true })
 	await expect(acao).toBeInViewport()
 	const caixa = await acao.boundingBox()
@@ -201,6 +213,9 @@ test('a 390 px a navbar abre em gaveta com o menu e o Sair, e a ação é o bot�
 	expect(caixa.x + caixa.width).toBeGreaterThan(390 - 40)
 	expect(caixa.y + caixa.height).toBeGreaterThan(667 - 40)
 	expect(caixa.width).toBe(48)
+	// o "+" é de quem cria: "Novo cliente" mostra só ele, sem o ícone do desktop
+	await expect(acao.locator('.dwhub-botao-flutuante-no-celular.lucide-plus')).toBeVisible()
+	await expect(acao.locator('.dwhub-botao-flutuante-icone')).toBeHidden()
 
 	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
 	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')

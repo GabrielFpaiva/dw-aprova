@@ -5329,11 +5329,11 @@ html:has(.dwhub-navbar-fundo) {
 
 /* aberta a gaveta, o botão sai junto com o resto da tela, que fica inerte atrás dela */
 .dwhub-navbar[data-gaveta-aberta] ~ .dwhub-botao-flutuante,
-.dwhub-botao-flutuante-mais {
+.dwhub-botao-flutuante-no-celular {
 	display: none;
 }
 
-/* No celular, só o "+", do tamanho do ☰. O rótulo segue como o nome do botão para o leitor de tela. */
+/* No celular, só o ícone (o "+" de quem cria), do tamanho do ☰. O rótulo segue como o nome do botão para o leitor de tela. */
 @media (max-width: 900px) {
 	/* duas classes: a regra do celular para o botão de rótulo longo (`.dwhub-botao`) vem depois e daria altura e respiro */
 	.dwhub-botao.dwhub-botao-flutuante {
@@ -5346,7 +5346,7 @@ html:has(.dwhub-navbar-fundo) {
 		display: none;
 	}
 
-	.dwhub-botao-flutuante > .dwhub-botao-flutuante-mais {
+	.dwhub-botao-flutuante > .dwhub-botao-flutuante-no-celular {
 		display: block;
 	}
 }

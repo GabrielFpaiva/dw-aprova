@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Calculator } from 'lucide-react'
+import { Calculator, Plus } from 'lucide-react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { Financiamentos } from './Financiamentos'
@@ -17,7 +17,9 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 	args: {
 		iniciais: 'GF',
 		// O verde da tela do correspondente; no produto, abre o diálogo da nova simulação.
-		navbarDoPapel: { acao: { rotulo: 'Nova simulação', icone: Calculator, aoClicar: () => {} } },
+		navbarDoPapel: {
+			acao: { rotulo: 'Nova simulação', icone: Calculator, iconeNoCelular: Plus, aoClicar: () => {} },
+		},
 		ativos: { valor: 51, detalhe: 'Média de 19 dias em análise' },
 		pendencias: { valor: 8, detalhe: '3 com o corretor' },
 		aprovadosNoMes: { valor: 6, detalhe: '2 contratos assinados' },

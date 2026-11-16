@@ -1,4 +1,4 @@
-import { Funnel, UserPlus } from 'lucide-react'
+import { Funnel, Plus, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import { seloNaCarteira } from '@/lib/hub/creditoNaCarteira'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
@@ -127,7 +127,12 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente },
+				acao: {
+					rotulo: 'Novo cliente',
+					icone: UserPlus,
+					iconeNoCelular: Plus,
+					aoClicar: props.aoNovoCliente,
+				},
 			}}
 		>
 			<Cabecalho

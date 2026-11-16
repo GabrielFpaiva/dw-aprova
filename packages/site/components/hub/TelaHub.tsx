@@ -95,7 +95,15 @@ export function navbarDoQuadro(registro: RegistroDaNavbar | null, rota: string):
 	if (!registro?.navbar) return null
 	const { navbar } = registro
 	if (registro.rota === rota || !navbar.acao) return navbar
-	return { ...navbar, acao: { rotulo: navbar.acao.rotulo, icone: navbar.acao.icone, desabilitado: true } }
+	return {
+		...navbar,
+		acao: {
+			rotulo: navbar.acao.rotulo,
+			icone: navbar.acao.icone,
+			iconeNoCelular: navbar.acao.iconeNoCelular,
+			desabilitado: true,
+		},
+	}
 }
 
 /** Se há um `QuadroDoHub` acima: dentro dele, a tela não desenha o próprio quadro. */
