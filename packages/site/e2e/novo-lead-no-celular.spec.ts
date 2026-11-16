@@ -122,7 +122,7 @@ test.describe('A · o "Novo lead" na tela de Leads', () => {
 		await page.goto('/dwhub/leads')
 		await expect(page.getByRole('heading', { name: 'Leads para recuperar' })).toBeVisible()
 
-		await navbar(page).getByRole('button', { name: 'Novo lead' }).click()
+		await page.getByRole('button', { name: 'Novo lead', exact: true }).click()
 		await cadastrarSoComNomeETelefone(page)
 
 		expect(api.posts).toEqual([{ nome: 'Marcos Vieira', telefone: '83998765432', consentimento: true }])
@@ -138,7 +138,7 @@ test.describe('A · o "Novo lead" na tela de Leads', () => {
 		await page.goto('/dwhub/leads')
 		await expect(page.getByRole('heading', { name: 'Meus leads' })).toBeVisible()
 
-		await navbar(page).getByRole('button', { name: 'Novo lead' }).click()
+		await page.getByRole('button', { name: 'Novo lead', exact: true }).click()
 		await cadastrarSoComNomeETelefone(page)
 
 		expect(api.posts).toEqual([{ nome: 'Marcos Vieira', telefone: '83998765432', consentimento: true }])
@@ -160,7 +160,8 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 		// o menu continua na gaveta
 		await expect(barra.getByRole('link', { name: 'Leads' })).toBeHidden()
 
-		const acao = barra.getByRole('button', { name: 'Novo lead' })
+		// task 124: o botão flutuante mora fora da barra
+		const acao = page.getByRole('button', { name: 'Novo lead', exact: true })
 		await acao.click()
 		await cadastrarSoComNomeETelefone(page)
 		expect(api.posts).toHaveLength(1)
@@ -177,19 +178,20 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 		await entrar(page, 'GERENTE')
 		await page.goto('/dwhub/leads')
 		await expect(page.getByRole('heading', { name: 'Leads para recuperar' })).toBeVisible()
-		await expect(navbar(page).getByRole('button', { name: 'Novo lead' })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Novo lead', exact: true })).toBeVisible()
 	})
 
 	/**
-	 * 06/11 (de novo): a ação virou o botão flutuante do canto, com o texto. Na barra ficam a marca, a lupa,
-	 * o sino e o ☰, numa linha só; abaixo de 360 px a marca fica só com o selo.
+	 * 06/11 (de novo): a ação virou o botão flutuante do canto. Na barra ficam a marca, a lupa, o sino e o ☰, numa
+	 * linha só; abaixo de 360 px a marca fica só com o selo. Desde a task 124, no celular o botão é só o "+", e o
+	 * "Novo lead" fica como o nome dele.
 	 */
 	for (const largura of [414, 390, 360, 320]) {
 		test(`a ${largura} px a ação é o botão flutuante e a barra cabe numa linha`, async ({ page }) => {
 			await page.setViewportSize({ width: largura, height: 844 })
 			await entrar(page, 'GERENTE')
 			const barra = navbar(page)
-			const acao = barra.getByRole('button', { name: 'Novo lead' })
+			const acao = page.getByRole('button', { name: 'Novo lead', exact: true })
 			const lupa = barra.getByRole('button', { name: 'Buscar' })
 			const sino = barra.getByRole('link', { name: /^Notificações/ })
 			const gaveta = barra.getByRole('button', { name: 'Abrir menu' })
@@ -209,10 +211,12 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 			expect(l.x).toBeGreaterThanOrEqual(m.x + m.width)
 			expect(s.x).toBeGreaterThanOrEqual(l.x + l.width)
 			expect(s.x + s.width).toBeLessThanOrEqual(g.x)
-			// flutuante: no canto de baixo à direita, com o texto
+			// flutuante: no canto de baixo à direita, só o "+"
 			expect(a.x + a.width).toBeGreaterThan(largura - 40)
 			expect(a.y + a.height).toBeGreaterThan(844 - 40)
-			expect(a.width).toBeGreaterThan(80)
+			expect(a.width).toBe(48)
+			await expect(acao.locator('.dwhub-botao-flutuante-texto')).toBeHidden()
+			await expect(acao.locator('.dwhub-botao-flutuante-no-celular.lucide-plus')).toBeVisible()
 			const rola = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 			expect(rola).toBe(false)
 		})
@@ -223,7 +227,7 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 		const barra = navbar(page)
 		await barra.getByRole('button', { name: 'Abrir menu' }).click()
 		await expect(barra.getByRole('link', { name: 'Leads' })).toBeInViewport()
-		await expect(barra.getByRole('button', { name: 'Novo lead' })).toBeHidden()
+		await expect(page.locator('.dwhub-botao-flutuante')).toBeHidden()
 	})
 
 	/**

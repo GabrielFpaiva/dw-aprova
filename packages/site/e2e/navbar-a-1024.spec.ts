@@ -45,6 +45,11 @@ function medir(page: Page) {
 	})
 }
 
+/**
+ * As barras que vazavam a 1024 antes da task 47. Desde a task 124 a ação não mora mais na barra (é o botão
+ * flutuante), e algumas passaram a caber inteiras: a do correspondente nos Financiamentos e a da Gerente em Imóveis
+ * não viram mais gaveta. Vale para todas: nada vaza, a página não rola de lado, e a busca não some.
+ */
 const QUEM_VAZAVA: [string, string, string][] = [
 	['GERENTE', '/dwhub', 'Novo lead'],
 	['GERENTE', '/dwhub/imoveis', 'Novo empreendimento'],
@@ -54,23 +59,37 @@ const QUEM_VAZAVA: [string, string, string][] = [
 
 test.describe('Hub · a navbar entre 1024 e 1440 px (task 47)', () => {
 	for (const [papel, tela, acao] of QUEM_VAZAVA)
-		test(`${papel} em ${tela} a 1024: vira gaveta, nada vaza, e a gaveta abre com a busca e "${acao}"`, async ({
+		test(`${papel} em ${tela} a 1024: nada vaza, a busca aparece, e "${acao}" é o botão flutuante`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width: 1024, height: 800 })
 			await entrar(page, papel, tela)
 
-			await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
-			const fechada = await medir(page)
-			expect(fechada.vaza).toBe(false)
-			expect(fechada.paginaRola).toBe(false)
-			// o sino fica na barra, ao lado do botão da gaveta (task 23)
-			await expect(page.locator('a.dwhub-notificacoes')).toBeVisible()
+			// a ação da tela é o botão flutuante, com o texto acima de 900 px (task 124)
+			const flutuante = page.getByRole('button', { name: acao, exact: true })
+			await expect(flutuante).toHaveClass(/dwhub-botao-flutuante/)
+			await expect(flutuante.locator('.dwhub-botao-flutuante-texto')).toBeVisible()
+			await expect(flutuante.locator('.dwhub-botao-flutuante-icone')).toBeVisible()
+			await expect(flutuante.locator('.dwhub-botao-flutuante-no-celular')).toBeHidden()
 
-			await page.getByRole('button', { name: 'Abrir menu' }).click()
-			await expect(page.locator('.dwhub-navbar-menu .dwhub-item-menu').first()).toBeVisible()
-			await expect(page.getByRole('button', { name: acao })).toBeVisible()
-			expect((await medir(page)).paginaRola).toBe(false)
+			await expect
+				.poll(async () => {
+					const m = await medir(page)
+					return !m.vaza && !m.paginaRola
+				})
+				.toBe(true)
+			const medida = await medir(page)
+			// o sino fica na barra, inteira ou em gaveta (task 23)
+			await expect(page.locator('a.dwhub-notificacoes')).toBeVisible()
+			if (medida.gaveta) {
+				// em gaveta, a busca e o menu estão dentro dela
+				await page.getByRole('button', { name: 'Abrir menu' }).click()
+				await expect(page.locator('.dwhub-navbar-menu .dwhub-item-menu').first()).toBeVisible()
+				expect((await medir(page)).paginaRola).toBe(false)
+			} else {
+				// inteira, a busca cabe (antes da task 47 ela ficava com 0 px)
+				expect(medida.busca).toBeGreaterThanOrEqual(120)
+			}
 		})
 
 	test('o corretor a 1024 continua com a barra inteira e a busca apertada, como o pen', async ({ page }) => {

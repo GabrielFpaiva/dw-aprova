@@ -9,6 +9,7 @@ import {
 	Menu,
 	MousePointerClick,
 	Search,
+	Settings,
 	Users,
 	UsersRound,
 	Wallet,
@@ -32,7 +33,7 @@ import { LARGURA_DA_GAVETA, type MedidaDaNavbar, navbarEmGaveta } from '@/lib/hu
 import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AreasDoPapel } from './areasDoPapel'
-import { Botao } from './Botao'
+import { BotaoFlutuante } from './BotaoFlutuante'
 import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 import { Sino, SinoConectado } from './SinoDeNotificacoes'
@@ -159,8 +160,11 @@ const ROTULO_DO_PAPEL = {
 	FINANCEIRO: 'Financeiro',
 } as const
 
-/** Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). */
-export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
+/**
+ * Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). `iconeNoCelular` é o único
+ * ícone do botão flutuante até 900 px: o `Plus` de quem cria; sem ele, vai o `icone`, que já diz a ação.
+ */
+export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon; iconeNoCelular?: LucideIcon } & (
 	| { aoClicar: () => void; desabilitado?: never; dica?: never }
 	| { desabilitado: true; dica?: string; aoClicar?: never }
 )
@@ -477,16 +481,18 @@ export function Navbar({
 					) : papel ? (
 						<SinoConectado papel={papel} aoAbrir={() => setGavetaAberta(false)} />
 					) : null}
-					{acao ? (
-						<Botao
-							variante="primario"
-							icone={acao.icone}
-							aoClicar={acao.aoClicar}
-							desabilitado={acao.desabilitado}
-							dica={acao.dica}
+					{papel === 'GERENTE' ? (
+						// as Configurações (G05) da gerente, ao lado do sino; saíram do menu do avatar (task 124)
+						<Link
+							className="dwhub-navbar-configuracoes"
+							data-slot="configuracoes"
+							aria-label="Configurações"
+							href="/dwhub/regras"
+							// some da barra fechada: o foco vai ao botão da gaveta, como no toque no fundo
+							onClick={fecharGaveta}
 						>
-							{acao.rotulo}
-						</Botao>
+							<Settings size={20} />
+						</Link>
 					) : null}
 					<MenuDePerfil
 						iniciais={iniciais}
@@ -505,6 +511,8 @@ export function Navbar({
 					) : null}
 				</div>
 			</nav>
+			{/* a ação da tela não mora na barra: é o botão flutuante do canto (task 124) */}
+			{acao ? <BotaoFlutuante acao={acao} /> : null}
 		</>
 	)
 }

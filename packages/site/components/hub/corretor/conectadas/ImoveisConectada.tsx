@@ -1,6 +1,6 @@
 'use client'
 
-import { Building2 } from 'lucide-react'
+import { Building2, Handshake } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { aAcaoPodeTerAcontecido, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
@@ -99,7 +99,7 @@ export function ImoveisConectada({
 		ativa: 'imoveis' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Iniciar negociação', icone: Building2 },
+		acao: { rotulo: 'Iniciar negociação', icone: Building2, iconeNoCelular: Handshake },
 	}
 	if (vazio)
 		return (

@@ -107,7 +107,8 @@ test.describe('A12 · detalhe de um evento', () => {
 
 	test('a navbar não tem mais o "Ver detalhe" solto', async ({ page }) => {
 		await abrirAuditoria(page)
-		await expect(page.getByRole('navigation').getByRole('button', { name: 'Ver detalhe' })).toHaveCount(0)
+		// a ação da tela é o botão flutuante (task 124): a auditoria não tem nenhuma
+		await expect(page.locator('.dwhub-botao-flutuante')).toHaveCount(0)
 	})
 
 	/**

@@ -1,6 +1,6 @@
 'use client'
 
-import { Building2 } from 'lucide-react'
+import { Building2, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { aAcaoPodeTerAcontecido, chamarApi, useLeitura } from '@/lib/hub/api'
 import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
@@ -222,7 +222,7 @@ export function EditarEmpreendimentoConectada({
 		const navbar = {
 			ativa: 'imoveis' as const,
 			iniciais,
-			acao: { rotulo: 'Novo empreendimento', icone: Building2 },
+			acao: { rotulo: 'Novo empreendimento', icone: Building2, iconeNoCelular: Plus },
 		}
 		return (
 			<EstadoDaTela

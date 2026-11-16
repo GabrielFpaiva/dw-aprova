@@ -1,6 +1,6 @@
 'use client'
 
-import { Building2 } from 'lucide-react'
+import { Building2, Plus } from 'lucide-react'
 import { useRef } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
@@ -46,7 +46,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 	const navbar = {
 		ativa: 'imoveis' as const,
 		iniciais,
-		acao: { rotulo: 'Novo empreendimento', icone: Building2 },
+		acao: { rotulo: 'Novo empreendimento', icone: Building2, iconeNoCelular: Plus },
 	}
 	if (leitura.estado !== 'pronta')
 		return (

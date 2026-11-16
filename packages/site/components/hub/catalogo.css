@@ -390,8 +390,9 @@
 	flex-shrink: 0;
 }
 
-/* Notificações (frame solto da navbar) */
-.dwhub-notificacoes {
+/* Notificações (frame solto da navbar), e a engrenagem das Configurações da gerente ao lado (task 124) */
+.dwhub-notificacoes,
+.dwhub-navbar-configuracoes {
 	position: relative;
 	display: flex;
 	align-items: center;
@@ -4622,6 +4623,7 @@ button.dwhub-cartao-pre-aprovacoes {
 
 .dwhub-seletor,
 .dwhub-notificacoes,
+.dwhub-navbar-configuracoes,
 .dwhub-perfil,
 .dwhub-dialogo-fechar,
 .dwhub-visualizador-icone,
@@ -4642,6 +4644,7 @@ button.dwhub-cartao-pre-aprovacoes {
 }
 
 .dwhub-notificacoes:hover,
+.dwhub-navbar-configuracoes:hover,
 .dwhub-area-envio:not(:has(input:disabled)):hover {
 	background: var(--border-soft);
 }
@@ -4750,6 +4753,7 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	.dwhub-botao,
 	.dwhub-seletor,
 	.dwhub-notificacoes,
+	.dwhub-navbar-configuracoes,
 	.dwhub-perfil,
 	.dwhub-dialogo-fechar,
 	.dwhub-visualizador-icone,
@@ -5135,7 +5139,7 @@ html:has(.dwhub-navbar-fundo) {
 
 .dwhub-navbar[data-gaveta][data-gaveta-aberta]
 	> .dwhub-navbar-acoes
-	> :is(.dwhub-busca-global, .dwhub-botao, .dwhub-navbar-lupa, .dwhub-navbar-busca-fechar) {
+	> :is(.dwhub-busca-global, .dwhub-navbar-lupa, .dwhub-navbar-busca-fechar) {
 	display: none;
 }
 
@@ -5143,7 +5147,9 @@ html:has(.dwhub-navbar-fundo) {
 	order: 1;
 }
 
-.dwhub-navbar[data-gaveta][data-gaveta-aberta] > .dwhub-navbar-acoes > .dwhub-notificacoes {
+.dwhub-navbar[data-gaveta][data-gaveta-aberta]
+	> .dwhub-navbar-acoes
+	> :is(.dwhub-notificacoes, .dwhub-navbar-configuracoes) {
 	order: 2;
 	background: transparent;
 }
@@ -5272,16 +5278,11 @@ html:has(.dwhub-navbar-fundo) {
 }
 
 /*
- * O sino (task 23) fica na barra com a gaveta fechada, ao lado do botão: é aviso, e o corretor tem 5
- * minutos para aceitar o lead enviado. Aberta a gaveta, ele desce com as outras ações.
- *
- * A ação verde da tela ("Novo lead", "Novo cliente"…) também fica, só com o ícone, do tamanho do botão da
- * gaveta (06/11): atrás do ☰ a gerente não achava o "Novo lead" no celular e cadastrava pelo "Novo
- * cliente", que pede tudo. O texto continua no botão, que é o nome dele para o leitor de tela. Ela é o
- * único `.dwhub-botao` filho direto das ações (a busca, o sino e o perfil têm as classes deles).
+ * O sino (task 23) fica na barra com a gaveta fechada, ao lado do ☰: é aviso, e o corretor tem 5 minutos para
+ * aceitar o lead enviado. Aberta a gaveta, ele desce com as outras ações, e a engrenagem da gerente vai junto.
  */
 .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta])
-> .dwhub-navbar-acoes:has(> :is(.dwhub-notificacoes, .dwhub-botao, .dwhub-navbar-lupa)) {
+> .dwhub-navbar-acoes:has(> :is(.dwhub-notificacoes, .dwhub-navbar-lupa)) {
 	display: flex;
 	order: 1;
 	margin-left: auto;
@@ -5289,17 +5290,20 @@ html:has(.dwhub-navbar-fundo) {
 
 .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta])
 	> .dwhub-navbar-acoes
-	> :not(.dwhub-notificacoes, .dwhub-botao, .dwhub-navbar-lupa) {
+	> :not(.dwhub-notificacoes, .dwhub-navbar-lupa) {
 	display: none;
 }
 
-/* A ação verde é o botão flutuante do canto (06/11), com o texto: fixo, sai da linha da barra. A tela ganha
-   respiro embaixo para o botão não cobrir as ações da última linha. */
-:root:has(.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao) {
+/*
+ * A ação da tela ("Novo lead", "Convidar usuário"…) é o botão flutuante do canto (`BotaoFlutuante`, task 124), no
+ * celular e no desktop, acima da área segura do iPhone. A tela ganha respiro embaixo para ele não cobrir as ações da
+ * última linha.
+ */
+:root:has(.dwhub-botao-flutuante) {
 	--respiro-do-botao: calc(48px + var(--espaco-12) + var(--espaco-8) + env(safe-area-inset-bottom));
 }
 
-.dwhub-tela:has(> .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao) {
+.dwhub-tela:has(> .dwhub-botao-flutuante) {
 	padding-bottom: calc(var(--respiro-do-botao) + var(--espaco-12));
 }
 
@@ -5307,24 +5311,44 @@ html:has(.dwhub-navbar-fundo) {
  * Os avisos (sucesso e erro) sobem para cima do botão, em vez de cobri-lo (o Codex na #366). O aviso global do Hub
  * fica fora da `.dwhub-tela`: a regra parte da raiz.
  */
-:root:has(.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao)
-:is(.dwhub-aviso-flutuante-lugar, .dwhub-erro-flutuante) {
+:root:has(.dwhub-botao-flutuante) :is(.dwhub-aviso-flutuante-lugar, .dwhub-erro-flutuante) {
 	bottom: var(--respiro-do-botao);
 }
 
-:root:has(.dwhub-aviso-flutuante)
-	.dwhub-tela:has(
-		> .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao
-	) {
+:root:has(.dwhub-aviso-flutuante) .dwhub-tela:has(> .dwhub-botao-flutuante) {
 	padding-bottom: calc(var(--respiro-do-botao) + 72px);
 }
 
-.dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > .dwhub-botao {
+.dwhub-botao-flutuante {
 	position: fixed;
 	right: var(--espaco-12);
 	bottom: calc(var(--espaco-12) + env(safe-area-inset-bottom));
 	z-index: 6;
 	box-shadow: 0 6px 24px -4px #12284c66;
+}
+
+/* aberta a gaveta, o botão sai junto com o resto da tela, que fica inerte atrás dela */
+.dwhub-navbar[data-gaveta-aberta] ~ .dwhub-botao-flutuante,
+.dwhub-botao-flutuante-no-celular {
+	display: none;
+}
+
+/* No celular, só o ícone (o "+" de quem cria), do tamanho do ☰. O rótulo segue como o nome do botão para o leitor de tela. */
+@media (max-width: 900px) {
+	/* duas classes: a regra do celular para o botão de rótulo longo (`.dwhub-botao`) vem depois e daria altura e respiro */
+	.dwhub-botao.dwhub-botao-flutuante {
+		width: 48px;
+		height: 48px;
+		padding: 0;
+	}
+
+	.dwhub-botao-flutuante > :is(.dwhub-botao-flutuante-icone, .dwhub-botao-flutuante-texto) {
+		display: none;
+	}
+
+	.dwhub-botao-flutuante > .dwhub-botao-flutuante-no-celular {
+		display: block;
+	}
 }
 
 .dwhub-navbar-lupa,
@@ -5375,7 +5399,7 @@ html:has(.dwhub-navbar-fundo) {
 }
 
 .dwhub-navbar[data-gaveta]:not([data-gaveta-aberta]):has(
-		> .dwhub-navbar-acoes > :is(.dwhub-notificacoes, .dwhub-botao, .dwhub-navbar-lupa)
+		> .dwhub-navbar-acoes > :is(.dwhub-notificacoes, .dwhub-navbar-lupa)
 	)
 	> .dwhub-navbar-gaveta {
 	order: 2;

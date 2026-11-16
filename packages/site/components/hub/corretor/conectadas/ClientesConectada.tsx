@@ -1,6 +1,6 @@
 'use client'
 
-import { UserPlus } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -59,7 +59,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: aoNovoCliente },
+		acao: { rotulo: 'Novo cliente', icone: UserPlus, iconeNoCelular: Plus, aoClicar: aoNovoCliente },
 	}
 	if (leitura.estado !== 'pronta')
 		return (

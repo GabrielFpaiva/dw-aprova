@@ -1,4 +1,4 @@
-import { Building2, Layers } from 'lucide-react'
+import { Building2, Handshake, Layers } from 'lucide-react'
 import { PREFERENCIAS_DE_ANDAR, type PreferenciaDeAndar } from '@/lib/hub/preferenciaDeAndar'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -55,6 +55,7 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 				acao: {
 					rotulo: 'Iniciar negociação',
 					icone: Building2,
+					iconeNoCelular: Handshake,
 					aoClicar: props.aoIniciarNegociacao,
 				},
 			}}

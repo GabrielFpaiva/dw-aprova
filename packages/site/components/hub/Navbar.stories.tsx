@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { UserPlus } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 import { userEvent, within } from 'storybook/test'
 import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AREAS_DO_CORRETOR, Navbar } from './Navbar'
@@ -36,7 +36,7 @@ export const GavetaAberta: StoryObj<typeof Navbar> = {
 		areas: AREAS_DO_CORRETOR,
 		ativa: 'visao-geral',
 		iniciais: 'MS',
-		acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: () => {} },
+		acao: { rotulo: 'Novo lead', icone: UserPlus, iconeNoCelular: Plus, aoClicar: () => {} },
 		notificacoes: { naoLidas: 3 },
 		buscaGlobal: {
 			papel: 'CORRETOR',

@@ -6,14 +6,17 @@ import { arrasteFechaAFolha, itensDoMenuDePerfil } from './menuDoPerfil'
  * destaque de todo papel, que o `MenuDePerfil` põe em cima. Os alertas por e-mail viraram seção do Meu perfil.
  */
 describe('hub · menu do perfil por papel', () => {
-	it('o Gerente chega à auditoria, ao financeiro, às metas, às configurações e aos pedidos do titular (D02)', () => {
+	it('o Gerente chega à auditoria, ao financeiro, às metas e aos pedidos do titular (D02)', () => {
 		expect(itensDoMenuDePerfil('GERENTE').map(i => [i.rotulo, i.href])).toEqual([
 			['Auditoria', '/dwhub/auditoria'],
 			['Financeiro', '/dwhub/financeiro'],
 			['Metas e desempenho', '/dwhub/desempenho'],
-			['Configurações', '/dwhub/regras'],
 			['Pedidos do titular', '/dwhub/pedidos-do-titular'],
 		])
+	})
+
+	it('as Configurações saíram do menu: são a engrenagem da navbar (task 124)', () => {
+		expect(itensDoMenuDePerfil('GERENTE').map(i => i.href)).not.toContain('/dwhub/regras')
 	})
 
 	it('corretor, correspondente e financeiro não têm o grupo da imobiliária', () => {

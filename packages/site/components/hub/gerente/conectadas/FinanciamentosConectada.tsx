@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator } from 'lucide-react'
+import { Calculator, Plus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -70,7 +70,12 @@ export function FinanciamentosConectada({
 		? NAVBAR_DO_GERENTE
 		: {
 				...NAVBAR_DO_CORRESPONDENTE,
-				acao: { rotulo: 'Nova simulação', icone: Calculator, aoClicar: novaSimulacao.abrir },
+				acao: {
+					rotulo: 'Nova simulação',
+					icone: Calculator,
+					iconeNoCelular: Plus,
+					aoClicar: novaSimulacao.abrir,
+				},
 			}
 	/** A aba e a busca moram na URL (`?etapa=&busca=`, task 20) e vão à API: a fila chega com 50 linhas. */
 	const { consulta, trocar } = useFiltrosNaUrl()
@@ -94,7 +99,10 @@ export function FinanciamentosConectada({
 		iniciais,
 		...(doGerente
 			? NAVBAR_DO_GERENTE
-			: { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }),
+			: {
+					...NAVBAR_DO_CORRESPONDENTE,
+					acao: { rotulo: 'Nova simulação', icone: Calculator, iconeNoCelular: Plus },
+				}),
 	}
 	if (leitura.estado !== 'pronta')
 		return (

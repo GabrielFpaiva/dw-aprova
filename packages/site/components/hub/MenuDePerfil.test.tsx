@@ -39,7 +39,7 @@ describe('hub · o menu do avatar', () => {
 	it('a gerente tem o grupo "Imobiliária", com os destinos dela, e o "Sair" no fim', () => {
 		const html = menu({})
 		expect(html).toMatch(
-			/Meu perfil.*<hr.*role="group" aria-label="Imobiliária".*Auditoria.*Financeiro.*Metas e desempenho.*Configurações.*Pedidos do titular.*<hr.*>Sair</,
+			/Meu perfil.*<hr.*role="group" aria-label="Imobiliária".*Auditoria.*Financeiro.*Metas e desempenho.*Pedidos do titular.*<hr.*>Sair</,
 		)
 	})
 

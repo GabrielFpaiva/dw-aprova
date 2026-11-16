@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { UserPlus } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { Clientes } from './Clientes'
@@ -18,7 +18,7 @@ export const Padrao: StoryObj<typeof Clientes> = {
 		iniciais: 'GF',
 		// O "Novo cliente" do Gerente leva à B14 desde 28/09 (`ClientesConectada`); na story, não navega.
 		navbarDoPapel: {
-			acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: () => {} },
+			acao: { rotulo: 'Novo cliente', icone: UserPlus, iconeNoCelular: Plus, aoClicar: () => {} },
 		},
 		contagem: {
 			TODOS: 342,

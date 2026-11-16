@@ -1,4 +1,4 @@
-import { Landmark, ScrollText, Settings, ShieldUser, Target, UserRound } from 'lucide-react'
+import { Landmark, ScrollText, ShieldUser, Target, UserRound } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
@@ -7,13 +7,6 @@ export const AUDITORIA: ItemDoMenuDePerfil = {
 	rotulo: 'Auditoria',
 	href: '/dwhub/auditoria',
 	icone: ScrollText,
-}
-
-/** "Configurações" (G05, RbIGx): as regras operacionais da imobiliária, que só o Gerente edita. */
-export const CONFIGURACOES: ItemDoMenuDePerfil = {
-	rotulo: 'Configurações',
-	href: '/dwhub/regras',
-	icone: Settings,
 }
 
 /** "Pedidos do titular" no menu do avatar (G · Menu do perfil, cjkut): fora da navbar, só para quem atende. */
@@ -56,15 +49,9 @@ export const DESEMPENHO: ItemDoMenuDePerfil = {
 
 /**
  * O grupo "Imobiliária" do menu do avatar do Gerente (task 124), na ordem da D02 (Vnnm7), mais o Financeiro e as
- * Metas. Quem atende o titular é só ele.
+ * Metas. Quem atende o titular é só ele. As Configurações (G05) viraram a engrenagem da navbar, ao lado do sino.
  */
-export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
-	AUDITORIA,
-	FINANCEIRO,
-	DESEMPENHO,
-	CONFIGURACOES,
-	PEDIDOS_DO_TITULAR,
-]
+export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [AUDITORIA, FINANCEIRO, DESEMPENHO, PEDIDOS_DO_TITULAR]
 
 /**
  * O grupo "Imobiliária" do papel, no menu do avatar: só o Gerente tem. O "Meu perfil" fica fora, em destaque, e os

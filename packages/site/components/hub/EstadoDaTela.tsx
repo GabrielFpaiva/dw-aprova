@@ -22,13 +22,20 @@ export function EstadoDaTela({
 	erro,
 	forma,
 }: {
-	navbar: Omit<NavbarProps, 'acao'> & { acao?: { rotulo: string; icone: LucideIcon } }
+	navbar: Omit<NavbarProps, 'acao'> & {
+		acao?: { rotulo: string; icone: LucideIcon; iconeNoCelular?: LucideIcon }
+	}
 	erro?: Error
 	forma?: FormaDaTela | DesenhoDoEsqueleto
 }) {
 	// Carregando e erro não agem: a ação da navbar aparece, mas desenhada desabilitada.
 	const acao = navbar.acao
-		? { rotulo: navbar.acao.rotulo, icone: navbar.acao.icone, desabilitado: true as const }
+		? {
+				rotulo: navbar.acao.rotulo,
+				icone: navbar.acao.icone,
+				iconeNoCelular: navbar.acao.iconeNoCelular,
+				desabilitado: true as const,
+			}
 		: undefined
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>

@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator, UserPlus } from 'lucide-react'
+import { Calculator, Plus, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
 import { creditoNaTela, IDS_DOS_CREDITOS } from '@/lib/hub/creditoNaCarteira'
@@ -80,6 +80,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				acao: {
 					rotulo: 'Nova simulação',
 					icone: Calculator,
+					iconeNoCelular: Plus,
 					aoClicar: novaSimulacao.abrir,
 				},
 			}
@@ -88,6 +89,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				acao: {
 					rotulo: 'Novo cliente',
 					icone: UserPlus,
+					iconeNoCelular: Plus,
 					aoClicar: () => navegar('/dwhub/clientes/novo'),
 				},
 			}

@@ -1,4 +1,4 @@
-import { Banknote, Building2, CircleCheck, EyeOff, Funnel } from 'lucide-react'
+import { Banknote, Building2, CircleCheck, EyeOff, Funnel, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
@@ -67,8 +67,13 @@ export function Imoveis(props: ImoveisProps) {
 				areas: AREAS_DO_GERENTE,
 				iniciais: props.iniciais,
 				acao: props.aoNovoEmpreendimento
-					? { rotulo: 'Novo empreendimento', icone: Building2, aoClicar: props.aoNovoEmpreendimento }
-					: { rotulo: 'Novo empreendimento', icone: Building2, desabilitado: true },
+					? {
+							rotulo: 'Novo empreendimento',
+							icone: Building2,
+							iconeNoCelular: Plus,
+							aoClicar: props.aoNovoEmpreendimento,
+						}
+					: { rotulo: 'Novo empreendimento', icone: Building2, iconeNoCelular: Plus, desabilitado: true },
 			}}
 		>
 			<Cabecalho
