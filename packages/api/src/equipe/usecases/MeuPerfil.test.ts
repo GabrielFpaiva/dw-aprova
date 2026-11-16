@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
+import { DadosDoCorretor } from '@equipe/objects'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
 import { DefinirMeuWhatsapp, MeuPerfil } from '@equipe/usecases'
@@ -58,8 +59,61 @@ describe('MeuPerfil', () => {
 			papel: Papel.CORRESPONDENTE,
 			ativo: true,
 			whatsapp: null,
+			creci: null,
+			cpf: null,
 			podeAtuarComoCorretor: false,
 			noModoCorretor: false,
+		})
+	})
+
+	/** Task 124: os dados profissionais, só de leitura. O CPF completo nunca sai daqui. */
+	describe('dados profissionais', () => {
+		const CPF = '52998224725'
+
+		const corretorComDados = async (): Promise<Usuario> => {
+			const id = randomUUID()
+			await semearContaDeAcesso(id)
+			const corretor = Usuario.create({
+				id,
+				nome: 'Corretor com dados',
+				email: `creci-${id.slice(0, 8)}@dwimoveisjp.com.br`,
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: new DadosDoCorretor({ creci: '12345-F', whatsapp: '83999124477', cpf: CPF }),
+			})
+			await usuarios.insert(corretor)
+			return corretor
+		}
+
+		it('o corretor vê o CRECI e o CPF mascarado, nunca o completo', async () => {
+			const corretor = await corretorComDados()
+
+			const perfil = await meuPerfil.execute({}, como(corretor.id.value, Papel.CORRETOR))
+
+			expect(perfil).toMatchObject({ creci: '12345-F', cpf: '***.982.247-**' })
+			expect(JSON.stringify(perfil)).not.toContain(CPF)
+		})
+
+		it('o corretor de antes dos dados (0051) vem com os dois nulos', async () => {
+			const corretor = await criar(Papel.CORRETOR, 'antigo')
+
+			const perfil = await meuPerfil.execute({}, como(corretor.id.value, Papel.CORRETOR))
+
+			expect(perfil).toMatchObject({ creci: null, cpf: null })
+		})
+
+		it('quem deixou de ser corretor guarda os dados no banco, mas o perfil não os mostra', async () => {
+			const promovido = await corretorComDados()
+			promovido.trocarPapel(Papel.GERENTE)
+			await usuarios.save(promovido)
+
+			const fora = await meuPerfil.execute({}, como(promovido.id.value, Papel.GERENTE))
+			const noModo = await meuPerfil.execute(
+				{},
+				{ usuario: { ...como(promovido.id.value, Papel.CORRETOR).usuario, papelReal: Papel.GERENTE } },
+			)
+
+			expect(fora).toMatchObject({ creci: null, cpf: null })
+			expect(noModo).toMatchObject({ creci: null, cpf: null })
 		})
 	})
 

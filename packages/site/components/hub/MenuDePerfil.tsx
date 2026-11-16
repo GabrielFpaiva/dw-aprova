@@ -1,19 +1,12 @@
 'use client'
 
-import {
-	BriefcaseBusiness,
-	ChevronDown,
-	LayoutDashboard,
-	LogOut,
-	type LucideIcon,
-	UserRound,
-} from 'lucide-react'
+import { ChevronDown, LogOut, type LucideIcon, X } from 'lucide-react'
 import Link from 'next/link'
-import { useContext, useEffect, useId, useRef, useState } from 'react'
-import { trocarDeModo } from '@/lib/hub/modo'
+import { type PointerEvent, useContext, useEffect, useId, useRef, useState } from 'react'
 import { type Perfil, PerfilDoHubContext } from '@/lib/hub/perfil'
+import { papelLegivel } from '@/lib/papeis'
 import { Avatar } from './Avatar'
-import { itensDoMenuDePerfil } from './menuDoPerfil'
+import { arrasteFechaAFolha, itensDoMenuDePerfil, MEU_PERFIL } from './menuDoPerfil'
 
 /**
  * O menu do avatar, no canto direito da `C · Navbar`.
@@ -44,8 +37,15 @@ import { itensDoMenuDePerfil } from './menuDoPerfil'
  * O import tardio mantém esse peso fora até alguém clicar em "Sair". Pelo mesmo motivo ele vai
  * direto em `lib/auth/sair` em vez do barril `lib/auth`: o barril arrastaria login, MFA e
  * recuperação de senha junto.
+ *
+ * ## O desenho da task 124
+ *
+ * Cabeçalho de quem é (avatar, nome e papel, do perfil do layout), o "Meu perfil" em destaque, e, separado, o grupo
+ * "Imobiliária" com os destinos do papel; o "Sair" fecha a lista. No desktop é a caixa flutuante; com a navbar em
+ * gaveta (celular), uma folha que sobe de baixo com todos os itens à vista, que fecha pelo X, pelo arrasto da alça
+ * para baixo ou pelo toque no fundo. O modo corretor da gerente saiu daqui: ver `AvisoDoModoCorretor`.
  */
-/** Um destino do menu do avatar, acima do "Sair" — o "Pedidos do titular" (G · Menu do perfil, cjkut). */
+/** Um destino do grupo "Imobiliária" do menu do avatar — o "Pedidos do titular" (G · Menu do perfil, cjkut). */
 export interface ItemDoMenuDePerfil {
 	rotulo: string
 	href: string
@@ -121,23 +121,6 @@ export function BotaoSair({
 	)
 }
 
-/**
- * A troca de modo da gerente (task 118, passo 3), pelo perfil do layout: fora do modo, "Atender como corretor"; no modo,
- * "Voltar ao modo gerente", que é também o sinal de que ela está nele. A API de antes não manda os campos: nenhum item.
- */
-function ItemDoModo({ perfil }: { perfil: Perfil | null | undefined }) {
-	if (!perfil) return null
-	const noModo = perfil.noModoCorretor === true
-	if (!noModo && perfil.podeAtuarComoCorretor !== true) return null
-	const Icone = noModo ? LayoutDashboard : BriefcaseBusiness
-	return (
-		<button type="button" className="dwhub-perfil-item" onClick={() => trocarDeModo(!noModo)}>
-			<Icone size={17} />
-			{noModo ? 'Voltar ao modo gerente' : 'Atender como corretor'}
-		</button>
-	)
-}
-
 export function MenuDePerfil({
 	iniciais,
 	perfilHref,
@@ -148,50 +131,44 @@ export function MenuDePerfil({
 	naGaveta = false,
 }: {
 	iniciais: string
+	/** Um destino a mais, abaixo do "Meu perfil": a "Minha disponibilidade" do correspondente (C06). */
 	perfilHref?: string
 	perfilRotulo?: string
-	/** Dispensa a leitura do papel — a story da cjkut passa a lista direto. */
+	/** O grupo "Imobiliária" já pronto, sem ler o papel — a story da cjkut passa a lista direto. */
 	itens?: readonly ItemDoMenuDePerfil[]
 	/** Só para a story da cjkut: o menu já aberto. */
 	abertoDeInicio?: boolean
 	/** O papel de quem está logado, do perfil do layout: os itens saem dele, sem ler `GET /equipe/me`. */
 	papel?: Perfil['papel']
-	/** A navbar está em gaveta (`data-gaveta`), onde o "Sair" do submenu dá lugar ao direto. */
+	/** A navbar está em gaveta (`data-gaveta`): o menu é a folha que sobe de baixo. */
 	naGaveta?: boolean
 }) {
 	const [aberto, setAberto] = useState(abertoDeInicio)
-	// o toque que chegou com a lista vazia na gaveta: abre o menu quando os itens chegarem
-	const [pedido, setPedido] = useState(false)
 	const [doPapel, setDoPapel] = useState<readonly ItemDoMenuDePerfil[]>([])
 	const lista = itens ?? (papel ? itensDoMenuDePerfil(papel) : doPapel)
 	const perfilDoHub = useContext(PerfilDoHubContext)?.perfil
-	const comModo = perfilDoHub?.noModoCorretor === true || perfilDoHub?.podeAtuarComoCorretor === true
-	const vazio = lista.length === 0 && !perfilHref && !comModo
-	/*
-	 * Na gaveta, o submenu sem item seria só o "Sair", que lá é o direto: não há menu. O avatar não se diz
-	 * aberto (review da frente A, P2-A2); o toque busca os itens e abre o menu quando eles chegam.
-	 */
-	const semMenu = naGaveta && vazio
-	const expandido = aberto && !semMenu
 
 	useEffect(() => {
-		if (!(aberto || pedido) || itens || papel) return
+		if (!aberto || itens || papel) return
 		let cancelado = false
 		void carregarItensDoPapel().then(lidos => {
-			if (cancelado) return
-			setDoPapel(lidos)
-			if (!pedido) return
-			setPedido(false)
-			if (lidos.length > 0) setAberto(true)
+			if (!cancelado) setDoPapel(lidos)
 		})
 		return () => {
 			cancelado = true
 		}
-	}, [aberto, pedido, itens, papel])
+	}, [aberto, itens, papel])
 	const [saindo, setSaindo] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
 	const gatilho = useRef<HTMLButtonElement>(null)
+	const folha = useRef<HTMLDivElement>(null)
+	const inicioDoArraste = useRef<number | null>(null)
 	const idDoMenu = useId()
+
+	function fechar() {
+		setAberto(false)
+		gatilho.current?.focus()
+	}
 
 	useEffect(() => {
 		if (!aberto) return
@@ -199,13 +176,12 @@ export function MenuDePerfil({
 		function aoTeclar(evento: KeyboardEvent) {
 			if (evento.key !== 'Escape') return
 			setAberto(false)
-			// sem menu à vista (na gaveta, sem item), o Esc é da gaveta, que leva o foco ao botão dela
-			if (expandido) gatilho.current?.focus()
+			gatilho.current?.focus()
 		}
 		// `pointerdown`, e não `click`: fecha antes de o alvo de fora receber o próprio clique,
 		// e cobre apertar aqui e soltar lá fora. O `contains` é que garante que um item do
-		// próprio menu nunca se feche por este caminho.
-		function aoApontarFora(evento: PointerEvent) {
+		// próprio menu nunca se feche por este caminho. Na gaveta, o fundo da folha está dentro: ele fecha no clique.
+		function aoApontarFora(evento: globalThis.PointerEvent) {
 			if (!container.current?.contains(evento.target as Node)) setAberto(false)
 		}
 
@@ -215,7 +191,7 @@ export function MenuDePerfil({
 			document.removeEventListener('keydown', aoTeclar)
 			document.removeEventListener('pointerdown', aoApontarFora)
 		}
-	}, [aberto, expandido])
+	}, [aberto])
 
 	const [aoSair] = useState(() =>
 		saidaUnica(
@@ -224,12 +200,41 @@ export function MenuDePerfil({
 		),
 	)
 
+	// A alça da folha: arrastar para baixo leva a folha junto; soltar depois de `arrasteFechaAFolha` a fecha.
+	const deslocar = (y: number) => {
+		if (folha.current) folha.current.style.transform = y > 0 ? `translateY(${y}px)` : ''
+	}
+	const alca = {
+		onPointerDown: (evento: PointerEvent<HTMLDivElement>) => {
+			inicioDoArraste.current = evento.clientY
+			evento.currentTarget.setPointerCapture(evento.pointerId)
+		},
+		onPointerMove: (evento: PointerEvent<HTMLDivElement>) => {
+			if (inicioDoArraste.current !== null) deslocar(evento.clientY - inicioDoArraste.current)
+		},
+		onPointerUp: (evento: PointerEvent<HTMLDivElement>) => {
+			if (inicioDoArraste.current === null) return
+			const arrastou = evento.clientY - inicioDoArraste.current
+			inicioDoArraste.current = null
+			deslocar(0)
+			if (arrasteFechaAFolha(arrastou)) fechar()
+		},
+		onPointerCancel: () => {
+			inicioDoArraste.current = null
+			deslocar(0)
+		},
+	}
+
+	const botaoFechar = naGaveta ? (
+		<button type="button" className="dwhub-perfil-fechar" aria-label="Fechar o menu" onClick={fechar}>
+			<X size={20} />
+		</button>
+	) : null
+
 	/*
-	 * Os dois "Sair" ficam montados, e o CSS mostra um pelo `data-gaveta` da navbar: na gaveta, o direto, que
-	 * sai num toque, e no desktop, o do submenu. Montados conforme a gaveta, o React desmontava o que tinha o
-	 * foco quando a barra entrava ou saía dela sozinha, e o foco caía no `body`; escondido pelo CSS, a `Navbar`
-	 * o leva ao botão da gaveta ou ao menu (review da #233). Pelo mesmo motivo o submenu aberto segue montado
-	 * quando a barra vira gaveta sem item: sai `data-vazio`, e o CSS não desenha a caixa vazia.
+	 * Os dois "Sair" ficam montados, e o CSS mostra o direto só na gaveta fechada do menu: montados conforme a gaveta,
+	 * o React desmontava o que tinha o foco quando a barra entrava ou saía dela sozinha, e o foco caía no `body`;
+	 * escondido pelo CSS, a `Navbar` o leva ao botão da gaveta ou ao menu (review da #233).
 	 */
 	return (
 		<>
@@ -240,37 +245,64 @@ export function MenuDePerfil({
 					data-slot="perfil"
 					aria-label="Perfil"
 					aria-haspopup="true"
-					aria-expanded={expandido}
-					aria-controls={expandido ? idDoMenu : undefined}
-					onClick={() => {
-						if (semMenu) {
-							setAberto(false)
-							setPedido(true)
-						} else setAberto(a => !a)
-					}}
+					aria-expanded={aberto}
+					aria-controls={aberto ? idDoMenu : undefined}
+					onClick={() => setAberto(a => !a)}
 					ref={gatilho}
 				>
 					<Avatar iniciais={iniciais} />
+					{/* a pista de que o avatar abre algo, também na gaveta, onde o papel já vem ao lado (task 124) */}
 					<ChevronDown size={16} />
 				</button>
 
 				{aberto ? (
-					<div className="dwhub-perfil-menu" id={idDoMenu} data-vazio={vazio || undefined}>
-						{lista.map(({ rotulo, href, icone: Icone }) => (
-							<Link key={href} className="dwhub-perfil-item" href={href}>
-								<Icone size={17} />
-								{rotulo}
+					<>
+						{naGaveta ? <div className="dwhub-perfil-fundo" aria-hidden="true" onClick={fechar} /> : null}
+						<div className="dwhub-perfil-menu" id={idDoMenu} data-folha={naGaveta || undefined} ref={folha}>
+							{naGaveta ? <div className="dwhub-perfil-alca" aria-hidden="true" {...alca} /> : null}
+							{perfilDoHub ? (
+								<div className="dwhub-perfil-menu-cabecalho">
+									<Avatar iniciais={iniciais} tamanho={36} />
+									<div className="dwhub-perfil-menu-quem">
+										<strong>{perfilDoHub.nome}</strong>
+										<span>{papelLegivel(perfilDoHub.papel)}</span>
+									</div>
+									{botaoFechar}
+								</div>
+							) : (
+								botaoFechar
+							)}
+							<Link className="dwhub-perfil-item" data-destaque href={MEU_PERFIL.href}>
+								<MEU_PERFIL.icone size={17} />
+								{MEU_PERFIL.rotulo}
 							</Link>
-						))}
-						{perfilHref ? (
-							<Link className="dwhub-perfil-item" href={perfilHref}>
-								<UserRound size={17} />
-								{perfilRotulo}
-							</Link>
-						) : null}
-						<ItemDoModo perfil={perfilDoHub} />
-						<BotaoSair saindo={saindo} aoSair={aoSair} />
-					</div>
+							{perfilHref ? (
+								<Link className="dwhub-perfil-item" href={perfilHref}>
+									<MEU_PERFIL.icone size={17} />
+									{perfilRotulo}
+								</Link>
+							) : null}
+							{lista.length > 0 ? (
+								<>
+									<hr className="dwhub-perfil-separador" />
+									{/* biome-ignore lint/a11y/useSemanticElements: `fieldset` é de campos de formulário; aqui o grupo é de links */}
+									<div className="dwhub-perfil-grupo" role="group" aria-label="Imobiliária">
+										<span className="dwhub-perfil-grupo-rotulo" aria-hidden="true">
+											Imobiliária
+										</span>
+										{lista.map(({ rotulo, href, icone: Icone }) => (
+											<Link key={href} className="dwhub-perfil-item" href={href}>
+												<Icone size={17} />
+												{rotulo}
+											</Link>
+										))}
+									</div>
+								</>
+							) : null}
+							<hr className="dwhub-perfil-separador" />
+							<BotaoSair saindo={saindo} aoSair={aoSair} />
+						</div>
+					</>
 				) : null}
 			</div>
 			<BotaoSair className="dwhub-perfil-sair-direto" saindo={saindo} aoSair={aoSair} />

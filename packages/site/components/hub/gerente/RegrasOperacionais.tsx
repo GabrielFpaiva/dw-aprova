@@ -1,4 +1,4 @@
-import { Check, ShieldAlert } from 'lucide-react'
+import { BriefcaseBusiness, Check, ShieldAlert } from 'lucide-react'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -40,6 +40,11 @@ export interface RegrasOperacionaisProps {
 	 * percentual". Ausente, o painel não aparece: a API de antes não o tem, e o pen não o desenha.
 	 */
 	comissao?: { valor: string; erro?: string; aoMudar?: (valor: string) => void }
+	/**
+	 * O "Atender como corretor" da gerente (task 118, passo 3), que saiu do menu do avatar (task 124). Ausente para quem
+	 * não pode atuar como corretor; o pen não desenha o painel. A volta é pelo `AvisoDoModoCorretor`, de toda tela.
+	 */
+	modoCorretor?: { aoAtender: () => void }
 }
 
 /**
@@ -208,6 +213,19 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 								Mudar prazo não mexe no que já está em andamento: vale para o que acontecer daqui pra frente.
 							</span>
 						</p>
+						{props.modoCorretor ? (
+							<Painel titulo="Modo corretor" subtitulo="Atenda os seus leads nas telas do corretor">
+								<div className="dwhub-painel-formulario">
+									<Botao
+										variante="secundario"
+										icone={BriefcaseBusiness}
+										aoClicar={props.modoCorretor.aoAtender}
+									>
+										Atender como corretor
+									</Botao>
+								</div>
+							</Painel>
+						) : null}
 					</>
 				}
 			>

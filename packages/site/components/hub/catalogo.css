@@ -562,6 +562,61 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	cursor: default;
 }
 
+/* Task 124: o cabeçalho de quem é, o "Meu perfil" em destaque e o grupo "Imobiliária", separados por linhas. */
+.dwhub-perfil-menu-cabecalho {
+	display: flex;
+	gap: var(--espaco-5);
+	align-items: center;
+	padding: var(--espaco-2) var(--espaco-4) var(--espaco-5);
+}
+
+.dwhub-perfil-menu-quem {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.dwhub-perfil-menu-quem strong {
+	overflow: hidden;
+	color: var(--navy);
+	font-size: var(--texto-4);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dwhub-perfil-menu-quem span {
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+}
+
+.dwhub-perfil-item[data-destaque] {
+	background: var(--navy-soft);
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-perfil-separador {
+	width: 100%;
+	margin: var(--espaco-1) 0;
+	border: 0;
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-perfil-grupo {
+	display: flex;
+	flex-direction: column;
+}
+
+.dwhub-perfil-grupo-rotulo {
+	padding: var(--espaco-1) var(--espaco-4) 2px;
+	color: var(--text-muted);
+	font-size: var(--texto-1);
+	font-weight: 700;
+	letter-spacing: 0.6px;
+	text-transform: uppercase;
+}
+
 /* C · Avatar (F5Pu5) */
 .dwhub-avatar {
 	display: flex;
@@ -1238,6 +1293,63 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	display: flex;
 	gap: var(--espaco-2);
 	align-items: center;
+}
+
+/* Meu perfil (task 124, layout A): os blocos em duas colunas, e as Preferências na linha inteira. O pen não desenha
+   a tela; as medidas saem dos tokens. No celular, uma coluna na ordem do HTML. */
+.dwhub-perfil-blocos {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--espaco-8);
+	align-items: start;
+}
+
+.dwhub-perfil-preferencias {
+	display: flex;
+	grid-column: 1 / -1;
+	flex-direction: column;
+	gap: var(--espaco-8);
+}
+
+.dwhub-perfil-preferencias h2 {
+	font-size: var(--texto-8);
+	font-weight: 700;
+}
+
+.dwhub-painel-formulario {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-8);
+	align-items: flex-start;
+	padding: var(--espaco-8) var(--espaco-10) var(--espaco-10);
+}
+
+.dwhub-painel-formulario > :not(.dwhub-botao) {
+	align-self: stretch;
+}
+
+@media (max-width: 900px) {
+	.dwhub-perfil-blocos {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Task 124: no modo corretor, o aviso com a volta fica entre a navbar e a tela, em toda tela do modo. */
+.dwhub-aviso-do-modo {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2) var(--espaco-5);
+	align-items: center;
+	padding: var(--espaco-5) var(--espaco-10);
+	border-radius: var(--radius-card);
+	background: var(--info-soft);
+	color: var(--info);
+	font-weight: 600;
+}
+
+.dwhub-aviso-do-modo > span {
+	flex: 1;
+	min-width: 12rem;
 }
 
 /* Linha do tempo (A04 · I3V4Ll) */
@@ -5040,16 +5152,89 @@ html:has(.dwhub-navbar-fundo) {
 	order: 3;
 }
 
-/* sem a seta: o avatar abre o mesmo menu, que na gaveta sobe em vez de descer */
-.dwhub-navbar[data-gaveta] .dwhub-perfil > svg {
-	display: none;
+/*
+ * Task 124: na gaveta, o menu do avatar é uma folha que sobe de baixo, com todos os itens à vista em linhas de 48 px e
+ * o "Sair" separado no fim. Fecha pelo X, pelo arrasto da alça para baixo ou pelo toque no fundo. A gaveta aberta
+ * não tem `transform` (só durante o arrasto da alça dela), e a folha fixa se mede pela janela.
+ */
+.dwhub-navbar[data-gaveta] .dwhub-perfil-menu {
+	position: fixed;
+	top: auto;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	max-height: 85dvh;
+	padding: 0 var(--espaco-9) calc(var(--espaco-9) + env(safe-area-inset-bottom));
+	overflow-y: auto;
+	outline: 0;
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
+	box-shadow: 0 -8px 32px -8px #12284c40;
+	animation: dwhub-folha-sobe 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.dwhub-navbar[data-gaveta] .dwhub-perfil-menu {
-	top: auto;
-	right: auto;
-	bottom: calc(100% + 8px);
-	left: 0;
+.dwhub-navbar[data-gaveta] .dwhub-perfil-menu .dwhub-perfil-item {
+	min-height: 48px;
+}
+
+.dwhub-perfil-fundo {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	background: #12284ca6;
+	animation: dwhub-fundo-entra 0.3s ease-out;
+}
+
+/* a alça ocupa a largura da folha: o arrasto pega em qualquer ponto do topo, e o traço é só o desenho */
+.dwhub-perfil-alca {
+	display: flex;
+	justify-content: center;
+	padding: var(--espaco-5) 0 var(--espaco-3);
+	cursor: grab;
+	touch-action: none;
+}
+
+.dwhub-perfil-alca::before {
+	content: "";
+	width: 40px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--border);
+}
+
+.dwhub-perfil-fechar {
+	display: flex;
+	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
+	width: 44px;
+	height: 44px;
+	border: 0;
+	border-radius: var(--radius-ctrl);
+	background: var(--bg);
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+/* A gaveta da Gerente também abre a 1024 (task 47): ali a folha fica na coluna da gaveta, e não na janela inteira. */
+@media (min-width: 901px) {
+	.dwhub-navbar[data-gaveta] .dwhub-perfil-menu {
+		left: auto;
+		right: var(--gaveta-direita, var(--espaco-12));
+		width: min(560px, var(--gaveta-largura, calc(100vw - 2 * var(--espaco-12))));
+	}
+}
+
+@keyframes dwhub-folha-sobe {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dwhub-navbar[data-gaveta] .dwhub-perfil-menu,
+	.dwhub-perfil-fundo {
+		animation: none;
+	}
 }
 
 .dwhub-navbar-conta {
@@ -5237,16 +5422,6 @@ html:has(.dwhub-navbar-fundo) {
 	border-radius: 0;
 	/* só o ícone: o texto segue no botão, que é o nome dele para o leitor de tela */
 	font-size: 0;
-}
-
-.dwhub-navbar[data-gaveta] .dwhub-perfil-menu > .dwhub-perfil-sair {
-	display: none;
-}
-
-/* Na gaveta, o submenu sem item além do "Sair" (os do papel a caminho, ou a leitura falhou) seria uma caixa
-   vazia (review da frente A, P2-A2). */
-.dwhub-navbar[data-gaveta] .dwhub-perfil-menu[data-vazio] {
-	display: none;
 }
 
 /* Na gaveta, a busca global ocupa a linha inteira e a lista desce no fluxo, sob o campo. */

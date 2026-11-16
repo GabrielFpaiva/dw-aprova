@@ -1,29 +1,41 @@
 import { describe, expect, it } from 'bun:test'
-import { itensDoMenuDePerfil } from './menuDoPerfil'
+import { arrasteFechaAFolha, itensDoMenuDePerfil } from './menuDoPerfil'
 
+/**
+ * Task 124: o grupo "Imobiliária" do menu do avatar, pelo papel. O "Meu perfil" não está no grupo: é o item de
+ * destaque de todo papel, que o `MenuDePerfil` põe em cima. Os alertas por e-mail viraram seção do Meu perfil.
+ */
 describe('hub · menu do perfil por papel', () => {
-	it('o Gerente chega à auditoria, ao financeiro, às configurações e aos pedidos do titular pelo avatar (D02)', () => {
+	it('o Gerente chega à auditoria, ao financeiro, às metas, às configurações e aos pedidos do titular (D02)', () => {
 		expect(itensDoMenuDePerfil('GERENTE').map(i => [i.rotulo, i.href])).toEqual([
 			['Auditoria', '/dwhub/auditoria'],
 			['Financeiro', '/dwhub/financeiro'],
 			['Metas e desempenho', '/dwhub/desempenho'],
 			['Configurações', '/dwhub/regras'],
 			['Pedidos do titular', '/dwhub/pedidos-do-titular'],
-			['Meu perfil', '/dwhub/perfil'],
-			['Alertas por e-mail', '/dwhub/alertas'],
 		])
 	})
 
-	/** Task 92 (reunião de 08/10): todo papel informa o próprio WhatsApp no "Meu perfil". */
-	it('corretor e correspondente cuidam do próprio perfil e dos próprios alertas', () => {
-		expect(itensDoMenuDePerfil('CORRETOR').map(i => i.rotulo)).toEqual(['Meu perfil', 'Alertas por e-mail'])
-		expect(itensDoMenuDePerfil('CORRESPONDENTE').map(i => i.rotulo)).toEqual([
-			'Meu perfil',
-			'Alertas por e-mail',
-		])
+	it('corretor, correspondente e financeiro não têm o grupo da imobiliária', () => {
+		for (const papel of ['CORRETOR', 'CORRESPONDENTE', 'FINANCEIRO'] as const)
+			expect(itensDoMenuDePerfil(papel)).toEqual([])
 	})
 
-	it('o financeiro também: a fila dele é a navbar (task 69)', () => {
-		expect(itensDoMenuDePerfil('FINANCEIRO').map(i => i.rotulo)).toEqual(['Meu perfil', 'Alertas por e-mail'])
+	it('"Alertas por e-mail" saiu do menu de todo papel', () => {
+		for (const papel of ['GERENTE', 'CORRETOR', 'CORRESPONDENTE', 'FINANCEIRO'] as const)
+			expect(itensDoMenuDePerfil(papel).map(i => i.href)).not.toContain('/dwhub/alertas')
+	})
+})
+
+/** Task 124: no celular, a folha do menu fecha arrastada para baixo, como a gaveta fecha arrastada para cima. */
+describe('hub · a folha do menu arrastada', () => {
+	it('fecha a partir de 80 px para baixo', () => {
+		expect(arrasteFechaAFolha(80)).toBe(true)
+		expect(arrasteFechaAFolha(200)).toBe(true)
+	})
+
+	it('pouco, ou para cima, volta ao lugar', () => {
+		expect(arrasteFechaAFolha(79)).toBe(false)
+		expect(arrasteFechaAFolha(-120)).toBe(false)
 	})
 })

@@ -3,6 +3,7 @@ import type { ApplicationErrors } from '@cliente/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthErrors } from '@shared/auth'
+import { mascararCpfDoProprio } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -17,17 +18,6 @@ export const ObterMeusDadosOutputSchema = z.object({
 	telefone: z.string().nullable(),
 	renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().nullable() }).nullable(),
 })
-
-/**
- * "52998224725" → "***.982.247-**", o formato da spec da 31. Mostra mais que a máscara do Hub
- * (`hub/objects/mascaras.ts`, `•••.982.•••-••`) de propósito: lá quem lê é a equipe, que vê o CPF de
- * terceiros; aqui é o próprio titular, que só precisa reconhecer o dele.
- */
-export function mascararCpf(cpf: string): string {
-	const digitos = cpf.replace(/\D/g, '')
-	if (digitos.length !== 11) return '***.***.***-**'
-	return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-**`
-}
 
 /**
  * O Perfil do app (task 31, decisão 6): o que o próprio cliente informou. O CPF sai mascarado; o completo nunca volta
@@ -56,7 +46,7 @@ export class ObterMeusDados extends Handler<
 		const p = cliente.props()
 		return {
 			nome: p.nome,
-			cpfMascarado: mascararCpf(p.cpf),
+			cpfMascarado: mascararCpfDoProprio(p.cpf),
 			email: p.email,
 			telefone: p.telefone,
 			renda: p.renda ? { tipo: p.renda.tipo, valorMensalCentavos: p.renda.valorMensalCentavos } : null,

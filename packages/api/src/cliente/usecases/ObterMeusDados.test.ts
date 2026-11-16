@@ -3,8 +3,9 @@ import { describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
+import { mascararCpfDoProprio } from '@shared/objects'
 import { erroDe } from '@test/support/erro'
-import { mascararCpf, ObterMeusDados } from './ObterMeusDados'
+import { ObterMeusDados } from './ObterMeusDados'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
@@ -57,9 +58,9 @@ describe('ObterMeusDados', () => {
 	})
 
 	it('a máscara mostra só os seis dígitos do meio', () => {
-		expect(mascararCpf('52998224725')).toBe('***.982.247-**')
-		expect(mascararCpf('529.982.247-25')).toBe('***.982.247-**')
-		expect(mascararCpf('123')).toBe('***.***.***-**')
+		expect(mascararCpfDoProprio('52998224725')).toBe('***.982.247-**')
+		expect(mascararCpfDoProprio('529.982.247-25')).toBe('***.982.247-**')
+		expect(mascararCpfDoProprio('123')).toBe('***.***.***-**')
 	})
 
 	it('sem token de cliente: NAO_AUTENTICADO', async () => {

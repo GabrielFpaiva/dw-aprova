@@ -1,4 +1,4 @@
-import { Bell, Landmark, ScrollText, Settings, ShieldUser, Target, UserRound } from 'lucide-react'
+import { Landmark, ScrollText, Settings, ShieldUser, Target, UserRound } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
@@ -24,20 +24,13 @@ export const PEDIDOS_DO_TITULAR: ItemDoMenuDePerfil = {
 }
 
 /**
- * "Meu perfil" (task 92, reunião de 08/10): de todo papel interno, para informar o próprio WhatsApp. O pen
- * não desenha o item nem a tela.
+ * "Meu perfil" (task 92, reunião de 08/10): de todo papel interno. Desde a task 124 é o item de destaque do menu, logo
+ * abaixo do cabeçalho, fora do grupo do papel. O pen não desenha o item nem a tela.
  */
 export const MEU_PERFIL: ItemDoMenuDePerfil = {
 	rotulo: 'Meu perfil',
 	href: '/dwhub/perfil',
 	icone: UserRound,
-}
-
-/** "Alertas por e-mail" (G04, ANxCt): de todo papel interno, porque cada um escolhe os seus. */
-export const ALERTAS_POR_EMAIL: ItemDoMenuDePerfil = {
-	rotulo: 'Alertas por e-mail',
-	href: '/dwhub/alertas',
-	icone: Bell,
 }
 
 /**
@@ -62,8 +55,8 @@ export const DESEMPENHO: ItemDoMenuDePerfil = {
 }
 
 /**
- * O menu do avatar do Gerente, na ordem da D02 (Vnnm7), mais o Financeiro e as Metas. Quem atende o
- * titular é só ele.
+ * O grupo "Imobiliária" do menu do avatar do Gerente (task 124), na ordem da D02 (Vnnm7), mais o Financeiro e as
+ * Metas. Quem atende o titular é só ele.
  */
 export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	AUDITORIA,
@@ -71,12 +64,20 @@ export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	DESEMPENHO,
 	CONFIGURACOES,
 	PEDIDOS_DO_TITULAR,
-	MEU_PERFIL,
-	ALERTAS_POR_EMAIL,
 ]
 
-/** Os destinos que cada papel ganha no menu do avatar. */
+/**
+ * O grupo "Imobiliária" do papel, no menu do avatar: só o Gerente tem. O "Meu perfil" fica fora, em destaque, e os
+ * "Alertas por e-mail" viraram seção dele (task 124).
+ */
 export function itensDoMenuDePerfil(papel: Perfil['papel']): ItemDoMenuDePerfil[] {
-	if (papel === 'GERENTE') return ITENS_DO_GERENTE
-	return [MEU_PERFIL, ALERTAS_POR_EMAIL]
+	return papel === 'GERENTE' ? ITENS_DO_GERENTE : []
+}
+
+/** Quanto a folha do menu (no celular) desce arrastada até fechar: a régua da alça da gaveta. */
+const ARRASTE_QUE_FECHA = 80
+
+/** A folha arrastada `deslocamento` px para baixo (negativo é para cima) fecha ao soltar? */
+export function arrasteFechaAFolha(deslocamento: number): boolean {
+	return deslocamento >= ARRASTE_QUE_FECHA
 }

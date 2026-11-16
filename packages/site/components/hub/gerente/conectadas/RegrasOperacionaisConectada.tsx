@@ -6,6 +6,8 @@ import { formularioDepoisDoConflito, textoDoPercentual } from '@/lib/hub/conflit
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaFalhaAoSalvarRegras } from '@/lib/hub/falhaAoSalvarRegras'
 import { dataHora, percentualDigitado } from '@/lib/hub/formatar'
+import { trocarDeModo } from '@/lib/hub/modo'
+import { usePerfil } from '@/lib/hub/perfil'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type CampoDoPrazo, RegrasOperacionais, type RegrasOperacionaisProps } from '../RegrasOperacionais'
 
@@ -74,6 +76,7 @@ const alteradoPor = (lidas: RegrasLidas) =>
 /** G05 ligada à API: lê, valida os intervalos, salva e trata o Salvar atrasado (409). */
 export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<RegrasLidas>('/regras-operacionais')
+	const perfil = usePerfil().perfil
 	const [lidas, setLidas] = useState<RegrasLidas>()
 	const [valores, setValores] = useState<Record<CampoDoPrazo, string>>()
 	/** O percentual da comissão como a pessoa digita (task 70), à parte: é texto decimal, não inteiro. */
@@ -190,6 +193,12 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 				setValores(v => (v ? { ...v, [campo]: valor } : v))
 			}}
 			aoSalvar={salvar}
+			// o modo corretor da gerente (task 118, passo 3) mora aqui desde a task 124; a volta é pelo aviso de toda tela
+			modoCorretor={
+				perfil?.podeAtuarComoCorretor && !perfil.noModoCorretor
+					? { aoAtender: () => trocarDeModo(true) }
+					: undefined
+			}
 			comissao={
 				temComissao
 					? {

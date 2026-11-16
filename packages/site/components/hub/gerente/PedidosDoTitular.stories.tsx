@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { ALERTAS_POR_EMAIL, PEDIDOS_DO_TITULAR } from '../menuDoPerfil'
+import { PEDIDOS_DO_TITULAR } from '../menuDoPerfil'
 import { RegistrarPedido } from './DialogosDoPedido'
 import { NAVBAR_DO_GERENTE } from './navbar'
 import { PedidosDoTitular } from './PedidosDoTitular'
@@ -109,7 +109,7 @@ export const Registrando: StoryObj<typeof PedidosDoTitular> = {
 export const MenuDoPerfil: StoryObj<typeof PedidosDoTitular> = {
 	name: 'G · Menu do perfil',
 	parameters: { fidelity: { pen: 'cjkut', kind: 'screens' } },
-	args: { ...Padrao.args, menuDoPerfil: { itens: [PEDIDOS_DO_TITULAR, ALERTAS_POR_EMAIL], aberto: true } },
+	args: { ...Padrao.args, menuDoPerfil: { itens: [PEDIDOS_DO_TITULAR], aberto: true } },
 }
 
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */

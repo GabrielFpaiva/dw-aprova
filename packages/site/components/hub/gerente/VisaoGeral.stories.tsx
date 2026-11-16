@@ -92,7 +92,7 @@ export const NadaEsperando: StoryObj<typeof VisaoGeralGerente> = {
 	},
 }
 
-/** D02: menu atual do Gerente, com Financeiro, Metas e desempenho e Meu perfil (task 36). */
+/** D02: o menu do Gerente, com o "Meu perfil" em destaque e o grupo "Imobiliária" (task 124). */
 export const MenuDoPerfil: StoryObj<typeof VisaoGeralGerente> = {
 	parameters: { fidelity: { pen: 'Vnnm7', kind: 'screens' } },
 	args: {

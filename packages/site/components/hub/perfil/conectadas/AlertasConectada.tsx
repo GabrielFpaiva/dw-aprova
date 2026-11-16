@@ -3,12 +3,10 @@
 import { useState } from 'react'
 import { alertaDo, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
-import { type Perfil, usePerfil } from '@/lib/hub/perfil'
-import { EstadoDaTela } from '../../EstadoDaTela'
-import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, AREAS_DO_FINANCEIRO, type AreaHub } from '../../Navbar'
-import { Alertas, type Frequencia, type LinhaDeAlerta } from '../Alertas'
+import { usePerfil } from '@/lib/hub/perfil'
+import { EsqueletoDePainel } from '../../Esqueleto'
+import { type Frequencia, type LinhaDeAlerta, PreferenciasDeAlertas } from '../Alertas'
 
 /** O que `GET /notificacoes/preferencias` devolve (`PreferenciasSchema`, na API). */
 interface Preferencias {
@@ -16,19 +14,13 @@ interface Preferencias {
 	frequencia: Frequencia
 }
 
-const AREAS: Partial<Record<Perfil['papel'], AreaHub[]>> = {
-	CORRETOR: AREAS_DO_CORRETOR,
-	CORRESPONDENTE: AREAS_DO_CORRESPONDENTE,
-	// o financeiro recebe a "Venda pronta para o financeiro" (task 69) e escolhe os alertas dele
-	FINANCEIRO: AREAS_DO_FINANCEIRO,
-}
-
 /**
- * G04 ligada à API. As linhas seguem a ordem do pen (`TIPOS_DA_G04`), filtradas ao que o `GET`
+ * A seção Preferências do Meu perfil (task 124; antes a G04, em `/dwhub/alertas`) ligada à API. Carrega e falha
+ * sozinha: a leitura dos alertas não segura nem derruba o resto do perfil. As linhas seguem a ordem do pen (`TIPOS_DA_G04`), filtradas ao que o `GET`
  * trouxe; um tipo que a API tem e o site ainda não conhece entra no fim, com o código de título,
  * para não sumir. O `PUT` manda o mapa inteiro que o `GET` trouxe: a API exige todas as chaves.
  */
-export function AlertasConectada({ iniciais }: { iniciais: string }) {
+export function AlertasConectada() {
 	const papel = usePerfil().perfil?.papel
 	const leitura = useLeitura<Preferencias>('/notificacoes/preferencias')
 	const [rascunho, setRascunho] = useState<Preferencias | null>(null)
@@ -47,18 +39,17 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 		setRascunho(lidas)
 	}
 
-	const navbar = {
-		ativa: 'visao-geral' as const,
-		iniciais,
-		areas: papel ? AREAS[papel] : undefined,
-	}
 	if (leitura.estado !== 'pronta' || !rascunho)
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.G04}
-				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
+			<section className="dwhub-perfil-preferencias" aria-label="Preferências">
+				{leitura.estado === 'erro' ? (
+					<p className="dwhub-erro" role="alert">
+						Não foi possível carregar os alertas por e-mail.
+					</p>
+				) : (
+					<EsqueletoDePainel linhas={3} />
+				)}
+			</section>
 		)
 
 	/** O tipo que o papel nunca recebe não vira linha (review da #189); o `PUT` segue com o mapa inteiro. */
@@ -94,9 +85,7 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 	}
 
 	return (
-		<Alertas
-			iniciais={iniciais}
-			areas={papel ? AREAS[papel] : undefined}
+		<PreferenciasDeAlertas
 			linhas={linhas}
 			frequencia={rascunho.frequencia}
 			salvando={salvando}
