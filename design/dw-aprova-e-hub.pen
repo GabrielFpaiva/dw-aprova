@@ -21522,7 +21522,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "A verificação abre numa tela da Didit, a empresa que confere documento e rosto para a DW.",
+              "content": "A conferência é feita aqui no seu celular. A foto do seu rosto não sai dele.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -21613,7 +21613,7 @@
                   "fill": "$ink",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Autorizo a DW e a Didit a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.",
+                  "content": "Autorizo a DW a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
                   "fontSize": 17,
@@ -21664,7 +21664,7 @@
       "id": "zheKP",
       "x": -450,
       "y": 2500,
-      "name": "04B · Documento de identidade — fora do fluxo (task 29, frente 4)",
+      "name": "04B · Documento — frente",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -21727,7 +21727,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Pode ser a CNH ou o RG. Você envia uma vez só — depois não pedimos de novo.",
+              "content": "Pode ser o RG ou a CNH. Primeiro a frente, depois o verso.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -21869,7 +21869,7 @@
       "id": "THjnw",
       "x": -900,
       "y": 2500,
-      "name": "04C · Documento capturado — fora do fluxo (task 29, frente 4)",
+      "name": "04C · Documento — confira a foto",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -21917,7 +21917,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Documento enviado",
+              "content": "Confira a foto",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
@@ -21931,7 +21931,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Confira se a foto está nítida e dá para ler todas as letras.",
+              "content": "Dá para ler todas as letras? Se sim, é só continuar.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -21970,7 +21970,7 @@
                       "library": "phosphor"
                     },
                     "Jscvk": {
-                      "content": "Documento enviado",
+                      "content": "Rosto encontrado no documento",
                       "fill": "$green-dark"
                     }
                   }
@@ -22112,7 +22112,7 @@
       "id": "DqZ8O",
       "x": -1350,
       "y": 2500,
-      "name": "04D · Confirmação facial — preparando — fora do fluxo (task 29, frente 4)",
+      "name": "04D · Selfie — pisque",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -22174,7 +22174,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Coloque o rosto dentro do círculo e olhe para a câmera.",
+              "content": "Coloque o rosto dentro do círculo, olhe para a câmera e pisque.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -22273,7 +22273,7 @@
       "id": "xfsxh",
       "x": 1800,
       "y": 6200,
-      "name": "04E · Identidade — confirmando",
+      "name": "04E · Identidade — confirmando — fora do fluxo (identidade no celular)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -28887,7 +28887,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "A verificação abre numa tela da Didit, a empresa que confere documento e rosto para a DW.",
+              "content": "A conferência é feita aqui no seu celular. A foto do seu rosto não sai dele.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -28990,7 +28990,7 @@
                   "fill": "$ink",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Autorizo a DW e a Didit a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.",
+                  "content": "Autorizo a DW a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
                   "fontSize": 17,
@@ -29041,7 +29041,7 @@
       "id": "u3Utw",
       "x": 2250,
       "y": 6200,
-      "name": "04E · Identidade — demorou",
+      "name": "04E · Identidade — demorou — fora do fluxo (identidade no celular)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -29419,7 +29419,7 @@
       "id": "O4di3H",
       "x": 4965,
       "y": 6200,
-      "name": "04H · Identidade — tentativas esgotadas",
+      "name": "04H · Identidade — tentativas esgotadas — fora do fluxo (identidade no celular)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -35029,6 +35029,925 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "KjCG8",
+      "x": -450,
+      "y": 3404,
+      "name": "04B · Documento — verso",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "fZa1X",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "M79YgL",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "GQOJ8",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "height": 481,
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "cASBC",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Agora o verso",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "MLzy5",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Vire o documento e fotografe o outro lado.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "iaDsO",
+              "type": "ref",
+              "ref": "mEBSb",
+              "name": "Exemplo de enquadramento",
+              "width": 342,
+              "height": 230
+            },
+            {
+              "type": "frame",
+              "id": "ujlQh",
+              "name": "Dicas",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "s4PCc",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Procure um lugar bem iluminado",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "sun-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Procure um lugar bem iluminado"
+                    }
+                  }
+                },
+                {
+                  "id": "FgFiR",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Encaixe o documento inteiro na foto",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "crop-bold",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Encaixe o documento inteiro na foto"
+                    }
+                  }
+                },
+                {
+                  "id": "z038h",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Confira se dá para ler todas as letras",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "eye-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Confira se dá para ler todas as letras"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Zgzgb",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "o6MB1",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "S252NZ",
+              "type": "ref",
+              "ref": "NVas6",
+              "name": "Opção — Fotografar documento",
+              "width": "fill_container",
+              "descendants": {
+                "Dqdv1": {
+                  "icon": "camera-fill",
+                  "library": "phosphor"
+                },
+                "oA5Hu": {
+                  "content": "Fotografar documento"
+                },
+                "MkzO8": {
+                  "content": "Usar a câmera do celular"
+                }
+              }
+            },
+            {
+              "id": "x4VtX",
+              "type": "ref",
+              "ref": "NVas6",
+              "name": "Opção — Escolher da galeria",
+              "width": "fill_container",
+              "descendants": {
+                "Dqdv1": {
+                  "icon": "image-square-fill",
+                  "library": "phosphor"
+                },
+                "oA5Hu": {
+                  "content": "Escolher da galeria"
+                },
+                "MkzO8": {
+                  "content": "Buscar uma foto já salva"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "h0NVto",
+      "x": -900,
+      "y": 3404,
+      "name": "04C · Documento — sem rosto",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "y2ZyRL",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "RtNrI",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "oszzX",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "TRX1J",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Não achamos o rosto",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "X7lap",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Tire de novo sem reflexo, com o documento inteiro na foto.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "a56wD9",
+              "type": "ref",
+              "ref": "mEBSb",
+              "name": "Documento capturado",
+              "width": 342,
+              "height": 230,
+              "descendants": {
+                "zCy61": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "kpUJQ",
+              "name": "Estado",
+              "width": "fill_container",
+              "justifyContent": "center",
+              "children": [
+                {
+                  "id": "ilyiA",
+                  "type": "ref",
+                  "ref": "KQVkp",
+                  "fill": "$warn-soft",
+                  "name": "Selo Enviado",
+                  "descendants": {
+                    "Q1gBHl": {
+                      "icon": "warning-circle-fill",
+                      "library": "phosphor",
+                      "fill": "$warn-text"
+                    },
+                    "Jscvk": {
+                      "content": "Rosto não encontrado",
+                      "fill": "$warn-text"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "pKo5v",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "AUeaq",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "moj79",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Refazer a foto"
+                }
+              }
+            },
+            {
+              "id": "pfJI7",
+              "type": "ref",
+              "ref": "vrLoE",
+              "enabled": false,
+              "name": "CTA Secundario",
+              "width": "fill_container(342)",
+              "descendants": {
+                "GMizc": {
+                  "content": "Refazer a foto"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ducZ4",
+      "x": -1350,
+      "y": 3404,
+      "name": "04D · Selfie — pouca luz",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "K7PyDc",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "Jlrmr",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "wwqnh",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "XQ83g",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Agora uma foto do seu rosto",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "X1Mq6b",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Coloque o rosto dentro do círculo, olhe para a câmera e pisque.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "sE01q",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "icon": "sun-fill",
+                  "library": "phosphor",
+                  "fill": "$warn-text"
+                },
+                "fZvsg": {
+                  "content": "Está escuro. Acenda a luz ou chegue perto de uma janela.",
+                  "fill": "$warn-text"
+                }
+              }
+            },
+            {
+              "id": "zlTht",
+              "type": "ref",
+              "ref": "J5NLw3",
+              "name": "Câmera — preparando",
+              "width": 342,
+              "height": 340
+            },
+            {
+              "type": "frame",
+              "id": "WNPWr",
+              "x": 24,
+              "y": 610,
+              "name": "Dicas",
+              "enabled": false,
+              "width": "fill_container(342)",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "v7JYa",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Tire óculos escuros e boné",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "eyeglasses-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Tire óculos escuros e boné"
+                    }
+                  }
+                },
+                {
+                  "id": "HEZhm",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Fique em um lugar claro",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "sun-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Fique em um lugar claro"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "brhLd",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "R3U7XY",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "EQ5Zl",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Começar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "KEkI4",
+      "x": -1350,
+      "y": 4308,
+      "name": "04D · Selfie — câmera bloqueada",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "AP5JU",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "cJceQ",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "H9nzv4",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "C2mKvr",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Agora uma foto do seu rosto",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "l7hBW",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Coloque o rosto dentro do círculo, olhe para a câmera e pisque.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "YlyPq",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "icon": "camera-slash-fill",
+                  "library": "phosphor",
+                  "fill": "$warn-text"
+                },
+                "fZvsg": {
+                  "content": "Libere a câmera nas configurações do celular para continuar.",
+                  "fill": "$warn-text"
+                }
+              }
+            },
+            {
+              "id": "GmmBT",
+              "type": "ref",
+              "ref": "J5NLw3",
+              "name": "Câmera — preparando",
+              "width": 342,
+              "height": 340
+            },
+            {
+              "type": "frame",
+              "id": "vt025",
+              "x": 24,
+              "y": 610,
+              "name": "Dicas",
+              "enabled": false,
+              "width": "fill_container(342)",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "tW48A",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Tire óculos escuros e boné",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "eyeglasses-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Tire óculos escuros e boné"
+                    }
+                  }
+                },
+                {
+                  "id": "jehyN",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Fique em um lugar claro",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "sun-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Fique em um lugar claro"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "BA47r",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "wAXwd",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "M8jzjW",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Tentar de novo"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ZAe9c",
+      "x": -1350,
+      "y": 5212,
+      "name": "04D · Selfie — não carregou",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "zwCop",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "HeBXb",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "ZoFUE",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "kZ5fy",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Agora uma foto do seu rosto",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "aU5Fw",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Coloque o rosto dentro do círculo, olhe para a câmera e pisque.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "zbxYc",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "icon": "wifi-x-fill",
+                  "library": "phosphor",
+                  "fill": "$warn-text"
+                },
+                "fZvsg": {
+                  "content": "Não carregou. Confira a internet e tente de novo.",
+                  "fill": "$warn-text"
+                }
+              }
+            },
+            {
+              "id": "TkAEe",
+              "type": "ref",
+              "ref": "J5NLw3",
+              "name": "Câmera — preparando",
+              "width": 342,
+              "height": 340
+            },
+            {
+              "type": "frame",
+              "id": "fw3jW",
+              "x": 24,
+              "y": 610,
+              "name": "Dicas",
+              "enabled": false,
+              "width": "fill_container(342)",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "lNKAY",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Tire óculos escuros e boné",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "eyeglasses-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Tire óculos escuros e boné"
+                    }
+                  }
+                },
+                {
+                  "id": "wveBs",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Fique em um lugar claro",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "sun-fill",
+                      "library": "phosphor"
+                    },
+                    "L2jngh": {
+                      "content": "Fique em um lugar claro"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "eGyYF",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "GpzVS",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "Yg3nd",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Tentar de novo"
+                }
+              }
             }
           ]
         }
