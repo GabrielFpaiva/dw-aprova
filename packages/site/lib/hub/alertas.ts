@@ -128,3 +128,31 @@ export function tipoNaG04Do(tipo: string, papel: Perfil['papel'] | undefined): b
 	const papeis = SO_PARA[tipo]
 	return !papeis || (!!papel && papeis.includes(papel))
 }
+
+/**
+ * As Preferências do Meu perfil gravam cada mudança na hora, sem botão "Salvar" (task 124): um interruptor promete
+ * efeito imediato. Uma gravação por vez: a mudança que chega com outra em andamento é ignorada e o controle volta
+ * sozinho, porque é controlado. Se o `PUT` falhar, a tela volta ao que estava gravado.
+ */
+export function gravacaoNaHora<T>(passos: {
+	mostrar: (valor: T) => void
+	enviar: (valor: T) => Promise<unknown>
+	aoFalhar: (erro: unknown) => void
+	aoTerminar: () => void
+}): (gravado: T, proximo: T) => Promise<void> {
+	let gravando = false
+	return async (gravado, proximo) => {
+		if (gravando) return
+		gravando = true
+		passos.mostrar(proximo)
+		try {
+			await passos.enviar(proximo)
+		} catch (erro) {
+			passos.mostrar(gravado)
+			passos.aoFalhar(erro)
+		} finally {
+			gravando = false
+			passos.aoTerminar()
+		}
+	}
+}

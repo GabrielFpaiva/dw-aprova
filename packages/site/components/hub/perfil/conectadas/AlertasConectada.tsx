@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { alertaDo, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
+import { alertaDo, gravacaoNaHora, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { usePerfil } from '@/lib/hub/perfil'
@@ -18,7 +18,8 @@ interface Preferencias {
  * A seção Preferências do Meu perfil (task 124; antes a G04, em `/dwhub/alertas`) ligada à API. Carrega e falha
  * sozinha: a leitura dos alertas não segura nem derruba o resto do perfil. As linhas seguem a ordem do pen (`TIPOS_DA_G04`), filtradas ao que o `GET`
  * trouxe; um tipo que a API tem e o site ainda não conhece entra no fim, com o código de título,
- * para não sumir. O `PUT` manda o mapa inteiro que o `GET` trouxe: a API exige todas as chaves.
+ * para não sumir. O `PUT` manda o mapa inteiro que o `GET` trouxe: a API exige todas as chaves. Cada mudança grava
+ * na hora (`gravacaoNaHora`); se falhar, a tela volta ao que estava gravado.
  */
 export function AlertasConectada() {
 	const papel = usePerfil().perfil?.papel
@@ -26,6 +27,18 @@ export function AlertasConectada() {
 	const [rascunho, setRascunho] = useState<Preferencias | null>(null)
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	// uma instância por montagem: a trava de "uma gravação por vez" vive nela
+	const [gravar] = useState(() =>
+		gravacaoNaHora<Preferencias>({
+			mostrar: setRascunho,
+			enviar: corpo => chamarApi('/notificacoes/preferencias', { metodo: 'PUT', corpo }),
+			aoFalhar: e => setErro(mensagemAoSalvar(e)),
+			aoTerminar: () => {
+				setSalvando(false)
+				leitura.recarregar()
+			},
+		}),
+	)
 
 	/**
 	 * O rascunho recomeça só quando chega uma leitura nova — não a cada render, que apagaria o que o
@@ -70,18 +83,11 @@ export function AlertasConectada() {
 		})),
 	]
 
-	async function salvar() {
-		if (!rascunho) return
+	function mudar(proximas: Preferencias) {
+		if (!semeadoCom || salvando) return
 		setSalvando(true)
 		setErro(undefined)
-		try {
-			await chamarApi('/notificacoes/preferencias', { metodo: 'PUT', corpo: rascunho })
-			leitura.recarregar()
-		} catch (e) {
-			setErro(mensagemAoSalvar(e))
-		} finally {
-			setSalvando(false)
-		}
+		void gravar(semeadoCom, proximas)
 	}
 
 	return (
@@ -91,12 +97,12 @@ export function AlertasConectada() {
 			salvando={salvando}
 			erro={erro}
 			aoAlternar={tipo =>
-				setRascunho(r =>
-					r ? { ...r, emailPorTipo: { ...r.emailPorTipo, [tipo]: !r.emailPorTipo[tipo] } } : r,
-				)
+				mudar({
+					...rascunho,
+					emailPorTipo: { ...rascunho.emailPorTipo, [tipo]: !rascunho.emailPorTipo[tipo] },
+				})
 			}
-			aoEscolherFrequencia={frequencia => setRascunho(r => (r ? { ...r, frequencia } : r))}
-			aoSalvar={salvar}
+			aoEscolherFrequencia={frequencia => mudar({ ...rascunho, frequencia })}
 		/>
 	)
 }

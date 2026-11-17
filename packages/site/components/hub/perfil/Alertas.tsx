@@ -65,6 +65,7 @@ function FrequenciaDosAlertas(props: CorpoProps) {
 								name="frequencia"
 								value={f.id}
 								checked={props.frequencia === f.id}
+								aria-disabled={props.salvando || undefined}
 								onChange={() => props.aoEscolherFrequencia?.(f.id)}
 							/>
 							<span className="dwhub-opcao-marca">
@@ -110,7 +111,8 @@ function ListaDosAlertas(props: CorpoProps) {
 							data-slot="interruptor"
 							aria-checked={linha.ligado}
 							checked={linha.ligado}
-							disabled={props.salvando}
+							// `aria-disabled`, não `disabled`: o nativo tira o foco de quem acabou de apertar no teclado
+							aria-disabled={props.salvando || undefined}
 							onChange={() => props.aoAlternar?.(linha.tipo)}
 						/>
 					</label>
@@ -159,19 +161,23 @@ function BotaoSalvarAlertas({ salvando, aoSalvar }: Pick<AlertasProps, 'salvando
 }
 
 /**
- * Meu perfil · Preferências (task 124): a G04 como seção, com o salvar dela, ocupando a largura da grade. A frequência
- * vem acima da lista, com as opções lado a lado: na lateral, como na G04, deixava vazia a coluna ao lado da lista.
+ * Meu perfil · Preferências (task 124): a G04 como seção, ocupando a largura da grade. A frequência vem acima da
+ * lista, com as opções lado a lado: na lateral, como na G04, deixava vazia a coluna ao lado da lista. Sem botão de
+ * salvar: cada mudança grava na hora (`gravacaoNaHora`), e o aviso de status diz quando está gravando.
  */
-export function PreferenciasDeAlertas(props: Omit<AlertasProps, 'iniciais' | 'areas'>) {
+export function PreferenciasDeAlertas(props: Omit<AlertasProps, 'iniciais' | 'areas' | 'aoSalvar'>) {
 	return (
 		<section className="dwhub-perfil-preferencias" aria-label="Preferências">
 			{/* o cabeçalho de página, com h2: o h1 da tela é o nome no cabeçalho de identidade */}
 			<header className="dwhub-cabecalho">
 				<div className="dwhub-cabecalho-copy">
 					<h2>Preferências</h2>
-					<p>Os alertas por e-mail. Desligar o e-mail não esconde nada no Hub.</p>
+					<p>Os alertas por e-mail, gravados a cada mudança. Desligar o e-mail não esconde nada no Hub.</p>
 				</div>
-				<BotaoSalvarAlertas salvando={props.salvando} aoSalvar={props.aoSalvar} />
+				{/* montado sempre: o leitor de tela só anuncia o status que muda dentro de um nó que já existia */}
+				<p className="dwhub-dialogo-explicacao" role="status">
+					{props.salvando ? 'Salvando…' : null}
+				</p>
 			</header>
 			<FrequenciaDosAlertas {...props} />
 			<ListaDosAlertas {...props} />

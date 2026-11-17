@@ -34,3 +34,23 @@ describe('hub · Alertas por e-mail, a ordem dos painéis', () => {
 		])
 	})
 })
+
+/** Task 124: no Meu perfil cada mudança grava na hora; o botão "Salvar alertas" saiu. */
+describe('hub · Preferências, sem o botão de salvar', () => {
+	it('não tem o "Salvar alertas" e avisa enquanto grava', () => {
+		const parada = renderToStaticMarkup(<PreferenciasDeAlertas {...PROPS} />)
+		const gravando = renderToStaticMarkup(<PreferenciasDeAlertas {...PROPS} salvando />)
+
+		expect(parada).not.toContain('Salvar alertas')
+		expect(parada).toMatch(/role="status"[^>]*><\/p>/)
+		expect(gravando).toMatch(/role="status"[^>]*>Salvando…<\/p>/)
+	})
+
+	/** O `disabled` nativo tira o interruptor do foco de quem acabou de apertá-lo no teclado (como o "Sair"). */
+	it('gravando, os interruptores ficam aria-disabled, não disabled', () => {
+		const html = renderToStaticMarkup(<PreferenciasDeAlertas {...PROPS} salvando />)
+
+		expect(html).toMatch(/<input[^>]*role="switch"[^>]*aria-disabled="true"/)
+		expect(html).not.toMatch(/<input[^>]*role="switch"[^>]*disabled=""/)
+	})
+})
