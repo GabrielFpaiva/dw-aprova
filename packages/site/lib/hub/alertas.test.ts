@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ALERTAS, alertaDo, gravacaoNaHora, TIPOS_DA_G04, tipoNaG04Do } from './alertas'
+import { ALERTAS, alertaDo, TIPOS_DA_G04, tipoNaG04Do } from './alertas'
 
 describe('hub · G04', () => {
 	/** Espelha `TIPOS_COM_PREFERENCIA` da API; um tipo novo lá sem rótulo aqui sumiria da tela. */
@@ -152,67 +152,5 @@ describe('hub · G04 a desistência por quem lê (task 35)', () => {
 		expect(alertaDo('DESISTENCIA_AVISADA', 'GERENTE')).toEqual(ALERTAS.DESISTENCIA_AVISADA)
 		expect(alertaDo('DESISTENCIA_AVISADA', undefined)).toEqual(ALERTAS.DESISTENCIA_AVISADA)
 		expect(alertaDo('LEAD_ENVIADO', 'CORRETOR')).toEqual(ALERTAS.LEAD_ENVIADO)
-	})
-})
-
-/** Task 124: as Preferências gravam cada mudança na hora, sem o botão "Salvar alertas". */
-describe('hub · Preferências, a gravação na hora', () => {
-	function gravacao(enviar: (valor: string) => Promise<unknown>) {
-		const telas: string[] = []
-		const falhas: unknown[] = []
-		let terminadas = 0
-		const gravar = gravacaoNaHora<string>({
-			mostrar: valor => telas.push(valor),
-			enviar,
-			aoFalhar: erro => falhas.push(erro),
-			aoTerminar: () => terminadas++,
-		})
-		return { gravar, telas, falhas, terminadas: () => terminadas }
-	}
-
-	it('mostra a mudança na hora e grava', async () => {
-		const enviados: string[] = []
-		const g = gravacao(async valor => enviados.push(valor))
-
-		await g.gravar('gravado', 'novo')
-
-		expect(g.telas).toEqual(['novo'])
-		expect(enviados).toEqual(['novo'])
-		expect(g.falhas).toEqual([])
-		expect(g.terminadas()).toBe(1)
-	})
-
-	it('se o PUT falha, a tela volta ao que estava gravado e a falha aparece', async () => {
-		const recusa = new Error('500')
-		const g = gravacao(async () => {
-			throw recusa
-		})
-
-		await g.gravar('gravado', 'novo')
-
-		expect(g.telas).toEqual(['novo', 'gravado'])
-		expect(g.falhas).toEqual([recusa])
-		expect(g.terminadas()).toBe(1)
-	})
-
-	it('uma por vez: a mudança que chega com outra gravando é ignorada', async () => {
-		let liberar = () => {}
-		const enviados: string[] = []
-		const g = gravacao(valor => {
-			enviados.push(valor)
-			return new Promise<void>(resolve => {
-				liberar = resolve
-			})
-		})
-
-		const primeira = g.gravar('gravado', 'a')
-		await g.gravar('gravado', 'b')
-		liberar()
-		await primeira
-		const terceira = g.gravar('a', 'c')
-		liberar()
-		await terceira
-
-		expect(enviados).toEqual(['a', 'c'])
 	})
 })

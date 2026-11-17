@@ -1,5 +1,6 @@
 import { Check, MessageSquareOff } from 'lucide-react'
 import type { TipoDaG04 } from '@/lib/hub/alertas'
+import { ErroFlutuante } from '../AvisoFlutuante'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -163,7 +164,7 @@ function BotaoSalvarAlertas({ salvando, aoSalvar }: Pick<AlertasProps, 'salvando
 /**
  * Meu perfil · Preferências (task 124): a G04 como seção, ocupando a largura da grade. A frequência vem acima da
  * lista, com as opções lado a lado: na lateral, como na G04, deixava vazia a coluna ao lado da lista. Sem botão de
- * salvar: cada mudança grava na hora (`gravacaoNaHora`), e o aviso de status diz quando está gravando.
+ * salvar: cada mudança grava na hora, e o aviso de status diz quando está gravando.
  */
 export function PreferenciasDeAlertas(props: Omit<AlertasProps, 'iniciais' | 'areas' | 'aoSalvar'>) {
 	return (
@@ -180,7 +181,9 @@ export function PreferenciasDeAlertas(props: Omit<AlertasProps, 'iniciais' | 'ar
 				</p>
 			</header>
 			<FrequenciaDosAlertas {...props} />
-			<ListaDosAlertas {...props} />
+			{/* o erro flutua: no pé da lista ficava longe do interruptor que voltou (review da PR) */}
+			<ListaDosAlertas {...props} erro={undefined} />
+			<ErroFlutuante texto={props.erro} />
 		</section>
 	)
 }

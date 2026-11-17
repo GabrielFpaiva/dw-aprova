@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { alertaDo, gravacaoNaHora, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
+import { alertaDo, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { usePerfil } from '@/lib/hub/perfil'
+import { useAcao } from '@/lib/hub/useAcao'
 import { EsqueletoDePainel } from '../../Esqueleto'
 import { type Frequencia, type LinhaDeAlerta, PreferenciasDeAlertas } from '../Alertas'
 
@@ -19,26 +20,13 @@ interface Preferencias {
  * sozinha: a leitura dos alertas não segura nem derruba o resto do perfil. As linhas seguem a ordem do pen (`TIPOS_DA_G04`), filtradas ao que o `GET`
  * trouxe; um tipo que a API tem e o site ainda não conhece entra no fim, com o código de título,
  * para não sumir. O `PUT` manda o mapa inteiro que o `GET` trouxe: a API exige todas as chaves. Cada mudança grava
- * na hora (`gravacaoNaHora`); se falhar, a tela volta ao que estava gravado.
+ * na hora, uma de cada vez (`useAcao`); se falhar, a tela volta ao que estava gravado.
  */
 export function AlertasConectada() {
 	const papel = usePerfil().perfil?.papel
 	const leitura = useLeitura<Preferencias>('/notificacoes/preferencias')
 	const [rascunho, setRascunho] = useState<Preferencias | null>(null)
-	const [salvando, setSalvando] = useState(false)
-	const [erro, setErro] = useState<string | undefined>()
-	// uma instância por montagem: a trava de "uma gravação por vez" vive nela
-	const [gravar] = useState(() =>
-		gravacaoNaHora<Preferencias>({
-			mostrar: setRascunho,
-			enviar: corpo => chamarApi('/notificacoes/preferencias', { metodo: 'PUT', corpo }),
-			aoFalhar: e => setErro(mensagemAoSalvar(e)),
-			aoTerminar: () => {
-				setSalvando(false)
-				leitura.recarregar()
-			},
-		}),
-	)
+	const acao = useAcao(mensagemAoSalvar)
 
 	/**
 	 * O rascunho recomeça só quando chega uma leitura nova — não a cada render, que apagaria o que o
@@ -84,18 +72,29 @@ export function AlertasConectada() {
 	]
 
 	function mudar(proximas: Preferencias) {
-		if (!semeadoCom || salvando) return
-		setSalvando(true)
-		setErro(undefined)
-		void gravar(semeadoCom, proximas)
+		const gravadas = semeadoCom
+		if (!gravadas) return
+		// com outra gravação em andamento o `executar` ignora, e o interruptor (controlado) volta sozinho
+		void acao.executar('preferencias', async () => {
+			setRascunho(proximas)
+			try {
+				await chamarApi('/notificacoes/preferencias', { metodo: 'PUT', corpo: proximas })
+			} catch (e) {
+				// a recusa volta ao gravado; na falha depois do commit, a releitura que o `chamarApi` dispara acerta a tela
+				setRascunho(gravadas)
+				throw e
+			} finally {
+				leitura.recarregar()
+			}
+		})
 	}
 
 	return (
 		<PreferenciasDeAlertas
 			linhas={linhas}
 			frequencia={rascunho.frequencia}
-			salvando={salvando}
-			erro={erro}
+			salvando={acao.ocupada !== null}
+			erro={acao.erro}
 			aoAlternar={tipo =>
 				mudar({
 					...rascunho,

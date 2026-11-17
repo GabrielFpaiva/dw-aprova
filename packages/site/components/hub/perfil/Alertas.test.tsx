@@ -54,3 +54,15 @@ describe('hub · Preferências, sem o botão de salvar', () => {
 		expect(html).not.toMatch(/<input[^>]*role="switch"[^>]*disabled=""/)
 	})
 })
+
+/** Review da PR: o erro no pé da lista ficava a ~1000 px da frequência, e o interruptor voltava sem explicação. */
+describe('hub · Preferências, o erro da gravação', () => {
+	it('aparece flutuando, não no pé da lista', () => {
+		const html = renderToStaticMarkup(
+			<PreferenciasDeAlertas {...PROPS} erro="Não foi possível salvar. Tente de novo." />,
+		)
+
+		expect(html).toMatch(/class="dwhub-erro dwhub-erro-flutuante" role="alert">Não foi possível salvar/)
+		expect(html.match(/role="alert"/g)).toHaveLength(1)
+	})
+})
