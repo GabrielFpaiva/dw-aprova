@@ -94,3 +94,24 @@ código, e seguem a régua de fidelidade do `packages/app`.
 - O formato do envio das imagens (multipart ou upload assinado, como o `/documentos/onboarding`) e o teto de tamanho.
 - O desenho da porta (`ProvaDeVidaProvider` encolhida ou trocada) e os nomes dos usecases.
 - Os limiares finais, a partir do spike.
+
+## Spike (17/11)
+
+Página descartável com a Human 3.3.6, medida pelo Gabriel na webcam do Mac (Chrome), com o RG dele:
+
+| Caso | Similaridade | Antispoof | Liveness |
+|---|---|---|---|
+| Mesma pessoa, pouca luz | 0,42 | 0,62 | 0,99 |
+| Mesma pessoa, luz acesa | 0,59 | 0,80 | 1,00 |
+| Mesma pessoa, luz acesa | 0,63 | 0,65 | 0,99 |
+| Outra pessoa | 0,31 | 0,69 | 0,95 |
+
+- A Human achou o rosto no RG e separou as duas pessoas; a luz pesa mais que tudo (0,42 → 0,6).
+- A primeira contagem de piscadas estava errada (23 e 74): conta só quando os dois olhos fecham no mesmo quadro,
+  depois de pelo menos 300 ms abertos.
+- **Decisão do Gabriel (17/11): o spike para aqui**, e a calibração vem do uso real. Limiares de partida: **0,5** na
+  similaridade, no antispoof e no liveness (o da Human para a similaridade; os reais medidos ficaram de 0,62 a 1,00).
+  A selfie confere a claridade antes de medir e pede mais luz. As notas de cada verificação vão para a auditoria, e é
+  por elas que os limiares se ajustam.
+- **Sem medir:** foto na tela de outro celular (se o antispoof pega), a CNH (só o RG foi medido) e o celular. Saem no
+  teste do Gabriel no fim (Task 6).
