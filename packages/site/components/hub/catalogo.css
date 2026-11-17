@@ -1302,6 +1302,28 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--espaco-8);
+}
+
+/* os blocos da mesma linha têm a mesma altura, e o botão do formulário desce para o pé do card */
+.dwhub-perfil-blocos .dwhub-painel-corpo,
+.dwhub-perfil-blocos .dwhub-painel-formulario {
+	flex: 1;
+}
+
+.dwhub-perfil-blocos .dwhub-painel-formulario > .dwhub-botao {
+	margin-top: auto;
+}
+
+/* o `flex: 1` do campo engoliria a sobra, que deve ficar acima do botão */
+.dwhub-perfil-blocos .dwhub-painel-formulario > .dwhub-campo {
+	flex: none;
+}
+
+/* a nova senha e a confirmação lado a lado, para a Segurança não passar muito da altura do Contato */
+.dwhub-perfil-senhas {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: var(--espaco-8);
 	align-items: start;
 }
 
@@ -1310,6 +1332,13 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	grid-column: 1 / -1;
 	flex-direction: column;
 	gap: var(--espaco-8);
+}
+
+/* a frequência fica acima da lista na largura toda: as opções lado a lado, e empilhadas quando não cabem */
+.dwhub-perfil-preferencias .dwhub-opcoes {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+	gap: var(--espaco-4);
 }
 
 .dwhub-perfil-preferencias h2 {

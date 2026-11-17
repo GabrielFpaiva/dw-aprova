@@ -1,5 +1,6 @@
 import { Check, MessageSquareOff } from 'lucide-react'
 import type { TipoDaG04 } from '@/lib/hub/alertas'
+import { ErroFlutuante } from '../AvisoFlutuante'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -36,83 +37,94 @@ export interface AlertasProps {
 	aoSalvar?: () => void
 }
 
-/** O corpo da G04: a lista dos alertas e, ao lado, a frequência. A tela G04 e o Meu perfil (task 124) o usam. */
-function CorpoDosAlertas(props: Omit<AlertasProps, 'iniciais' | 'areas' | 'aoSalvar'>) {
+type CorpoProps = Omit<AlertasProps, 'iniciais' | 'areas' | 'aoSalvar'>
+
+/** O corpo da G04: a lista dos alertas e, ao lado, a frequência, como o pen. */
+function CorpoDosAlertas(props: CorpoProps) {
 	return (
-		<Colunas
-			larguraLateral={400}
-			lateral={
-				<>
-					<Painel titulo="Frequência" subtitulo="Como os avisos chegam">
-						<fieldset className="dwhub-opcoes" data-respiro="20" aria-label="Frequência">
-							{/* Sem legenda visível: o pen usa o título do painel. */}
-							{FREQUENCIAS.map(f => (
-								<label
-									key={f.id}
-									className="dwhub-opcao"
-									data-slot="opcao"
-									data-escolhida={props.frequencia === f.id || undefined}
-								>
-									<input
-										type="radio"
-										name="frequencia"
-										value={f.id}
-										checked={props.frequencia === f.id}
-										onChange={() => props.aoEscolherFrequencia?.(f.id)}
-									/>
-									<span className="dwhub-opcao-marca">
-										{props.frequencia === f.id ? <Check size={12} strokeWidth={3} /> : null}
-									</span>
-									<span className="dwhub-opcao-copy">
-										<strong>{f.titulo}</strong>
-										<span>{f.detalhe}</span>
-									</span>
-								</label>
-							))}
-						</fieldset>
-					</Painel>
-					<p className="dwhub-regra" data-respiro="16">
-						<MessageSquareOff size={19} />
-						<span>
-							Nenhum alerta operacional sai por WhatsApp. Ele é o contato direto da equipe e com o cliente.
-						</span>
-					</p>
-				</>
-			}
-		>
-			<Painel titulo="Quando avisar por e-mail" subtitulo="Os alertas do Hub">
-				<div className="dwhub-lista">
-					{props.linhas.map(linha => (
+		<Colunas larguraLateral={400} lateral={<FrequenciaDosAlertas {...props} />}>
+			<ListaDosAlertas {...props} />
+		</Colunas>
+	)
+}
+
+function FrequenciaDosAlertas(props: CorpoProps) {
+	return (
+		<>
+			<Painel titulo="Frequência" subtitulo="Como os avisos chegam">
+				<fieldset className="dwhub-opcoes" data-respiro="20" aria-label="Frequência">
+					{/* Sem legenda visível: o pen usa o título do painel. */}
+					{FREQUENCIAS.map(f => (
 						<label
-							key={linha.tipo}
-							className="dwhub-interruptor-linha"
-							data-respiro="13"
-							data-desabilitado={props.salvando || undefined}
+							key={f.id}
+							className="dwhub-opcao"
+							data-slot="opcao"
+							data-escolhida={props.frequencia === f.id || undefined}
 						>
-							<span className="dwhub-linha-acao-copy">
-								<strong>{linha.titulo}</strong>
-								<span>{linha.detalhe}</span>
-							</span>
 							<input
-								type="checkbox"
-								role="switch"
-								className="dwhub-interruptor"
-								data-slot="interruptor"
-								aria-checked={linha.ligado}
-								checked={linha.ligado}
-								disabled={props.salvando}
-								onChange={() => props.aoAlternar?.(linha.tipo)}
+								type="radio"
+								name="frequencia"
+								value={f.id}
+								checked={props.frequencia === f.id}
+								aria-disabled={props.salvando || undefined}
+								onChange={() => props.aoEscolherFrequencia?.(f.id)}
 							/>
+							<span className="dwhub-opcao-marca">
+								{props.frequencia === f.id ? <Check size={12} strokeWidth={3} /> : null}
+							</span>
+							<span className="dwhub-opcao-copy">
+								<strong>{f.titulo}</strong>
+								<span>{f.detalhe}</span>
+							</span>
 						</label>
 					))}
-				</div>
-				{props.erro ? (
-					<p className="dwhub-erro" role="alert">
-						{props.erro}
-					</p>
-				) : null}
+				</fieldset>
 			</Painel>
-		</Colunas>
+			<p className="dwhub-regra" data-respiro="16">
+				<MessageSquareOff size={19} />
+				<span>
+					Nenhum alerta operacional sai por WhatsApp. Ele é o contato direto da equipe e com o cliente.
+				</span>
+			</p>
+		</>
+	)
+}
+
+function ListaDosAlertas(props: CorpoProps) {
+	return (
+		<Painel titulo="Quando avisar por e-mail" subtitulo="Os alertas do Hub">
+			<div className="dwhub-lista">
+				{props.linhas.map(linha => (
+					<label
+						key={linha.tipo}
+						className="dwhub-interruptor-linha"
+						data-respiro="13"
+						data-desabilitado={props.salvando || undefined}
+					>
+						<span className="dwhub-linha-acao-copy">
+							<strong>{linha.titulo}</strong>
+							<span>{linha.detalhe}</span>
+						</span>
+						<input
+							type="checkbox"
+							role="switch"
+							className="dwhub-interruptor"
+							data-slot="interruptor"
+							aria-checked={linha.ligado}
+							checked={linha.ligado}
+							// `aria-disabled`, não `disabled`: o nativo tira o foco de quem acabou de apertar no teclado
+							aria-disabled={props.salvando || undefined}
+							onChange={() => props.aoAlternar?.(linha.tipo)}
+						/>
+					</label>
+				))}
+			</div>
+			{props.erro ? (
+				<p className="dwhub-erro" role="alert">
+					{props.erro}
+				</p>
+			) : null}
+		</Painel>
 	)
 }
 
@@ -149,19 +161,29 @@ function BotaoSalvarAlertas({ salvando, aoSalvar }: Pick<AlertasProps, 'salvando
 	)
 }
 
-/** Meu perfil · Preferências (task 124): a G04 como seção, com o salvar dela, ocupando a largura da grade. */
-export function PreferenciasDeAlertas(props: Omit<AlertasProps, 'iniciais' | 'areas'>) {
+/**
+ * Meu perfil · Preferências (task 124): a G04 como seção, ocupando a largura da grade. A frequência vem acima da
+ * lista, com as opções lado a lado: na lateral, como na G04, deixava vazia a coluna ao lado da lista. Sem botão de
+ * salvar: cada mudança grava na hora, e o aviso de status diz quando está gravando.
+ */
+export function PreferenciasDeAlertas(props: Omit<AlertasProps, 'iniciais' | 'areas' | 'aoSalvar'>) {
 	return (
 		<section className="dwhub-perfil-preferencias" aria-label="Preferências">
 			{/* o cabeçalho de página, com h2: o h1 da tela é o nome no cabeçalho de identidade */}
 			<header className="dwhub-cabecalho">
 				<div className="dwhub-cabecalho-copy">
 					<h2>Preferências</h2>
-					<p>Os alertas por e-mail. Desligar o e-mail não esconde nada no Hub.</p>
+					<p>Os alertas por e-mail, gravados a cada mudança. Desligar o e-mail não esconde nada no Hub.</p>
 				</div>
-				<BotaoSalvarAlertas salvando={props.salvando} aoSalvar={props.aoSalvar} />
+				{/* montado sempre: o leitor de tela só anuncia o status que muda dentro de um nó que já existia */}
+				<p className="dwhub-dialogo-explicacao" role="status">
+					{props.salvando ? 'Salvando…' : null}
+				</p>
 			</header>
-			<CorpoDosAlertas {...props} />
+			<FrequenciaDosAlertas {...props} />
+			{/* o erro flutua: no pé da lista ficava longe do interruptor que voltou (review da PR) */}
+			<ListaDosAlertas {...props} erro={undefined} />
+			<ErroFlutuante texto={props.erro} />
 		</section>
 	)
 }
