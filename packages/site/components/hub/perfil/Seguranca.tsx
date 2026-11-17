@@ -41,19 +41,21 @@ export function Seguranca(props: SegurancaProps) {
 					<input type="email" name="email" autoComplete="username" value={props.email} readOnly hidden />
 				) : null}
 				<Campo rotulo="Senha atual" icone={Lock} autoComplete="current-password" {...campo('atual')} />
-				<Campo
-					rotulo="Nova senha"
-					icone={KeyRound}
-					autoComplete="new-password"
-					ajuda="De 12 a 72 caracteres."
-					{...campo('nova')}
-				/>
-				<Campo
-					rotulo="Confirme a nova senha"
-					icone={KeyRound}
-					autoComplete="new-password"
-					{...campo('confirmacao')}
-				/>
+				<div className="dwhub-perfil-senhas">
+					<Campo
+						rotulo="Nova senha"
+						icone={KeyRound}
+						autoComplete="new-password"
+						ajuda="De 12 a 72 caracteres."
+						{...campo('nova')}
+					/>
+					<Campo
+						rotulo="Confirme a nova senha"
+						icone={KeyRound}
+						autoComplete="new-password"
+						{...campo('confirmacao')}
+					/>
+				</div>
 				{props.erro ? (
 					<p className="dwhub-erro" role="alert">
 						{props.erro}
