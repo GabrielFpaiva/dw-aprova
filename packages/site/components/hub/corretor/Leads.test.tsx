@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
-const { Padrao } = await import('./Leads.stories')
+const { ComOrdem, Padrao } = await import('./Leads.stories')
 const { LeadsDoCorretor: Leads, Liberacao } = await import('./Leads')
 
 type PropsDaB02 = ComponentProps<typeof Leads>
@@ -236,5 +236,29 @@ describe('hub · B02 meus leads · informar o CPF', () => {
 		expect(acoes.some(a => a.includes('Informar CPF'))).toBe(false)
 		expect(html).toContain('Ana · WhatsApp (83) 9 9876-5432')
 		expect(html).toContain('na sua carteira')
+	})
+})
+
+/** Pedido de 17/11: o lead cadastrado por último ficava na última página. Um clique inverte a lista. */
+describe('hub · B02 meus leads · o botão "Mais recentes / Mais antigos"', () => {
+	it('aparece só com a ordem (a API que ordena), no cabeçalho, ao lado do filtro de status', () => {
+		expect(renderToStaticMarkup(<Leads {...(Padrao.args as PropsDaB02)} />)).not.toContain(
+			'data-slot="ordem-da-lista"',
+		)
+		const html = renderToStaticMarkup(<Leads {...(ComOrdem.args as PropsDaB02)} />)
+		expect(html).toMatch(/data-slot="ordem-da-lista" data-ordem="RECENTES">[\s\S]*?Mais recentes<\/button>/)
+		expect(html).toContain('title="Mostrar os mais antigos primeiro"')
+		// no cabeçalho, junto do filtro de status: a linha das abas fica como era, com a busca ao lado
+		expect(html).toMatch(
+			/<header class="dwhub-cabecalho">[\s\S]*?Filtrar por status[\s\S]*?data-slot="ordem-da-lista"[\s\S]*?<\/header>/,
+		)
+	})
+
+	it('diz a ordem em que a lista está e oferece a outra', () => {
+		const html = renderToStaticMarkup(
+			<Leads {...(ComOrdem.args as PropsDaB02)} ordem={{ ordem: 'ANTIGOS', aoTrocar: () => {} }} />,
+		)
+		expect(html).toMatch(/data-ordem="ANTIGOS">[\s\S]*?Mais antigos<\/button>/)
+		expect(html).toContain('title="Mostrar os mais recentes primeiro"')
 	})
 })

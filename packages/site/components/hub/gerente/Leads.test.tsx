@@ -6,9 +6,13 @@ import { espaco } from '@/lib/hub/escala'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
-const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito, OrdenadoPorRecentes } = await import(
-	'./Leads.stories'
-)
+const {
+	Padrao,
+	FiltradoPorTriagem,
+	FiltradoPorEnvioOrigemECredito,
+	OrdenadoPorRecentes,
+	OrdenadoPorAntigos,
+} = await import('./Leads.stories')
 const { LeadsParaRecuperar, leadsDoLote } = await import('./Leads')
 type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
 
@@ -132,15 +136,30 @@ describe('hub · A02 leads do Gerente', () => {
 		})
 	})
 
-	/** Task 95: o seletor da ordem só com a API que ordena; o subtítulo diz a ordem. */
-	it('o seletor "Ordenar a fila" aparece só com a ordem nos filtros', () => {
-		expect(html).not.toContain('Ordenar a fila')
+	/**
+	 * Task 95 e o botão de 17/11: a ordem é um botão próprio, ao lado da busca, só com a API que ordena; o
+	 * subtítulo diz a ordem. O seletor "Ordenar a fila" saiu dos filtros.
+	 */
+	it('o botão "Mais recentes / Mais antigos" aparece só com a ordem, e o seletor antigo saiu', () => {
+		expect(html).not.toContain('data-slot="ordem-da-lista"')
 		const recentes = renderToStaticMarkup(
 			<LeadsParaRecuperar {...(OrdenadoPorRecentes.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
 		)
-		expect(recentes).toContain('aria-label="Ordenar a fila: Mais recentes"')
-		expect(recentes).toContain('Mais recentes')
+		expect(recentes).not.toContain('Ordenar a fila')
+		// no fim dos filtros do cabeçalho, onde ficava o seletor: a linha das abas fica como era
+		expect(recentes).toMatch(
+			/<header class="dwhub-cabecalho">[\s\S]*?Filtrar por crédito[\s\S]*?data-slot="ordem-da-lista"[\s\S]*?<\/header>/,
+		)
+		expect(recentes).toMatch(
+			/data-slot="ordem-da-lista" data-ordem="RECENTES">[\s\S]*?Mais recentes<\/button>/,
+		)
+		expect(recentes).toContain('title="Mostrar os mais antigos primeiro"')
 		expect(recentes).toContain('Mais recentes primeiro')
+		const antigos = renderToStaticMarkup(
+			<LeadsParaRecuperar {...(OrdenadoPorAntigos.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
+		)
+		expect(antigos).toMatch(/data-slot="ordem-da-lista" data-ordem="ANTIGOS">[\s\S]*?Mais antigos<\/button>/)
+		expect(antigos).toContain('Mais antigos primeiro')
 	})
 
 	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira selo de aviso. */

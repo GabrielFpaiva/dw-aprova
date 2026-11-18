@@ -137,10 +137,12 @@ test('a aba e a busca vão à URL e à API', async ({ page }) => {
 
 	await page.getByRole('tab', { name: /Novo/ }).click()
 	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO$/)
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES&pagina=1')
 
 	await page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' }).fill('Roberto')
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&busca=Roberto')
+	await expect
+		.poll(() => pedidos.at(-1))
+		.toBe('/hub/dono/leads?estado=NOVO&busca=Roberto&ordem=RECENTES&pagina=1')
 
 	// recarregar mantém o recorte
 	await page.reload()
@@ -152,7 +154,7 @@ test('o corretor de um link antigo não filtra a fila', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const pedidos = await fila(page)
 	await page.goto(`/dwhub/leads?estado=NOVO&corretor=${DIEGO}`)
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES&pagina=1')
 	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toHaveCount(0)
 })
 
@@ -169,7 +171,9 @@ test('trocar a aba enquanto a busca espera mantém as duas, e o espaço digitado
 	await campo.fill('Ana ')
 	await page.getByRole('tab', { name: /Novo/ }).click()
 
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&busca=Ana')
+	await expect
+		.poll(() => pedidos.at(-1))
+		.toBe('/hub/dono/leads?estado=NOVO&busca=Ana&ordem=RECENTES&pagina=1')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO&busca=Ana$/)
 	await expect(campo).toHaveValue('Ana ')
 })

@@ -23,7 +23,7 @@ import {
 	type TriagemDelegadaLida,
 	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
-import { lerPagina, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
+import { lerPagina, ordemPelaEntrada, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
 
 /** Onde a A15 conta "vence em até 3 dias": a visão geral mostra os mesmos pedidos. */
 const URGENTE_EM_DIAS = 3
@@ -112,11 +112,10 @@ const NA_FILA_DO_GERENTE = LEAD_NA_FILA_DO_GERENTE
 
 /**
  * A ordem da lista da A02. A de sempre: os vencendo o prazo primeiro, do mais parado, depois o mais antigo.
- * `RECENTES` (task 95): o lead que entrou por último primeiro — a entrada (`created_at`), não a última
- * mudança de estado, que o `updated_at` guarda e que um lead antigo ganha quando alguém mexe nele.
+ * `RECENTES` (task 95) e `ANTIGOS` (17/11): pela entrada do lead (`ordemPelaEntrada`).
  */
 function ordemDaFila(ordem: OrdemDaFila | undefined, vencendo: SQL): SQL {
-	if (ordem === 'RECENTES') return sql`l.created_at desc, l.id desc`
+	if (ordem) return ordemPelaEntrada(ordem)
 	return sql`${vencendo} desc, l.updated_at asc, l.id asc`
 }
 
