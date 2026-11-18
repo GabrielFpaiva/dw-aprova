@@ -462,7 +462,7 @@ describe('Jornada', () => {
 		})
 	})
 
-	describe('identidade pela Didit (task 29, frente 4)', () => {
+	describe('identidade no celular (task 29, frente 4)', () => {
 		const liberada = () => {
 			const j = novaJornada()
 			j.liberadaSemConsulta()
@@ -519,7 +519,7 @@ describe('Jornada', () => {
 			}
 		})
 
-		it('DOCUMENTO_ENVIADO volta à 04A, e não à 04D, que agora é da Didit', () => {
+		it('DOCUMENTO_ENVIADO volta à 04A, e não à 04D, que agora é da identidade no celular', () => {
 			const j = liberada()
 			j.documentoEnviado()
 			expect(j.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)

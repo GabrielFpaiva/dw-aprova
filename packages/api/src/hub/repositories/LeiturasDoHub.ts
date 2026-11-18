@@ -201,7 +201,7 @@ export interface DetalheDoClienteLido {
 		 * A negociação não abre (`exigirCreditoLiberado`), e a B16 não a oferece (anexo B, item 22): o lead
 		 * vivo espera a liberação, ou a jornada foi bloqueada pelo bureau antes da task 58. O nome é de
 		 * quando o Serasa decidia; fica pelo contrato com o site. Desde a frente 4 da task 29, também a pré-aprovação
-		 * do app pendente (`preAprovacaoPendente`), com a Didit configurada.
+		 * do app pendente (`preAprovacaoPendente`), com a identidade ligada.
 		 */
 		creditoPendente: boolean
 		/** O cliente do app ainda não passou da pré-aprovação (task 29, frente 4, decisão 4; plano P5). */
@@ -498,7 +498,7 @@ export const CATEGORIAS_DA_TRILHA = {
 	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
 	FINANCEIRO: ['financeiro'],
 	NEGOCIACOES: ['negociacao', 'solicitacao'],
-	/** `prova_de_vida`: a confirmação de identidade do app, pela Didit (task 29, frente 4). */
+	/** `prova_de_vida`: a confirmação de identidade do app, no celular (task 29, frente 4). */
 	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa', 'prova_de_vida'],
 	INTERESSES_E_VISITAS: ['interesse', 'visita'],
 	IMOVEIS: ['empreendimento', 'unidade'],
@@ -1630,7 +1630,7 @@ export abstract class LeiturasDoHub {
 	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
 	/** Com `corretorId`, só o cliente da carteira dele; fora dela é `null`, como se não existisse. */
-	/** `travaDoApp`: a Didit configurada, e o cliente do app espera a pré-aprovação (task 29, frente 4). */
+	/** `travaDoApp`: a identidade ligada, e o cliente do app espera a pré-aprovação (task 29, frente 4). */
 	abstract detalheDoCliente(
 		id: string,
 		corretorId?: string,

@@ -286,7 +286,7 @@ describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
 
 	/**
 	 * O Gabriel, sobre a #297 (20/10): quando a primeira leva pedir o extrato do informal, a entrada do app também o
-	 * pede. A renda da entrada é tudo da primeira leva menos o que tem passo próprio no app (a identidade pela Didit e
+	 * pede. A renda da entrada é tudo da primeira leva menos o que tem passo próprio no app (a identidade no celular e
 	 * o comprovante, na 05E): sem lista copiada, o extrato entra sozinho quando a `exigencias` o puser na leva.
 	 */
 	it('o extrato da primeira leva conta como renda da entrada', () => {

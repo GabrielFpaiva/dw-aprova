@@ -449,7 +449,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(
 						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o
 						-- lead vivo também não, desde a task 60 (exigirCreditoLiberado); desde a frente 4 da task 29,
-						-- também a pré-aprovação do app, com a Didit configurada
+						-- também a pré-aprovação do app, com a identidade ligada
 						exists (
 							select 1 from jornada j
 							where j.cliente_id = carteira.id and j.estado = 'BLOQUEADO_CORRETOR'

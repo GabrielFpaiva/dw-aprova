@@ -57,7 +57,7 @@ export function exigencias(leva: Leva, perfil: PerfilDoCliente): Exigencia[] {
 	]
 }
 
-/** O que tem passo próprio na entrada do app: a identidade (pela Didit) e o comprovante de residência (a 05E). */
+/** O que tem passo próprio na entrada do app: a identidade (no celular) e o comprovante de residência (a 05E). */
 const PASSO_PROPRIO_NA_ENTRADA: ReadonlySet<TipoDocumento> = new Set([
 	TipoDocumento.RG_CPF,
 	TipoDocumento.COMPROVANTE_RESIDENCIA,

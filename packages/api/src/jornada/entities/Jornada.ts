@@ -11,7 +11,7 @@ const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 	[EstadoJornada.PODE_CONTINUAR]: [EstadoJornada.DOCUMENTO_ENVIADO],
 	[EstadoJornada.BLOQUEADO_CORRETOR]: [EstadoJornada.PODE_CONTINUAR],
 	[EstadoJornada.DOCUMENTO_ENVIADO]: [EstadoJornada.FACE_CONFIRMADA, EstadoJornada.FACE_FALHOU],
-	// a sessão nova da Didit depois de uma recusa passa de novo pelo documento (frente 4)
+	// a tentativa nova depois de uma recusa passa de novo pelo documento (frente 4)
 	[EstadoJornada.FACE_FALHOU]: [EstadoJornada.FACE_CONFIRMADA, EstadoJornada.DOCUMENTO_ENVIADO],
 	[EstadoJornada.FACE_CONFIRMADA]: [EstadoJornada.IDENTIDADE_CONFIRMADA],
 	[EstadoJornada.IDENTIDADE_CONFIRMADA]: [EstadoJornada.TIPO_RENDA_ESCOLHIDO],
@@ -55,7 +55,7 @@ const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.CPF_INFORMADO]: TelaId.ANALISANDO,
 	[EstadoJornada.PODE_CONTINUAR]: TelaId.IDENTIDADE_INTRO,
 	[EstadoJornada.BLOQUEADO_CORRETOR]: TelaId.EXPLORAR,
-	// a captura do documento e do rosto é da Didit (frente 4): parada aqui, a jornada volta à 04A
+	// a captura do documento e do rosto é da identidade no celular (frente 4): parada aqui, a jornada volta à 04A
 	[EstadoJornada.DOCUMENTO_ENVIADO]: TelaId.IDENTIDADE_INTRO,
 	[EstadoJornada.FACE_FALHOU]: TelaId.FACE_NAO_DEU_CERTO,
 	[EstadoJornada.FACE_CONFIRMADA]: TelaId.IDENTIDADE_CONFIRMADA,
@@ -219,7 +219,7 @@ export class Jornada extends AggregateRoot {
 	}
 
 	/**
-	 * A decisão da Didit (frente 4, P10): o documento e o rosto chegam juntos, numa sessão só. Passa por
+	 * A decisão da identidade (frente 4, P10): o documento e o rosto chegam juntos, num envio só. Passa por
 	 * `DOCUMENTO_ENVIADO` (a não ser que já esteja nele) e termina em `IDENTIDADE_CONFIRMADA` (pela transição dupla
 	 * do `faceConfirmada`) ou em `FACE_FALHOU`. Quem chama salva uma vez.
 	 */
@@ -291,7 +291,7 @@ export class Jornada extends AggregateRoot {
 
 	/**
 	 * O documento de identidade voltou na revisão (frente 4, R4): o rosto foi comparado com ele, então a identidade
-	 * recomeça numa sessão nova da Didit. A renda (do cliente) e os outros documentos ficam.
+	 * recomeça numa tentativa nova. A renda (do cliente) e os outros documentos ficam.
 	 */
 	identidadeDevolvida(rendaDevolvida: number): void {
 		if (this.estadoAtual !== EstadoJornada.EM_ANALISE) throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')

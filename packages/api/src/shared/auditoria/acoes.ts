@@ -544,16 +544,15 @@ export const DADOS_POR_ACAO = {
 	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),
 	/** A varredura recolheu um upload que o navegador nunca confirmou; `horas` é a espera. */
 	recolher_anexo_abandonado: z.object({ enviadoEm: z.string(), horas: z.number() }),
-	// identidade (task 29, frente 4) — nunca o CPF, a imagem do documento nem o link da sessão, que leva o token
-	/** Abriu (ou reaproveitou) a sessão da Didit. */
-	abrir_sessao_de_identidade: z.object({ reaproveitada: z.boolean() }),
+	// identidade (task 29, frente 4) — nunca o CPF, a imagem do documento nem a selfie
 	/**
-	 * A decisão da Didit aplicada (ou repetida, quando o aviso e a consulta chegam juntos). O resultado e o documento
-	 * criado; os scores ficam na `prova_de_vida`.
+	 * A identidade conferida no celular (spec de 17/11): o resultado, as notas da Human (é por elas que os limiares se
+	 * ajustam), a versão do consentimento do rosto e o `RG_CPF` criado.
 	 */
-	aplicar_decisao_da_identidade: z.object({
+	registrar_identidade: z.object({
 		resultado: z.string(),
-		repetida: z.boolean(),
+		scores: z.object({ similaridade: z.number(), antispoof: z.number(), liveness: z.number() }),
+		consentimentoVersao: z.string(),
 		documentoId: z.string().nullable(),
 		/** Só quando o RG novo reavaliou a pré-análise que o cliente já tinha (task 106.5, o R4). */
 		preAnalise: TROCA_DA_PRE_ANALISE.optional(),

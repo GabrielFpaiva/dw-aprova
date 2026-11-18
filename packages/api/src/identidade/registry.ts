@@ -1,30 +1,10 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import {
-	DrizzleSessaoDeIdentidadeRepository,
-	MockSessaoDeIdentidadeRepository,
-	SessaoDeIdentidadeRepository,
-} from './repositories'
-import {
-	AbrirSessaoDeIdentidade,
-	AplicarDecisaoDaIdentidade,
-	ConferirSessoesDeIdentidade,
-	ConsultarSessaoDeIdentidade,
-	ReceberAvisoDaDidit,
-} from './usecases'
+import { RegistrarIdentidade } from './usecases'
 
-const usecases: InstanceRegistry['mock'] = [
-	{ token: AbrirSessaoDeIdentidade, instance: AbrirSessaoDeIdentidade },
-	{ token: AplicarDecisaoDaIdentidade, instance: AplicarDecisaoDaIdentidade },
-	{ token: ConsultarSessaoDeIdentidade, instance: ConsultarSessaoDeIdentidade },
-	{ token: ConferirSessoesDeIdentidade, instance: ConferirSessoesDeIdentidade },
-	{ token: ReceberAvisoDaDidit, instance: ReceberAvisoDaDidit },
-]
+const usecases: InstanceRegistry['mock'] = [{ token: RegistrarIdentidade, instance: RegistrarIdentidade }]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: SessaoDeIdentidadeRepository, instance: MockSessaoDeIdentidadeRepository }, ...usecases],
-	integration: [
-		{ token: SessaoDeIdentidadeRepository, instance: DrizzleSessaoDeIdentidadeRepository },
-		...usecases,
-	],
-	real: [{ token: SessaoDeIdentidadeRepository, instance: DrizzleSessaoDeIdentidadeRepository }, ...usecases],
+	mock: usecases,
+	integration: usecases,
+	real: usecases,
 }

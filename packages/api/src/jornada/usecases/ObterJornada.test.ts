@@ -22,7 +22,7 @@ describe('ObterJornada', () => {
 	let testBed: TestBed
 	let repository: JornadaRepository
 	let obterJornada: ObterJornada
-	let didit: MockProvaDeVidaProvider
+	let provaDeVida: MockProvaDeVidaProvider
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
@@ -31,7 +31,7 @@ describe('ObterJornada', () => {
 		})
 		repository = testBed.resolve(JornadaRepository)
 		obterJornada = testBed.resolve(ObterJornada)
-		didit = testBed.resolve(ProvaDeVidaProvider)
+		provaDeVida = testBed.resolve(ProvaDeVidaProvider)
 	})
 
 	/** O cliente com nome e telefone: sem eles, toda tela é a do contato (task 119, D-2). */
@@ -210,9 +210,9 @@ describe('ObterJornada', () => {
 		}
 	})
 
-	describe('sem a Didit configurada (task 29, frente 4)', () => {
+	describe('sem a identidade ligada (task 29, frente 4)', () => {
 		afterEach(() => {
-			didit.configurado = true
+			provaDeVida.configurado = true
 		})
 
 		it('quem espera a identidade fica no explorar, com o estado de verdade', async () => {
@@ -232,7 +232,7 @@ describe('ObterJornada', () => {
 				const j = Jornada.create({ clienteId: CLIENTE_ID })
 				preparar(j)
 				await repository.save(j)
-				didit.configurado = false
+				provaDeVida.configurado = false
 				expect(await obterJornada.execute({}, { clienteId: CLIENTE_ID })).toMatchObject({
 					estado: j.estado,
 					telaAtual: TelaId.EXPLORAR,
@@ -240,7 +240,7 @@ describe('ObterJornada', () => {
 			}
 		})
 
-		it('com a Didit, a mesma jornada abre a 04A', async () => {
+		it('com a identidade ligada, a mesma jornada abre a 04A', async () => {
 			const j = Jornada.create({ clienteId: CLIENTE_ID })
 			j.liberadaSemConsulta()
 			await repository.save(j)
@@ -249,9 +249,9 @@ describe('ObterJornada', () => {
 			)
 		})
 
-		it('sem a Didit, o que não espera a identidade segue na própria tela', async () => {
+		it('sem a identidade ligada, o que não espera a identidade segue na própria tela', async () => {
 			await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
-			didit.configurado = false
+			provaDeVida.configurado = false
 			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).telaAtual).toBe(TelaId.ANALISANDO)
 		})
 	})

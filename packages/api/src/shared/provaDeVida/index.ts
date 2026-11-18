@@ -1,5 +1,4 @@
-export * from './assinatura'
-export * from './DiditProvaDeVidaProvider'
+export * from './IdentidadeNoCelular'
 export * from './MockProvaDeVidaProvider'
 export * from './ProvaDeVidaErrors'
 export * from './ProvaDeVidaNaoConfigurada'

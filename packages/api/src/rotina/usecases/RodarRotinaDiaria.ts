@@ -2,7 +2,6 @@ import { diaNoNegocio } from '@followup/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConferirSessoesDeIdentidade } from '@identidade/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -56,10 +55,6 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	copiasOrfas: z.number(),
 	/** Follow-ups mensais que venceram e foram avisados (task 71). */
 	followUpsAvisados: z.number(),
-	/** Sessões da Didit sem decisão há mais de uma hora que a rotina decidiu (task 29, frente 4, P12). */
-	identidadesDecididas: z.number(),
-	/** Sessões decididas que ficaram na Didit e a rotina apagou. */
-	identidadesApagadas: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
 	resumos: z.number(),
 })
@@ -67,8 +62,7 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 /**
  * A rotina das 8 h (`pg_cron`, `0 11 * * *` UTC): detecta processos parados e clientes sem
  * contato, sinaliza cada um uma vez por parada, recolhe os uploads abandonados, expira as cópias
- * dos dados do titular (e varre as órfãs do bucket), avisa os follow-ups mensais do dia (task 71), confere as
- * sessões da Didit (task 29, frente 4), e depois manda o
+ * dos dados do titular (e varre as órfãs do bucket), avisa os follow-ups mensais do dia (task 71), e depois manda o
  * resumo diário — depois, para o resumo já levar o que acabou de ser detectado.
  *
  * `somente-leitura` porque ela mesma não escreve nada do negócio: cada sinal passa por um usecase
@@ -99,7 +93,6 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly expirarCopia: ExpirarCopiaDoTitular,
 		private readonly varrerCopias: VarrerCopiasOrfas,
 		private readonly avisarFollowUp: AvisarFollowUpDoDia,
-		private readonly conferirIdentidades: ConferirSessoesDeIdentidade,
 	) {
 		super()
 	}
@@ -195,21 +188,8 @@ export class RodarRotinaDiaria extends Handler<
 			else contagem[resultado] += 1
 		}
 
-		// a identidade do app (task 29, frente 4): o que o aviso da Didit não trouxe e o que não saiu de lá
-		let identidades = { decididas: 0, apagadas: 0, falhas: 0 }
-		const identidade = await this.tentar(async () => {
-			identidades = await this.conferirIdentidades.execute({ agora }, ctx)
-		})
-		if (identidade !== 'ok') contagem[identidade] += 1
-		contagem.falhas += identidades.falhas
-
 		const resumos = await enviarResumoDiario()
-		return {
-			...contagem,
-			identidadesDecididas: identidades.decididas,
-			identidadesApagadas: identidades.apagadas,
-			resumos,
-		}
+		return { ...contagem, resumos }
 	}
 
 	/**

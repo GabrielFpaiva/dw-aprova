@@ -868,7 +868,7 @@ export async function interessesDoCorretor(
 export async function novaNegociacao(
 	corretorId: string | undefined,
 	clienteId: string,
-	/** A Didit configurada: o cliente do app espera a pré-aprovação (task 29, frente 4). */
+	/** A identidade ligada: o cliente do app espera a pré-aprovação (task 29, frente 4). */
 	travaDoApp = false,
 ): Promise<NovaNegociacaoLida | null> {
 	const { rows: donos } = await db.execute<{

@@ -1,10 +1,15 @@
 import type { DomainErrors } from '@identidade/errors'
-import type { ImagensDoDocumento } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import { PDFDocument } from 'pdf-lib'
 
 const ehPng = (b: Uint8Array) =>
 	b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+/** A frente e, quando houver, o verso: as fotos do documento que o app tirou. */
+export interface ImagensDoDocumento {
+	readonly frente: Uint8Array
+	readonly verso: Uint8Array | null
+}
+
 const ehJpeg = (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
 
 /**

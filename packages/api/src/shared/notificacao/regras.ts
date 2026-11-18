@@ -1099,7 +1099,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	devolver_documento_da_pre_aprovacao: comAvisosDaPreAnalise(),
 	recusar_pre_aprovacao: comAvisosDaPreAnalise(),
 	liberar_pre_aprovacao_recusada: comAvisosDaPreAnalise(),
-	aplicar_decisao_da_identidade: comAvisosDaPreAnalise(),
+	registrar_identidade: comAvisosDaPreAnalise(),
 	// o envio da leva pelo app (task 31): avisa como o anexo do Hub
 	confirmar_documento_da_leva: documentoParaRevisar,
 	devolver_documento: documentoDevolvido,

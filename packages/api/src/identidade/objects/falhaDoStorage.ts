@@ -2,14 +2,13 @@ import type { StorageErrors } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 
 /**
- * A falha ao guardar o documento da Didit (revisão do plano, J6, estreitado na revisão da #292). Três casos:
+ * A falha ao guardar a foto do documento que veio do celular (revisão do plano, J6, estreitado na revisão da #292):
  *
  * - **A recusa do próprio arquivo** (o tamanho, que a G05 baixa no bucket, ou o tipo): tentar de novo dá o mesmo erro
- *   para sempre, e a decisão fecha como `DOCUMENTO_NAO_CONFIRMADO` (`arquivoRecusadoPeloStorage`).
- * - **A configuração da DW** (credencial 401/403, bucket inexistente, chave inválida): não é culpa do documento do
- *   cliente. A decisão fica `AGUARDANDO`, com alarme no log, e a sessão na Didit **não** é apagada: quando a
- *   configuração voltar, a consulta, o aviso ou a rotina aplicam a verificação boa (`falhaDeConfiguracao`).
- * - **O resto** (rede, 5xx, 408, 429, o 4xx que não se reconhece): passa sozinho, e a decisão fica `AGUARDANDO`.
+ *   para sempre, e a identidade fecha como `DOCUMENTO_NAO_CONFIRMADO` (`arquivoRecusadoPeloStorage`).
+ * - **A configuração da DW** (credencial 401/403, bucket inexistente, chave inválida): não é culpa do documento. O erro
+ *   sobe, com alarme no log, e nada muda: o cliente tenta de novo depois (`falhaDeConfiguracao`).
+ * - **O resto** (rede, 5xx, 408, 429, o 4xx que não se reconhece): passa sozinho; o erro sobe e nada muda.
  */
 
 const DO_STORAGE: ReadonlySet<string> = new Set<StorageErrors>([
@@ -66,12 +65,6 @@ export function falhaDeConfiguracao(erro: unknown): boolean {
 	)
 }
 
-/** A falha que deixa a decisão `AGUARDANDO`: a Didit fora do ar, ou o storage por qualquer motivo que não o arquivo. */
-export function falhaPassageira(erro: unknown): boolean {
-	if (erro instanceof BaseError && erro.code === 'PROVA_DE_VIDA_INDISPONIVEL') return true
-	return doStorage(erro) && !arquivoRecusadoPeloStorage(erro)
-}
-
 /** O código e o status, para o log: nunca o caminho nem a mensagem do storage. */
 export function resumoDaFalha(erro: unknown): string {
 	if (!(erro instanceof BaseError)) return erro instanceof Error ? erro.name : 'erro'
@@ -80,12 +73,12 @@ export function resumoDaFalha(erro: unknown): string {
 }
 
 /**
- * A linha do log da decisão que não entrou agora. A configuração do storage é alarme (ALERTA): a DW corrige, e até lá
- * toda verificação aprovada espera. Nunca o caminho, a URL ou a imagem: só o código e o status.
+ * A linha do log da identidade que não entrou agora. A configuração do storage é alarme (ALERTA): a DW corrige, e até
+ * lá toda confirmação falha. Nunca o caminho, a URL ou a imagem: só o código e o status.
  */
 export function logDaDecisaoQueNaoEntrou(erro: unknown): string {
 	if (falhaDeConfiguracao(erro)) {
-		return `[identidade] ALERTA: a configuração do storage recusou o documento da Didit (${resumoDaFalha(erro)}). A decisão fica AGUARDANDO e a sessão segue na Didit até corrigir.`
+		return `[identidade] ALERTA: a configuração do storage recusou o documento do celular (${resumoDaFalha(erro)}). Nada muda até corrigir.`
 	}
-	return `[identidade] a decisão da Didit não entrou agora (${resumoDaFalha(erro)}); a próxima consulta, o aviso ou a rotina tentam de novo.`
+	return `[identidade] o documento do celular não entrou agora (${resumoDaFalha(erro)}); o cliente tenta de novo.`
 }

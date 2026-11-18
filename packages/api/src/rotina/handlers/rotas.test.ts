@@ -75,8 +75,6 @@ describe('rotas das rotinas', () => {
 				'copiasOrfas',
 				'falhas',
 				'followUpsAvisados',
-				'identidadesApagadas',
-				'identidadesDecididas',
 				'processosParados',
 				'pulados',
 				'resumos',

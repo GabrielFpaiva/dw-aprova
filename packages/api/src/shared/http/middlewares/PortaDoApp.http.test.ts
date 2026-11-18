@@ -60,7 +60,16 @@ const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 	{ caminho: `/meus-documentos/${DOCUMENTO}/confirmar`, corpo: {} },
 	{ caminho: '/dispositivos', corpo: { token: 'push-token', plataforma: 'ANDROID' } },
 	{ caminho: '/dispositivos/remocao', corpo: { token: 'push-token' } },
-	{ caminho: '/identidade/sessao', corpo: { consentimento: ACEITE } },
+	{
+		caminho: '/identidade',
+		corpo: {
+			consentimento: ACEITE,
+			resultado: 'CONFIRMADO',
+			scores: { similaridade: 0.6, antispoof: 0.8, liveness: 0.99 },
+			frente: 'AAAA',
+			verso: 'AAAA',
+		},
+	},
 	{ caminho: '/jornada/renda', corpo: { tipo: 'FORMAL' } },
 	{ caminho: '/jornada/analise', corpo: {} },
 	{ caminho: '/jornada/contato', corpo: { nome: 'Maria', whatsapp: '83998765432' } },

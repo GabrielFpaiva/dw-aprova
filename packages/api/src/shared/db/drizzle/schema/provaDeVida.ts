@@ -1,8 +1,10 @@
-import type { DecisaoFinal } from '@shared/provaDeVida'
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 
 /**
+ * **Sem uso desde 17/11** (a identidade no celular, sem a Didit): a auditoria `registrar_identidade` guarda o
+ * resultado e os scores. A tabela fica até uma limpeza à parte, porque apagá-la é migration que o release segura.
+ *
  * Uma linha por sessão de verificação na Didit (task 29, frente 4). **Nenhuma imagem**: a selfie nunca passa pela
  * API, e a foto do documento vira `documento` (`RG_CPF`). `scores` guarda o status, o score e os códigos de risco de
  * cada etapa, para ajustar os limiares no console da Didit.
@@ -23,7 +25,7 @@ export const provaDeVida = pgTable(
 		consentimentoVersao: varchar('consentimento_versao', { length: 16 }).notNull(),
 		status: text('status'),
 		resultado: text('resultado'),
-		scores: jsonb('scores').$type<DecisaoFinal['etapas']>(),
+		scores: jsonb('scores').$type<Record<string, unknown>>(),
 		ultimoEventoId: text('ultimo_evento_id'),
 		consultadaEm: timestamp('consultada_em', { withTimezone: true }),
 		decididaEm: timestamp('decidida_em', { withTimezone: true }),

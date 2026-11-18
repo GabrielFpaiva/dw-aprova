@@ -23,7 +23,7 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 	let clientes: ClienteRepository
 	let jornadas: JornadaRepository
 	let leads: LeadRepository
-	let didit: MockProvaDeVidaProvider
+	let provaDeVida: MockProvaDeVidaProvider
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
@@ -34,7 +34,7 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 		clientes = bed.resolve(ClienteRepository)
 		jornadas = bed.resolve(JornadaRepository)
 		leads = bed.resolve(LeadRepository)
-		didit = bed.resolve(ProvaDeVidaProvider)
+		provaDeVida = bed.resolve(ProvaDeVidaProvider)
 	})
 
 	beforeEach(async () => {
@@ -69,16 +69,16 @@ describe('o app grava nome e WhatsApp em qualquer estado da jornada (task 119, C
 		expect([c?.nome, c?.telefone]).toEqual(['Maria da Silva', '83998765432'])
 	})
 
-	it('a tela vem da telaNoApp, não da jornada: em PODE_CONTINUAR com a Didit desligada, depois do contato, é EXPLORAR', async () => {
+	it('a tela vem da telaNoApp, não da jornada: em PODE_CONTINUAR com a identidade desligada, depois do contato, é EXPLORAR', async () => {
 		await semearJornadaEm(EstadoJornada.PODE_CONTINUAR)
-		didit.configurado = false
+		provaDeVida.configurado = false
 		try {
 			const r = await informar.execute({ nome: 'Maria', whatsapp: '83998765432' }, CTX)
 			const jornada = await jornadas.findByClienteId(CLIENTE_ID)
 			expect(jornada?.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)
 			expect(r).toEqual({ estado: EstadoJornada.PODE_CONTINUAR, telaAtual: TelaId.EXPLORAR })
 		} finally {
-			didit.configurado = true
+			provaDeVida.configurado = true
 		}
 	})
 

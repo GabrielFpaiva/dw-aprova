@@ -129,34 +129,34 @@ describe('AvaliarCreditoDaJornada', () => {
 		)
 	})
 
-	it('a tela que devolve segue a do GET /jornada: sem a Didit, o explorar (task 29, frente 4)', async () => {
-		const didit = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
-		didit.configurado = false
+	it('a tela que devolve segue a do GET /jornada: sem a identidade ligada, o explorar (task 29, frente 4)', async () => {
+		const provaDeVida = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
+		provaDeVida.configurado = false
 		try {
 			expect(await usecase.execute({}, doApp())).toEqual({
 				estado: EstadoJornada.PODE_CONTINUAR,
 				telaAtual: TelaId.EXPLORAR,
 			})
 		} finally {
-			didit.configurado = true
+			provaDeVida.configurado = true
 		}
 		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.IDENTIDADE_INTRO)
 	})
 
-	it('sem nome ou sem telefone no cadastro, a tela do contato, antes da regra da Didit (task 119, C-D1)', async () => {
+	it('sem nome ou sem telefone no cadastro, a tela do contato, antes da regra da identidade (task 119, C-D1)', async () => {
 		const clientes = bed.resolve<ClienteRepository>(ClienteRepository)
 		const sem = Cliente.create({ cpf: '11144477735' })
 		await clientes.save(sem)
 		await jornadas.save(Jornada.create({ clienteId: sem.id.value }))
-		const didit = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
-		didit.configurado = false
+		const provaDeVida = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
+		provaDeVida.configurado = false
 		try {
 			expect(await usecase.execute({}, { clienteId: sem.id.value })).toEqual({
 				estado: EstadoJornada.PODE_CONTINUAR,
 				telaAtual: TelaId.DADOS_DE_CONTATO,
 			})
 		} finally {
-			didit.configurado = true
+			provaDeVida.configurado = true
 		}
 	})
 })

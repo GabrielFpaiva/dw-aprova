@@ -44,7 +44,7 @@ const CONTAM: ReadonlySet<SituacaoDocumento> = new Set([
 ])
 
 /**
- * A primeira leva que o cliente mandou pelo app (task 29, frente 4): o documento de identidade da Didit, os
+ * A primeira leva que o cliente mandou pelo app (task 29, frente 4): o documento de identidade do celular, os
  * documentos de renda (os contracheques e, quando a leva pedir, o extrato) e o comprovante, pela régua da primeira
  * leva (`exigencias`). É o que a pré-aprovação revisa
  * no Hub, e o que o `GET /jornada` diz ao app (`comprovanteEnviado`, `devolvidos`). Só os documentos do app sem

@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'bun:test'
 import type { StorageErrors } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
-import {
-	arquivoRecusadoPeloStorage,
-	falhaDeConfiguracao,
-	falhaPassageira,
-	resumoDaFalha,
-} from './falhaDoStorage'
+import { arquivoRecusadoPeloStorage, falhaDeConfiguracao, resumoDaFalha } from './falhaDoStorage'
 
 const doStorage = (codigo: StorageErrors, detalhes: Record<string, unknown> = {}) =>
 	new BaseError<StorageErrors>(codigo, detalhes)
 
 /**
- * A falha ao guardar o documento da Didit (revisão do plano, J6, estreitado pelo coordenador na revisão da #292): só a
- * recusa do próprio arquivo fecha a decisão como `DOCUMENTO_NAO_CONFIRMADO`. O resto é da DW (rede, configuração) e
- * deixa a decisão `AGUARDANDO`, sem apagar a sessão na Didit.
+ * A falha ao guardar o documento do celular (revisão do plano, J6, estreitado pelo coordenador na revisão da #292): só a
+ * recusa do próprio arquivo fecha a identidade como `DOCUMENTO_NAO_CONFIRMADO`. O resto é da DW (rede, configuração):
+ * o erro sobe e nada muda.
  */
-describe('a falha ao guardar o documento da Didit', () => {
+describe('a falha ao guardar o documento do celular', () => {
 	it('a recusa do arquivo: tamanho ou tipo, pelo status ou pelo corpo do storage', () => {
 		for (const detalhes of [
 			{ status: 413 },
@@ -27,19 +22,11 @@ describe('a falha ao guardar o documento da Didit', () => {
 			{ status: 400, codigoDoStorage: 'InvalidMimeType' },
 		]) {
 			const erro = doStorage('FALHA_NO_ARMAZENAMENTO', detalhes)
-			expect({
-				detalhes,
-				recusado: arquivoRecusadoPeloStorage(erro),
-				passageira: falhaPassageira(erro),
-			}).toEqual({
-				detalhes,
-				recusado: true,
-				passageira: false,
-			})
+			expect({ detalhes, recusado: arquivoRecusadoPeloStorage(erro) }).toEqual({ detalhes, recusado: true })
 		}
 	})
 
-	it('a configuração da DW (credencial, bucket, chave): passageira, e com alarme', () => {
+	it('a configuração da DW (credencial, bucket, chave): não é recusa do arquivo, e tem alarme', () => {
 		for (const erro of [
 			doStorage('FALHA_NO_ARMAZENAMENTO', { status: 401 }),
 			doStorage('FALHA_NO_ARMAZENAMENTO', { status: 403 }),
@@ -52,12 +39,11 @@ describe('a falha ao guardar o documento da Didit', () => {
 				codigo: erro.code,
 				recusado: false,
 			})
-			expect(falhaPassageira(erro)).toBe(true)
 			expect(falhaDeConfiguracao(erro)).toBe(true)
 		}
 	})
 
-	it('rede, 5xx, 408, 429 e o 4xx que não se reconhece: passageira, sem alarme de configuração', () => {
+	it('rede, 5xx, 408, 429 e o 4xx que não se reconhece: nem recusa do arquivo nem alarme de configuração', () => {
 		for (const detalhes of [
 			{ causa: 'fetch failed' },
 			{ status: 500 },
@@ -69,20 +55,15 @@ describe('a falha ao guardar o documento da Didit', () => {
 			const erro = doStorage('FALHA_NO_ARMAZENAMENTO', detalhes)
 			expect({
 				detalhes,
-				passageira: falhaPassageira(erro),
+				recusado: arquivoRecusadoPeloStorage(erro),
 				configuracao: falhaDeConfiguracao(erro),
-			}).toEqual({
-				detalhes,
-				passageira: true,
-				configuracao: false,
-			})
+			}).toEqual({ detalhes, recusado: false, configuracao: false })
 		}
-		expect(falhaPassageira(new BaseError('PROVA_DE_VIDA_INDISPONIVEL'))).toBe(true)
 	})
 
-	it('o que não é do storage nem da Didit não é passageiro aqui: sobe como erro', () => {
-		expect(falhaPassageira(new Error('boom'))).toBe(false)
-		expect(falhaPassageira(new BaseError('TRANSICAO_INVALIDA'))).toBe(false)
+	it('o que não é do storage não é recusa nem configuração', () => {
+		expect(falhaDeConfiguracao(new Error('boom'))).toBe(false)
+		expect(falhaDeConfiguracao(new BaseError('TRANSICAO_INVALIDA'))).toBe(false)
 		expect(arquivoRecusadoPeloStorage(new Error('413'))).toBe(false)
 	})
 
