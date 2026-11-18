@@ -620,6 +620,8 @@ export interface ListaDeLeadsDoCorretor {
 	busca?: string
 	/** 10 por página, a partir de 1; sem ela, a primeira. */
 	pagina?: number
+	/** Só ordena a lista, pela entrada do lead; sem ela, o mais parado primeiro. */
+	ordem?: OrdemDaFila
 }
 
 export interface LeadsDoCorretorLidos {
@@ -1431,11 +1433,12 @@ export const FILTROS_DE_CREDITO_DO_LEAD = Object.values(ResultadoAnaliseCredito)
 export type FiltroDeCreditoDoLead = ResultadoAnaliseCredito
 
 /**
- * A ordem da A02 (task 95, reunião de 08/10). Sem ordem, a de sempre: os vencendo o prazo primeiro, do mais
- * parado, depois o mais antigo. `RECENTES`: o lead que entrou por último primeiro (`created_at`), sem olhar o
- * prazo nem a última mudança de estado.
+ * A ordem da A02 (task 95, reunião de 08/10) e da B02 (botão "Mais recentes / Mais antigos", pedido de 17/11).
+ * Sem ordem, a de sempre: na A02, os vencendo o prazo primeiro, do mais parado, depois o mais antigo; na B02, o
+ * mais parado primeiro. `RECENTES`: o lead que entrou por último primeiro (`created_at`), sem olhar o prazo nem a
+ * última mudança de estado. `ANTIGOS`: o inverso, o que entrou primeiro no topo.
  */
-export const ORDENS_DA_FILA = ['RECENTES'] as const
+export const ORDENS_DA_FILA = ['RECENTES', 'ANTIGOS'] as const
 export type OrdemDaFila = (typeof ORDENS_DA_FILA)[number]
 
 export interface FiltroDosLeadsDoGerente {
@@ -1481,7 +1484,7 @@ export interface LeadsDoGerenteLidos {
 	/** Para quem delegar a triagem (task 62): os correspondentes ativos. */
 	correspondentes: { id: string; nome: string }[]
 	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Com `RECENTES` (task 95), o
-	 * que entrou por último primeiro. Até 50. */
+	 * que entrou por último primeiro; com `ANTIGOS`, o que entrou primeiro. Até 50. */
 	leads: {
 		id: string
 		/** Nulo no lead da captura (task 60), que chega antes do CPF. */

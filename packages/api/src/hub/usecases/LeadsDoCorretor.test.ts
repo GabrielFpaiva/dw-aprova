@@ -112,6 +112,65 @@ describe('hub · B02 leads do corretor', () => {
 		expect(contagem.TODOS).toBe(2)
 	})
 
+	/**
+	 * O botão "Mais recentes / Mais antigos" da B02 (pedido da Jhulyenne, 17/11): o lead cadastrado por último
+	 * ficava na última página. A ordem é pela entrada do lead (`created_at`), não pela última mudança, e não
+	 * recorta nada. Sem ordem, a de antes (o mais parado primeiro), para o site de antes não mudar.
+	 */
+	describe('ordem da fila', () => {
+		/** Um lead que entrou há `criado` dias e foi mexido há `mexido`. */
+		const entrou = async (nome: string, criado: number, mexido = criado) => {
+			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome })
+			return criarLead({
+				clienteId: cliente.id,
+				estado: 'NOVO',
+				createdAt: diasAtras(criado),
+				updatedAt: diasAtras(mexido),
+			})
+		}
+		const semear = async () => {
+			await entrou('Antigo', 10)
+			await entrou('De ontem', 1)
+			await entrou('Criado há 3, mexido hoje', 3, 0)
+		}
+
+		it('sem ordem, a de antes: o mais parado primeiro, e a leitura diz que não ordenou', async () => {
+			await semear()
+
+			const lida = await ler()
+			expect(lida.leads.map(l => l.cliente)).toEqual(['Antigo', 'De ontem', 'Criado há 3, mexido hoje'])
+			expect(lida.ordem).toBeNull()
+		})
+
+		it('"RECENTES": o cadastrado por último primeiro, e a leitura diz a ordem que aplicou', async () => {
+			await semear()
+
+			const lida = await ler({ ordem: 'RECENTES' })
+			expect(lida.leads.map(l => l.cliente)).toEqual(['De ontem', 'Criado há 3, mexido hoje', 'Antigo'])
+			expect(lida.ordem).toBe('RECENTES')
+			expect(lida.contagem).toEqual((await ler()).contagem)
+		})
+
+		it('"ANTIGOS": o cadastrado primeiro no topo', async () => {
+			await semear()
+
+			const lida = await ler({ ordem: 'ANTIGOS' })
+			expect(lida.leads.map(l => l.cliente)).toEqual(['Antigo', 'Criado há 3, mexido hoje', 'De ontem'])
+			expect(lida.ordem).toBe('ANTIGOS')
+		})
+
+		it('soma com a aba, e uma ordem desconhecida é ignorada', async () => {
+			await semear()
+			await lead('Pendente de hoje', 'CONTATO_PENDENTE')
+
+			const novos = await ler({ ordem: 'RECENTES', estado: 'NOVO' })
+			expect(novos.leads.map(l => l.cliente)).toEqual(['De ontem', 'Criado há 3, mexido hoje', 'Antigo'])
+			const ignorada = await ler({ ordem: 'ORDEM_DO_FUTURO' })
+			expect(ignorada.ordem).toBeNull()
+			expect(ignorada.leads[0]?.cliente).toBe('Antigo')
+		})
+	})
+
 	it('podeEncerrar: verdadeiro nas etapas vivas, falso no sem possibilidade', async () => {
 		await lead('Novo', 'NOVO')
 		await lead('Pendente', 'CONTATO_PENDENTE')

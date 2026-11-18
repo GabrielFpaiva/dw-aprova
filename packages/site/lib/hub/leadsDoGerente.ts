@@ -1,5 +1,12 @@
 import { ORIGENS_DO_LEAD } from './cadastroDeLead'
 import { CAMINHOS_DO_GERENTE } from './gerente'
+import {
+	ORDEM_PADRAO_DOS_LEADS,
+	ORDENS_DOS_LEADS,
+	type OrdemDosLeads,
+	ordemNaUrl,
+	rotuloDaOrdem,
+} from './ordemDosLeads'
 import { TRIAGENS } from './triagem'
 /**
  * A fila de leads do Gerente (A02, task 53): o que a tela deriva da leitura e da URL. A aba, o corretor,
@@ -78,14 +85,11 @@ export const CREDITOS_DA_FILA = [
 export type CreditoNaFila = (typeof CREDITOS_DA_FILA)[number]['id']
 
 /**
- * A ordem da lista (task 95, reunião de 08/10). Sem ordem, a de sempre (os vencendo o prazo primeiro); com
- * `RECENTES`, o lead que entrou por último primeiro. A lista e a ordem do `ORDENS_DA_FILA` da API
- * (`leadsDoGerente.test.ts` compara). É a API que ordena: a tela só manda a escolha.
+ * A ordem da lista (task 95, reunião de 08/10; botão "Mais recentes / Mais antigos" de 17/11): a das listas de
+ * leads (`ordemDosLeads`). É a API que ordena: a tela só manda a escolha, e sem escolha os mais recentes.
  */
-export const ORDENS_DA_FILA = [{ id: 'RECENTES', rotulo: 'Mais recentes' }] as const
-export type OrdemNaFila = (typeof ORDENS_DA_FILA)[number]['id']
-/** O rótulo do seletor sem ordem escolhida: a de sempre, pelo prazo. */
-export const ORDEM_PADRAO_DA_FILA = 'Por prazo'
+export const ORDENS_DA_FILA = ORDENS_DOS_LEADS
+export type OrdemNaFila = OrdemDosLeads
 
 export interface FiltrosDosLeads {
 	estado: EstadoNaFilaDoGerente | null
@@ -98,7 +102,7 @@ export interface FiltrosDosLeads {
 	/** Task 76; ausentes são todas. */
 	origem?: OrigemNaFila | null
 	credito?: CreditoNaFila | null
-	/** Task 95; ausente é a de sempre. Não recorta: só ordena a lista. */
+	/** Task 95; ausente é a padrão, os mais recentes (17/11). Não recorta: só ordena a lista. */
 	ordem?: OrdemNaFila | null
 }
 
@@ -134,7 +138,11 @@ export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
 	}
 }
 
-function comFiltros(base: string, filtros: FiltrosDosLeads): string {
+/**
+ * `naApi`: a ordem vai sempre, a padrão inclusive — a API sem ordem ordena pelo prazo (task 95). Na URL da tela, só
+ * a que não é a padrão.
+ */
+function comFiltros(base: string, filtros: FiltrosDosLeads, naApi: boolean): string {
 	const consulta = new URLSearchParams()
 	if (filtros.estado) consulta.set('estado', filtros.estado)
 	if (filtros.corretor) consulta.set('corretor', filtros.corretor)
@@ -144,7 +152,8 @@ function comFiltros(base: string, filtros: FiltrosDosLeads): string {
 	if (filtros.atribuicao) consulta.set('atribuicao', filtros.atribuicao)
 	if (filtros.origem) consulta.set('origem', filtros.origem)
 	if (filtros.credito) consulta.set('credito', filtros.credito)
-	if (filtros.ordem) consulta.set('ordem', filtros.ordem)
+	const ordem = filtros.ordem ?? ORDEM_PADRAO_DOS_LEADS
+	if (naApi || ordemNaUrl(ordem)) consulta.set('ordem', ordem)
 	const texto = consulta.toString()
 	return texto ? `${base}?${texto}` : base
 }
@@ -157,10 +166,10 @@ export const textoDoCampoDeBusca = (atual: string, daUrl: string) => (atual.trim
 
 /** O caminho da A02 (`GET /hub/dono/leads` neste deploy, ver `CAMINHOS_DO_GERENTE`) com o recorte escolhido. */
 export const caminhoDosLeadsDoGerente = (filtros: FiltrosDosLeads) =>
-	comFiltros(CAMINHOS_DO_GERENTE.leads, filtros)
+	comFiltros(CAMINHOS_DO_GERENTE.leads, filtros, true)
 
 /** A URL da tela com o recorte escolhido. */
-export const rotaDosLeads = (filtros: FiltrosDosLeads) => comFiltros('/dwhub/leads', filtros)
+export const rotaDosLeads = (filtros: FiltrosDosLeads) => comFiltros('/dwhub/leads', filtros, false)
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
@@ -184,8 +193,8 @@ export function detalhesDosIndicadores(i: IndicadoresDosLeads) {
 
 /** O subtítulo do painel diz a ordem aplicada e, na de sempre, o prazo que a G05 tem agora. */
 export const subtituloDaFila = (prazoDias: number, ordem: OrdemNaFila | null = null) =>
-	ordem === 'RECENTES'
-		? 'Mais recentes primeiro'
+	ordem
+		? `${rotuloDaOrdem(ordem)} primeiro`
 		: `Vencendo o prazo de ${plural(prazoDias, 'dia', 'dias')} primeiro, depois o mais antigo`
 
 /** O que a leitura diz que aplicou da triagem e da atribuição (`recorte`, task 72). */
@@ -214,7 +223,10 @@ export function recorteNaTela(
 	credito: CreditoNaFila | null
 	/** A API aplica a origem e o crédito (task 76): é ela que diz, com os dois campos no `recorte`. */
 	comOrigemECredito: boolean
-	/** A ordem da URL que a leitura aplicou (task 95); a leitura velha, à vista enquanto a nova lê, diz a dela. */
+	/**
+	 * A ordem que a leitura aplicou (task 95), a da lista à vista: a leitura velha, à vista enquanto a nova lê, diz
+	 * a dela. Nula na ordem pelo prazo (a API sem ordem). O botão mostra a escolhida, da URL.
+	 */
 	ordem: OrdemNaFila | null
 	/** A API ordena (task 95): ela diz, com o campo `ordem` no `recorte`. */
 	comOrdem: boolean
@@ -224,14 +236,13 @@ export function recorteNaTela(
 	const atribuicao = filtros.atribuicao ?? null
 	const origem = filtros.origem ?? null
 	const credito = filtros.credito ?? null
-	const ordem = filtros.ordem ?? null
 	return {
 		triagem: triagem !== null && recorte.triagem === triagem ? triagem : null,
 		atribuicao: atribuicao !== null && recorte.atribuicao === atribuicao ? atribuicao : null,
 		origem: origem !== null && recorte.origem === origem ? origem : null,
 		credito: credito !== null && recorte.credito === credito ? credito : null,
 		comOrigemECredito: recorte.origem !== undefined && recorte.credito !== undefined,
-		ordem: ordem !== null && recorte.ordem === ordem ? ordem : null,
+		ordem: umaDas(ORDENS_DA_FILA, recorte.ordem ?? null),
 		comOrdem: recorte.ordem !== undefined,
 	}
 }

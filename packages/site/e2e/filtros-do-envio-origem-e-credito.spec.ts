@@ -122,7 +122,7 @@ test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem
 	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
 	await page.getByRole('option', { name: 'Envio expirado' }).click()
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO$/)
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?atribuicao=EXPIRADO')
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?atribuicao=EXPIRADO&ordem=RECENTES&pagina=1')
 
 	await page.getByRole('button', { name: 'Filtrar por origem' }).click()
 	await page.getByRole('option', { name: 'Instagram' }).click()
@@ -135,7 +135,7 @@ test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO$/)
 	await expect
 		.poll(() => pedidos.at(-1))
-		.toBe('/hub/dono/leads?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO')
+		.toBe('/hub/dono/leads?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO&ordem=RECENTES&pagina=1')
 
 	await page.reload()
 	await expect(page.getByRole('button', { name: 'Filtrar por origem' })).toContainText('Instagram')
