@@ -51,12 +51,17 @@
 		"app-identidade": [
 			{ "node": "qiImT", "label": "04A · Identidade — por que confirmar" },
 			{ "node": "wuuc0", "label": "04A · Identidade — aceite marcado" },
-			{ "node": "xfsxh", "label": "04E · Espera da identidade" },
-			{ "node": "u3Utw", "label": "04E · Espera — demorou" },
+			{ "node": "zheKP", "label": "04B · Documento — frente" },
+			{ "node": "KjCG8", "label": "04B · Documento — verso" },
+			{ "node": "THjnw", "label": "04C · Documento — confira a foto" },
+			{ "node": "h0NVto", "label": "04C · Documento — sem rosto" },
+			{ "node": "DqZ8O", "label": "04D · Selfie — pisque" },
+			{ "node": "ducZ4", "label": "04D · Selfie — pouca luz" },
+			{ "node": "KEkI4", "label": "04D · Selfie — câmera bloqueada" },
+			{ "node": "ZAe9c", "label": "04D · Selfie — não carregou" },
 			{ "node": "w6KKiH", "label": "04G · Identidade confirmada" },
 			{ "node": "kiKGu", "label": "04H · Não confirmado — rosto" },
 			{ "node": "ExqfG", "label": "04H · Não confirmado — documento" },
-			{ "node": "O4di3H", "label": "04H · Tentativas esgotadas" },
 			{ "node": "pTiTg", "label": "13 · Explorar — confirme a identidade" }
 		],
 		"app-preaprovacao": [

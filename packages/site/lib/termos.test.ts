@@ -17,7 +17,7 @@ describe('termos do app (task 29, frente 3)', () => {
 	it('a página publica a mesma versão que a API exige', () => {
 		const fonte = readFileSync(join(import.meta.dir, '..', 'components', 'termos', 'Termos.tsx'), 'utf8')
 		expect(fonte).toContain('TERMOS_VIGENTES')
-		expect(TERMOS_VIGENTES).toBe('2026-11')
+		expect(TERMOS_VIGENTES).toBe('2026-12')
 	})
 
 	it('a página renderizada traz a versão vigente e o WhatsApp geral da DW para a exclusão', () => {
@@ -27,19 +27,19 @@ describe('termos do app (task 29, frente 3)', () => {
 		expect(html).toContain(`href="${WHATSAPP}"`)
 	})
 
-	/** Spec da frente 4, "Site": o que, quem processa, o que fica guardado e o consentimento à parte na 04A. */
-	it('a 2026-11 traz a confirmação de identidade: rosto e CPF, a Didit na UE, o que ela apaga e a autorização à parte', () => {
+	/** Spec de 17/11 (identidade no celular): o que se fotografa, onde se compara, o que vai à DW e a autorização à parte. */
+	it('a 2026-12 traz a confirmação de identidade no celular: o rosto não sai do aparelho, sem empresa de fora', () => {
 		const texto = renderToStaticMarkup(createElement(Termos))
 			.replace(/<[^>]+>/g, ' ')
 			.replace(/\s+/g, ' ')
+		expect(TERMOS_VIGENTES).toBe('2026-12')
 		expect(texto).toContain('Confirmação de identidade')
-		expect(texto).toContain('foto do seu documento')
-		expect(texto).toMatch(/rosto/)
-		expect(texto).toMatch(/CPF, para conferir com o número do documento/)
-		expect(texto).toContain('Didit, empresa da Espanha, na União Europeia')
-		expect(texto).toMatch(/a Didit apaga a verificação e o seu cadastro nela/)
-		expect(texto).toContain('nunca a foto do seu rosto')
+		expect(texto).toContain('A comparação é feita no seu próprio celular')
+		expect(texto).toContain('A foto do seu rosto não sai do celular')
+		// as notas vão à DW e ficam na auditoria (revisão final da task 29): o texto as nomeia
+		expect(texto).toContain('o resultado da comparação, com as notas que o celular deu,')
 		expect(texto).toMatch(/autorização à parte/)
+		expect(texto).not.toContain('Didit')
 	})
 
 	it('o arquivo da versão não importa nada: o site e o app o leem só pela constante', () => {

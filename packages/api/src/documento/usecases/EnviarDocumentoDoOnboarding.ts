@@ -25,7 +25,7 @@ import { z } from 'zod'
 import { exigirDentroDoLimite } from './exigirDentroDoLimite'
 
 /**
- * O que o app pode mandar na entrada (task 29, frente 4). O `RG_CPF` vem da Didit, não daqui. A renda que vale é a que
+ * O que o app pode mandar na entrada (task 29, frente 4). O `RG_CPF` vem da identidade no celular (`POST /identidade`), não daqui. A renda que vale é a que
  * a primeira leva do cliente pede (`primeiraLevaDoApp`): o extrato só entra quando a `exigencias` o puser na leva
  * (task 105; o Gabriel, sobre a #297, em 20/10).
  */

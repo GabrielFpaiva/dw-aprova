@@ -9,7 +9,7 @@ import { Apoio, Tela, Titulo } from '../ui/Tela'
 export const PASSO_DA_IDENTIDADE = 'Etapa 1 de 3'
 
 export const ACEITE_DO_ROSTO =
-	'Autorizo a DW e a Didit a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.'
+	'Autorizo a DW a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.'
 
 type Props = {
 	aceito: boolean
@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * 04A · Identidade — por que confirmar (`qiImT`, e `wuuc0` com o aceite marcado), com o aceite do rosto da frente 4
- * (R6, LGPD art. 11): "Começar" só anda com ele. A verificação abre numa tela da Didit.
+ * (R6, LGPD art. 11): "Começar" só anda com ele. A conferência é no celular (spec de 17/11), e a selfie não sai dele.
  */
 export function Identidade({ aceito, aoAceitar, aoComecar, aoVoltar, ocupado = false, erro }: Props) {
 	return (
@@ -47,9 +47,7 @@ export function Identidade({ aceito, aoAceitar, aoComecar, aoVoltar, ocupado = f
 					className="h-46.5 w-full object-contain"
 				/>
 				<Titulo>Agora vamos confirmar que é você</Titulo>
-				<Apoio>
-					A verificação abre numa tela da Didit, a empresa que confere documento e rosto para a DW.
-				</Apoio>
+				<Apoio>A conferência é feita aqui no seu celular. A foto do seu rosto não sai dele.</Apoio>
 				<div className="flex flex-col gap-4 pt-1.5">
 					<ItemDaLista
 						icone={ShieldCheck}

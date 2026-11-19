@@ -17,7 +17,7 @@ import {
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
 import {
-	DiditProvaDeVidaProvider,
+	IdentidadeNoCelular,
 	MockProvaDeVidaProvider,
 	ProvaDeVidaNaoConfigurada,
 	ProvaDeVidaProvider,
@@ -76,14 +76,12 @@ const creditoDeProducao = process.env.SERASA_CLIENT_ID
 const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : PushNaoConfigurado
 
 /**
- * A Didit liga com as três variáveis (task 29, frente 4). Faltando uma, produção segue sem a identidade
- * (`ProvaDeVidaNaoConfigurada`, `configurado = false`): o app no explorar com a faixa "Em breve", e a trava da
- * negociação do cliente do app desligada (R2).
+ * A identidade no celular (task 29, frente 4; spec de 17/11) liga só com `IDENTIDADE_NO_CELULAR=true`, e só depois que
+ * a DW aprovar os termos. Sem ela, produção segue sem a identidade (`ProvaDeVidaNaoConfigurada`, `configurado =
+ * false`): o app no explorar com a faixa "Em breve", e a trava da negociação do cliente do app desligada (R2).
  */
 const provaDeVidaDeProducao =
-	process.env.DIDIT_API_KEY && process.env.DIDIT_WORKFLOW_ID && process.env.DIDIT_WEBHOOK_SECRET
-		? DiditProvaDeVidaProvider
-		: ProvaDeVidaNaoConfigurada
+	process.env.IDENTIDADE_NO_CELULAR === 'true' ? IdentidadeNoCelular : ProvaDeVidaNaoConfigurada
 export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },

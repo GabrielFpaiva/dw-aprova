@@ -1,5 +1,1 @@
-export * from './AbrirSessaoDeIdentidade'
-export * from './AplicarDecisaoDaIdentidade'
-export * from './ConferirSessoesDeIdentidade'
-export * from './ConsultarSessaoDeIdentidade'
-export * from './ReceberAvisoDaDidit'
+export * from './RegistrarIdentidade'

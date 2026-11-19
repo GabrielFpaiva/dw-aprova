@@ -1,6 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
 import { PRE_APROVACAO } from '../../api/scripts/app-e2e/dados'
 import {
+	capturarIdentidade,
+	conferidorDeMentira,
 	desligarProvaDeVida,
 	entrarComClienteNovoPeloLink,
 	idDoCliente,
@@ -10,7 +12,7 @@ import {
 } from './apoio'
 
 /**
- * A pré-aprovação (task 29, frente 4, PR F2) contra a API de verdade, com a Didit de mentira: do CPF à conta criada,
+ * A pré-aprovação (task 29, frente 4, PR F2) contra a API de verdade, com a Human de mentira: do CPF à conta criada,
  * com o corretor revisando pelas rotas do Hub. Um cliente novo por teste, pelo link.
  */
 test.afterEach(desligarProvaDeVida)
@@ -21,9 +23,7 @@ async function enviarPdf(page: Page, aceita = 'image/*,application/pdf') {
 }
 
 async function ateMandarParaAnalise(page: Page) {
-	await expect(page.getByRole('heading', { name: 'Agora vamos confirmar que é você' })).toBeVisible()
-	await page.getByRole('checkbox', { name: /Autorizo a DW e a Didit/ }).check()
-	await page.getByRole('button', { name: 'Começar' }).click()
+	await capturarIdentidade(page)
 	await page.getByRole('button', { name: 'Continuar para pré-aprovação' }).click()
 	await expect(page.getByRole('heading', { name: 'Falta pouco para a pré-aprovação' })).toBeVisible()
 	await page.getByRole('button', { name: 'Começar a enviar' }).click()
@@ -54,7 +54,8 @@ async function ateMandarParaAnalise(page: Page) {
 }
 
 test('do CPF à conta criada, com a pré-aprovação revisada pelo Hub', async ({ page }) => {
-	await ligarProvaDeVida('APROVADA')
+	await ligarProvaDeVida()
+	await conferidorDeMentira(page, 0.9)
 	await entrarComClienteNovoPeloLink(page, PRE_APROVACAO.conta)
 	await ateMandarParaAnalise(page)
 	await page.getByRole('button', { name: 'Ver os imóveis' }).click()
@@ -75,7 +76,8 @@ test('do CPF à conta criada, com a pré-aprovação revisada pelo Hub', async (
 })
 
 test('um contracheque devolvido volta pela 05I e é reenviado', async ({ page }) => {
-	await ligarProvaDeVida('APROVADA')
+	await ligarProvaDeVida()
+	await conferidorDeMentira(page, 0.9)
 	await entrarComClienteNovoPeloLink(page, PRE_APROVACAO.devolvido)
 	await ateMandarParaAnalise(page)
 	await revisarPeloHub(await idDoCliente(PRE_APROVACAO.devolvido.cpf), { devolver: 'CONTRACHEQUE' })

@@ -14,7 +14,3 @@ export const Documento: StoryObj<typeof IdentidadeNaoConfirmada> = {
 	args: { motivo: 'documento' },
 	parameters: { fidelity: { pen: 'ExqfG' } },
 }
-export const Esgotado: StoryObj<typeof IdentidadeNaoConfirmada> = {
-	args: { motivo: 'esgotado' },
-	parameters: { fidelity: { pen: 'O4di3H' } },
-}

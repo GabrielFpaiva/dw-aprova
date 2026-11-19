@@ -2,7 +2,7 @@ import { TelaId } from '../../../api/src/jornada/enums/TelaId'
 
 /**
  * O app nunca deduz a próxima tela: ela vem do `GET /jornada` (frente 3, decisão 5). A identidade tem rota própria
- * desde a frente 4, e a pré-aprovação e a conta desde a PR F2 (em análise, o cliente vê os imóveis com a faixa). Sem a Didit, a API manda o
+ * desde a frente 4, e a pré-aprovação e a conta desde a PR F2 (em análise, o cliente vê os imóveis com a faixa). Com a identidade desligada, a API manda o
  * explorar no lugar da 04A (`telaNoApp`), e o explorar mostra a faixa "Em breve" (`faixaDoExplorar`).
  */
 export const ROTA_DA_TELA: Record<TelaId, string> = {
@@ -10,7 +10,7 @@ export const ROTA_DA_TELA: Record<TelaId, string> = {
 	[TelaId.RESULTADO_PRECISA_AVALIAR]: '/explorar',
 	[TelaId.EXPLORAR]: '/explorar',
 	[TelaId.IDENTIDADE_INTRO]: '/identidade',
-	// a captura é da Didit: a jornada parada no documento recomeça na 04A
+	// a captura é do app (`/identidade/captura`): a jornada parada no documento recomeça na 04A
 	[TelaId.FACE_PREPARANDO]: '/identidade',
 	[TelaId.FACE_NAO_DEU_CERTO]: '/identidade/nao-confirmada',
 	[TelaId.IDENTIDADE_CONFIRMADA]: '/pre-aprovacao',

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { CORRETOR_DO_LINK } from '../../api/scripts/app-e2e/dados'
 import { SENHA_DO_PERCURSO } from '../../api/scripts/percurso/contas'
+import { FOTO_DE_TESTE } from './apoio-comprovante'
 import { PORTAS } from './portas'
 
 const LEITOR = `http://127.0.0.1:${PORTAS.leitor}`
@@ -53,13 +54,55 @@ export async function digitarCodigo(page: Page, codigo: string) {
 	await page.getByRole('button', { name: 'Entrar' }).click()
 }
 
-/** Liga a Didit de mentira da API, com o cenário da próxima decisão (frente 4). */
-export async function ligarProvaDeVida(cenario = 'APROVADA') {
-	await fetch(`${LEITOR}/prova-de-vida?configurado=true&cenario=${cenario}`, { method: 'POST' })
+/** Liga a identidade no celular na API do e2e (frente 4; `IDENTIDADE_NO_CELULAR` em produção). */
+export async function ligarProvaDeVida() {
+	await fetch(`${LEITOR}/prova-de-vida?configurado=true`, { method: 'POST' })
 }
 
 export async function desligarProvaDeVida() {
-	await fetch(`${LEITOR}/prova-de-vida?configurado=false&cenario=APROVADA`, { method: 'POST' })
+	await fetch(`${LEITOR}/prova-de-vida?configurado=false`, { method: 'POST' })
+}
+
+/**
+ * A Human de mentira (o app a lê com `VITE_CONFERIDOR_DE_MENTIRA`): acha um rosto na foto, que vai à API como veio, e
+ * a selfie viva bate com ela na `similaridade` dada (0,5 é o limiar). Antes do `goto`.
+ */
+export async function conferidorDeMentira(page: Page, similaridade: number) {
+	await page.addInitScript(similaridade => {
+		const paraBase64 = (arquivo: Blob) =>
+			new Promise<string>(resolver => {
+				const leitor = new FileReader()
+				leitor.onload = () => resolver(String(leitor.result).split(',')[1] ?? '')
+				leitor.readAsDataURL(arquivo)
+			})
+		Object.assign(window, {
+			__conferidorDeMentira: {
+				lerDocumento: async (arquivo: Blob) => ({
+					base64: await paraBase64(arquivo),
+					previa: '',
+					rostos: 1,
+					vetor: [1, 0],
+				}),
+				acompanharSelfie: async () => ({ piscou: true, antispoof: 0.9, liveness: 0.9, vetor: [1, 0] }),
+				similaridade: () => similaridade,
+			},
+		})
+	}, similaridade)
+}
+
+/** Da 04A ao fim da selfie: o aceite, a frente (com rosto, na 04C), o verso e a medição. */
+export async function capturarIdentidade(page: Page) {
+	await expect(page.getByRole('heading', { name: 'Agora vamos confirmar que é você' })).toBeVisible()
+	await page.getByRole('checkbox', { name: /Autorizo a DW a usar/ }).check()
+	await page.getByRole('button', { name: 'Começar' }).click()
+	const galeria = page.locator('input[type="file"]:not([capture])')
+	await expect(page.getByRole('heading', { name: 'Envie seu documento' })).toBeVisible()
+	await galeria.setInputFiles(FOTO_DE_TESTE)
+	await page.getByRole('button', { name: 'Continuar' }).click()
+	await expect(page.getByRole('heading', { name: 'Agora o verso' })).toBeVisible()
+	await galeria.setInputFiles(FOTO_DE_TESTE)
+	await expect(page.getByRole('heading', { name: 'Agora uma foto do seu rosto' })).toBeVisible()
+	await page.getByRole('button', { name: 'Começar' }).click()
 }
 
 /** O nome e o WhatsApp da 05K (task 119): o botão só libera com os dois válidos. */

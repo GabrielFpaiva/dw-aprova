@@ -48,7 +48,7 @@ const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
 
 /**
  * A porta da identidade de mentira, desligada por padrão: estes testes são do Hub de antes da frente 4 da task 29. O
- * caso da pré-aprovação liga a Didit e confere a trava do app.
+ * caso da pré-aprovação liga a identidade e confere a trava do app.
  */
 const PROVA_DE_VIDA = {
 	mock: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
@@ -483,11 +483,11 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 
 		/**
-		 * Task 29, frente 4 (decisão 4, plano P5): com a Didit configurada, o cliente do app que não passou da
+		 * Task 29, frente 4 (decisão 4, plano P5): com a identidade ligada, o cliente do app que não passou da
 		 * pré-aprovação não negocia, e a B16 diz o mesmo que a API. O do Hub e o já aprovado, não.
 		 */
-		it('a pré-aprovação do app pendente é crédito pendente, só com a Didit configurada', async () => {
-			const didit = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
+		it('a pré-aprovação do app pendente é crédito pendente, só com a identidade ligada', async () => {
+			const provaDeVida = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
 			const casos = [
 				['APP', 'EM_ANALISE', true],
 				['APP', 'PODE_CONTINUAR', true],
@@ -501,7 +501,7 @@ describe('hub · A04 cliente, jornada única', () => {
 				await db.insert(jornadaTable).values({ id: randomUUID(), clienteId: c.id, estado })
 				ids.push(c.id)
 			}
-			didit.configurado = true
+			provaDeVida.configurado = true
 			for (const [i, [origem, estado, pendente]] of casos.entries()) {
 				const { cliente } = await lerComo(ids[i] as string, corretor)
 				expect({ origem, estado, ...cliente }).toMatchObject({
@@ -511,7 +511,7 @@ describe('hub · A04 cliente, jornada única', () => {
 					preAprovacaoPendente: pendente,
 				})
 			}
-			didit.configurado = false
+			provaDeVida.configurado = false
 			const { cliente } = await lerComo(ids[0] as string, corretor)
 			expect([cliente.creditoPendente, cliente.preAprovacaoPendente]).toEqual([false, false])
 		})

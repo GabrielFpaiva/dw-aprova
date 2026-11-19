@@ -67,7 +67,7 @@ export abstract class DocumentoStorage {
 	abstract baixar(path: string): Promise<{ bytes: Uint8Array; contentType: string }>
 
 	/**
-	 * Grava o arquivo **pela API**, sem URL assinada: é o documento que a Didit capturou (task 29, frente 4), que
+	 * Grava o arquivo **pela API**, sem URL assinada: é o documento que o celular fotografou (task 29, frente 4), que
 	 * chega ao servidor e não ao navegador. Não sobrescreve (a chave é o id do documento, nova a cada vez).
 	 */
 	abstract enviar(path: string, bytes: Uint8Array, contentType: string): Promise<void>

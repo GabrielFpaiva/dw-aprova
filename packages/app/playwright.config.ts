@@ -31,7 +31,7 @@ export default defineConfig({
 				APP_DO_CLIENTE_ABERTO: 'true',
 				// só aqui: o e2e passa de 10 pedidos por minuto nas rotas da identificação (I1)
 				RATE_LIMIT_MAX_REQUISICOES: '1000',
-				// a Didit de mentira, desligada: o e2e da identidade a liga pelo leitor (frente 4)
+				// a identidade de mentira, desligada: o e2e da identidade a liga pelo leitor (frente 4)
 				PROVA_DE_VIDA_MOCK: '1',
 			},
 		},
@@ -39,7 +39,12 @@ export default defineConfig({
 			command: `bun x vite --port ${PORTAS.app} --strictPort`,
 			url: `http://localhost:${PORTAS.app}`,
 			reuseExistingServer: false,
-			env: { VITE_API_URL: `http://localhost:${PORTAS.api}`, VITE_SITE_URL: 'http://localhost:3000' },
+			env: {
+				VITE_API_URL: `http://localhost:${PORTAS.api}`,
+				VITE_SITE_URL: 'http://localhost:3000',
+				// a Human de mentira de `window.__conferidorDeMentira` (`e2e/apoio.ts`, task 29)
+				VITE_CONFERIDOR_DE_MENTIRA: 'true',
+			},
 		},
 	],
 })

@@ -1,5 +1,4 @@
 import {
-	Clock,
 	DeviceMobile,
 	Eyeglasses,
 	type Icon,
@@ -8,12 +7,12 @@ import {
 	Sun,
 	UserFocus,
 } from '@phosphor-icons/react'
-import { Botao, BotaoLink } from '../ui/Botao'
+import { Botao } from '../ui/Botao'
 import { Dica } from '../ui/Dica'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
 import { PASSO_DA_IDENTIDADE } from './Identidade'
 
-export type MotivoDaRecusa = 'rosto' | 'documento' | 'esgotado'
+export type MotivoDaRecusa = 'rosto' | 'documento'
 
 type Texto = { titulo: string; apoio: string; icone: Icon; dicas: [Icon, string][] }
 
@@ -38,12 +37,6 @@ const TEXTOS: Record<MotivoDaRecusa, Texto> = {
 			[Scan, 'Com o documento inteiro na tela'],
 		],
 	},
-	esgotado: {
-		titulo: 'Você já tentou muitas vezes hoje',
-		apoio: 'Fale com a DW pelo WhatsApp para continuar.',
-		icone: Clock,
-		dicas: [],
-	},
 }
 
 type Props = {
@@ -54,8 +47,8 @@ type Props = {
 }
 
 /**
- * 04H · Não confirmado: o rosto (`kiKGu`), o documento (`ExqfG`) ou as tentativas esgotadas (`O4di3H`, só "Falar
- * com a DW"). O WhatsApp é o da DW (plano P14). O texto não conta o motivo da Didit: só o que a pessoa pode fazer.
+ * 04H · Não confirmado: o rosto (`kiKGu`) ou o documento (`ExqfG`). O WhatsApp é o da DW (plano P14). O texto não
+ * conta as notas: só o que a pessoa pode fazer. Sem limite de tentativas (spec de 17/11): o "esgotado" saiu.
  */
 export function IdentidadeNaoConfirmada({ motivo, urlDoWhatsapp, aoTentarDeNovo, aoVoltar }: Props) {
 	const { titulo, apoio, icone: Icone, dicas } = TEXTOS[motivo]
@@ -66,16 +59,12 @@ export function IdentidadeNaoConfirmada({ motivo, urlDoWhatsapp, aoTentarDeNovo,
 			passo={PASSO_DA_IDENTIDADE}
 			gapDasAcoes="gap-3.5"
 			acoes={
-				motivo === 'esgotado' ? (
-					<BotaoLink {...whatsapp}>Falar com a DW</BotaoLink>
-				) : (
-					<>
-						<Botao onClick={aoTentarDeNovo}>Tentar de novo</Botao>
-						<a {...whatsapp} className="font-semibold text-corpo text-ink-soft leading-natural">
-							Falar com a DW
-						</a>
-					</>
-				)
+				<>
+					<Botao onClick={aoTentarDeNovo}>Tentar de novo</Botao>
+					<a {...whatsapp} className="font-semibold text-corpo text-ink-soft leading-natural">
+						Falar com a DW
+					</a>
+				</>
 			}
 		>
 			<div className="flex flex-col gap-4 px-6 pt-2.5">
@@ -86,15 +75,13 @@ export function IdentidadeNaoConfirmada({ motivo, urlDoWhatsapp, aoTentarDeNovo,
 						<Icone size={56} aria-hidden="true" />
 					</span>
 				</div>
-				{dicas.length > 0 && (
-					<div className="flex flex-col gap-3">
-						{dicas.map(([icone, texto]) => (
-							<Dica key={texto} icone={icone} cor="navy">
-								{texto}
-							</Dica>
-						))}
-					</div>
-				)}
+				<div className="flex flex-col gap-3">
+					{dicas.map(([icone, texto]) => (
+						<Dica key={texto} icone={icone} cor="navy">
+							{texto}
+						</Dica>
+					))}
+				</div>
 			</div>
 		</Tela>
 	)

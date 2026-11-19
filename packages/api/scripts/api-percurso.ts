@@ -68,8 +68,8 @@ const { EmailProvider, MockEmailProvider } = await import('@shared/email')
 container.registerSingleton(EmailProvider as any, MockEmailProvider)
 
 /**
- * Só para o e2e do app (task 29, frente 4, plano P1), e só com `PROVA_DE_VIDA_MOCK=1`: a Didit de mentira no lugar da
- * porta, **desligada** (`configurado = false`), para o e2e da frente 3 seguir vendo o explorar com a faixa. O e2e da
+ * Só para o e2e do app (task 29, frente 4, plano P1), e só com `PROVA_DE_VIDA_MOCK=1`: a identidade de mentira no
+ * lugar da porta, **desligada** (`configurado = false`), para o e2e da frente 3 seguir vendo o explorar com a faixa. O e2e da
  * identidade liga pelo leitor (`POST /prova-de-vida`). Os usecases resolvem a porta a cada pedido (o `Router`), e o
  * `src/index.ts` não resolve nenhum no boot: o registro vale desde o primeiro pedido.
  */
@@ -92,8 +92,8 @@ if (process.env.PROVA_DE_VIDA_MOCK === '1') {
  * - `GET /corretor-do-cliente?cpf=<cpf>` → `{ corretorId }`.
  * - `GET /cliente?cpf=<cpf>` → `{ id }`: o cliente que nasceu pelo app, para o e2e revisar a pré-aprovação pelo Hub
  *   (frente 4, PR F2).
- * - `POST /prova-de-vida?configurado=true|false&cenario=<CENARIO>`: liga ou desliga a Didit de mentira (só com
- *   `PROVA_DE_VIDA_MOCK=1`) e troca o cenário (frente 4).
+ * - `POST /prova-de-vida?configurado=true|false`: liga ou desliga a identidade de mentira (só com
+ *   `PROVA_DE_VIDA_MOCK=1`, frente 4).
  */
 const portaDoLeitor = process.env.PORTA_DO_LEITOR_DE_CODIGO
 if (portaDoLeitor) {
@@ -103,12 +103,10 @@ if (portaDoLeitor) {
 		hostname: '127.0.0.1',
 		async fetch(req) {
 			const url = new URL(req.url)
-			// a Didit de mentira do e2e da identidade: ligada ou não, e o cenário da próxima decisão
+			// a identidade de mentira do e2e: ligada ou não
 			if (url.pathname === '/prova-de-vida' && req.method === 'POST') {
 				provaDeVida.configurado = url.searchParams.get('configurado') === 'true'
-				const cenario = url.searchParams.get('cenario')
-				if (cenario) provaDeVida.cenario = cenario as typeof provaDeVida.cenario
-				return Response.json({ configurado: provaDeVida.configurado, cenario: provaDeVida.cenario })
+				return Response.json({ configurado: provaDeVida.configurado })
 			}
 			if (url.pathname === '/cliente') {
 				const { rows } = await pool.query<{ id: string }>('select id from cliente where cpf = $1', [

@@ -34,14 +34,14 @@ const CREDITO_PENDENTE: ReadonlySet<EstadoJornada> = new Set([EstadoJornada.BLOQ
  *
  * **A pré-aprovação do app** (task 29, frente 4, decisão 4): desde a frente 4, o cliente do app (`origem = 'APP'`)
  * também espera a pré-aprovação, com o mesmo código e `publicDetails.motivo = 'PRE_APROVACAO'` (plano P5), quando a
- * identidade existe (a Didit configurada, R2). O cliente cadastrado pelo Hub segue como hoje.
+ * identidade existe (a identidade ligada, R2). O cliente cadastrado pelo Hub segue como hoje.
  */
 export async function exigirCreditoLiberado(
 	clientes: ClienteRepository,
 	jornadas: JornadaRepository,
 	clienteId: string,
 	tx: Transaction,
-	/** A identidade existe (a Didit configurada): sem ela, a trava do app prenderia todo mundo (R2). */
+	/** A identidade existe (a identidade ligada): sem ela, a trava do app prenderia todo mundo (R2). */
 	travaDoApp: boolean,
 ): Promise<void> {
 	await clientes.travar(clienteId, tx)

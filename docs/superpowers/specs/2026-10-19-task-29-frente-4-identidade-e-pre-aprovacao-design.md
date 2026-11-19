@@ -87,6 +87,9 @@ Pontos que as decisões acima não fecham. Cada um tem o motivo e o custo, se es
 
 ## A identidade pela Didit
 
+> **Substituída em 17/11:** a Didit ficou paga e saiu. A identidade agora é conferida no celular: ver
+> `2026-11-17-task-29-identidade-no-celular-design.md`.
+
 Conferido em 19/10 na documentação oficial (docs.didit.me). Todas as chamadas vão a
 `https://verification.didit.me/v3/`, com a chave no cabeçalho `x-api-key`, e só do nosso servidor.
 

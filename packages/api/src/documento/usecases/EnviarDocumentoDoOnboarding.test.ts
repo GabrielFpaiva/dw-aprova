@@ -211,7 +211,7 @@ describe('envio de documento do onboarding', () => {
 			tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
 		}
 
-		/** A renda no cliente (quando dada) e a jornada no estado, pelo caminho da identidade da Didit. */
+		/** A renda no cliente (quando dada) e a jornada no estado, pelo caminho da identidade no celular. */
 		const levarA = async (estado: EstadoJornada, renda: TipoRenda | null) => {
 			await clientes.save(
 				Cliente.restore({
@@ -275,7 +275,7 @@ describe('envio de documento do onboarding', () => {
 			expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
 		})
 
-		it('o documento de identidade não entra por aqui: é da Didit', async () => {
+		it('o documento de identidade não entra por aqui: vem da identidade no celular', async () => {
 			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
 			const erro = await iniciar({ ...entrada(), tipo: TipoDocumento.RG_CPF }).catch(e => e)
 			expect(erro).toBeInstanceOf(ZodError)

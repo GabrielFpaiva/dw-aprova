@@ -240,7 +240,7 @@ describe('hub · B04 carteira do corretor', () => {
 	})
 
 	it('o documento do onboarding, sem negociação, ocupa a vaga: o cliente não aguarda documento', async () => {
-		const { cliente } = await comNegociacao('Identidade pela Didit', 'RG_CPF', null, true)
+		const { cliente } = await comNegociacao('Identidade no celular', 'RG_CPF', null, true)
 		await criarDocumento({ clienteId: cliente.id, negociacaoId: null, tipo: 'RG_CPF', situacao: 'APROVADO' })
 
 		const { contagem, clientes } = await ler()

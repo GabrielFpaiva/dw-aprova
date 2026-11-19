@@ -121,6 +121,17 @@ body,
 	--color-veu: #2b2823b3;
 }
 
+/* As ilustrações da identidade no celular (04B–04D): o cartão do `C2 · Documento Enquadrado` (`mEBSb`) e a `C2 · Camera Facial` (`J5NLw3`). */
+@theme {
+	--color-cartao-retrato: #26436e;
+	--color-cartao-linha: #3c6197;
+	--color-cartao-icone: #7d9ac4;
+	--color-camera-oval: #4a6183;
+	--color-camera-rosto: #3d5677;
+	--radius-documento: 18px;
+	--radius-retrato: 11px;
+}
+
 /* A barra da 05 (`coKmy`): o degradê verde → lima (o CTA agora é verde liso, D-5); em 8 de altura o degradê do pen fica horizontal. */
 .bg-progresso {
 	background-image: linear-gradient(90deg, #2e9d45, #97d700);

@@ -14,7 +14,7 @@ const em = (estado: EstadoJornada) =>
 const COMPLETO = { nome: 'Maria da Silva', telefone: '83998765432' }
 
 describe('a tela que o app recebe (task 29, frente 4)', () => {
-	it('sem a Didit, quem espera a identidade vê o explorar', () => {
+	it('sem a identidade ligada, quem espera a identidade vê o explorar', () => {
 		for (const estado of [
 			EstadoJornada.PODE_CONTINUAR,
 			EstadoJornada.DOCUMENTO_ENVIADO,
@@ -23,7 +23,7 @@ describe('a tela que o app recebe (task 29, frente 4)', () => {
 			expect(telaNoApp(em(estado), false, COMPLETO)).toBe(TelaId.EXPLORAR)
 	})
 
-	it('com a Didit, ou fora da identidade, é a tela da jornada', () => {
+	it('com a identidade ligada, ou fora da identidade, é a tela da jornada', () => {
 		for (const estado of Object.values(EstadoJornada)) {
 			expect(telaNoApp(em(estado), true, COMPLETO)).toBe(em(estado).telaAtual())
 			if (!em(estado).aguardaIdentidade)

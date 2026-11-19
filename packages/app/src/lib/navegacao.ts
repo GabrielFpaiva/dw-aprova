@@ -25,8 +25,8 @@ export const irParaAba = (router: Router, caminho: string) => router.navigate({ 
 
 /**
  * A 05 terminou: a guarda toma o lugar dela, e o Voltar não a remonta (o crédito iria de novo). A guarda, e não o
- * explorar direto, porque o próximo passo é da API (frente 3, decisão 5): sem a Didit, o explorar com a faixa; com
- * ela, a 04A (frente 4).
+ * explorar direto, porque o próximo passo é da API (frente 3, decisão 5): com a identidade desligada, o explorar com a
+ * faixa; ligada, a 04A (frente 4).
  */
 export const sairDaAnalise = (router: Router) => router.navigate({ to: '/', replace: true })
 

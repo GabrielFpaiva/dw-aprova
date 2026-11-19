@@ -168,10 +168,7 @@ assinado com a chave de debug do Android Studio: serve para teste, não para a l
   sessão.
 - Mudou dependência do app (`bun install`)? Rode o `bun x cap sync android` de novo: o `capacitor.settings.gradle`
   aponta para a pasta do plugin dentro do `node_modules` e é regenerado por ele.
-- **A câmera da identidade (task 29, frente 4).** O app pede a câmera para a verificação da Didit (a permissão
-  `CAMERA` no manifesto; o WebView do Capacitor a pede na hora, e a câmera abre sem toque). Com a Didit ligada na
-  API, conferir no aparelho: a 04A abre o modal da Didit, a câmera de trás abre no documento e a da frente no rosto,
-  e o fim do fluxo leva à espera ("Estamos confirmando sua identidade"). O user agent do WebView é o móvel genérico
-  que a Didit pede (`overrideUserAgent` no `capacitor.config.ts`). Se a câmera não abrir, o caminho é o plano B da
-  spec da frente 4: abrir o `url` da sessão no navegador do sistema. O passo a passo de ligar a Didit em produção está em
-  `docs/identidade-didit.md`.
+- **A câmera da identidade (task 29, frente 4; spec de 17/11).** O app pede a câmera para a identidade no celular (a
+  permissão `CAMERA` no manifesto; o WebView do Capacitor a pede na hora): a câmera de trás pelo seletor de arquivo na
+  foto do documento, e a da frente pelo `getUserMedia` na selfie. Com a identidade ligada na API, conferir no aparelho
+  a 04B à 04D e a 04G na hora. O passo a passo de ligar em produção está em `docs/identidade-no-celular.md`.

@@ -28,10 +28,10 @@ import { AbrirNegociacaoDireta } from './AbrirNegociacaoDireta'
 import { IniciarNegociacao } from './IniciarNegociacao'
 
 /**
- * Sem a Didit (R2 da task 29, frente 4): estes testes são da trava do bureau, e o cliente do `Cliente.create` é do
- * app. A trava da pré-aprovação, com a Didit ligada, está em `TravaDaPreAprovacao.test.ts`.
+ * Sem a identidade ligada (R2 da task 29, frente 4): estes testes são da trava do bureau, e o cliente do `Cliente.create` é do
+ * app. A trava da pré-aprovação, com a identidade ligada, está em `TravaDaPreAprovacao.test.ts`.
  */
-const semDidit = () => Object.assign(new MockProvaDeVidaProvider(), { configurado: false })
+const identidadeDesligada = () => Object.assign(new MockProvaDeVidaProvider(), { configurado: false })
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const OUTRO = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
@@ -74,10 +74,10 @@ describe('AbrirNegociacaoDireta', () => {
 				jornadas,
 				clientes,
 				empreendimentos,
-				semDidit(),
+				identidadeDesligada(),
 				new MockUsuarioRepository(),
 			),
-			semDidit(),
+			identidadeDesligada(),
 			new MockUsuarioRepository(),
 		)
 

@@ -118,11 +118,13 @@ describe('identificação do app por HTTP', () => {
 		expect(await r.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })
 	})
 
-	/** Plano da frente 4, P17: a troca para `2026-11` não trava o app instalado antes, que manda a `2026-10`. */
-	it('o app de antes, com os termos 2026-10, abre o desafio; a 2026-09 não', async () => {
-		expect(
-			(await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: { versao: '2026-10' } })).status,
-		).toBe(202)
+	/**
+	 * Plano da frente 4, P17: a troca de versão não trava o app instalado antes, que manda a `2026-10` ou a `2026-11` (a
+	 * da Didit, spec de 17/11).
+	 */
+	it('o app de antes, com os termos 2026-10 ou 2026-11, abre o desafio; a 2026-09 não', async () => {
+		for (const versao of ['2026-10', '2026-11'])
+			expect((await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: { versao } })).status).toBe(202)
 		const velha = await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: { versao: '2026-09' } })
 		expect(velha.status).toBe(422)
 		expect(await velha.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })

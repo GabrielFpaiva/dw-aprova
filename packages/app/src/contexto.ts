@@ -4,7 +4,7 @@ import { criarCliente, renovarPelaApi } from './api/cliente'
 import { cofreDaPlataforma } from './api/cofreDaPlataforma'
 import { type Api, criarApi } from './api/rotasDaApi'
 import { Sessao } from './api/sessao'
-import type { verificarPeloProvedor } from './identidade/verificacao'
+import type { ConferidorDeRosto } from './identidade/human'
 import { type CaixaDeAvisos, criarCaixaDeAvisos } from './lib/avisos'
 import { criarLembrete } from './push/lembrete'
 import { suporteWeb } from './push/pluginWeb'
@@ -14,8 +14,8 @@ export type Contexto = {
 	queryClient: QueryClient
 	sessao: Sessao
 	api: Api
-	/** A verificação da Didit; os testes passam a de mentira. Sem ela, a rota usa `verificarPeloProvedor`. */
-	verificar?: typeof verificarPeloProvedor
+	/** A Human que confere no celular; os testes e o e2e passam a de mentira. Sem ela, a rota usa `carregarHuman`. */
+	conferidor?: () => Promise<ConferidorDeRosto>
 	/** O push de visita; opcional, porque os testes montam o router sem ele. */
 	push?: Push
 	/** Os avisos de push deste aparelho, para o sino do Explorar (task 112); sem ela, o sino fica vazio. */
@@ -29,7 +29,6 @@ export const CHAVES = {
 	minhaCompra: ['minha-compra'] as const,
 	meusDados: ['meus-dados'] as const,
 	meusDocumentos: ['meus-documentos'] as const,
-	identidade: ['identidade'] as const,
 }
 
 export function criarDependencias(base = import.meta.env.VITE_API_URL as string) {
@@ -51,5 +50,10 @@ export function criarDependencias(base = import.meta.env.VITE_API_URL as string)
 		lembrete: criarLembrete(),
 		caixa: avisos,
 	})
-	return { sessao, api, push, avisos }
+	// o e2e troca a Human pela de mentira do `page.addInitScript`: o navegador do Playwright não tem rosto na câmera
+	const conferidor =
+		import.meta.env.VITE_CONFERIDOR_DE_MENTIRA === 'true'
+			? async () => (window as unknown as { __conferidorDeMentira: ConferidorDeRosto }).__conferidorDeMentira
+			: undefined
+	return { sessao, api, push, avisos, conferidor }
 }

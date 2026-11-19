@@ -89,7 +89,12 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	informar_contato: { titulo: 'Contato informado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	reenviar_codigo: { titulo: 'Código de acesso reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	verificar_codigo: { titulo: 'Código de acesso confirmado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
-	// a identidade pela Didit (task 29, frente 4)
+	// a identidade no celular (spec de 17/11); o título neutro serve ao resultado que a leitura não conhece
+	registrar_identidade: {
+		titulo: 'Resultado da confirmação de identidade',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	// a identidade pela Didit (task 29, frente 4, até 17/11): os registros antigos seguem legíveis
 	abrir_sessao_de_identidade: {
 		titulo: 'Confirmação de identidade iniciada no app',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
@@ -237,6 +242,13 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	expirar_copia_do_titular: { titulo: 'Cópia dos dados apagada no prazo', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }
 
+/** O resultado da identidade no celular (spec de 17/11) como a trilha o diz; as notas ficam no dado auditado. */
+const LEITURA_DO_CELULAR: Record<string, { titulo: string; tipo: TipoEventoAuditoria }> = {
+	CONFIRMADO: { titulo: 'Identidade confirmada no celular', tipo: 'TROCA_APROVADA' },
+	ROSTO_NAO_CONFIRMADO: { titulo: 'Rosto não confirmado no celular', tipo: 'ACESSO_NEGADO' },
+	DOCUMENTO_NAO_CONFIRMADO: { titulo: 'Documento da identidade não guardado', tipo: 'ACESSO_NEGADO' },
+}
+
 /** O resultado da Didit como a trilha o diz; o rosto ou o documento recusados não contam o motivo de risco. */
 const LEITURA_DA_IDENTIDADE: Record<string, { titulo: string; tipo: TipoEventoAuditoria }> = {
 	CONFIRMADO: { titulo: 'Identidade confirmada no app', tipo: 'TROCA_APROVADA' },
@@ -262,6 +274,7 @@ export function leituraDaAcao(
 	// desde a task 29, frente 3, a jornada nasce na verificação do código, e não há mais `iniciar_jornada`
 	if (acao === 'verificar_codigo' && dados.jornadaIniciada === true)
 		return { ...leitura, titulo: 'Jornada iniciada no app' }
+	if (acao === 'registrar_identidade') return LEITURA_DO_CELULAR[String(dados.resultado)] ?? leitura
 	// a decisão da Didit (task 29, frente 4); a repetida (o aviso e a consulta juntos) fica com o título neutro
 	if (acao === 'aplicar_decisao_da_identidade' && dados.repetida !== true) {
 		const leituraDoResultado = LEITURA_DA_IDENTIDADE[String(dados.resultado)]

@@ -27,7 +27,7 @@ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Pap
 /**
  * A negociação espera a pré-aprovação do cliente do app (task 29, frente 4, decisão 4): o cliente do app com a jornada
  * antes de `APROVADA` não negocia, com o mesmo `CREDITO_NAO_LIBERADO` e o motivo `PRE_APROVACAO` (plano P5). O
- * cliente cadastrado pelo Hub segue como hoje, e sem a Didit configurada ninguém muda (R2).
+ * cliente cadastrado pelo Hub segue como hoje, e sem a identidade ligada ninguém muda (R2).
  */
 describe('a trava da pré-aprovação na negociação', () => {
 	let negociacoes: MockNegociacaoRepository
@@ -36,7 +36,7 @@ describe('a trava da pré-aprovação na negociação', () => {
 	let empreendimentos: MockEmpreendimentoRepository
 	let clientes: MockClienteRepository
 	let jornadas: MockJornadaRepository
-	let didit: MockProvaDeVidaProvider
+	let provaDeVida: MockProvaDeVidaProvider
 	let clienteId: string
 	let unidadeId: string
 
@@ -65,7 +65,7 @@ describe('a trava da pré-aprovação na negociação', () => {
 			jornadas,
 			clientes,
 			empreendimentos,
-			didit,
+			provaDeVida,
 			new MockUsuarioRepository(),
 		)
 
@@ -96,7 +96,7 @@ describe('a trava da pré-aprovação na negociação', () => {
 		)
 		clientes = new MockClienteRepository()
 		jornadas = new MockJornadaRepository()
-		didit = new MockProvaDeVidaProvider()
+		provaDeVida = new MockProvaDeVidaProvider()
 
 		clienteId = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR }).id.value
 
@@ -162,8 +162,8 @@ describe('a trava da pré-aprovação na negociação', () => {
 		expect((await usecase().execute({ interesseId }, corretor)).id).toBeString()
 	})
 
-	it('sem a Didit configurada, ninguém do app é travado (R2)', async () => {
-		didit.configurado = false
+	it('sem a identidade ligada, ninguém do app é travado (R2)', async () => {
+		provaDeVida.configurado = false
 		await clienteEm('APP', EstadoJornada.PODE_CONTINUAR)
 		const interesseId = await cenario()
 		expect((await usecase().execute({ interesseId }, corretor)).id).toBeString()

@@ -22,7 +22,12 @@ const BASE = {
 	devolver_documento: { tipo: 'RG_CPF', situacao: 'DEVOLVIDO', motivo: 'Ilegível', desfecho: 'PENDENTE' },
 	recusar_pre_aprovacao: { motivo: 'Renda incompatível' },
 	liberar_pre_aprovacao_recusada: { motivo: 'Conversou com a corretora' },
-	aplicar_decisao_da_identidade: { resultado: 'CONFIRMADO', repetida: false, documentoId: null },
+	registrar_identidade: {
+		resultado: 'CONFIRMADO',
+		scores: { similaridade: 0.6, antispoof: 0.8, liveness: 0.99 },
+		consentimentoVersao: '2026-12',
+		documentoId: null,
+	},
 	confirmar_documento_do_onboarding: { tipo: 'RG_CPF', situacao: 'AGUARDANDO_REVISAO', retomada: false },
 	abrir_processo_caixa: { etapa: 'DOCUMENTOS_RECEBIDOS' },
 	sinalizar_documentacao_anexada: {
@@ -54,11 +59,11 @@ describe('a troca da pré-análise nos dados da auditoria (task 106.5)', () => {
 		const semTroca = (Object.keys(BASE) as (keyof typeof BASE)[]).filter(acao => gravaria(acao, BASE[acao]))
 		expect(semTroca.sort()).toEqual([
 			'abrir_processo_caixa',
-			'aplicar_decisao_da_identidade',
 			'aprovar_documento',
 			'confirmar_documento_do_onboarding',
 			'devolver_documento',
 			'enviar_para_analise',
+			'registrar_identidade',
 		])
 	})
 

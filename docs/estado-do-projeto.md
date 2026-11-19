@@ -96,7 +96,8 @@ corretor confere ou devolve cada documento no bloco "Pré-aprovação do app" do
 conta sem senha, e a recusada é ação explícita, com liberação depois da conversa. Enquanto a pré-aprovação não sai, a
 negociação do cliente do app fica travada (`CREDITO_NAO_LIBERADO` com `motivo: 'PRE_APROVACAO'`). **Desligado em
 produção** até o Gabriel pôr as três variáveis `DIDIT_*` no Render: sem elas o app fica no explorar com a faixa "Em
-breve". Passo a passo de ligar: `docs/identidade-didit.md`.
+breve". **Desde 17/11 a Didit sai** (ficou paga): a identidade é conferida no celular, de graça, e liga com
+`IDENTIDADE_NO_CELULAR=true` (`docs/identidade-no-celular.md`).
 
 ### Como um agregado é organizado
 
@@ -299,7 +300,8 @@ arquivo), #314 (F2, pré-aprovação no app), #312 (G, Hub) e #313 (H, termos `2
 `POST /pre-aprovacoes/:clienteId/recusa` e `/liberacao` e `POST /pre-aprovacoes/documentos/:id/conferencia` e
 `/devolucao`. Os termos passam a `2026-11` (biometria e Didit); a identificação e o código aceitam ainda a `2026-10`,
 para o app instalado antes da troca seguir entrando, e só a 04A exige a vigente (P17). O que liga: `DIDIT_API_KEY`,
-`DIDIT_WORKFLOW_ID` e `DIDIT_WEBHOOK_SECRET` no Render, com `APP_DO_CLIENTE_ABERTO=true` (`docs/identidade-didit.md`).
+`DIDIT_WORKFLOW_ID` e `DIDIT_WEBHOOK_SECRET` no Render, com `APP_DO_CLIENTE_ABERTO=true`. Desde 17/11, no lugar da
+Didit, `IDENTIDADE_NO_CELULAR=true` e os termos `2026-12` (`docs/identidade-no-celular.md`).
 
 **Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a
