@@ -47,6 +47,22 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		})
 	})
 
+	it('a identidade do celular se lê pelo resultado, sem as notas (spec de 17/11)', () => {
+		expect(leituraDaAcao('registrar_identidade', { resultado: 'CONFIRMADO' })).toEqual({
+			titulo: 'Identidade confirmada no celular',
+			tipo: 'TROCA_APROVADA',
+		})
+		expect(leituraDaAcao('registrar_identidade', { resultado: 'ROSTO_NAO_CONFIRMADO' })).toEqual({
+			titulo: 'Rosto não confirmado no celular',
+			tipo: 'ACESSO_NEGADO',
+		})
+		expect(leituraDaAcao('registrar_identidade', { resultado: 'DOCUMENTO_NAO_CONFIRMADO' })).toEqual({
+			titulo: 'Documento da identidade não guardado',
+			tipo: 'ACESSO_NEGADO',
+		})
+	})
+
+	/** Os registros de antes de 17/11 seguem legíveis na trilha. */
 	it('a decisão da Didit se lê pelo resultado, sem o motivo de risco; a repetida fica neutra (task 29, frente 4)', () => {
 		expect(
 			leituraDaAcao('aplicar_decisao_da_identidade', { resultado: 'CONFIRMADO', repetida: false }),

@@ -81,7 +81,7 @@ describe('o bloco da pré-aprovação', () => {
 			}),
 		)
 		expect(linhas.map(l => [l.id, l.nome, l.detalhe])).toEqual([
-			['rg', 'Documento de identidade', 'Conferido pela Didit em 16/10 (documento e rosto)'],
+			['rg', 'Documento de identidade', 'Rosto comparado no celular do cliente em 16/10'],
 			['c2', 'Contracheque mais recente', 'Enviado pelo app em 18/10'],
 			['c1', 'Contracheque anterior', 'Devolvido: a foto ficou cortada. O cliente reenvia pelo app.'],
 			['cr', 'Comprovante de residência', 'Enviado pelo app em 18/10'],

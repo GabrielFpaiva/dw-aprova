@@ -168,7 +168,7 @@ function seloDe(d: DocumentoDaPreAprovacao): { rotulo: string; tom: TomSelo } {
 
 /**
  * As linhas do bloco, na ordem do desenho. Os contracheques vão do mais recente ao anterior, pelo envio. O RG veio da
- * Didit, conferido com o rosto; o resto, pelo app.
+ * identidade, com o rosto comparado no celular do cliente (spec de 17/11); o resto, pelo app.
  */
 export function linhasDaPreAprovacao(l: PreAprovacaoLida): LinhaDaPreAprovacao[] {
 	const posicao = (tipo: string) => (ORDEM.includes(tipo) ? ORDEM.indexOf(tipo) : ORDEM.length)
@@ -182,7 +182,7 @@ export function linhasDaPreAprovacao(l: PreAprovacaoLida): LinhaDaPreAprovacao[]
 		const detalhe = devolvido
 			? `Devolvido: ${noMeioDaFrase(d.motivoDevolucao ?? 'sem motivo')}. O cliente reenvia pelo app.`
 			: d.tipo === 'RG_CPF'
-				? `Conferido pela Didit em ${diaMes(d.enviadoEm)} (documento e rosto)`
+				? `Rosto comparado no celular do cliente em ${diaMes(d.enviadoEm)}`
 				: `Enviado pelo app em ${diaMes(d.enviadoEm)}`
 		return {
 			id: d.id,

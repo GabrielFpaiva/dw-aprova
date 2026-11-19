@@ -2,9 +2,10 @@ import { WHATSAPP } from '@/lib/conteudo'
 import { TERMOS_VIGENTES } from '../../../api/src/identificacao/objects/termos'
 
 /**
- * Rascunho escrito na frente 3 da task 29 e aprovado pelo Gabriel. A versão `2026-11` (frente 4, decisão 8 e R6) traz a
- * confirmação de identidade pela Didit: a foto do documento e do rosto são dado sensível (LGPD, art. 11), processadas
- * fora do país (art. 33). Texto liberado pelo Gabriel em 20/10. Mudou o texto, muda o `TERMOS_VIGENTES` na API.
+ * Rascunho escrito na frente 3 da task 29 e aprovado pelo Gabriel. A versão `2026-11` trazia a identidade pela Didit; a
+ * `2026-12` (spec de 17/11) a confere no celular: a foto do rosto (dado sensível, LGPD art. 11) não sai do aparelho, e
+ * não há empresa de fora nem dado fora do país. A DW aprova este texto antes do merge. Mudou o texto, muda o
+ * `TERMOS_VIGENTES` na API.
  *
  * A página não tem foto de capa: o sentinela no fim do título (`data-fim-da-capa`) dá à barra o fundo branco
  * quando o título passa por baixo dela, como o fim da capa faz nas outras rotas.
@@ -42,14 +43,9 @@ export function Termos() {
 
 			<h2>Confirmação de identidade</h2>
 			<p>
-				Para confirmar que é você, o app pede uma foto do seu documento (RG ou carteira de motorista) e uma do
-				seu rosto. Essas fotos e o seu CPF, para conferir com o número do documento, servem só para isso.
-			</p>
-			<p>
-				Quem faz a conferência é a Didit, empresa da Espanha, na União Europeia. Assim que sai o resultado, a
-				Didit apaga a verificação e o seu cadastro nela. Se algo falhar nessa hora, a Didit apaga tudo em no
-				máximo um mês. A DW guarda só a cópia do seu documento, junto dos seus outros documentos, e nunca a
-				foto do seu rosto.
+				Na confirmação de identidade, você tira uma foto do seu documento (RG ou carteira de motorista) e uma
+				do seu rosto. A comparação é feita no seu próprio celular. A foto do seu rosto não sai do celular:
+				para a DW vão só o resultado e a foto do documento, que fica com os outros documentos da sua compra.
 			</p>
 			<p>
 				Por ser dado sensível, a foto do rosto tem uma autorização à parte, pedida na tela da confirmação de
@@ -58,9 +54,8 @@ export function Termos() {
 
 			<h2>Com quem compartilhamos</h2>
 			<p>
-				Com a equipe da DW que cuida da sua compra, o corretor e o correspondente bancário, e com a Didit, só
-				para a confirmação de identidade. Não vendemos os seus dados, e ninguém além dessas pessoas e da Didit
-				os recebe.
+				Com a equipe da DW que cuida da sua compra, o corretor e o correspondente bancário. Não vendemos os
+				seus dados, e ninguém além dessas pessoas os recebe.
 			</p>
 
 			<h2>Por quanto tempo guardamos</h2>
