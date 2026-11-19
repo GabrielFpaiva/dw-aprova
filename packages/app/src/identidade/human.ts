@@ -43,6 +43,8 @@ export async function carregarHuman(): Promise<ConferidorDeRosto> {
 	const human = new Human({
 		modelBasePath: `${import.meta.env.BASE_URL}modelos/`,
 		debug: false,
+		// sem aquecimento: ele faz `fetch('data:…')`, a CSP do app web bloqueia, e a promessa da Human nunca termina
+		warmup: 'none',
 		// cada quadro medido de novo: com o cache, a piscada some entre dois quadros parecidos
 		cacheSensitivity: 0,
 		face: {
@@ -62,7 +64,11 @@ export async function carregarHuman(): Promise<ConferidorDeRosto> {
 		gesture: { enabled: true },
 	})
 	await human.load()
-	await human.warmup()
+	// o modelo que não baixou (4G caindo) não falha o `load`: confere cada um, e zera a Human para a próxima baixar de novo
+	if (human.models.stats().modelStats.some(m => !m.loaded)) {
+		human.reset()
+		throw new Error('modelos da Human incompletos')
+	}
 
 	return {
 		async lerDocumento(arquivo) {

@@ -45,7 +45,8 @@ export function Termos() {
 			<p>
 				Na confirmação de identidade, você tira uma foto do seu documento (RG ou carteira de motorista) e uma
 				do seu rosto. A comparação é feita no seu próprio celular. A foto do seu rosto não sai do celular:
-				para a DW vão só o resultado e a foto do documento, que fica com os outros documentos da sua compra.
+				para a DW vão só o resultado da comparação, com as notas que o celular deu, e a foto do documento, que
+				fica com os outros documentos da sua compra.
 			</p>
 			<p>
 				Por ser dado sensível, a foto do rosto tem uma autorização à parte, pedida na tela da confirmação de

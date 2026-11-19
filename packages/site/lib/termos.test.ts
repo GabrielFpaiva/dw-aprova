@@ -36,6 +36,8 @@ describe('termos do app (task 29, frente 3)', () => {
 		expect(texto).toContain('Confirmação de identidade')
 		expect(texto).toContain('A comparação é feita no seu próprio celular')
 		expect(texto).toContain('A foto do seu rosto não sai do celular')
+		// as notas vão à DW e ficam na auditoria (revisão final da task 29): o texto as nomeia
+		expect(texto).toContain('o resultado da comparação, com as notas que o celular deu,')
 		expect(texto).toMatch(/autorização à parte/)
 		expect(texto).not.toContain('Didit')
 	})
