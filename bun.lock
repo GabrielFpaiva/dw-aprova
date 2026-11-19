@@ -73,6 +73,17 @@
         "vite": "8.3.0",
       },
     },
+    "packages/hub-ios": {
+      "name": "@dw-aprova/hub-ios",
+      "dependencies": {
+        "@capacitor/core": "8.5.3",
+        "@capacitor/push-notifications": "8.1.3",
+      },
+      "devDependencies": {
+        "@capacitor/cli": "8.5.3",
+        "@capacitor/ios": "8.5.3",
+      },
+    },
     "packages/site": {
       "name": "@dw-aprova/site",
       "version": "1.0.0",
@@ -190,6 +201,8 @@
     "@dw-aprova/api": ["@dw-aprova/api@workspace:packages/api"],
 
     "@dw-aprova/app": ["@dw-aprova/app@workspace:packages/app"],
+
+    "@dw-aprova/hub-ios": ["@dw-aprova/hub-ios@workspace:packages/hub-ios"],
 
     "@dw-aprova/site": ["@dw-aprova/site@workspace:packages/site"],
 
