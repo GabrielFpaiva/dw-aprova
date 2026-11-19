@@ -37,7 +37,7 @@ export const LeadsDoGerenteInputSchema = z.object({
 	credito: z.enum(FILTROS_DE_CREDITO_DO_LEAD).optional().catch(undefined),
 	/**
 	 * Task 95: a ordem da lista. Sem ela, a de sempre (prazo); `RECENTES`, o lead que entrou por último
-	 * primeiro. Uma ordem que esta API não conhece é ignorada, como os filtros.
+	 * primeiro; `ANTIGOS` (17/11), o que entrou primeiro. Uma ordem que esta API não conhece é ignorada, como os filtros.
 	 */
 	ordem: z.enum(ORDENS_DA_FILA).optional().catch(undefined),
 	/** Task 121: 10 por página; sem ela, a primeira. */

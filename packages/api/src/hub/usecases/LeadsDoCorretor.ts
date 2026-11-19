@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { ESTADOS_DA_FILA_DO_CORRETOR, LeiturasDoHub } from '@hub/repositories'
+import { ESTADOS_DA_FILA_DO_CORRETOR, LeiturasDoHub, ORDENS_DA_FILA } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -15,6 +15,11 @@ export const LeadsDoCorretorInputSchema = z.object({
 	busca: z.string().trim().max(100).optional(),
 	/** Task 121: 10 por página; sem ela, a primeira. */
 	pagina: PaginaInput,
+	/**
+	 * O botão "Mais recentes / Mais antigos" (17/11): pela entrada do lead. Sem ela, a de antes (o mais parado
+	 * primeiro). Uma ordem que esta API não conhece é ignorada, e não um 400 que derruba a B02.
+	 */
+	ordem: z.enum(ORDENS_DA_FILA).optional().catch(undefined),
 })
 
 const contagem = z.object({
@@ -24,6 +29,8 @@ const contagem = z.object({
 
 export const LeadsDoCorretorOutputSchema = z.object({
 	contagem,
+	/** A ordem aplicada (nula sem ordem): é pela presença do campo que o site sabe que a API ordena. */
+	ordem: z.enum(ORDENS_DA_FILA).nullable(),
 	/** Task 121: o total é o da aba e da busca, não o `contagem.TODOS`. */
 	pagina: PaginaOutput,
 	leads: z.array(
@@ -93,7 +100,9 @@ export class LeadsDoCorretor extends Handler<
 			...(await this.leituras.leadsDoCorretor(agora, ctx.usuario!.id, input.estado, {
 				busca: input.busca,
 				pagina: input.pagina,
+				ordem: input.ordem,
 			})),
+			ordem: input.ordem ?? null,
 			agora,
 		}
 	}

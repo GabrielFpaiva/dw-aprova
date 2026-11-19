@@ -1,5 +1,6 @@
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
+import type { OrdemDaFila } from './LeiturasDoHub'
 
 /**
  * Task 42: o tamanho da página das listas do Hub (A03, B04, A07, A12). Fixo, sem parâmetro: ninguém
@@ -12,6 +13,14 @@ export const POR_PAGINA = 50
  * motivo: a resposta diz o tamanho em `pagina.porPagina`, e a tela lê de lá.
  */
 export const POR_PAGINA_DE_LEADS_E_CLIENTES = 10
+
+/**
+ * A ordem das filas de leads (A02 e B02) pela entrada do lead (`created_at`), não pela última mudança de estado,
+ * que o `updated_at` guarda e que um lead antigo ganha quando alguém mexe nele. `RECENTES`: o que entrou por último
+ * primeiro (task 95); `ANTIGOS`: o inverso (botão de 17/11). Desempata pelo `id`, como pede o `lerPagina`.
+ */
+export const ordemPelaEntrada = (ordem: OrdemDaFila): SQL =>
+	ordem === 'RECENTES' ? sql`l.created_at desc, l.id desc` : sql`l.created_at asc, l.id asc`
 
 /** Onde a tela está e quanto o recorte tem: a aba, os filtros e a busca, todos aplicados. */
 export interface PaginaLida {

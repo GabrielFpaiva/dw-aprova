@@ -16,6 +16,7 @@ import {
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
+import { lerOrdemDosLeads, ordemNaUrl } from '@/lib/hub/ordemDosLeads'
 import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
@@ -41,6 +42,8 @@ import { useNovoLead } from './useNovoLead'
 interface LeadsLidos {
 	contagem: Record<AbaDeLeads, number>
 	pagina?: PaginaDaLista
+	/** A ordem aplicada (botão de 17/11); a API de antes não manda, e a tela não oferece o botão. */
+	ordem?: string | null
 	leads: {
 		id: string
 		/** Nulo no lead da captura de que ele é responsável (task 63). */
@@ -134,6 +137,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const aba: AbaDeLeads = lerFiltro(consulta, 'estado', ESTADOS) ?? 'TODOS'
 	const busca = useBuscaNaUrl(consulta, trocar)
 	const pagina = lerPagina(consulta)
+	/** O botão "Mais recentes / Mais antigos" (17/11): sem `?ordem=`, os mais recentes. */
+	const ordem = lerOrdemDosLeads(consulta.get('ordem'))
 	const [liberando, setLiberando] = useState<string | null>(null)
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
@@ -173,6 +178,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			estado: aba === 'TODOS' ? null : aba,
 			busca: busca.aplicada,
 			pagina: String(pagina),
+			// sempre, a padrão inclusive: a API sem ordem põe o mais parado primeiro
+			ordem,
 		}),
 		{ manterAoTrocar: true },
 	)
@@ -415,6 +422,11 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				busca={busca.texto}
 				leads={linhas}
 				paginacao={{ pagina: dados.pagina, aoIrPara: paginas.aoIrPara }}
+				ordem={
+					dados.ordem !== undefined
+						? { ordem, aoTrocar: nova => trocar({ ordem: ordemNaUrl(nova) }) }
+						: undefined
+				}
 				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
 				aoBuscar={busca.aoMudar}
 				aoLiberar={abrirLiberacao}

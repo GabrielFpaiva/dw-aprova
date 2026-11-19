@@ -99,6 +99,14 @@ export const Padrao: StoryObj<typeof LeadsDoCorretor> = {
 	args: FILA,
 }
 
+/**
+ * O botão "Mais recentes / Mais antigos" ao lado do filtro de status (pedido de 17/11), como na tela conectada. Fora do pen:
+ * o `Padrao` segue a régua sem ele.
+ */
+export const ComOrdem: StoryObj<typeof LeadsDoCorretor> = {
+	args: { ...FILA, ordem: { ordem: 'RECENTES', aoTrocar: () => {} } },
+}
+
 /** O fundo da B03 e da B03.1 no pen: a mesma fila, sem o "Encerrar". */
 const FILA_SEM_ENCERRAR: LeadsDoCorretorProps = {
 	...FILA,

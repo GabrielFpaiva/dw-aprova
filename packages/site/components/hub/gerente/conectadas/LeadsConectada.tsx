@@ -45,10 +45,7 @@ import {
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
-	ORDEM_PADRAO_DA_FILA,
-	ORDENS_DA_FILA,
 	ORIGENS_DA_FILA,
-	type OrdemNaFila,
 	type OrigemNaFila,
 	recorteNaTela,
 	responsavelDeTodos,
@@ -60,6 +57,7 @@ import {
 	vazioDaFila,
 } from '@/lib/hub/leadsDoGerente'
 import { trocarDeModo } from '@/lib/hub/modo'
+import { ORDEM_PADRAO_DOS_LEADS, ordemNaUrl } from '@/lib/hub/ordemDosLeads'
 import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
 import {
 	caminhoDaDelegacao,
@@ -683,16 +681,15 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 												trocar({ credito: (id || null) as CreditoNaFila | null }),
 										}
 									: {}),
-								// task 95: a ordem só com a API que ordena (o `recorte` traz o campo `ordem`)
-								...(aplicado.comOrdem
-									? {
-											ordem: {
-												rotulo: rotuloDoFiltro(ORDENS_DA_FILA, aplicado.ordem, ORDEM_PADRAO_DA_FILA),
-												opcoes: comTodos(ORDEM_PADRAO_DA_FILA, ORDENS_DA_FILA),
-											},
-											aoOrdenar: (id: string) => trocar({ ordem: (id || null) as OrdemNaFila | null }),
-										}
-									: {}),
+							}
+						: undefined
+				}
+				// task 95 e o botão de 17/11: só com a API que ordena (o `recorte` traz o campo `ordem`)
+				ordem={
+					aplicado?.comOrdem
+						? {
+								ordem: filtros.ordem ?? ORDEM_PADRAO_DOS_LEADS,
+								aoTrocar: nova => trocar({ ordem: ordemNaUrl(nova) }),
 							}
 						: undefined
 				}

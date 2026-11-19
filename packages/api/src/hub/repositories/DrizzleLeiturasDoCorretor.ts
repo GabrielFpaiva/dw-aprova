@@ -53,7 +53,7 @@ import {
 	type SimulacaoDoCorretorLida,
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
-import { lerPagina, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
+import { lerPagina, ordemPelaEntrada, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
 
 /**
  * As consultas das telas do corretor (B01–B10), fora de `DrizzleLeiturasDoHub` pela mesma razão
@@ -456,7 +456,7 @@ export async function leadsDoCorretor(
 	agora: Date,
 	corretorId: string,
 	estado?: EstadoNaFilaDoCorretor,
-	{ busca, pagina = 1 }: ListaDeLeadsDoCorretor = {},
+	{ busca, pagina = 1, ordem }: ListaDeLeadsDoCorretor = {},
 ): Promise<LeadsDoCorretorLidos> {
 	/**
 	 * A carteira do lead: a do cliente e, no lead da captura (sem cliente), a do responsável que aceitou o
@@ -489,11 +489,12 @@ export async function leadsDoCorretor(
 			left join jornada j on j.cliente_id = l.cliente_id
 		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``} ${filtroDaBuscaDeLeads(busca)}
 	`
-	// o desempate por id: sem ele, dois leads no mesmo instante trocam de lugar entre duas páginas
-	const ordem = sql`order by l.updated_at asc, l.id asc`
+	// sem ordem, o mais parado primeiro; o desempate por id: sem ele, dois leads no mesmo instante trocam de
+	// lugar entre duas páginas. Com ordem (o botão da B02), pela entrada do lead.
+	const ordenada = ordem ? ordemPelaEntrada(ordem) : sql`l.updated_at asc, l.id asc`
 	const { linhas: rows, pagina: lida } = await lerPagina<Linha>(
 		consulta,
-		ordem,
+		sql`order by ${ordenada}`,
 		pagina,
 		POR_PAGINA_DE_LEADS_E_CLIENTES,
 	)

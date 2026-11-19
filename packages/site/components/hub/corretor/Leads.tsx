@@ -8,6 +8,7 @@ import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
+import { BotaoDeOrdem, type BotaoDeOrdemProps } from '../BotaoDeOrdem'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -133,6 +134,11 @@ export interface LeadsDoCorretorProps {
 	/** O envio sendo respondido agora: os links dele giram. */
 	respondendo?: string | null
 	paginacao?: PaginacaoProps
+	/**
+	 * O botão "Mais recentes / Mais antigos" (pedido de 17/11), ao lado do filtro de status. Só com a API que ordena:
+	 * a de antes ignoraria o parâmetro.
+	 */
+	ordem?: BotaoDeOrdemProps
 }
 
 /** B02 · Corretor — meus leads (K18Emj). */
@@ -141,6 +147,15 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 	/** A fila recebe o foco quando o diálogo fecha sem o botão que o abriu (o lead encerrado perde o "Encerrar"). */
 	const fila = useRef<HTMLDivElement>(null)
 	const focoDeRetorno = () => fila.current
+	const seletorDeStatus = (
+		<Seletor
+			icone={Funnel}
+			nome="Filtrar por status"
+			rotulo={rotuloDoFiltro(STATUS, props.abaAtiva, 'Todos os status')}
+			opcoes={STATUS}
+			aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaDeLeads)}
+		/>
+	)
 	return (
 		<TelaHub
 			navbar={{
@@ -151,13 +166,16 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			}}
 		>
 			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
-				<Seletor
-					icone={Funnel}
-					nome="Filtrar por status"
-					rotulo={rotuloDoFiltro(STATUS, props.abaAtiva, 'Todos os status')}
-					opcoes={STATUS}
-					aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaDeLeads)}
-				/>
+				{/* sem a ordem, o seletor sozinho, como no pen (K18Emj); com ela, os dois lado a lado e, no celular, à
+				    esquerda como o seletor sozinho ficava */}
+				{props.ordem ? (
+					<div className="dwhub-filtros" data-slot="filtros-da-fila">
+						{seletorDeStatus}
+						<BotaoDeOrdem {...props.ordem} />
+					</div>
+				) : (
+					seletorDeStatus
+				)}
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}

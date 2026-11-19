@@ -1,6 +1,5 @@
 import {
 	AlarmClock,
-	ArrowDownWideNarrow,
 	ArrowRight,
 	BriefcaseBusiness,
 	ClipboardCheck,
@@ -18,6 +17,7 @@ import { useState } from 'react'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
+import { BotaoDeOrdem, type BotaoDeOrdemProps } from '../BotaoDeOrdem'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -115,12 +115,6 @@ export interface FiltrosDaFila {
 	credito?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
 	aoFiltrarOrigem?: (id: string) => void
 	aoFiltrarCredito?: (id: string) => void
-	/**
-	 * Task 95: a ordem da lista ("Por prazo" ou "Mais recentes"), com a de sempre no topo, de id vazio. Só com a
-	 * API que ordena: a de antes ignoraria o parâmetro.
-	 */
-	ordem?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
-	aoOrdenar?: (id: string) => void
 }
 
 /** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
@@ -173,6 +167,11 @@ export interface LeadsParaRecuperarProps {
 	triagem?: AcoesDaTriagem
 	/** Task 72: filtrar pela triagem e pela atribuição. */
 	filtros?: FiltrosDaFila
+	/**
+	 * O botão "Mais recentes / Mais antigos" (task 95; botão de 17/11), no fim dos filtros do cabeçalho. Só com a API
+	 * que ordena: a de antes ignoraria o parâmetro, e o botão mostraria uma ordem que a lista não tem.
+	 */
+	ordem?: BotaoDeOrdemProps
 	paginacao?: PaginacaoProps
 	/** Recebem os leads marcados que aceitam a ação; sem os dois, a tabela não tem seleção. */
 	aoDelegarEmLote?: (ids: string[]) => void
@@ -196,9 +195,19 @@ export function leadsDoLote(
 	}
 }
 
-function FiltrosDaFila({ filtros }: { filtros: FiltrosDaFila }) {
+function FiltrosDaFila({ filtros, ordem }: { filtros?: FiltrosDaFila; ordem?: BotaoDeOrdemProps }) {
 	return (
 		<div className="dwhub-filtros dwhub-filtros-cabecalho" data-slot="filtros-da-fila">
+			{filtros ? <SeletoresDaFila filtros={filtros} /> : null}
+			{/* o botão da ordem no fim dos filtros, onde ficava o seletor "Ordenar a fila" (task 95) */}
+			{ordem ? <BotaoDeOrdem {...ordem} /> : null}
+		</div>
+	)
+}
+
+function SeletoresDaFila({ filtros }: { filtros: FiltrosDaFila }) {
+	return (
+		<>
 			<Seletor
 				icone={ClipboardCheck}
 				nome="Filtrar por triagem"
@@ -231,16 +240,7 @@ function FiltrosDaFila({ filtros }: { filtros: FiltrosDaFila }) {
 					aoEscolher={filtros.aoFiltrarCredito}
 				/>
 			) : null}
-			{filtros.ordem ? (
-				<Seletor
-					icone={ArrowDownWideNarrow}
-					nome="Ordenar a fila"
-					rotulo={filtros.ordem.rotulo}
-					opcoes={filtros.ordem.opcoes}
-					aoEscolher={filtros.aoOrdenar}
-				/>
-			) : null}
-		</div>
+		</>
 	)
 }
 
@@ -293,7 +293,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
 			>
-				{props.filtros ? <FiltrosDaFila filtros={props.filtros} /> : null}
+				{props.filtros || props.ordem ? <FiltrosDaFila filtros={props.filtros} ordem={props.ordem} /> : null}
 			</Cabecalho>
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
 			<div className="dwhub-indicadores dwhub-indicadores-retangulares">

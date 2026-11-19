@@ -988,5 +988,24 @@ describe('hub · A02 leads do Gerente', () => {
 			expect(ignorada.recorte.ordem).toBeNull()
 			expect((await ler({ ordem: 'RECENTES' })).recorte.ordem).toBe('RECENTES')
 		})
+
+		/**
+		 * O botão "Mais recentes / Mais antigos" da A02 (pedido da Jhulyenne, 17/11): o inverso do `RECENTES`,
+		 * também pela entrada do lead e sem olhar o prazo.
+		 */
+		it('"ANTIGOS": o lead que entrou primeiro no topo, sem olhar o prazo nem a última mudança', async () => {
+			await semear()
+
+			const antigos = await ler({ ordem: 'ANTIGOS' })
+			expect(antigos.leads.map(l => l.cliente)).toEqual([
+				'Antigo vencido',
+				'Criado há 3, mexido hoje',
+				'Novo de ontem',
+			])
+			expect(antigos.recorte.ordem).toBe('ANTIGOS')
+			const padrao = await ler()
+			expect(antigos.contagem).toEqual(padrao.contagem)
+			expect(antigos.indicadores).toEqual(padrao.indicadores)
+		})
 	})
 })

@@ -58,13 +58,16 @@ describe('hub · leads do Gerente', () => {
 			})
 		})
 
+		// a ordem vai sempre: a API sem ordem ordena pelo prazo, e a tela abre nos mais recentes (17/11)
 		it('o caminho da API leva só o que está escolhido, com a busca cortada no que a API aceita', () => {
-			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: '' })).toBe('/hub/dono/leads')
+			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: '' })).toBe(
+				'/hub/dono/leads?ordem=RECENTES',
+			)
 			expect(caminhoDosLeadsDoGerente({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana Paula' })).toBe(
-				`/hub/dono/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula`,
+				`/hub/dono/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula&ordem=RECENTES`,
 			)
 			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: 'a'.repeat(150) })).toBe(
-				`/hub/dono/leads?busca=${'a'.repeat(100)}`,
+				`/hub/dono/leads?busca=${'a'.repeat(100)}&ordem=RECENTES`,
 			)
 		})
 
@@ -100,7 +103,7 @@ describe('hub · leads do Gerente', () => {
 				atribuicao: 'SEM_CORRETOR',
 			} as const
 			expect(caminhoDosLeadsDoGerente(filtros)).toBe(
-				'/hub/dono/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR',
+				'/hub/dono/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR&ordem=RECENTES',
 			)
 			expect(rotaDosLeads(filtros)).toBe('/dwhub/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR')
 		})
@@ -267,7 +270,7 @@ describe('hub · leads do Gerente', () => {
 				credito: 'APROVADO_30',
 			} as const
 			expect(caminhoDosLeadsDoGerente(filtros)).toBe(
-				'/hub/dono/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30',
+				'/hub/dono/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30&ordem=RECENTES',
 			)
 			expect(rotaDosLeads(filtros)).toBe(
 				'/dwhub/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30',
@@ -348,24 +351,30 @@ describe('hub · leads do Gerente', () => {
 })
 
 /**
- * Task 95 (reunião de 08/10): o Gerente organiza a fila pelos mais recentes. A ordem mora na URL como os
- * filtros (`?ordem=RECENTES`) e vai à API, que ordena. A API de antes ignora o parâmetro: sem o `ordem` no
- * `recorte`, a tela não oferece o seletor, em vez de mostrar uma ordem que não ordena (review da #197).
+ * Task 95 (reunião de 08/10) e o botão "Mais recentes / Mais antigos" (pedido da Jhulyenne, 17/11): a ordem mora
+ * na URL como os filtros (`?ordem=ANTIGOS`) e vai à API, que ordena. Sem ordem na URL, os mais recentes: o lead
+ * cadastrado por último ficava na última página. A API de antes ignora o parâmetro: sem o `ordem` no `recorte`,
+ * a tela não oferece o botão, em vez de mostrar uma ordem que não ordena (review da #197).
  */
 describe('hub · ordem da fila do Gerente (task 95)', () => {
 	const nada = { estado: null, corretor: null, busca: '' }
 
 	it('lê a ordem da URL e ignora a que não conhece', () => {
 		expect(lerFiltrosDosLeads(consulta('ordem=RECENTES')).ordem).toBe('RECENTES')
+		expect(lerFiltrosDosLeads(consulta('ordem=ANTIGOS')).ordem).toBe('ANTIGOS')
 		expect(lerFiltrosDosLeads(consulta('ordem=QUALQUER')).ordem).toBeNull()
 		expect(lerFiltrosDosLeads(consulta('')).ordem).toBeNull()
 	})
 
-	it('leva a ordem para a API e para a URL da tela, junto dos filtros', () => {
-		const filtros = { ...nada, estado: 'NOVO' as const, ordem: 'RECENTES' as const }
-		expect(caminhoDosLeadsDoGerente(filtros)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES')
-		expect(rotaDosLeads(filtros)).toBe('/dwhub/leads?estado=NOVO&ordem=RECENTES')
+	it('sem ordem escolhida, pede à API os mais recentes; a URL da tela só guarda a que não é a padrão', () => {
+		expect(caminhoDosLeadsDoGerente(nada)).toBe('/hub/dono/leads?ordem=RECENTES')
 		expect(rotaDosLeads(nada)).toBe('/dwhub/leads')
+		const recentes = { ...nada, estado: 'NOVO' as const, ordem: 'RECENTES' as const }
+		expect(caminhoDosLeadsDoGerente(recentes)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES')
+		expect(rotaDosLeads(recentes)).toBe('/dwhub/leads?estado=NOVO')
+		const antigos = { ...nada, estado: 'NOVO' as const, ordem: 'ANTIGOS' as const }
+		expect(caminhoDosLeadsDoGerente(antigos)).toBe('/hub/dono/leads?estado=NOVO&ordem=ANTIGOS')
+		expect(rotaDosLeads(antigos)).toBe('/dwhub/leads?estado=NOVO&ordem=ANTIGOS')
 	})
 
 	it('as ordens são as que a API aceita', () => {
@@ -379,17 +388,18 @@ describe('hub · ordem da fila do Gerente (task 95)', () => {
 		)
 	})
 
-	it('a tela mostra a ordem escolhida só se a leitura a aplicou; sem o campo, não oferece o seletor', () => {
+	it('a tela diz a ordem que a leitura aplicou; sem o campo, não oferece o botão', () => {
 		const inteiro = { triagem: null, atribuicao: null, origem: null, credito: null }
-		expect(recorteNaTela({ ...nada, ordem: 'RECENTES' }, { ...inteiro, ordem: 'RECENTES' })).toMatchObject({
+		expect(recorteNaTela({ ...nada, ordem: 'ANTIGOS' }, { ...inteiro, ordem: 'ANTIGOS' })).toMatchObject({
+			ordem: 'ANTIGOS',
+			comOrdem: true,
+		})
+		// a leitura velha à vista enquanto a nova lê: ainda a ordem dela
+		expect(recorteNaTela({ ...nada, ordem: 'ANTIGOS' }, { ...inteiro, ordem: 'RECENTES' })).toMatchObject({
 			ordem: 'RECENTES',
 			comOrdem: true,
 		})
-		// a leitura velha à vista enquanto a nova lê: ainda a ordem de antes
-		expect(recorteNaTela({ ...nada, ordem: 'RECENTES' }, { ...inteiro, ordem: null })).toMatchObject({
-			ordem: null,
-			comOrdem: true,
-		})
+		expect(recorteNaTela(nada, { ...inteiro, ordem: null })).toMatchObject({ ordem: null, comOrdem: true })
 		// a API de antes da 95 não manda `ordem`
 		expect(recorteNaTela({ ...nada, ordem: 'RECENTES' }, inteiro)).toMatchObject({
 			ordem: null,
@@ -399,12 +409,16 @@ describe('hub · ordem da fila do Gerente (task 95)', () => {
 
 	it('o subtítulo do painel diz a ordem aplicada', () => {
 		expect(subtituloDaFila(2, 'RECENTES')).toBe('Mais recentes primeiro')
+		expect(subtituloDaFila(2, 'ANTIGOS')).toBe('Mais antigos primeiro')
 		expect(subtituloDaFila(2, null)).toBe('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')
 	})
 
 	it('ordenar não recorta: a lista em outra ordem ainda é a fila inteira', () => {
 		const inteiro = { triagem: null, atribuicao: null, origem: null, credito: null, ordem: 'RECENTES' }
 		expect(aListaEAFila({ ...nada, ordem: 'RECENTES' }, inteiro, { linhas: 3, naFila: 3 })).toBe(true)
+		expect(
+			aListaEAFila({ ...nada, ordem: 'ANTIGOS' }, { ...inteiro, ordem: 'ANTIGOS' }, { linhas: 3, naFila: 3 }),
+		).toBe(true)
 	})
 })
 
