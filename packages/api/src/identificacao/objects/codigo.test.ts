@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createHash, createHmac } from 'node:crypto'
-import { CodigoSchema, gerarCodigo, hashDe, mascararEmail } from './codigo'
+import { CodigoSchema, codigoDeRevisao, gerarCodigo, hashDe, mascararEmail } from './codigo'
 
 describe('código da identificação', () => {
 	it('tem 6 dígitos e preserva o zero à esquerda', () => {
@@ -46,5 +46,39 @@ describe('código da identificação', () => {
 	it('mascara o e-mail: primeira letra e domínio', () => {
 		expect(mascararEmail('maria@gmail.com')).toBe('m***@gmail.com')
 		expect(mascararEmail('a@dw.com.br')).toBe('a***@dw.com.br')
+	})
+})
+
+describe('código fixo da revisão da loja', () => {
+	const CPF = '11144477735'
+	const com = (cpf: string | undefined, codigo: string | undefined, f: () => void) => {
+		const antes = { c: process.env.REVISAO_CPF, k: process.env.REVISAO_CODIGO }
+		const poe = (n: string, v: string | undefined) => {
+			if (v === undefined) delete process.env[n]
+			else process.env[n] = v
+		}
+		poe('REVISAO_CPF', cpf)
+		poe('REVISAO_CODIGO', codigo)
+		try {
+			f()
+		} finally {
+			poe('REVISAO_CPF', antes.c)
+			poe('REVISAO_CODIGO', antes.k)
+		}
+	}
+
+	it('devolve o código fixo só para o CPF configurado', () => {
+		com(CPF, '123456', () => {
+			expect(codigoDeRevisao(hashDe(CPF))).toBe('123456')
+			expect(codigoDeRevisao(hashDe('52998224725'))).toBeNull()
+		})
+	})
+
+	it('sem as duas variáveis, ou com código que não tem 6 dígitos, não há exceção', () => {
+		com(undefined, undefined, () => expect(codigoDeRevisao(hashDe(CPF))).toBeNull())
+		com(CPF, undefined, () => expect(codigoDeRevisao(hashDe(CPF))).toBeNull())
+		com(undefined, '123456', () => expect(codigoDeRevisao(hashDe(CPF))).toBeNull())
+		com(CPF, '12345', () => expect(codigoDeRevisao(hashDe(CPF))).toBeNull())
+		com(CPF, 'abcdef', () => expect(codigoDeRevisao(hashDe(CPF))).toBeNull())
 	})
 })
