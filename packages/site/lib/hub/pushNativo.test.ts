@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { caminhoDoToque, iniciarPushDoHub, pushDaCasca } from './pushNativo'
+import { caminhoDoToque, iniciarPushDoHub, pushDaCasca, removerPushDoHub } from './pushNativo'
 
 function plugin(receive: string) {
 	const ouvintes: Record<string, (d: never) => void> = {}
@@ -76,5 +76,9 @@ describe('hub · push dentro do app iOS', () => {
 		tocar('//mal.com')
 		expect(abertos).toEqual(['/dwhub/leads/1'])
 		expect(caminhoDoToque(null)).toBeNull()
+	})
+
+	it('sair sem token guardado não chama nada e não lança', async () => {
+		await removerPushDoHub()
 	})
 })

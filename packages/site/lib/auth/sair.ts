@@ -22,6 +22,8 @@ import { comDestino } from './destino'
 export async function sair(destino = '/dwhub/login'): Promise<void> {
 	// outra gerente neste navegador não herda o modo corretor (task 118, passo 3)
 	limparModo()
+	// import dinâmico: `lib/hub/api` importa este arquivo, e o push precisa da sessão ainda viva
+	await import('../hub/pushNativo').then(m => m.removerPushDoHub()).catch(() => undefined)
 	try {
 		await obterClienteAuth().auth.signOut()
 	} catch {

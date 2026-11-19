@@ -36,6 +36,35 @@ export function caminhoDoToque(dados: unknown): string | null {
 	return caminho.startsWith('/dwhub') && !caminho.startsWith('//') ? caminho : null
 }
 
+const CHAVE_DO_TOKEN = 'dwhub:token-do-push'
+
+function guardarToken(token: string): void {
+	try {
+		window.localStorage.setItem(CHAVE_DO_TOKEN, token)
+	} catch {
+		// sem armazenamento, o aparelho só não é desvinculado ao sair
+	}
+}
+
+/**
+ * Chamado pelo `sair()`, com a sessão ainda viva: o aparelho deixa de receber os avisos de quem saiu
+ * (num celular compartilhado o título do aviso apareceria na tela de bloqueio de quem entrou depois).
+ * Nunca lança nem segura a saída além de 3 s.
+ */
+export async function removerPushDoHub(): Promise<void> {
+	try {
+		const token = window.localStorage.getItem(CHAVE_DO_TOKEN)
+		if (!token) return
+		window.localStorage.removeItem(CHAVE_DO_TOKEN)
+		await Promise.race([
+			chamarApi('/dispositivos-da-equipe/remocao', { metodo: 'POST', corpo: { token }, semReler: true }),
+			new Promise(resolver => setTimeout(resolver, 3000)),
+		])
+	} catch {
+		// a saída segue de qualquer jeito
+	}
+}
+
 export async function iniciarPushDoHub(
 	janela: { Capacitor?: CapacitorDaCasca },
 	registrar: (token: string, plataforma: 'IOS' | 'ANDROID') => Promise<unknown>,
@@ -46,6 +75,7 @@ export async function iniciarPushDoHub(
 	const { plugin, plataforma } = casca
 	plugin.addListener('registration', ((t: { value: string }) => {
 		// falha de rede aqui só adia: o token é mandado de novo na próxima abertura
+		guardarToken(t.value)
 		void registrar(t.value, plataforma).catch(() => undefined)
 	}) as never)
 	plugin.addListener('pushNotificationActionPerformed', ((a: { notification?: { data?: unknown } }) => {
