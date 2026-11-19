@@ -34,8 +34,8 @@ const ESPERAM_IDENTIDADE = new Set<string>([
 
 /**
  * A faixa do explorar sai do `estado` do `GET /jornada` (task 85; frente 4). Para quem espera a identidade:
- * - sem a Didit, a API manda o explorar no lugar da 04A (`telaNoApp`): "Em breve";
- * - com ela, a tela é a 04A (ou a 04H), e o explorar só abre pela seta delas: a faixa chama de volta à identidade
+ * - com a identidade desligada, a API manda o explorar no lugar da 04A (`telaNoApp`): "Em breve";
+ * - ligada, a tela é a 04A (ou a 04H), e o explorar só abre pela seta delas: a faixa chama de volta à identidade
  *   (ruling do coordenador de 20/10).
  */
 export function faixaDoExplorar(j: { estado: string; telaAtual: string }): FaixaDoExplorar | null {
