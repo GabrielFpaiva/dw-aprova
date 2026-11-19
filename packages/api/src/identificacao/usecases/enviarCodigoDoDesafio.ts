@@ -2,7 +2,7 @@ import type { DesafioDeIdentificacao } from '@identificacao/entities'
 import type { CanalDoCodigo } from '@identificacao/enums'
 import type { EnvioDeCodigo } from '@identificacao/envio'
 import type { ApplicationErrors } from '@identificacao/errors'
-import { ENVIOS_POR_CPF_POR_HORA, gerarCodigo, mascararEmail } from '@identificacao/objects'
+import { codigoDeRevisao, ENVIOS_POR_CPF_POR_HORA, gerarCodigo, mascararEmail } from '@identificacao/objects'
 import type { DesafioRepository } from '@identificacao/repositories'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { BaseError } from '@shared/types/BaseError'
@@ -40,7 +40,7 @@ export async function prepararEnvioDoCodigo(
 	await desafios.travarEnviosDoCpf(desafio.cpfHash, tx)
 	const envios = await desafios.enviosDesde(desafio.cpfHash, new Date(agora.getTime() - 60 * 60_000), tx)
 	if (envios >= ENVIOS_POR_CPF_POR_HORA) throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
-	const codigo = gerarCodigo()
+	const codigo = codigoDeRevisao(desafio.cpfHash) ?? gerarCodigo()
 	desafio.enviarCodigo(codigo, agora)
 	await desafios.save(desafio, tx)
 	await desafios.registrarEnvio(desafio, agora, tx)

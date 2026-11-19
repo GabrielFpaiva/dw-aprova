@@ -36,6 +36,18 @@ export function hashDe(valor: string): string {
 	return createHmac('sha256', pepper()).update(valor).digest('hex')
 }
 
+/**
+ * O código fixo da revisão da loja (Apple): o revisor não lê o e-mail do CPF de teste. Vale **só** para o CPF de
+ * `REVISAO_CPF`, com `REVISAO_CODIGO` de 6 dígitos; sem as duas variáveis, ou com valor torto, não há exceção.
+ * É uma exceção de autenticação: ligue no Render para a revisão e **apague as duas variáveis depois da aprovação**.
+ */
+export function codigoDeRevisao(cpfHash: string): string | null {
+	const cpf = process.env.REVISAO_CPF
+	const codigo = process.env.REVISAO_CODIGO
+	if (!cpf || !codigo || !/^\d{6}$/.test(codigo)) return null
+	return hashDe(cpf) === cpfHash ? codigo : null
+}
+
 /** "m***@gmail.com": a primeira letra e o domínio, para a pessoa reconhecer o próprio e-mail e mais ninguém. */
 export function mascararEmail(email: string): string {
 	const [local, dominio] = email.split('@')
