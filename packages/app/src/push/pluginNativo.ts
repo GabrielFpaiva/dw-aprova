@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { type PushNotificationSchema, PushNotifications } from '@capacitor/push-notifications'
 import type { NotificacaoDoPush } from '../lib/avisos'
 import type { PluginDePush } from './push'
@@ -11,8 +12,8 @@ const doNativo = (n: PushNotificationSchema): NotificacaoDoPush => ({
 
 /** O plugin do Capacitor atrás da interface do app. Carregado só com o push ligado (import dinâmico no contexto). */
 export const pluginNativo: PluginDePush = {
-	/** Só Android por ora: o iOS espera a conta Apple (task 107). */
-	plataforma: 'ANDROID',
+	/** O que o `POST /dispositivos` grava: o iPhone se registra como IOS (task 107), o resto do nativo como Android. */
+	plataforma: Capacitor.getPlatform() === 'ios' ? 'IOS' : 'ANDROID',
 	async permissao() {
 		const { receive } = await PushNotifications.checkPermissions()
 		return receive === 'granted' ? 'concedida' : receive === 'denied' ? 'negada' : 'perguntar'
