@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>A câmera fotografa o documento que você envia ao cliente.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>O Face ID protege os dados dos clientes quando você abre o DW Hub.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
