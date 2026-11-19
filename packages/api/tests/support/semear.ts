@@ -30,6 +30,7 @@ export const TABELAS = [
 	'sessao_do_app',
 	'envio_do_codigo',
 	'desafio_de_identificacao',
+	'dispositivo_da_equipe',
 	'dispositivo',
 	'visita_lembrete',
 	'visita_historico',
