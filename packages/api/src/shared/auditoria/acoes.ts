@@ -564,6 +564,13 @@ export const DADOS_POR_ACAO = {
 		podados: z.number(),
 	}),
 	remover_dispositivo: z.object({ plataforma: z.string() }),
+	// o aparelho de quem usa o Hub: o autor é o próprio usuário, e o token também fica de fora
+	registrar_dispositivo_da_equipe: z.object({
+		plataforma: z.string(),
+		reaproveitado: z.boolean(),
+		podados: z.number(),
+	}),
+	remover_dispositivo_da_equipe: z.object({ plataforma: z.string() }),
 	/**
 	 * Um aviso de visita processado: quantos aparelhos tinha, quantos aceitaram a mensagem e o que
 	 * houve com o e-mail de quem não recebeu push (task 30). Os eventos de antes da 30 não têm `email`.

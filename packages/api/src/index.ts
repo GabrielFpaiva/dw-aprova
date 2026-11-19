@@ -6,7 +6,10 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
 import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
-import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
+import {
+	rotasExternas as dispositivoExterno,
+	rotasInternas as dispositivoInterno,
+} from '@dispositivo/handlers'
 import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
 import { rotasExternas as documentoExterno, rotasInternas as documentoInterno } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
@@ -100,6 +103,7 @@ const app = createApp(
 		rotasJornada,
 		jornadaInterno,
 		dispositivoExterno,
+		dispositivoInterno,
 		identificacaoExterno,
 		clienteExterno,
 		identidadeExterno,
