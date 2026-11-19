@@ -5,6 +5,7 @@ import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import {
 	cliente,
+	dispositivoDaEquipe,
 	empreendimento,
 	eventoAuditoria,
 	notificacao,
@@ -12,6 +13,7 @@ import {
 	usuario,
 } from '@shared/db/drizzle/schema'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
+import { MockPushProvider, PushProvider, type ResultadoDoPush } from '@shared/push'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -357,6 +359,138 @@ describe('notificação · log da falha sem dado pessoal', () => {
 		expect(texto()).toContain(ADMIN_ID)
 		expect(texto()).toContain('FALHA_NO_ENVIO')
 		expect(texto()).not.toContain('admin@dwimoveisjp.com.br')
+	})
+})
+
+/** O push que não responde: a promessa nunca se resolve. */
+class PushQueTrava extends PushProvider {
+	async enviar(): Promise<ResultadoDoPush> {
+		return new Promise(() => {})
+	}
+}
+
+describe('notificação · push para o aparelho da equipe', () => {
+	let email: MockEmailProvider
+	let push: MockPushProvider
+
+	const aparelho = (usuarioId: string, token: string) =>
+		db.insert(dispositivoDaEquipe).values({ usuarioId, token, plataforma: 'ANDROID' })
+	const aparelhos = () => db.select().from(dispositivoDaEquipe)
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+		await semearCliente()
+		email = new MockEmailProvider()
+		push = new MockPushProvider()
+		definirDespacho(() => new DespachoDeNotificacoes(email, push))
+	})
+
+	afterEach(() => {
+		definirDespacho(null)
+	})
+
+	afterAll(async () => {
+		await truncar(TABELAS)
+	})
+
+	it('manda o título a cada aparelho de quem recebe, com dados string-only para abrir a tela', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		await aparelho(ADMIN_ID, 'a2')
+
+		await new Abrir().execute({}, corretor)
+
+		const [linha] = await notificacoes()
+		expect(push.enviados.map(e => e.token).sort()).toEqual(['a1', 'a2'])
+		expect(push.enviados[0]?.titulo).toBe(linha?.titulo as string)
+		expect(push.enviados[0]?.dados).toEqual({ caminho: '/dwhub', notificacaoId: linha?.id as string })
+		expect(push.enviados[0]?.corpo).not.toContain('Thiago')
+	})
+
+	it('o aparelho de outro usuário não recebe', async () => {
+		await aparelho(CORRETOR_ID, 'do-corretor')
+
+		await new Abrir().execute({}, corretor)
+
+		expect(push.enviados).toEqual([])
+	})
+
+	it('usuário inativo não recebe push', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		// sem despacho na ação: a notificação nasce PENDENTE, e o usuário é desativado antes de ela sair
+		definirDespacho(null)
+		await new Abrir().execute({}, corretor)
+		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, ADMIN_ID))
+		const [linha] = await notificacoes()
+
+		await new DespachoDeNotificacoes(email, push).despachar([linha?.id as string])
+
+		expect(push.enviados).toEqual([])
+	})
+
+	it('token morto apaga o aparelho, e os outros seguem', async () => {
+		await aparelho(ADMIN_ID, 'morto')
+		await aparelho(ADMIN_ID, 'vivo')
+		push.mortos.add('morto')
+
+		await new Abrir().execute({}, corretor)
+
+		expect((await aparelhos()).map(a => a.token)).toEqual(['vivo'])
+	})
+
+	it('falha do provedor de push não derruba a ação nem o e-mail, e o aparelho fica', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		push.falham.add('a1')
+
+		const { id } = await new Abrir().execute({}, corretor)
+
+		expect(id).toBeString()
+		expect(email.enviados).toHaveLength(1)
+		const [linha] = await notificacoes()
+		expect(linha?.email).toBe('ENVIADO')
+		expect(await aparelhos()).toHaveLength(1)
+	})
+
+	it('push que não responde estoura o limite e não segura o e-mail', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		const despacho = new DespachoDeNotificacoes(email, new PushQueTrava())
+		despacho.limiteDoEnvioMs = 50
+		definirDespacho(() => despacho)
+
+		await new Abrir().execute({}, corretor)
+
+		const [linha] = await notificacoes()
+		expect(linha?.email).toBe('ENVIADO')
+	})
+
+	it('a preferência que desliga o e-mail do tipo desliga o push', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		await db
+			.insert(preferenciaNotificacao)
+			.values({ usuarioId: ADMIN_ID, tiposSemEmail: ['SOLICITACAO_ADMINISTRATIVA'] })
+
+		await new Abrir().execute({}, corretor)
+
+		expect(push.enviados).toEqual([])
+	})
+
+	it('quem escolheu o resumo diário não recebe push na hora', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		await db.insert(preferenciaNotificacao).values({ usuarioId: ADMIN_ID, frequencia: 'RESUMO_DIARIO' })
+
+		await new Abrir().execute({}, corretor)
+
+		expect(push.enviados).toEqual([])
+	})
+
+	it('o reenvio de e-mail não repete o push', async () => {
+		await aparelho(ADMIN_ID, 'a1')
+		await new Abrir().execute({}, corretor)
+		await db.update(notificacao).set({ email: 'FALHOU', emailTentadoEm: new Date(0) })
+
+		await new DespachoDeNotificacoes(email, push).reenviar(new Date())
+
+		expect(push.enviados).toHaveLength(1)
 	})
 })
 

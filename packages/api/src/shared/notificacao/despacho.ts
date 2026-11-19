@@ -1,9 +1,11 @@
 import type { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { notificacao, usuario } from '@shared/db/drizzle/schema'
+import { dispositivoDaEquipe, notificacao, usuario } from '@shared/db/drizzle/schema'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PushProvider } from '@shared/push'
 import { comLimite } from '@shared/utils/comLimite'
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -18,11 +20,16 @@ const LINHA_DO_EMAIL = {
 	entidade: notificacao.entidade,
 	entidadeId: notificacao.entidadeId,
 	clienteId: notificacao.clienteId,
+	destinatarioId: notificacao.destinatarioId,
 }
 
-type LinhaDoEmail = { id: string; titulo: string; para: string; papel: string } & Parameters<
-	typeof caminhoNoHub
->[0]
+type LinhaDoEmail = {
+	id: string
+	titulo: string
+	para: string
+	papel: string
+	destinatarioId: string
+} & Parameters<typeof caminhoNoHub>[0]
 
 /** O despacho da própria requisição tem esse tempo para terminar antes de o reenvio assumir. */
 const PENDENTE_ESQUECIDO_MS = 5 * 60_000
@@ -45,7 +52,15 @@ const MAXIMO_DE_TENTATIVAS = 3
 export class DespachoDeNotificacoes {
 	limiteDoEnvioMs = 10_000
 
-	constructor(private readonly emailProvider: EmailProvider) {}
+	/**
+	 * `pushProvider` é opcional só para os testes de e-mail, que montam o despacho com um argumento; o
+	 * container sempre o injeta (o `SHARED_REGISTRY` tem o `PushProvider` nos três modos, e em produção sem
+	 * `FCM_SERVICE_ACCOUNT` é o `PushNaoConfigurado`, que falha o envio e cai no `catch` do push).
+	 */
+	constructor(
+		private readonly emailProvider: EmailProvider,
+		private readonly pushProvider?: PushProvider,
+	) {}
 
 	async despachar(ids: readonly string[]): Promise<void> {
 		if (ids.length === 0) return
@@ -56,9 +71,57 @@ export class DespachoDeNotificacoes {
 				.innerJoin(usuario, eq(usuario.id, notificacao.destinatarioId))
 				.where(and(inArray(notificacao.id, [...ids]), eq(notificacao.email, 'PENDENTE')))
 
-			await Promise.all(linhas.map(linha => this.enviar(linha, 'PENDENTE')))
+			// Só o disparo imediato empurra: `email = 'PENDENTE'` já deixou de fora o tipo que o usuário desligou
+			// na G04 (`DESLIGADO`) e quem escolheu o resumo diário (`AGUARDANDO_RESUMO`), e o reenvio não passa por aqui.
+			await Promise.all(linhas.flatMap(linha => [this.enviar(linha, 'PENDENTE'), this.enviarPush(linha)]))
 		} catch (erro) {
 			console.error('notificacao: falha no despacho', { ids, erro: erroParaOLog(erro) })
+		}
+	}
+
+	/**
+	 * O título da notificação a cada aparelho ativo do destinatário, um de cada vez no provedor. **Nunca
+	 * lança**: push é efeito externo, e a falha de um aparelho não pára os outros nem o e-mail. Só o título
+	 * e o caminho do Hub saem, como no e-mail; `TOKEN_MORTO` apaga o aparelho.
+	 */
+	private async enviarPush(linha: LinhaDoEmail): Promise<void> {
+		if (!this.pushProvider) return
+		const provedor = this.pushProvider
+		try {
+			const aparelhos = await db
+				.select({ token: dispositivoDaEquipe.token })
+				.from(dispositivoDaEquipe)
+				.innerJoin(usuario, eq(usuario.id, dispositivoDaEquipe.usuarioId))
+				.where(and(eq(dispositivoDaEquipe.usuarioId, linha.destinatarioId), eq(usuario.ativo, true)))
+
+			const dados = {
+				caminho: caminhoNoHub(linha, linha.papel as Papel),
+				notificacaoId: linha.id,
+			}
+			await Promise.all(
+				aparelhos.map(async ({ token }) => {
+					try {
+						const resultado = await comLimite(
+							provedor.enviar({ token, titulo: linha.titulo, corpo: 'Toque para abrir no DW Hub', dados }),
+							this.limiteDoEnvioMs,
+						)
+						if (resultado === 'TOKEN_MORTO') {
+							await db.delete(dispositivoDaEquipe).where(eq(dispositivoDaEquipe.token, token))
+						}
+					} catch (erro) {
+						// o id da notificação, e não o token (credencial de entrega) nem o e-mail
+						console.error('notificacao: falha no push da equipe', {
+							notificacaoId: linha.id,
+							erro: erroParaOLog(erro),
+						})
+					}
+				}),
+			)
+		} catch (erro) {
+			console.error('notificacao: falha ao buscar os aparelhos da equipe', {
+				notificacaoId: linha.id,
+				erro: erroParaOLog(erro),
+			})
 		}
 	}
 
