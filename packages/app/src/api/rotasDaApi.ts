@@ -18,7 +18,7 @@ import type {
 	RespostaDoContato,
 	RespostaDoCredito,
 	RespostaDosMeusDocumentos,
-	SessaoDeIdentidade,
+	CorpoDaIdentidade,
 	SituacaoDaIdentidade,
 	TipoRenda,
 } from './tipos'
@@ -77,9 +77,12 @@ export function criarApi(c: Cliente) {
 		/** `POST`, e não `DELETE`: o `DELETE` não lê corpo, e o token vai no corpo. */
 		removerDispositivo: (token: string) => c.pedir('/dispositivos/remocao', post({ token })),
 		/** A 04A: o aceite do rosto (R6) vai com a versão vigente dos termos, como o da identificação. */
-		abrirSessaoDeIdentidade: () =>
-			c.pedir<SessaoDeIdentidade>('/identidade/sessao', post({ consentimento: { versao: TERMOS_VIGENTES } })),
-		consultarSessaoDeIdentidade: () => c.pedir<{ situacao: SituacaoDaIdentidade }>('/identidade/sessao'),
+		/** O resultado da conferência no celular (spec de 17/11), com o consentimento do rosto da 04A. Sem a selfie. */
+		registrarIdentidade: (corpo: CorpoDaIdentidade) =>
+			c.pedir<{ situacao: SituacaoDaIdentidade }>(
+				'/identidade',
+				post({ consentimento: { versao: TERMOS_VIGENTES }, ...corpo }),
+			),
 		/** A pré-aprovação (task 29, frente 4): a renda da 05B, os documentos da primeira leva, a análise e a conta. */
 		informarRenda: (p: { tipo: TipoRenda }) => c.pedir<RespostaDaJornada>('/jornada/renda', post(p)),
 		/**

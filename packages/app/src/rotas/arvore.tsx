@@ -28,7 +28,7 @@ import {
 	RotaDoFaleComADw,
 } from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
-import { RotaDaEspera, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
+import { RotaDaCaptura, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
 import {
 	RotaDaConta,
 	RotaDaPreAprovacao,
@@ -194,13 +194,13 @@ export const rotas = {
 	meusDocumentos: protegida('/minha-compra/documentos', RotaDosMeusDocumentos),
 	perfil: protegida('/perfil', RotaDoPerfil),
 	identidade: protegida('/identidade', RotaDaIdentidade),
-	esperaDaIdentidade: protegida('/identidade/espera', RotaDaEspera),
+	capturaDaIdentidade: protegida('/identidade/captura', RotaDaCaptura),
 	identidadeNaoConfirmada: createRoute({
 		getParentRoute: () => raiz,
 		path: '/identidade/nao-confirmada',
 		beforeLoad: exigirSessao,
-		validateSearch: (s: Record<string, unknown>): { motivo?: 'rosto' | 'documento' | 'esgotado' } =>
-			s.motivo === 'rosto' || s.motivo === 'documento' || s.motivo === 'esgotado' ? { motivo: s.motivo } : {},
+		validateSearch: (s: Record<string, unknown>): { motivo?: 'rosto' | 'documento' } =>
+			s.motivo === 'rosto' || s.motivo === 'documento' ? { motivo: s.motivo } : {},
 		component: RotaDaIdentidadeNaoConfirmada,
 	}),
 	preAprovacao: createRoute({

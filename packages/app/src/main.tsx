@@ -19,7 +19,7 @@ import { instalarTransicaoSegura } from './lib/transicoes'
 import { criarRouterDoApp } from './rotas/arvore'
 import { capturarInstalacao } from './ui/InstalarNoCelular'
 
-const { sessao, api, push, avisos } = criarDependencias()
+const { sessao, api, push, avisos, conferidor } = criarDependencias()
 // a frase da saudação é da hora em que o app abriu, não da hora em que o Explorar monta (task 114)
 fraseDestaAbertura()
 instalarTransicaoSegura(document)
@@ -37,7 +37,7 @@ const queryClient = new QueryClient({
 		},
 	},
 })
-const router = criarRouterDoApp({ queryClient, sessao, api, push, avisos })
+const router = criarRouterDoApp({ queryClient, sessao, api, push, avisos, conferidor })
 // o toque no aviso de visita abre a Minha compra: o app não tem tela de visita (spec da 31)
 push.aoTocarNaNotificacao = () => void router.navigate({ to: DESTINO_DO_AVISO })
 // o app que volta ao primeiro plano traz para o sino o que chegou à bandeja enquanto estava fechado (task 112)

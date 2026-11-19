@@ -38,10 +38,7 @@ const DAS_ROTAS_DO_APP = [
 	'ARQUIVO_DO_DOCUMENTO_INVALIDO',
 	'DOCUMENTO_NAO_ENCONTRADO',
 	// a identidade (task 29, frente 4): `identidade/handlers/external.ts`
-	'PROVA_DE_VIDA_EM_EXCESSO',
-	'PROVA_DE_VIDA_INDISPONIVEL',
 	'PROVA_DE_VIDA_NAO_CONFIGURADA',
-	'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA',
 	'TRANSICAO_INVALIDA',
 	// a pré-aprovação (task 29, frente 4): `jornada/handlers/external.ts` e `/documentos/onboarding`
 	'DOCUMENTOS_INCOMPLETOS',

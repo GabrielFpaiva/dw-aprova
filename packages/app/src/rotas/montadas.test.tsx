@@ -20,6 +20,8 @@ import type { FuncoesDeEnvio } from '../lib/envio'
 import { criarAoErroDeSessao } from '../lib/sessaoCaiu'
 import type { Push } from '../push/push'
 import { EnvioDeArquivo } from '../ui/EnvioDeArquivo'
+import { CAMERA_NEGADA } from '../identidade/conferencia'
+import type { ConferidorDeRosto, Selfie as SelfieMedida } from '../identidade/human'
 import { criarRouterDoApp } from './arvore'
 
 /**
@@ -402,7 +404,7 @@ async function escolherEstadoCivil(valor: string) {
 	await esperarAte(() => opcaoDeRenda('As duas')?.getAttribute('aria-disabled') !== 'true')
 }
 
-describe('identidade (frente 4)', () => {
+describe('identidade no celular (frente 4, spec de 17/11)', () => {
 	let desmontar: (() => Promise<void>) | undefined
 	afterEach(async () => {
 		await desmontar?.()
@@ -433,184 +435,263 @@ describe('identidade (frente 4)', () => {
 		return { sessao, cair }
 	}
 
+	/** A Human de mentira: o que ela "acha" no documento e mede na selfie. */
+	function conferidorDeMentira(
+		o: {
+			rostos?: number
+			selfie?: Partial<SelfieMedida>
+			similaridade?: number
+			naoCarrega?: boolean
+			cameraNegada?: boolean
+			/** A medição que só termina quando o teste solta (a seta no meio dela). */
+			segurar?: boolean
+		} = {},
+	) {
+		const contagem = { carregar: 0, selfies: 0 }
+		let soltar: () => void = () => {}
+		const conferidor: ConferidorDeRosto = {
+			lerDocumento: async () => ({ base64: 'QUJD', previa: '', rostos: o.rostos ?? 1, vetor: [1, 0] }),
+			acompanharSelfie: async () => {
+				contagem.selfies++
+				if (o.cameraNegada) throw Object.assign(new Error('negada'), { name: CAMERA_NEGADA })
+				if (o.segurar)
+					await new Promise<void>(r => {
+						soltar = r
+					})
+				return { piscou: true, antispoof: 0.8, liveness: 0.99, vetor: [1, 0], ...o.selfie }
+			},
+			similaridade: () => o.similaridade ?? 0.61,
+		}
+		const carregar = async () => {
+			contagem.carregar++
+			if (o.naoCarrega) throw new Error('sem rede')
+			return conferidor
+		}
+		return { carregar, contagem, soltar: () => soltar() }
+	}
+
 	async function montarEm(
 		caminho: string,
 		trocar: Partial<Record<keyof Api, unknown>> = {},
-		fim = 'concluida',
+		conferidor = conferidorDeMentira(),
 		sessao = sessaoQueCai().sessao,
 	) {
-		const pedidos = { abrir: 0, consultar: 0, jornada: 0 }
+		const enviados: Record<string, unknown>[] = []
+		const pedidos = { jornada: 0 }
 		const api = {
 			obterJornada: async () => {
 				pedidos.jornada++
 				return JORNADA_NA_04A
 			},
 			vitrine: async () => ({ empreendimentos: [] }),
-			abrirSessaoDeIdentidade: async () => {
-				pedidos.abrir++
-				return { url: 'mock:s', provedor: 'MOCK' }
-			},
-			consultarSessaoDeIdentidade: async () => {
-				pedidos.consultar++
-				return { situacao: 'CONFIRMADO' }
+			registrarIdentidade: async (corpo: Record<string, unknown>) => {
+				enviados.push(corpo)
+				return { situacao: corpo.resultado }
 			},
 			...trocar,
 		} as unknown as Api
-		const montado = await montar(api, caminho, { sessao, verificar: async () => fim as 'concluida' })
+		const montado = await montar(api, caminho, { sessao, conferidor: conferidor.carregar })
 		desmontar = montado.desmontar
-		return { router: montado.router, pedidos }
+		return { router: montado.router, pedidos, enviados, conferidor }
 	}
 
-	async function comecar() {
-		;(await esperarAte(() => caixaPorTexto(/Autorizo a DW e a Didit/))).click()
+	/** Escolhe a foto na galeria da 04B: o `change` do `input` de arquivo, como o seletor do aparelho. */
+	async function escolherFoto() {
+		const galeria = await esperarAte(() =>
+			document.querySelector<HTMLInputElement>('input[type="file"]:not([capture])'),
+		)
+		Object.defineProperty(galeria, 'files', {
+			value: [new File(['x'], 'documento.jpg', { type: 'image/jpeg' })],
+			configurable: true,
+		})
+		galeria.dispatchEvent(new Event('change', { bubbles: true }))
+	}
+
+	async function aceitar() {
+		;(await esperarAte(() => caixaPorTexto(/Autorizo a DW a usar/))).click()
+		;(await esperarAte(() => botaoPorNome('Começar'))).click()
+		await esperarAte(() => naTela('Envie seu documento'))
+	}
+
+	/** Do aceite da 04A ao "Começar" da selfie: a frente com rosto, o verso e a medição. */
+	async function capturar() {
+		await aceitar()
+		await escolherFoto()
+		;(await esperarAte(() => botaoPorNome('Continuar'))).click()
+		await esperarAte(() => naTela('Agora o verso'))
+		await escolherFoto()
+		await esperarAte(() => naTela('Agora uma foto do seu rosto'))
 		;(await esperarAte(() => botaoPorNome('Começar'))).click()
 	}
 
-	it('sem o aceite, "Começar" não abre a verificação', async () => {
-		const { pedidos } = await montarEm('/identidade')
+	it('sem o aceite, "Começar" não sai da 04A', async () => {
+		const { router } = await montarEm('/identidade')
 		;(await esperarAte(() => botaoPorNome('Começar'))).click()
-		await assentar()
-		expect(pedidos.abrir).toBe(0)
-	})
-
-	it('fechou o modal da Didit: fica na 04A, sem erro, e pode abrir de novo (Review Focus 4)', async () => {
-		const { router, pedidos } = await montarEm('/identidade', {}, 'cancelada')
-		await comecar()
-		await esperarAte(() => pedidos.abrir === 1)
 		await assentar()
 		expect(router.state.location.pathname).toBe('/identidade')
-		expect(document.querySelector('[role="alert"]')).toBeNull()
-		botaoPorNome('Começar')?.click()
-		await esperarAte(() => pedidos.abrir === 2)
 	})
 
-	it('dois toques no mesmo tick abrem uma sessão só', async () => {
-		let soltar: (v: unknown) => void = () => {}
-		const { pedidos } = await montarEm('/identidade', {
-			abrirSessaoDeIdentidade: () => {
-				pedidos.abrir++
-				return new Promise(r => {
-					soltar = r
-				})
-			},
-		})
-		;(await esperarAte(() => caixaPorTexto(/Autorizo a DW e a Didit/))).click()
-		const botao = await esperarAte(() => botaoPorNome('Começar'))
-		botao.click()
-		botao.click()
-		await assentar()
-		expect(pedidos.abrir).toBe(1)
-		soltar({ url: 'mock:s', provedor: 'MOCK' })
-	})
-
-	it('termos de outra versão na 04A: pede para atualizar o app, sem laço (P17)', async () => {
-		const { pedidos } = await montarEm('/identidade', {
-			abrirSessaoDeIdentidade: async () => {
-				pedidos.abrir++
-				throw new ErroDaApi(422, 'TERMOS_DESATUALIZADOS')
-			},
-		})
-		await comecar()
-		await esperarAte(() => naTela('Atualize o aplicativo para continuar'))
-		expect(pedidos.abrir).toBe(1)
-	})
-
-	it('a sessão que caiu no "Começar" leva à abertura com o aviso, sem ficar presa na 04A (J5)', async () => {
-		const { sessao, cair } = sessaoQueCai()
-		const { router } = await montarEm('/identidade', { abrirSessaoDeIdentidade: cair }, 'concluida', sessao)
-		await comecar()
-		await esperarAte(() => router.state.location.pathname === '/abertura')
-		expect(router.state.location.search).toMatchObject({ aviso: 'sessao' })
-	})
-
-	it('tentativas esgotadas vão à 04H esgotada, só com "Falar com a DW"', async () => {
-		const { router } = await montarEm('/identidade', {
-			abrirSessaoDeIdentidade: async () => {
-				throw new ErroDaApi(429, 'PROVA_DE_VIDA_EM_EXCESSO')
-			},
-		})
-		await comecar()
-		await esperarAte(() => naTela('Você já tentou muitas vezes hoje'))
-		expect(router.state.location.pathname).toBe('/identidade/nao-confirmada')
-		expect(botaoPorNome('Tentar de novo')).toBeUndefined()
-	})
-
-	it('a etapa que já mudou (outro aparelho decidiu): relê a jornada e vai para onde ela está (J10)', async () => {
-		let estado = JORNADA_NA_04A
-		const { router, pedidos } = await montarEm('/identidade', {
-			obterJornada: async () => {
-				pedidos.jornada++
-				return estado
-			},
-			abrirSessaoDeIdentidade: async () => {
-				estado = { estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '13-explorar' }
-				throw new ErroDaApi(409, 'TRANSICAO_INVALIDA')
-			},
-		})
-		await comecar()
-		await esperarAte(() => router.state.location.pathname === '/explorar')
-		expect(document.querySelector('[role="alert"]')).toBeNull()
-	})
-
-	it('concluiu: vai para a espera, e a decisão confirmada mostra a 04G', async () => {
-		const { router } = await montarEm('/identidade')
-		await comecar()
-		await esperarAte(() => router.state.location.pathname === '/identidade/espera')
-		await esperarAte(() => naTela('Identidade confirmada!'))
-	})
-
-	it('a decisão recusada no documento vai à 04H do documento', async () => {
-		const { router } = await montarEm('/identidade/espera', {
-			consultarSessaoDeIdentidade: async () => ({ situacao: 'DOCUMENTO_NAO_CONFIRMADO' }),
-		})
-		await esperarAte(() => naTela('Não conseguimos ler seu documento'))
-		expect(router.state.location.search).toMatchObject({ motivo: 'documento' })
-	})
-
-	it('a sessão que caiu durante a espera leva à abertura com o aviso (J5)', async () => {
-		const { sessao, cair } = sessaoQueCai()
-		const { router } = await montarEm(
-			'/identidade/espera',
-			{ consultarSessaoDeIdentidade: cair },
-			'concluida',
-			sessao,
-		)
-		await esperarAte(() => router.state.location.pathname === '/abertura')
-		expect(router.state.location.search).toMatchObject({ aviso: 'sessao' })
-	})
-
-	it('Voltar no meio da espera: a decisão que chega depois não leva a pessoa a lugar nenhum (J3)', async () => {
-		const respostas: ((r: { situacao: string }) => void)[] = []
-		const { router } = await montarEm('/identidade/espera', {
-			consultarSessaoDeIdentidade: () => new Promise(r => respostas.push(r)),
-		})
-		await esperarAte(() => naTela('Estamos confirmando sua identidade'))
-		;(
-			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
-		).click()
-		await esperarAte(() => router.state.location.pathname === '/explorar')
-		for (const responder of respostas) responder({ situacao: 'ROSTO_NAO_CONFIRMADO' })
-		await assentar()
-		expect(router.state.location.pathname).toBe('/explorar')
-		expect(respostas.length).toBeLessThanOrEqual(2)
-	})
-
-	it('a espera aberta sem sessão de identidade volta à 04A', async () => {
-		const { router } = await montarEm('/identidade/espera', {
-			consultarSessaoDeIdentidade: async () => {
-				throw new ErroDaApi(404, 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
-			},
-		})
+	it('a captura aberta sem o aceite (link direto) volta à 04A', async () => {
+		const { router } = await montarEm('/identidade/captura')
 		await esperarAte(() => router.state.location.pathname === '/identidade')
 		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
 	})
 
-	it('a jornada parada na recusa chega sem motivo: a 04H lê o da última sessão (J9)', async () => {
-		await montarEm('/identidade/nao-confirmada', {
-			consultarSessaoDeIdentidade: async () => ({ situacao: 'DOCUMENTO_NAO_CONFIRMADO' }),
+	it('confirmado: a 04G na hora, e o corpo leva as notas e as fotos do documento, nunca a selfie', async () => {
+		const { enviados } = await montarEm('/identidade')
+		await capturar()
+		await esperarAte(() => naTela('Identidade confirmada!'))
+		expect(enviados).toHaveLength(1)
+		expect(Object.keys(enviados[0] ?? {}).sort()).toEqual(['frente', 'resultado', 'scores', 'verso'])
+		expect(enviados[0]).toMatchObject({
+			resultado: 'CONFIRMADO',
+			scores: { similaridade: 0.61, antispoof: 0.8, liveness: 0.99 },
+			frente: 'QUJD',
+			verso: 'QUJD',
 		})
+	})
+
+	it('o rosto que não bate: ROSTO_NAO_CONFIRMADO vai à 04H do rosto', async () => {
+		const { router, enviados } = await montarEm(
+			'/identidade',
+			{},
+			conferidorDeMentira({ similaridade: 0.31 }),
+		)
+		await capturar()
+		await esperarAte(() => naTela('Não conseguimos confirmar seu rosto'))
+		expect(enviados[0]).toMatchObject({ resultado: 'ROSTO_NAO_CONFIRMADO' })
+		expect(router.state.location.search).toMatchObject({ motivo: 'rosto' })
+	})
+
+	it('o documento que a API não guardou: DOCUMENTO_NAO_CONFIRMADO vai à 04H do documento', async () => {
+		const { router } = await montarEm('/identidade', {
+			registrarIdentidade: async () => ({ situacao: 'DOCUMENTO_NAO_CONFIRMADO' }),
+		})
+		await capturar()
 		await esperarAte(() => naTela('Não conseguimos ler seu documento'))
-		expect(naTela('Não conseguimos confirmar seu rosto')).toBe(false)
+		expect(router.state.location.search).toMatchObject({ motivo: 'documento' })
+	})
+
+	it('a frente sem rosto: a 04C pede outra foto, e "Refazer a foto" volta à frente', async () => {
+		await montarEm('/identidade', {}, conferidorDeMentira({ rostos: 0 }))
+		await aceitar()
+		await escolherFoto()
+		await esperarAte(() => naTela('Não achamos o rosto'))
+		expect(botaoPorNome('Continuar')).toBeUndefined()
+		;(await esperarAte(() => botaoPorNome('Refazer a foto'))).click()
+		await esperarAte(() => naTela('Envie seu documento'))
+	})
+
+	it('a etapa que já mudou (outro aparelho decidiu): relê a jornada e vai para onde ela está (Review Focus 3)', async () => {
+		let estado = JORNADA_NA_04A
+		const { router } = await montarEm('/identidade', {
+			obterJornada: async () => estado,
+			registrarIdentidade: async () => {
+				estado = { estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '13-explorar' }
+				throw new ErroDaApi(409, 'TRANSICAO_INVALIDA')
+			},
+		})
+		await capturar()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(document.querySelector('[role="alert"]')).toBeNull()
+	})
+
+	it('a identidade desligada no meio: relê a jornada e segue a guarda', async () => {
+		let estado = JORNADA_NA_04A
+		const { router } = await montarEm('/identidade', {
+			obterJornada: async () => estado,
+			registrarIdentidade: async () => {
+				estado = { estado: 'PODE_CONTINUAR', telaAtual: '13-explorar' }
+				throw new ErroDaApi(404, 'PROVA_DE_VIDA_NAO_CONFIGURADA')
+			},
+		})
+		await capturar()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+	})
+
+	it('termos de outra versão: pede para atualizar o app (P17)', async () => {
+		await montarEm('/identidade', {
+			registrarIdentidade: async () => {
+				throw new ErroDaApi(422, 'TERMOS_DESATUALIZADOS')
+			},
+		})
+		await capturar()
+		await esperarAte(() => naTela('Os termos mudaram. Atualize o aplicativo para continuar.'))
+	})
+
+	it('o envio que falha (rede, storage): o erro na 04D, e "Tentar de novo" manda o mesmo resultado, sem medir de novo', async () => {
+		let falhar = true
+		const enviados: unknown[] = []
+		const { conferidor } = await montarEm('/identidade', {
+			registrarIdentidade: async (corpo: { resultado: string }) => {
+				enviados.push(corpo)
+				if (falhar) throw new ErroDaApi(503, 'FALHA_NO_ARMAZENAMENTO')
+				return { situacao: corpo.resultado }
+			},
+		})
+		await capturar()
+		await esperarAte(() => document.querySelector('[role="alert"]'))
+		falhar = false
+		;(await esperarAte(() => botaoPorNome('Tentar de novo'))).click()
+		await esperarAte(() => naTela('Identidade confirmada!'))
+		expect(enviados).toHaveLength(2)
+		expect(enviados[1]).toEqual(enviados[0])
+		expect(conferidor.contagem.selfies).toBe(1)
+	})
+
+	it('a sessão que caiu no envio leva à abertura com o aviso (J5)', async () => {
+		const { sessao, cair } = sessaoQueCai()
+		const { router } = await montarEm(
+			'/identidade',
+			{ registrarIdentidade: cair },
+			conferidorDeMentira(),
+			sessao,
+		)
+		await capturar()
+		await esperarAte(() => router.state.location.pathname === '/abertura')
+		expect(router.state.location.search).toMatchObject({ aviso: 'sessao' })
+	})
+
+	it('a câmera negada: o aviso de liberar e "Tentar de novo" mede de novo (Review Focus 4)', async () => {
+		const { conferidor } = await montarEm('/identidade', {}, conferidorDeMentira({ cameraNegada: true }))
+		await capturar()
+		await esperarAte(() => naTela('Libere a câmera nas configurações do celular para continuar.'))
+		expect(document.querySelector('video')).toBeNull()
+		;(await esperarAte(() => botaoPorNome('Tentar de novo'))).click()
+		await esperarAte(() => conferidor.contagem.selfies === 2)
+	})
+
+	it('os modelos que não carregam: a 04B diz que não carregou, e a próxima foto tenta carregar de novo (Review Focus 5)', async () => {
+		const { conferidor } = await montarEm('/identidade', {}, conferidorDeMentira({ naoCarrega: true }))
+		await aceitar()
+		await escolherFoto()
+		await esperarAte(() => naTela('Não carregou. Confira a internet e tente de novo.'))
+		const antes = conferidor.contagem.carregar
+		await escolherFoto()
+		await esperarAte(() => conferidor.contagem.carregar > antes)
+	})
+
+	it('a seta no meio da medição: o resultado que chega depois não vai à API nem leva a lugar nenhum (J3)', async () => {
+		const conferidor = conferidorDeMentira({ segurar: true })
+		const { router, enviados } = await montarEm('/explorar', {}, conferidor)
+		await abrirFaixa()
+		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
+		await capturar()
+		await esperarAte(() => conferidor.contagem.selfies === 1)
+		;(
+			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
+		).click()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		conferidor.soltar()
+		await assentar()
+		expect(enviados).toHaveLength(0)
+		expect(router.state.location.pathname).toBe('/explorar')
+		expect(router.history.canGoBack()).toBe(false)
+	})
+
+	it('a jornada parada na recusa chega pela guarda sem motivo: a 04H do rosto, sem pedir nada à API', async () => {
+		await montarEm('/identidade/nao-confirmada')
+		await esperarAte(() => naTela('Não conseguimos confirmar seu rosto'))
 	})
 
 	it('o explorar aberto pela seta chama de volta à 04A, e a seta da 04A desfaz, sem empilhar (coordenador, 20/10)', async () => {
@@ -628,78 +709,11 @@ describe('identidade (frente 4)', () => {
 		expect(router.history.canGoBack()).toBe(false)
 	})
 
-	it('do explorar à espera e de volta: a seta da espera também desfaz até o explorar de onde veio', async () => {
-		const { router } = await montarEm('/explorar', {
-			consultarSessaoDeIdentidade: () => new Promise(() => {}),
-		})
-		await abrirFaixa()
-		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
-		await comecar()
-		await esperarAte(() => naTela('Estamos confirmando sua identidade'))
-		;(
-			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
-		).click()
-		await esperarAte(() => router.state.location.pathname === '/explorar')
-		await assentar()
-		expect(router.history.canGoBack()).toBe(false)
-	})
-
 	it('"Tentar de novo" na 04H volta à 04A', async () => {
 		const { router } = await montarEm('/identidade/nao-confirmada?motivo=rosto')
 		;(await esperarAte(() => botaoPorNome('Tentar de novo'))).click()
 		await esperarAte(() => router.state.location.pathname === '/identidade')
 		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
-	})
-
-	/** Revisão da #301: a leitura da última sessão que falha (rede, 5xx) não vira o texto do rosto. */
-	it('a 04H sem motivo, com a leitura da última sessão falhando, vai à tela de erro e não ao rosto', async () => {
-		await montarEm('/identidade/nao-confirmada', {
-			consultarSessaoDeIdentidade: async () => {
-				throw new ErroDaApi(503, 'PROVA_DE_VIDA_INDISPONIVEL')
-			},
-		})
-		await esperarAte(() => naTela('Tentar de novo') && !naTela('Não conseguimos confirmar seu rosto'))
-		expect(naTela('Não conseguimos confirmar seu rosto')).toBe(false)
-	})
-
-	it('sem sessão de identidade (jornada antiga), a 04H sem motivo mostra a do rosto', async () => {
-		await montarEm('/identidade/nao-confirmada', {
-			consultarSessaoDeIdentidade: async () => {
-				throw new ErroDaApi(404, 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
-			},
-		})
-		await esperarAte(() => naTela('Não conseguimos confirmar seu rosto'))
-	})
-
-	/** Revisão da #301: o Voltar com a sessão sendo aberta não deixa o modal da Didit abrir por cima do explorar. */
-	it('a seta com o "Começar" no ar: a verificação não abre depois', async () => {
-		let soltar: (v: unknown) => void = () => {}
-		let verificou = 0
-		const api = {
-			obterJornada: async () => JORNADA_NA_04A,
-			vitrine: async () => ({ empreendimentos: [] }),
-			abrirSessaoDeIdentidade: () =>
-				new Promise(r => {
-					soltar = r
-				}),
-		} as unknown as Api
-		const montado = await montar(api, '/identidade', {
-			sessao: sessaoQueCai().sessao,
-			verificar: async () => {
-				verificou++
-				return 'cancelada'
-			},
-		})
-		desmontar = montado.desmontar
-		await comecar()
-		;(
-			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
-		).click()
-		await esperarAte(() => montado.router.state.location.pathname === '/explorar')
-		await assentar()
-		soltar({ url: 'mock:s', provedor: 'MOCK' })
-		await assentar()
-		expect(verificou).toBe(0)
 	})
 })
 
@@ -779,36 +793,6 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			expect(queryClient.getQueryState(CHAVES.vitrine)?.status).toBe('error')
 			expect(queryClient.getQueryState(CHAVES.jornada)?.status).toBe('error')
 			expect(raiz.textContent).toContain('Residencial Jardim Sul')
-		} finally {
-			await desmontar()
-		}
-	})
-
-	it('a 04H sem motivo com a última sessão em cache, cuja releitura falha, segue com o dado', async () => {
-		let derruba = false
-		const api = {
-			obterJornada: async () => ({ estado: 'FACE_FALHOU', telaAtual: '04H-face-nao-deu-certo' }),
-			vitrine: async () => ({ empreendimentos: [] }),
-			consultarSessaoDeIdentidade: async () => {
-				if (derruba) throw new ErroDaApi(503, 'PROVA_DE_VIDA_INDISPONIVEL')
-				return { situacao: 'DOCUMENTO_NAO_CONFIRMADO' }
-			},
-		} as unknown as Api
-		const { raiz, queryClient, desmontar } = await montarEm('/identidade/nao-confirmada', api)
-		try {
-			await esperarAte(() => raiz.textContent?.includes('Não conseguimos ler seu documento'))
-			derruba = true
-			await queryClient
-				.fetchQuery({
-					queryKey: [...CHAVES.identidade, 'ultima'],
-					queryFn: () => api.consultarSessaoDeIdentidade(),
-					staleTime: 0,
-					retry: false,
-				})
-				.catch(() => {})
-			await assentar()
-			expect(queryClient.getQueryState([...CHAVES.identidade, 'ultima'])?.status).toBe('error')
-			expect(raiz.textContent).toContain('Não conseguimos ler seu documento')
 		} finally {
 			await desmontar()
 		}

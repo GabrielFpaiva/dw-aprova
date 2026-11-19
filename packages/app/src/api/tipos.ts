@@ -163,13 +163,13 @@ export type ItemDosMeusDocumentos = {
  */
 export type RespostaDosMeusDocumentos = { itens: ItemDosMeusDocumentos[]; consulta?: boolean }
 
-/** `SITUACOES_DA_IDENTIDADE` (`identidade/entities/SessaoDeIdentidade.ts`), de `GET /identidade/sessao`. */
-export type SituacaoDaIdentidade =
-	| 'AGUARDANDO'
-	| 'CONFIRMADO'
-	| 'ROSTO_NAO_CONFIRMADO'
-	| 'DOCUMENTO_NAO_CONFIRMADO'
-	| 'EXPIRADA'
+/** `SITUACOES_DA_IDENTIDADE` (`identidade/usecases/RegistrarIdentidade.ts`), de `POST /identidade`. */
+export type SituacaoDaIdentidade = 'CONFIRMADO' | 'ROSTO_NAO_CONFIRMADO' | 'DOCUMENTO_NAO_CONFIRMADO'
 
-/** `AbrirSessaoDeIdentidadeOutputSchema` (`identidade/usecases/AbrirSessaoDeIdentidade.ts`). */
-export type SessaoDeIdentidade = { url: string; provedor: 'DIDIT' | 'MOCK' }
+/** `RegistrarIdentidadeInputSchema` sem o consentimento (o `rotasDaApi` põe o vigente): fotos em base64 de JPEG. */
+export type CorpoDaIdentidade = {
+	resultado: 'CONFIRMADO' | 'ROSTO_NAO_CONFIRMADO'
+	scores: { similaridade: number; antispoof: number; liveness: number }
+	frente: string
+	verso: string
+}

@@ -107,17 +107,21 @@ describe('criarApi', () => {
 		expect(pedidos[0]?.url).toBe('http://api/vitrine/empreendimentos')
 	})
 
-	it('a sessão da identidade leva o aceite do rosto na versão vigente dos termos (R6)', async () => {
+	it('a identidade vai por POST em /identidade com o aceite do rosto na versão vigente dos termos (R6)', async () => {
 		const { api, pedidos } = apiQueAnota()
-		await api.abrirSessaoDeIdentidade()
-		await api.consultarSessaoDeIdentidade()
+		const corpo = {
+			resultado: 'CONFIRMADO' as const,
+			scores: { similaridade: 0.61, antispoof: 0.8, liveness: 0.99 },
+			frente: 'QUJD',
+			verso: 'REVG',
+		}
+		await api.registrarIdentidade(corpo)
 		expect(pedidos).toEqual([
 			{
-				url: 'http://api/identidade/sessao',
+				url: 'http://api/identidade',
 				metodo: 'POST',
-				corpo: { consentimento: { versao: TERMOS_VIGENTES } },
+				corpo: { consentimento: { versao: TERMOS_VIGENTES }, ...corpo },
 			},
-			{ url: 'http://api/identidade/sessao', metodo: 'GET', corpo: undefined },
 		])
 	})
 

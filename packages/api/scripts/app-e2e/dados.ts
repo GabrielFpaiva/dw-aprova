@@ -83,7 +83,6 @@ export const DADOS_DO_CORRETOR_DO_LINK = {
 export const IDENTIDADE = {
 	aprovada: { cpf: '04302512709', email: 'identidade.aprovada@exemplo.com' },
 	recusada: { cpf: '49441597651', email: 'identidade.recusada@exemplo.com' },
-	recarregar: { cpf: '82827941805', email: 'identidade.recarregar@exemplo.com' },
 } as const
 
 /**
