@@ -1,3 +1,4 @@
+import { limparCodigo } from '../lib/mascaras'
 import { Botao } from '../ui/Botao'
 import { CaixasDoCodigo } from '../ui/CaixasDoCodigo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
@@ -55,6 +56,20 @@ export function Codigo({
 				<Apoio>Mandamos 6 números para {destino}. Ele vale por 10 minutos.</Apoio>
 				<CaixasDoCodigo valor={valor} aoMudar={aoMudar} erro={erro !== undefined} readOnly={ocupado} />
 				{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
+				<button
+					type="button"
+					aria-disabled={ocupado || undefined}
+					onClick={async () => {
+						if (ocupado) return
+						// shortcut: o iOS pede "Colar" a cada leitura; sem permissão, o campo segue aceitando a digitação
+						try {
+							aoMudar(limparCodigo(await navigator.clipboard.readText()))
+						} catch {}
+					}}
+					className="self-start font-bold text-corpo text-green-dark leading-natural underline"
+				>
+					Colar código
+				</button>
 				{segundosParaReenviar > 0 ? (
 					<p className="font-semibold text-corpo text-ink-mute leading-natural">
 						Reenviar em {relogio(segundosParaReenviar)}

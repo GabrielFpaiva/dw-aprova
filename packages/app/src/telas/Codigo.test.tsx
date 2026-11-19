@@ -13,7 +13,7 @@ const base = {
 	ocupado: false,
 }
 const botao = (html: string, rotulo: string) =>
-	new RegExp(`<button[^>]*>${rotulo}</button>`).exec(html)?.[0] ?? `(sem botão "${rotulo}")`
+	new RegExp(`<button[^>]*>(?:<span[^>]*></span>)?${rotulo}</button>`).exec(html)?.[0] ?? `(sem botão "${rotulo}")`
 
 describe('04.2 · Código: um pedido por vez entre "Entrar" e "Reenviar" (review da #285)', () => {
 	it('com o "Entrar" em voo, o "Reenviar" fica sem ação', () => {

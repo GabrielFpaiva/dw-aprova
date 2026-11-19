@@ -54,6 +54,12 @@ export function Botao({
 			className={`${BASE} ${TAMANHO[tamanho]} ${ESTILO[variante]} aria-busy:opacity-70 ${className}`}
 			{...resto}
 		>
+			{ocupado && (
+				<span
+					aria-hidden="true"
+					className="mr-3 size-5 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+				/>
+			)}
 			{children}
 		</button>
 	)
