@@ -10,6 +10,7 @@ import { levaAoAvisoDaContaDesativada } from '@/lib/hub/api'
 import { acaoDoModo, CHAVE_DO_MODO, limparModo, noModoCorretor } from '@/lib/hub/modo'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDoPerfil, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
+import { useRegistrarPushDoHub } from '@/lib/hub/pushNativo'
 import { rumoDoHub, telaDoRumo } from '../../../lib/auth/login'
 import '@/components/hub/catalogo.css'
 
@@ -98,6 +99,8 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	})
 	const pronto = estado === 'liberado' && !perfil.carregando && espera === null
 	const { recarregar } = perfil
+	// no app iOS: pede a permissão e registra o aparelho para o push (fora do app não faz nada)
+	useRegistrarPushDoHub(pronto)
 
 	useEffect(() => {
 		if (espera === null) return
