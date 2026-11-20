@@ -3,7 +3,7 @@ import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import {
 	type CampoCorrigivel,
-	type CanalPedido,
+	CanalPedido,
 	CanalResposta,
 	ENVIO_ESQUECIDO_MS,
 	EnvioResposta,
@@ -41,7 +41,8 @@ export interface PedidoDoTitularProps {
 	motivoRecusa: MotivoRecusa | null
 	respostaEmail: EnvioResposta | null
 	respostaCanal: CanalResposta | null
-	registradoPor: string
+	/** Quem da equipe registrou; nulo só quando o próprio titular pediu pelo app (`canal` APP). */
+	registradoPor: string | null
 	encerradoEm: Date | null
 	/** A cópia viva do pedido `COPIA` (entrega 2); nula antes de gerar e depois que a rotina apaga. */
 	copia: CopiaDoPedido | null
@@ -114,7 +115,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		readonly canal: CanalPedido,
 		readonly descricao: string,
 		readonly recebidoEm: Date,
-		readonly registradoPor: Id,
+		readonly registradoPor: Id | null,
 		private estadoAtual: EstadoPedido,
 		private vence: Date,
 		private meio: MeioConfirmacao | null,
@@ -166,6 +167,9 @@ export class PedidoDoTitular extends AggregateRoot {
 		const corromper = (motivo: string, valor: unknown): never => {
 			throw new BaseError<DomainErrors>('PEDIDO_CORROMPIDO', { id: props.id, motivo, valor })
 		}
+		if ((props.registradoPor === null) !== (props.canal === CanalPedido.APP)) {
+			corromper('só o pedido feito pelo app nasce sem usuário da equipe', props.registradoPor)
+		}
 		const pausado = props.estado === EstadoPedido.AGUARDANDO_TITULAR
 		if (pausado !== (props.pausadoEm !== null && props.estadoAntesDaPausa !== null)) {
 			corromper('pausa exige data e estado de origem, e só existe em AGUARDANDO_TITULAR', props.pausadoEm)
@@ -206,7 +210,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			props.canal,
 			props.descricao,
 			props.recebidoEm,
-			new Id(props.registradoPor),
+			props.registradoPor ? new Id(props.registradoPor) : null,
 			props.estado,
 			props.venceEm,
 			props.meioConfirmacao,
@@ -237,7 +241,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			motivoRecusa: this.motivo,
 			respostaEmail: this.envio,
 			respostaCanal: this.canalDaResposta,
-			registradoPor: this.registradoPor.value,
+			registradoPor: this.registradoPor?.value ?? null,
 			encerradoEm: this.encerrado,
 			copia: this.copiaAtual,
 		}

@@ -12,7 +12,7 @@ import type {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
 
@@ -115,6 +115,16 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 			.where(eq(pedidoTitular.leadId, leadId))
 			.returning({ id: pedidoTitular.id })
 		return linhas.map(l => l.id)
+	}
+
+	async ultimoDeEliminacaoDoCliente(clienteId: string, tx?: Transaction): Promise<PedidoDoTitular | null> {
+		const [row] = await (tx ?? db)
+			.select()
+			.from(pedidoTitular)
+			.where(and(eq(pedidoTitular.clienteId, clienteId), eq(pedidoTitular.tipo, 'ELIMINACAO')))
+			.orderBy(desc(pedidoTitular.recebidoEm), desc(pedidoTitular.id))
+			.limit(1)
+		return row ? toEntity(row) : null
 	}
 
 	async eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]> {

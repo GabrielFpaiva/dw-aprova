@@ -20,8 +20,8 @@ export const estadoPedidoTitular = pgEnum('estado_pedido_titular', [
 	'RECUSADO',
 ])
 
-/** Por onde o pedido chegou. Só a DW registra — não há formulário público (P.O., 1.1). */
-export const canalPedidoTitular = pgEnum('canal_pedido_titular', ['WHATSAPP', 'EMAIL', 'TELEFONE'])
+/** Por onde o pedido chegou. A DW registra; só o pedido de eliminação nasce também do próprio titular, no app (`APP`). */
+export const canalPedidoTitular = pgEnum('canal_pedido_titular', ['WHATSAPP', 'EMAIL', 'TELEFONE', 'APP'])
 
 /** Como a identidade foi conferida. Não se guarda cópia do documento (P.O., 1.3). */
 export const meioConfirmacaoTitular = pgEnum('meio_confirmacao_titular', [
@@ -106,9 +106,8 @@ export const pedidoTitular = pgTable(
 		motivoRecusa: motivoRecusaTitular('motivo_recusa'),
 		respostaEmail: envioRespostaTitular('resposta_email'),
 		respostaCanal: canalRespostaTitular('resposta_canal'),
-		registradoPor: uuid('registrado_por')
-			.notNull()
-			.references(() => usuario.id),
+		/** Nulo só no pedido feito pelo titular no app (CHECK `pedido_titular_registrado_por`). */
+		registradoPor: uuid('registrado_por').references(() => usuario.id),
 		encerradoEm: timestamp('encerrado_em', { withTimezone: true }),
 		/**
 		 * A cópia viva (entrega 2): as chaves no bucket de cópias, não no de documentos. Nulas quando
@@ -125,6 +124,7 @@ export const pedidoTitular = pgTable(
 		index('pedido_titular_fila_idx').on(t.estado, t.venceEm),
 		index('pedido_titular_cliente_idx').on(t.clienteId),
 		index('pedido_titular_lead_idx').on(t.leadId),
+		check('pedido_titular_registrado_por', sql`(${t.registradoPor} is null) = (${t.canal}::text = 'APP')`),
 		check('pedido_titular_um_titular', sql`(${t.clienteId} is null) <> (${t.leadId} is null)`),
 		check(
 			'pedido_titular_pausa_coerente',
@@ -177,7 +177,7 @@ export const eventoPedidoTitular = pgTable(
 			.notNull()
 			.references(() => pedidoTitular.id),
 		tipo: tipoEventoPedidoTitular('tipo').notNull(),
-		/** Nulo só em `COPIA_EXPIRADA`, que é da rotina (CHECK `evento_pedido_titular_autor`). */
+		/** Nulo em `COPIA_EXPIRADA` (da rotina) e em `RECEBIDO` do pedido feito pelo titular no app (CHECK `evento_pedido_titular_autor`). */
 		autorId: uuid('autor_id').references(() => usuario.id),
 		texto: text('texto'),
 		dados: jsonb('dados').$type<Record<string, unknown>>().notNull().default({}),
@@ -193,6 +193,9 @@ export const eventoPedidoTitular = pgTable(
 	 */
 	t => [
 		index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em, t.ordem),
-		check('evento_pedido_titular_autor', sql`${t.autorId} is not null or ${t.tipo}::text = 'COPIA_EXPIRADA'`),
+		check(
+			'evento_pedido_titular_autor',
+			sql`${t.autorId} is not null or ${t.tipo}::text in ('COPIA_EXPIRADA', 'RECEBIDO')`,
+		),
 	],
 ).enableRLS()

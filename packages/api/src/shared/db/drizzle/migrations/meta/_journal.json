@@ -547,6 +547,13 @@
       "when": 1795111462457,
       "tag": "0079_dispositivo_da_equipe",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795174697541,
+      "tag": "0080_pedido_do_titular_pelo_app",
+      "breakpoints": true
     }
   ]
 }
