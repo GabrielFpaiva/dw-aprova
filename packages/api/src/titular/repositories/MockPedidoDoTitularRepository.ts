@@ -1,5 +1,4 @@
 import { PedidoDoTitular } from '@titular/entities'
-import { TipoPedido } from '@titular/enums'
 import { injectable } from 'tsyringe-neo'
 import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
 
@@ -30,13 +29,6 @@ export class MockPedidoDoTitularRepository extends PedidoDoTitularRepository {
 			passaram.push(pedido.id.value)
 		}
 		return passaram
-	}
-
-	async ultimoDeEliminacaoDoCliente(clienteId: string): Promise<PedidoDoTitular | null> {
-		const dele = [...this.registros.values()]
-			.filter(p => p.clienteId?.value === clienteId && p.tipo === TipoPedido.ELIMINACAO)
-			.sort((a, b) => b.recebidoEm.getTime() - a.recebidoEm.getTime())[0]
-		return dele ? copiar(dele) : null
 	}
 
 	async eventos(pedidoId: string): Promise<EventoGravado[]> {

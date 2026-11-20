@@ -40,9 +40,6 @@ export abstract class PedidoDoTitularRepository {
 	 */
 	abstract passarDoLeadAoCliente(leadId: string, clienteId: string, tx?: Transaction): Promise<string[]>
 
-	/** O pedido de eliminação mais recente do cliente (aberto ou não), ou nulo. É o que o app mostra no Perfil. */
-	abstract ultimoDeEliminacaoDoCliente(clienteId: string, tx?: Transaction): Promise<PedidoDoTitular | null>
-
 	/** O histórico do pedido, na ordem em que aconteceu. */
 	abstract eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]>
 }

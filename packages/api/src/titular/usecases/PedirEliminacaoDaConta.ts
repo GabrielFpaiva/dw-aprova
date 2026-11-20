@@ -1,14 +1,16 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthErrors } from '@shared/auth'
+import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import { PedidoDoTitular } from '@titular/entities'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import type { PedidoDoTitular } from '@titular/entities'
 import { CanalPedido, ESTADOS_FINAIS, EstadoPedido, MotivoRecusa, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { PedidoDoTitularRepository } from '@titular/repositories'
+import { type PedidoDoApp, PedidoDoAppRepository, PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -22,8 +24,10 @@ export const SituacaoNoApp = z.enum([
 	'ENCERRADO',
 ])
 
-export const situacaoNoApp = (pedido: PedidoDoTitular): z.infer<typeof SituacaoNoApp> => {
-	switch (pedido.estado) {
+/** Sem pedido do titular ainda (a equipe não acolheu), o cliente vê "recebido". */
+export const situacaoNoApp = (titular: PedidoDoTitular | null): z.infer<typeof SituacaoNoApp> => {
+	if (!titular) return 'RECEBIDO'
+	switch (titular.estado) {
 		case EstadoPedido.RECEBIDO:
 		case EstadoPedido.IDENTIDADE_CONFIRMADA:
 			return 'RECEBIDO'
@@ -33,28 +37,33 @@ export const situacaoNoApp = (pedido: PedidoDoTitular): z.infer<typeof SituacaoN
 		case EstadoPedido.RESPONDIDO:
 			return 'CONCLUIDO'
 		case EstadoPedido.RECUSADO:
-			return pedido.motivoRecusa === MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA
+			return titular.motivoRecusa === MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA
 				? 'ENCERRADO'
 				: 'MANTIDO_POR_OBRIGACAO_LEGAL'
 	}
 }
 
+/** O pedido do titular que a equipe abriu a partir do pedido do app, se já abriu. */
+export const titularDoApp = (
+	doApp: PedidoDoApp,
+	pedidos: PedidoDoTitularRepository,
+	tx?: Transaction,
+): Promise<PedidoDoTitular | null> =>
+	doApp.pedidoId ? pedidos.findById(doApp.pedidoId, tx) : Promise.resolve(null)
+
 export const PedirEliminacaoDaContaInputSchema = z.object({})
 export const PedirEliminacaoDaContaOutputSchema = z.object({ pedidoId: z.string(), situacao: SituacaoNoApp })
 
-const DESCRICAO = 'Pedido de exclusão da conta e dos dados feito pelo titular dentro do app.'
-
 /**
- * A Apple (5.1.1(v)) exige que o app deixe o cliente iniciar a exclusão da conta. Aqui isso abre um pedido
- * `ELIMINACAO` do fluxo LGPD que já existe: a equipe analisa e pode recusar por obrigação legal. Nada é apagado
- * na hora.
+ * A Apple (5.1.1(v)) exige que o app deixe o cliente iniciar a exclusão da conta. Aqui isso grava um pedido
+ * (`pedido_eliminacao_do_app`) que a equipe acolhe (`AcolherPedidoDoApp`) e que vira o `pedido_titular` `ELIMINACAO` do
+ * fluxo LGPD, com o prazo contado de agora. A equipe pode recusar por obrigação legal. Nada é apagado na hora.
  *
- * O titular é o `ctx.clienteId` do token, nunca o corpo. A identidade nasce **não confirmada** (`RECEBIDO`, sem
- * `meioConfirmacao`): o CPF e o código provam o acesso ao app, mas quem confirma a identidade para apagar dado é a
- * equipe, como em qualquer pedido do titular. O pedido nasce sem usuário da equipe (`registradoPor` nulo, canal APP).
+ * O titular é o `ctx.clienteId` do token, nunca o corpo. A identidade fica **não confirmada**: o CPF e o código provam o
+ * acesso ao app, mas quem confirma a identidade para apagar dado é a equipe, como em qualquer pedido do titular.
  *
  * Idempotente: o cliente é travado (`FOR UPDATE`) antes de ler o último pedido, então dois toques simultâneos
- * se enfileiram e o segundo acha o primeiro, aberto, e o devolve.
+ * se enfileiram e o segundo acha o primeiro, aberto, e o devolve. O índice parcial do banco é a segunda linha de defesa.
  */
 @injectable()
 export class PedirEliminacaoDaConta extends Handler<
@@ -69,6 +78,7 @@ export class PedirEliminacaoDaConta extends Handler<
 	readonly outputSchema = PedirEliminacaoDaContaOutputSchema
 
 	constructor(
+		private readonly doApp: PedidoDoAppRepository,
 		private readonly pedidos: PedidoDoTitularRepository,
 		private readonly clientes: ClienteRepository,
 	) {
@@ -83,40 +93,26 @@ export class PedirEliminacaoDaConta extends Handler<
 			const cliente = await this.clientes.findByIdForUpdate(clienteId, tx)
 			if (!cliente) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: clienteId })
 
-			const ultimo = await this.pedidos.ultimoDeEliminacaoDoCliente(clienteId, tx)
 			const dados = { tipo: TipoPedido.ELIMINACAO, canal: CanalPedido.APP }
-			if (ultimo && !ESTADOS_FINAIS.has(ultimo.estado)) {
-				// O toque repetido também fica na trilha (todo `registra` audita), mas não cria pedido.
-				await this.auditar(tx, ctx, {
-					entidade: 'pedido_titular',
-					entidadeId: ultimo.id.value,
-					clienteId,
-					dados,
-				})
-				return { pedidoId: ultimo.id.value, situacao: situacaoNoApp(ultimo) }
+			const ultimo = await this.doApp.ultimoDoCliente(clienteId, tx)
+			if (ultimo) {
+				const titular = await titularDoApp(ultimo, this.pedidos, tx)
+				if (!titular || !ESTADOS_FINAIS.has(titular.estado)) {
+					// O toque repetido também fica na trilha (todo `registra` audita), mas não cria pedido.
+					await this.auditar(tx, ctx, {
+						entidade: 'pedido_eliminacao_do_app',
+						entidadeId: ultimo.id,
+						clienteId,
+						dados,
+					})
+					return { pedidoId: ultimo.id, situacao: situacaoNoApp(titular) }
+				}
 			}
 
-			const agora = new Date()
-			const pedido = PedidoDoTitular.registrar(
-				{
-					clienteId,
-					tipo: TipoPedido.ELIMINACAO,
-					canal: CanalPedido.APP,
-					descricao: DESCRICAO,
-					recebidoEm: agora,
-					registradoPor: null,
-				},
-				agora,
-			)
-			await this.pedidos.save(pedido, tx)
-			await this.auditar(tx, ctx, {
-				entidade: 'pedido_titular',
-				entidadeId: pedido.id.value,
-				clienteId,
-				dados,
-			})
-
-			return { pedidoId: pedido.id.value, situacao: situacaoNoApp(pedido) }
+			const id = new Id().value
+			await this.doApp.insert({ id, clienteId, recebidoEm: new Date(), pedidoId: null }, tx)
+			await this.auditar(tx, ctx, { entidade: 'pedido_eliminacao_do_app', entidadeId: id, clienteId, dados })
+			return { pedidoId: id, situacao: 'RECEBIDO' as const }
 		})
 	}
 }

@@ -1,5 +1,5 @@
 {
-  "id": "85b3e05e-e34b-443b-9ee6-01b546951550",
+  "id": "496e6fbb-9d4e-431f-8b78-f5395476eb1b",
   "prevId": "629a6985-3040-4f1b-ae18-c780f19ac5a0",
   "version": "7",
   "dialect": "postgresql",
@@ -5708,9 +5708,133 @@
       "checkConstraints": {
         "evento_pedido_titular_autor": {
           "name": "evento_pedido_titular_autor",
-          "value": "\"evento_pedido_titular\".\"autor_id\" is not null or \"evento_pedido_titular\".\"tipo\"::text in ('COPIA_EXPIRADA', 'RECEBIDO')"
+          "value": "\"evento_pedido_titular\".\"autor_id\" is not null or \"evento_pedido_titular\".\"tipo\"::text = 'COPIA_EXPIRADA'"
         }
       },
+      "isRLSEnabled": true
+    },
+    "public.pedido_eliminacao_do_app": {
+      "name": "pedido_eliminacao_do_app",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "cliente_id": {
+          "name": "cliente_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recebido_em": {
+          "name": "recebido_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pedido_id": {
+          "name": "pedido_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pedido_eliminacao_do_app_cliente_idx": {
+          "name": "pedido_eliminacao_do_app_cliente_idx",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recebido_em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pedido_eliminacao_do_app_pedido_unico": {
+          "name": "pedido_eliminacao_do_app_pedido_unico",
+          "columns": [
+            {
+              "expression": "pedido_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pedido_eliminacao_do_app_um_aberto": {
+          "name": "pedido_eliminacao_do_app_um_aberto",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"pedido_eliminacao_do_app\".\"pedido_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pedido_eliminacao_do_app_cliente_id_cliente_id_fk": {
+          "name": "pedido_eliminacao_do_app_cliente_id_cliente_id_fk",
+          "tableFrom": "pedido_eliminacao_do_app",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "cliente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pedido_eliminacao_do_app_pedido_id_pedido_titular_id_fk": {
+          "name": "pedido_eliminacao_do_app_pedido_id_pedido_titular_id_fk",
+          "tableFrom": "pedido_eliminacao_do_app",
+          "tableTo": "pedido_titular",
+          "columnsFrom": [
+            "pedido_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.pedido_titular": {
@@ -5819,7 +5943,7 @@
           "name": "registrado_por",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "encerrado_em": {
           "name": "encerrado_em",
@@ -5964,10 +6088,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "pedido_titular_registrado_por": {
-          "name": "pedido_titular_registrado_por",
-          "value": "(\"pedido_titular\".\"registrado_por\" is null) = (\"pedido_titular\".\"canal\"::text = 'APP')"
-        },
         "pedido_titular_um_titular": {
           "name": "pedido_titular_um_titular",
           "value": "(\"pedido_titular\".\"cliente_id\" is null) <> (\"pedido_titular\".\"lead_id\" is null)"
