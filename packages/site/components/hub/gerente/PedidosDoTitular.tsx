@@ -61,6 +61,8 @@ export interface PedidosDoTitularProps {
 	aoFiltrarTipo?: () => void
 	/** Abre o A15.1: nunca falta, o botão da navbar sempre age (spec 2026-09-25, decisão 3). */
 	aoRegistrar: () => void
+	/** Os pedidos de exclusão do app que esperam acolhimento, acima dos indicadores. */
+	pedidosDoApp?: ReactNode
 	/** O A15.1, por cima da fila. */
 	dialogo?: ReactNode
 	/** Só para a story do menu do avatar aberto (G · Menu do perfil, cjkut). */
@@ -83,6 +85,7 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 			>
 				<Seletor icone={Funnel} rotulo={props.filtroDeTipo} aoClicar={props.aoFiltrarTipo} />
 			</Cabecalho>
+			{props.pedidosDoApp}
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="PEDIDOS ABERTOS"
