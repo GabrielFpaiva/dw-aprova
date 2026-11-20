@@ -349,7 +349,14 @@ export function RotaDoPerfil(): JSX.Element {
 	const { api, sessao, queryClient, push } = useContexto()
 	const router = useRouter()
 	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
-	const sairAgora = useAcaoUnica(async () => {
+	// a leitura que falha só deixa o botão aparecer: o pedido repetido é idempotente na API
+	const pedido = useQuery({
+		queryKey: CHAVES.pedidoDeExclusao,
+		queryFn: () => api.obterMeuPedidoDeExclusao(),
+	})
+	const [confirmando, setConfirmando] = useState(false)
+	const [erroDaExclusao, setErroDaExclusao] = useState<string | null>(null)
+	const encerrarSessao = async () => {
 		await sair({
 			removerAparelho: () => push?.remover() ?? Promise.resolve(),
 			refresh: () => sessao.refreshParaSair(),
@@ -358,6 +365,18 @@ export function RotaDoPerfil(): JSX.Element {
 		})
 		queryClient.clear()
 		await router.navigate({ to: '/abertura', replace: true })
+	}
+	const sairAgora = useAcaoUnica(encerrarSessao)
+	// Apple 5.1.1(v): abre o pedido na API e só então encerra a sessão; se o pedido falha, o cliente segue logado e tenta de novo
+	const excluirAgora = useAcaoUnica(async () => {
+		setErroDaExclusao(null)
+		try {
+			await api.pedirExclusaoDaConta()
+		} catch (falha) {
+			setErroDaExclusao(mensagemDoErro(falha))
+			return
+		}
+		await encerrarSessao()
 	})
 	if (dados.error && !dados.data) throw dados.error
 	return (
@@ -367,6 +386,18 @@ export function RotaDoPerfil(): JSX.Element {
 			aoAbrirDocumentos={() => void abrirDocumentos(router, false)}
 			aoSair={() => void sairAgora.executar()}
 			saindo={sairAgora.ocupado}
+			exclusao={{
+				pedido: pedido.data?.pedido,
+				confirmando,
+				excluindo: excluirAgora.ocupado,
+				erro: erroDaExclusao,
+				aoPedir: () => setConfirmando(true),
+				aoCancelar: () => {
+					setConfirmando(false)
+					setErroDaExclusao(null)
+				},
+				aoConfirmar: () => void excluirAgora.executar(),
+			}}
 		/>
 	)
 }

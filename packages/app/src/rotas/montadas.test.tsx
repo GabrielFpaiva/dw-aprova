@@ -15,13 +15,13 @@ import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
+import { CAMERA_NEGADA } from '../identidade/conferencia'
+import type { ConferidorDeRosto, Selfie as SelfieMedida } from '../identidade/human'
 import { type CaixaDeAvisos, criarCaixaDeAvisos, naoLidos } from '../lib/avisos'
 import type { FuncoesDeEnvio } from '../lib/envio'
 import { criarAoErroDeSessao } from '../lib/sessaoCaiu'
 import type { Push } from '../push/push'
 import { EnvioDeArquivo } from '../ui/EnvioDeArquivo'
-import { CAMERA_NEGADA } from '../identidade/conferencia'
-import type { ConferidorDeRosto, Selfie as SelfieMedida } from '../identidade/human'
 import { criarRouterDoApp } from './arvore'
 
 /**
@@ -905,6 +905,92 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		} finally {
 			await desmontar()
 		}
+	})
+
+	describe('Perfil · excluir a conta (Apple 5.1.1(v))', () => {
+		const DADOS = { nome: 'Maria', cpfMascarado: '***.982.247-**', email: null, telefone: null, renda: null }
+		const botao = (raiz: HTMLElement, texto: string) =>
+			[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === texto)
+		const cofreCom = (inicial: string) => {
+			let guardado: string | null = inicial
+			const cofre: Cofre = {
+				ler: async () => guardado,
+				gravar: async v => {
+					guardado = v
+				},
+				apagar: async () => {
+					guardado = null
+				},
+			}
+			return { cofre, guardado: () => guardado }
+		}
+
+		it('em duas etapas: abre o pedido na API, encerra a sessão e volta à abertura', async () => {
+			const { cofre, guardado } = cofreCom('r-do-cofre')
+			const chamadas: string[] = []
+			const api = {
+				obterMeusDados: async () => DADOS,
+				obterMeuPedidoDeExclusao: async () => ({ pedido: null }),
+				pedirExclusaoDaConta: async () => {
+					chamadas.push('pedido')
+					return { pedidoId: 'p1', situacao: 'RECEBIDO' }
+				},
+				encerrarSessao: async (r: string) => {
+					chamadas.push(`encerrar ${r}`)
+					return { encerrada: true }
+				},
+			} as unknown as Api
+			const { raiz, router, desmontar } = await montarEm('/perfil', api, cofre)
+			try {
+				const excluir = await esperarAte(() => botao(raiz, 'Excluir minha conta e dados'))
+				excluir.click()
+				const confirmar = await esperarAte(() => botao(raiz, 'Confirmar pedido de exclusão'))
+				expect(chamadas).toEqual([])
+				confirmar.click()
+				await esperarAte(() => router.state.location.pathname === '/abertura')
+				expect(chamadas).toEqual(['pedido', 'encerrar r-do-cofre'])
+				expect(guardado()).toBeNull()
+			} finally {
+				await desmontar()
+			}
+		})
+
+		it('se a API recusa o pedido, a sessão fica e o erro aparece', async () => {
+			const { cofre, guardado } = cofreCom('r-do-cofre')
+			const api = {
+				obterMeusDados: async () => DADOS,
+				obterMeuPedidoDeExclusao: async () => ({ pedido: null }),
+				pedirExclusaoDaConta: async () => {
+					throw new ErroDaApi(500, 'ERRO_INTERNO')
+				},
+			} as unknown as Api
+			const { raiz, router, desmontar } = await montarEm('/perfil', api, cofre)
+			try {
+				;(await esperarAte(() => botao(raiz, 'Excluir minha conta e dados'))).click()
+				;(await esperarAte(() => botao(raiz, 'Confirmar pedido de exclusão'))).click()
+				await esperarAte(() => raiz.querySelector('[role="alert"]'))
+				expect(router.state.location.pathname).toBe('/perfil')
+				expect(guardado()).toBe('r-do-cofre')
+			} finally {
+				await desmontar()
+			}
+		})
+
+		it('com pedido aberto, o Perfil mostra o estado e não oferece o botão', async () => {
+			const api = {
+				obterMeusDados: async () => DADOS,
+				obterMeuPedidoDeExclusao: async () => ({
+					pedido: { pedidoId: 'p1', situacao: 'EM_ANALISE', recebidoEm: '2026-11-20', venceEm: '2026-12-05' },
+				}),
+			} as unknown as Api
+			const { raiz, desmontar } = await montarEm('/perfil', api)
+			try {
+				await esperarAte(() => raiz.textContent?.includes('Em análise'))
+				expect(botao(raiz, 'Excluir minha conta e dados')).toBeUndefined()
+			} finally {
+				await desmontar()
+			}
+		})
 	})
 
 	describe('20.1 · Meus documentos', () => {

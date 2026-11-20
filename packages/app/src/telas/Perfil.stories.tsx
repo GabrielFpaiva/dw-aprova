@@ -1,5 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Perfil } from './Perfil'
+import { type ExclusaoDaConta, Perfil } from './Perfil'
+
+const SEM_PEDIDO: ExclusaoDaConta = {
+	pedido: null,
+	confirmando: false,
+	excluindo: false,
+	erro: null,
+	aoPedir: () => {},
+	aoCancelar: () => {},
+	aoConfirmar: () => {},
+}
 
 const meta: Meta<typeof Perfil> = {
 	title: 'Compra/22 · Perfil',
@@ -16,6 +26,7 @@ const meta: Meta<typeof Perfil> = {
 		aoAbrirDocumentos: () => {},
 		aoSair: () => {},
 		saindo: false,
+		exclusao: SEM_PEDIDO,
 	},
 	/** A barra de status do quadro é pintada com o topo, como no pen. */
 	parameters: { fundoDaBarraDeStatus: 'bg-navy-soft' },
@@ -39,3 +50,10 @@ export const SoComCpf: StoryObj<typeof Perfil> = {
 
 export const Saindo: StoryObj<typeof Perfil> = { args: { saindo: true } }
 export const Carregando: StoryObj<typeof Perfil> = { args: { dados: undefined } }
+
+export const ConfirmandoAExclusao: StoryObj<typeof Perfil> = {
+	args: { exclusao: { ...SEM_PEDIDO, confirmando: true } },
+}
+export const ExclusaoEmAnalise: StoryObj<typeof Perfil> = {
+	args: { exclusao: { ...SEM_PEDIDO, pedido: { situacao: 'EM_ANALISE' } } },
+}

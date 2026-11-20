@@ -89,6 +89,16 @@ describe('criarApi', () => {
 		])
 	})
 
+	it('o pedido de exclusão da conta é POST, e a leitura GET, na mesma rota', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.pedirExclusaoDaConta()
+		await api.obterMeuPedidoDeExclusao()
+		expect(pedidos.map(p => `${p.metodo} ${p.url}`)).toEqual([
+			'POST http://api/titular/eliminacao',
+			'GET http://api/titular/eliminacao',
+		])
+	})
+
 	it('o aparelho vai com a plataforma de quem registra; a remoção é POST', async () => {
 		const { api, pedidos } = apiQueAnota()
 		await api.registrarDispositivo('tk', 'ANDROID')

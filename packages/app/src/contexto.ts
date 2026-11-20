@@ -28,6 +28,7 @@ export const CHAVES = {
 	imovel: (id: string) => ['imovel', id] as const,
 	minhaCompra: ['minha-compra'] as const,
 	meusDados: ['meus-dados'] as const,
+	pedidoDeExclusao: ['pedido-de-exclusao'] as const,
 	meusDocumentos: ['meus-documentos'] as const,
 }
 
