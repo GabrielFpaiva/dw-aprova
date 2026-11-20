@@ -27,7 +27,12 @@ export const TITULO_DO_PEDIDO: Record<TipoDoPedido, string> = {
 	COMPARTILHAMENTO: 'Com quem compartilhamos',
 }
 
-export const CANAL_DO_PEDIDO = { WHATSAPP: 'WhatsApp', EMAIL: 'E-mail', TELEFONE: 'Telefone' } as const
+export const CANAL_DO_PEDIDO = {
+	WHATSAPP: 'WhatsApp',
+	EMAIL: 'E-mail',
+	TELEFONE: 'Telefone',
+	APP: 'App',
+} as const
 
 export const ESTADO_DO_PEDIDO: Record<EstadoDoPedido, { rotulo: string; tom: TomSelo }> = {
 	RECEBIDO: { rotulo: 'Recebido', tom: 'neutro' },

@@ -10,7 +10,13 @@ import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
-import { type EstadoDoPedido, TIPO_DO_PEDIDO, type TipoDoPedido } from '../rotulosDoPedido'
+import {
+	type CANAL_DO_PEDIDO,
+	type EstadoDoPedido,
+	TIPO_DO_PEDIDO,
+	type TipoDoPedido,
+} from '../rotulosDoPedido'
+import { PedidosDoAppConectada } from './PedidosDoAppConectada'
 import { RegistrarPedidoConectado } from './RegistrarPedidoConectado'
 
 /** O que `GET /hub/admin/pedidos-do-titular` devolve (FilaDePedidosDoTitularOutputSchema, na API). */
@@ -29,7 +35,7 @@ interface FilaLida {
 		titular: string | null
 		ehLead: boolean
 		tipo: TipoDoPedido
-		canal: 'WHATSAPP' | 'EMAIL' | 'TELEFONE'
+		canal: keyof typeof CANAL_DO_PEDIDO
 		recebidoEm: Date
 		diasRestantes: number | null
 		pausado: boolean
@@ -97,6 +103,7 @@ export function PedidosDoTitularConectada({
 				filtroDeTipo={tipo ? TIPO_DO_PEDIDO[tipo] : 'Todos os tipos'}
 				aoFiltrarTipo={proximoTipo}
 				aoRegistrar={aoRegistrar}
+				pedidosDoApp={<PedidosDoAppConectada />}
 				dialogo={registrando ? <RegistrarPedidoConectado aoFechar={() => setRegistrando(false)} /> : null}
 				abertos={{
 					valor: i.abertos,

@@ -231,6 +231,13 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	},
 	pausar_pedido_titular: { titulo: 'Prazo do pedido do titular pausado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	retomar_pedido_titular: { titulo: 'Prazo do pedido do titular retomado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	registrar_dispositivo_da_equipe: {
+		titulo: 'Aparelho da equipe registrado',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	remover_dispositivo_da_equipe: { titulo: 'Aparelho da equipe removido', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	pedir_eliminacao_da_conta: { titulo: 'Exclusão de conta pedida no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	acolher_pedido_do_app: { titulo: 'Pedido de exclusão do app acolhido', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	comentar_pedido_titular: { titulo: 'Comentário no pedido do titular', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	corrigir_dados_do_titular: { titulo: 'Dados do titular corrigidos', tipo: 'TROCA_APROVADA' },
 	responder_pedido_titular: { titulo: 'Pedido do titular respondido', tipo: 'TROCA_APROVADA' },
