@@ -20,6 +20,8 @@ export type DomainErrors =
 
 export type ApplicationErrors =
 	| 'PEDIDO_NAO_ENCONTRADO'
+	/** O pedido de exclusão aberto no app, que a equipe tenta acolher (`AcolherPedidoDoApp`). */
+	| 'PEDIDO_DO_APP_NAO_ENCONTRADO'
 	| 'CLIENTE_NAO_ENCONTRADO'
 	/** O lead da captura titular (task 75) que não existe: a busca da A15.1 estava velha (o lead foi fundido). */
 	| 'LEAD_NAO_ENCONTRADO'

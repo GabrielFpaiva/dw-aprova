@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import {
+	bigint,
+	check,
+	index,
+	jsonb,
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { lead } from './lead'
 import { usuario } from './usuario'
@@ -20,8 +31,8 @@ export const estadoPedidoTitular = pgEnum('estado_pedido_titular', [
 	'RECUSADO',
 ])
 
-/** Por onde o pedido chegou. Só a DW registra — não há formulário público (P.O., 1.1). */
-export const canalPedidoTitular = pgEnum('canal_pedido_titular', ['WHATSAPP', 'EMAIL', 'TELEFONE'])
+/** Por onde o pedido chegou. Só a DW registra (P.O., 1.1); `APP` é o pedido que o cliente abriu no app e a equipe acolheu. */
+export const canalPedidoTitular = pgEnum('canal_pedido_titular', ['WHATSAPP', 'EMAIL', 'TELEFONE', 'APP'])
 
 /** Como a identidade foi conferida. Não se guarda cópia do documento (P.O., 1.3). */
 export const meioConfirmacaoTitular = pgEnum('meio_confirmacao_titular', [
@@ -194,5 +205,31 @@ export const eventoPedidoTitular = pgTable(
 	t => [
 		index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em, t.ordem),
 		check('evento_pedido_titular_autor', sql`${t.autorId} is not null or ${t.tipo}::text = 'COPIA_EXPIRADA'`),
+	],
+).enableRLS()
+
+/**
+ * O pedido de exclusão da conta que o cliente abre dentro do app (Apple 5.1.1(v)). Não é `pedido_titular`: aquele
+ * exige um usuário da equipe que registrou (`registrado_por`), e o cliente não é usuário. A equipe **acolhe** este
+ * pedido (`AcolherPedidoDoApp`), que cria o `pedido_titular` `ELIMINACAO` com o prazo contado de `recebido_em`, e dali
+ * em diante o fluxo é o de sempre. `pedido_id` nulo: ainda não acolhido.
+ *
+ * O índice parcial garante um pedido por cliente à espera de acolhimento, mesmo sem a trava da linha do cliente.
+ */
+export const pedidoEliminacaoDoApp = pgTable(
+	'pedido_eliminacao_do_app',
+	{
+		id: uuid('id').primaryKey(),
+		clienteId: uuid('cliente_id')
+			.notNull()
+			.references(() => cliente.id),
+		recebidoEm: timestamp('recebido_em', { withTimezone: true }).notNull(),
+		pedidoId: uuid('pedido_id').references(() => pedidoTitular.id),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	t => [
+		index('pedido_eliminacao_do_app_cliente_idx').on(t.clienteId, t.recebidoEm),
+		uniqueIndex('pedido_eliminacao_do_app_pedido_unico').on(t.pedidoId),
+		uniqueIndex('pedido_eliminacao_do_app_um_aberto').on(t.clienteId).where(sql`${t.pedidoId} is null`),
 	],
 ).enableRLS()

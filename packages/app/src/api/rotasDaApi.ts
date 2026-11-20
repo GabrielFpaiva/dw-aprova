@@ -3,12 +3,14 @@ import type { IniciarEnvio } from '../lib/envio'
 import type { Plataforma } from '../push/push'
 import type { Cliente } from './cliente'
 import type {
+	CorpoDaIdentidade,
 	Empreendimento,
 	EstadoCivil,
 	ItemDaVitrine,
 	Jornada,
 	MeuFinanciamento,
 	MeuInteresse,
+	MeuPedidoDeExclusao,
 	MeusDados,
 	MinhaNegociacao,
 	PreferenciaAndar,
@@ -18,7 +20,6 @@ import type {
 	RespostaDoContato,
 	RespostaDoCredito,
 	RespostaDosMeusDocumentos,
-	CorpoDaIdentidade,
 	SituacaoDaIdentidade,
 	TipoRenda,
 } from './tipos'
@@ -56,6 +57,10 @@ export function criarApi(c: Cliente) {
 		obterFinanciamento: () => c.pedir<MeuFinanciamento>('/financiamento'),
 		obterInteresse: () => c.pedir<MeuInteresse>('/interesse'),
 		obterMeusDados: () => c.pedir<MeusDados>('/cliente'),
+		/** Apple 5.1.1(v): abre o pedido de exclusão da conta. A equipe analisa; nada é apagado na hora. O cliente vem do token. */
+		pedirExclusaoDaConta: () =>
+			c.pedir<{ pedidoId: string; situacao: string }>('/titular/eliminacao', post({})),
+		obterMeuPedidoDeExclusao: () => c.pedir<MeuPedidoDeExclusao>('/titular/eliminacao'),
 		/**
 		 * Sem token curto: quem sai pode estar com ele vencido, e o refresh é o que identifica a sessão. O 401 dele não é
 		 * a sessão que caiu: o "Sair" segue (`lib/sair.ts`).

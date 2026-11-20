@@ -606,6 +606,10 @@ export const DADOS_POR_ACAO = {
 	// do pedido, e o complemento da recusa também
 	/** `leadId`: o titular é o lead da página de captura, sem cliente (task 75); o evento fica sem `cliente_id`. */
 	registrar_pedido_titular: z.object({ tipo: z.string(), canal: z.string(), leadId: z.string().optional() }),
+	/** O próprio titular, no app: o cliente vem do token e nenhum texto entra. */
+	pedir_eliminacao_da_conta: z.object({ tipo: z.string(), canal: z.string() }),
+	/** A equipe torna o pedido do app em pedido do titular: o mesmo formato, sem texto. */
+	acolher_pedido_do_app: z.object({ tipo: z.string(), canal: z.string() }),
 	confirmar_identidade_do_titular: z.object({ meio: z.string() }),
 	iniciar_analise_do_pedido: z.object({}),
 	pausar_pedido_titular: z.object({}),

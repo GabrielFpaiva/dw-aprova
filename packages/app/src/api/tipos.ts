@@ -148,6 +148,17 @@ export type MeusDados = {
 	renda: { tipo: 'FORMAL' | 'INFORMAL' | 'FORMAL_E_INFORMAL'; valorMensalCentavos: number | null } | null
 }
 
+/** `ObterMeuPedidoDeEliminacaoOutputSchema` (`titular/usecases`): só a situação, nenhum texto da equipe. */
+export type SituacaoDaExclusao =
+	| 'RECEBIDO'
+	| 'EM_ANALISE'
+	| 'CONCLUIDO'
+	| 'MANTIDO_POR_OBRIGACAO_LEGAL'
+	| 'ENCERRADO'
+export type MeuPedidoDeExclusao = {
+	pedido: { pedidoId: string; situacao: SituacaoDaExclusao; recebidoEm: string; venceEm: string } | null
+}
+
 /** Um item de `ListarMeusDocumentosOutputSchema` (`documento/usecases/ListarMeusDocumentos.ts`). */
 export type ItemDosMeusDocumentos = {
 	tipo: string

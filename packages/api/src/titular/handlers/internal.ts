@@ -1,10 +1,12 @@
 import type { RouteRegistrar } from '@shared/http/App'
 import {
+	AcolherPedidoDoApp,
 	ComentarPedido,
 	ConfirmarIdentidade,
 	CorrigirDados,
 	GerarCopiaDosDados,
 	IniciarAnalise,
+	ListarPedidosDoApp,
 	PausarPedido,
 	RecusarPedido,
 	ReenviarLinkDaCopia,
@@ -44,6 +46,10 @@ export const rotasInternas: RouteRegistrar = rota => {
 			RECEBIDO_EM_NO_FUTURO: 422,
 			TEXTO_OBRIGATORIO: 422,
 		},
+	})
+	rota.get('/titular/pedidos-do-app', ListarPedidosDoApp)
+	rota.post('/titular/pedidos-do-app/:id/acolhimento', AcolherPedidoDoApp, {
+		erros: { PEDIDO_DO_APP_NAO_ENCONTRADO: 404 },
 	})
 	rota.post('/titular/pedidos/:id/identidade', ConfirmarIdentidade, { erros: DO_PEDIDO })
 	rota.post('/titular/pedidos/:id/analise', IniciarAnalise, { erros: DO_PEDIDO })

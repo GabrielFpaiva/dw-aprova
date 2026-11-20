@@ -2,19 +2,26 @@ import type { InstanceRegistry } from '@shared/types/Registry'
 import { MockMontadorDaCopia, MontadorDaCopia, PdfLibMontadorDaCopia, RespostaAoTitular } from './objects'
 import {
 	DrizzleLeiturasDaCopia,
+	DrizzlePedidoDoAppRepository,
 	DrizzlePedidoDoTitularRepository,
 	LeiturasDaCopia,
+	MockPedidoDoAppRepository,
 	MockPedidoDoTitularRepository,
+	PedidoDoAppRepository,
 	PedidoDoTitularRepository,
 } from './repositories'
 import {
+	AcolherPedidoDoApp,
 	ComentarPedido,
 	ConfirmarIdentidade,
 	CorrigirDados,
 	ExpirarCopiaDoTitular,
 	GerarCopiaDosDados,
 	IniciarAnalise,
+	ListarPedidosDoApp,
+	ObterMeuPedidoDeEliminacao,
 	PausarPedido,
+	PedirEliminacaoDaConta,
 	RecusarPedido,
 	ReenviarLinkDaCopia,
 	ReenviarResposta,
@@ -33,6 +40,10 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: ConfirmarIdentidade, instance: ConfirmarIdentidade },
 	{ token: IniciarAnalise, instance: IniciarAnalise },
 	{ token: PausarPedido, instance: PausarPedido },
+	{ token: PedirEliminacaoDaConta, instance: PedirEliminacaoDaConta },
+	{ token: ObterMeuPedidoDeEliminacao, instance: ObterMeuPedidoDeEliminacao },
+	{ token: ListarPedidosDoApp, instance: ListarPedidosDoApp },
+	{ token: AcolherPedidoDoApp, instance: AcolherPedidoDoApp },
 	{ token: RetomarPedido, instance: RetomarPedido },
 	{ token: ComentarPedido, instance: ComentarPedido },
 	{ token: CorrigirDados, instance: CorrigirDados },
@@ -50,16 +61,19 @@ const usecases: InstanceRegistry['mock'] = [
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PedidoDoTitularRepository, instance: MockPedidoDoTitularRepository },
+		{ token: PedidoDoAppRepository, instance: MockPedidoDoAppRepository },
 		{ token: MontadorDaCopia, instance: MockMontadorDaCopia },
 		...usecases,
 	],
 	integration: [
 		{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository },
+		{ token: PedidoDoAppRepository, instance: DrizzlePedidoDoAppRepository },
 		{ token: MontadorDaCopia, instance: PdfLibMontadorDaCopia },
 		...usecases,
 	],
 	real: [
 		{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository },
+		{ token: PedidoDoAppRepository, instance: DrizzlePedidoDoAppRepository },
 		{ token: MontadorDaCopia, instance: PdfLibMontadorDaCopia },
 		...usecases,
 	],

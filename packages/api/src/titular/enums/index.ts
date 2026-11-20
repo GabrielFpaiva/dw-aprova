@@ -22,6 +22,8 @@ export enum CanalPedido {
 	WHATSAPP = 'WHATSAPP',
 	EMAIL = 'EMAIL',
 	TELEFONE = 'TELEFONE',
+	/** O próprio titular, dentro do app do cliente (Apple 5.1.1(v)); nasce sem usuário da equipe. */
+	APP = 'APP',
 }
 
 export enum MeioConfirmacao {

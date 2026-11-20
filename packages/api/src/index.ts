@@ -62,7 +62,7 @@ import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
 import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
-import { rotasInternas as titularInterno } from '@titular/handlers'
+import { rotasExternas as titularExterno, rotasInternas as titularInterno } from '@titular/handlers'
 import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { rotasInternas as visitaInterno } from '@visita/handlers'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
@@ -123,6 +123,7 @@ const app = createApp(
 		anotacaoInterno,
 		solicitacaoInterno,
 		conducaoInterno,
+		titularExterno,
 		titularInterno,
 		financiamentoInterno,
 		financeiroInterno,
