@@ -7,9 +7,14 @@
  * decisao de implementacao (ver comentario no AuthLayout.tsx).
  */
 
+/* No WebView do app (iOS) a área visível passa de 100vh e o fundo bege do body aparecia embaixo do login. */
+body:has(.dwhub-auth-layout) {
+	background: #ffffff; /* $surface */
+}
+
 .dwhub-auth-layout {
 	display: flex;
-	min-height: 100vh;
+	min-height: 100dvh;
 	background: #ffffff; /* $surface */
 	font-family: var(--fonte, "Nunito Sans"), system-ui, sans-serif;
 }
