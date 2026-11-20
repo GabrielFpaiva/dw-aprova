@@ -1,3 +1,6 @@
+export * from './DispositivoDaEquipeRepository'
 export * from './DispositivoRepository'
+export * from './DrizzleDispositivoDaEquipeRepository'
 export * from './DrizzleDispositivoRepository'
+export * from './MockDispositivoDaEquipeRepository'
 export * from './MockDispositivoRepository'

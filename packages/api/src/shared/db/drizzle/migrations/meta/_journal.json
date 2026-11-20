@@ -540,6 +540,13 @@
       "when": 1793096003360,
       "tag": "0078_carteira_de_gerente",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795111462457,
+      "tag": "0079_dispositivo_da_equipe",
+      "breakpoints": true
     }
   ]
 }
