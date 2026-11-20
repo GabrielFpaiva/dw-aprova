@@ -1,7 +1,10 @@
 -- Push para a equipe do Hub: o aparelho de quem usa o Hub (`dispositivo_da_equipe`), ao lado do `dispositivo`
--- do cliente. Só adiciona: tabela nova, sem tocar em nenhuma existente. Idempotente: pode rodar de novo.
+-- do cliente. Só adiciona: tabela nova, sem tocar em nenhuma existente.
+-- `CREATE TABLE` sem `IF NOT EXISTS` de propósito: o verificador do release só aceita a FK e o índice único
+-- sem espera quando a própria migration cria a tabela (`IF NOT EXISTS` não prova que ela é nova). A migration
+-- roda numa transação, então uma falha no meio não deixa a tabela pela metade.
 -- A FK é conferida pela tabela (`conrelid`), e não só pelo nome, por causa dos vários schemas no mesmo banco.
-CREATE TABLE IF NOT EXISTS "dispositivo_da_equipe" (
+CREATE TABLE "dispositivo_da_equipe" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"usuario_id" uuid NOT NULL,
 	"token" text NOT NULL,
