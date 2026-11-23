@@ -11,31 +11,29 @@ export function estadoDoAcesso(liberado: boolean, userAgent: string, captura = t
 	return { liberado: livre, iphone: livre && ehIphone(userAgent, maxTouchPoints) }
 }
 
-export const PASSOS_IPHONE = [
-	'Toque em Usar versão web.',
-	'No app que abrir, toque em Compartilhar e em Adicionar à tela de início (o app mostra os passos).',
-]
+type Links = ReturnType<typeof linksDoAcesso>
 
-export function AcessoLiberado({ links, iphone }: { links: { apk?: string; web: string }; iphone: boolean }) {
+/** No iPhone a App Store vem primeiro; fora dele, o APK. */
+export function AcessoLiberado({ links, iphone }: { links: Links; iphone: boolean }) {
+	const android = links.apk && (
+		<a className={`btn btn-pill lp-acesso-btn${iphone ? '' : ' btn-cta'}`} href={links.apk}>
+			Baixar para Android
+		</a>
+	)
+	const appStore = (
+		<a className={`btn btn-pill lp-acesso-btn${iphone ? ' btn-cta' : ''}`} href={links.ios}>
+			Baixar na App Store
+		</a>
+	)
 	return (
 		<div className="lp-acesso-liberado">
 			<div className="lp-acesso-botoes">
-				{links.apk && (
-					<a className="btn btn-cta btn-pill lp-acesso-btn" href={links.apk}>
-						Baixar para Android
-					</a>
-				)}
+				{iphone ? appStore : android}
+				{iphone ? android : appStore}
 				<a className="btn btn-pill lp-acesso-btn" href={links.web}>
 					Usar versão web
 				</a>
 			</div>
-			{iphone && (
-				<ol className="lp-acesso-passos" aria-label="Como instalar no iPhone">
-					{PASSOS_IPHONE.map(p => (
-						<li key={p}>{p}</li>
-					))}
-				</ol>
-			)}
 		</div>
 	)
 }
@@ -46,9 +44,7 @@ export function AcessoLiberado({ links, iphone }: { links: { apk?: string; web: 
  */
 export function AcessoAoApp({ captura }: { captura: boolean }) {
 	const [estado, setEstado] = useState(() => estadoDoAcesso(false, '', captura))
-	const [links, setLinks] = useState<{ apk?: string; web: string } | null>(() =>
-		captura ? null : linksDoAcesso(),
-	)
+	const [links, setLinks] = useState<Links | null>(() => (captura ? null : linksDoAcesso()))
 	const regiao = useRef<HTMLDivElement>(null)
 	const focar = useRef(false)
 

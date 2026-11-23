@@ -1328,13 +1328,6 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 	min-height: 48px;
 	justify-content: center;
 }
-.lp-acesso-passos {
-	margin: 16px 0 0;
-	padding-left: 24px;
-	display: grid;
-	gap: 8px;
-	color: var(--color-ink);
-}
 .lp-acesso :focus-visible {
 	outline: 3px solid var(--color-foco);
 	outline-offset: 2px;

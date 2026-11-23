@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { AcessoAoApp, AcessoLiberado, estadoDoAcesso, PASSOS_IPHONE } from './AcessoAoApp'
+import { AcessoAoApp, AcessoLiberado, estadoDoAcesso } from './AcessoAoApp'
 
-const LINKS = { apk: 'https://x.test/app.apk', web: 'https://x.test/web' }
+const LINKS = { apk: 'https://x.test/app.apk', ios: 'https://x.test/ios', web: 'https://x.test/web' }
 
 describe('AcessoAoApp', () => {
 	it('estadoDoAcesso decide bloqueado, liberado e passos do iPhone', () => {
@@ -50,16 +50,24 @@ describe('AcessoAoApp', () => {
 	})
 
 	it('liberado sem APK não mostra o botão de Android', () => {
-		const html = renderToStaticMarkup(<AcessoLiberado links={{ web: LINKS.web }} iphone={false} />)
+		const html = renderToStaticMarkup(
+			<AcessoLiberado links={{ ios: LINKS.ios, web: LINKS.web }} iphone={false} />,
+		)
 		expect(html).not.toContain('Baixar para Android')
 		expect(html).toContain('Usar versão web')
 	})
 
-	it('liberado no iPhone manda pela versão web e pelo app, não instala o site', () => {
+	it('liberado no iPhone: a App Store vem primeiro e não há passos de instalar o site', () => {
 		const html = renderToStaticMarkup(<AcessoLiberado links={LINKS} iphone />)
-		expect(html.match(/<li>/g)?.length).toBe(PASSOS_IPHONE.length)
-		expect(html).toContain('Toque em Usar versão web')
-		expect(html).toContain('No app que abrir')
-		expect(html).not.toContain('Safari')
+		expect(html).toContain(`href="${LINKS.ios}"`)
+		expect(html).toContain('Baixar na App Store')
+		expect(html.indexOf('Baixar na App Store')).toBeLessThan(html.indexOf('Baixar para Android'))
+		expect(html).not.toContain('<ol')
+	})
+
+	it('liberado fora do iPhone também oferece a App Store, depois do Android', () => {
+		const html = renderToStaticMarkup(<AcessoLiberado links={LINKS} iphone={false} />)
+		expect(html).toContain('Baixar na App Store')
+		expect(html.indexOf('Baixar para Android')).toBeLessThan(html.indexOf('Baixar na App Store'))
 	})
 })
