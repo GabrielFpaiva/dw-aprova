@@ -32,6 +32,9 @@ describe('acessoAoApp', () => {
 		expect(l.apk).toBeUndefined()
 		expect(l.web).toBe('https://dw-aprova-app.vercel.app/?instalar=1')
 	})
+	it('linksDoAcesso traz sempre a página do app na App Store', () => {
+		expect(linksDoAcesso({}).ios).toBe('https://apps.apple.com/br/app/dw-aprova/id6836589472')
+	})
 	it('linksDoAcesso traz o apk quando preenchido', () => {
 		expect(linksDoAcesso({ apk: 'https://x/a.apk' }).apk).toBe('https://x/a.apk')
 	})
