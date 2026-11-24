@@ -31,9 +31,9 @@ export const RenovarSessaoOutputSchema = z.object({
  * derruba as sessões. A mesma chamada de novo, ou uma substituída que já venceu, é só `SESSAO_INVALIDA`, sem efeito
  * nem alarme: senão quem tem um refresh velho no bolso poderia derrubar o cliente de novo a cada tentativa.
  *
- * **A repetição de 30 segundos não é alarme** (`TOLERANCIA_DA_REPETICAO_MS`): o app que perdeu a resposta tenta de
+ * **A repetição de 10 minutos não é alarme** (`TOLERANCIA_DA_REPETICAO_MS`): o app que perdeu a resposta tenta de
  * novo com o mesmo refresh. Se a seguinte ainda não foi usada, sai um par novo e a seguinte cai. O custo aceito:
- * quem roubar o refresh e usar nesses 30 segundos derruba a seguinte do dono, que volta ao código sem alarme.
+ * quem roubar o refresh e usar nesses 10 minutos derruba a seguinte do dono, que volta ao código sem alarme.
  */
 @injectable()
 export class RenovarSessao extends Handler<

@@ -25,8 +25,13 @@ export function criarCliente({ base, sessao, fetch: f = fetch }: Opcoes) {
 		}
 	}
 
-	async function semSessao(): Promise<never> {
-		await sessao.sair()
+	/**
+	 * Sem sessão. Só apaga o cofre quando a API recusou o token renovado; sem refresh lido não apaga: no iPhone, o
+	 * Keychain trancado (aparelho bloqueado) também devolve "nada", e apagar ali jogava fora uma sessão boa (24/11). A
+	 * renovação recusada (`SESSAO_INVALIDA`) a `Sessao` já apagou.
+	 */
+	async function semSessao(apagar: boolean): Promise<never> {
+		if (apagar) await sessao.sair()
 		throw new ErroDaApi(401, 'SESSAO_INVALIDA')
 	}
 
@@ -43,15 +48,15 @@ export function criarCliente({ base, sessao, fetch: f = fetch }: Opcoes) {
 			if (opcoes.autenticado === false) return ler<T>(await enviar(caminho, init, null))
 
 			const usado = sessao.tokenAtual() ?? (await sessao.renovarUmaVez())
-			if (!usado) return semSessao()
+			if (!usado) return semSessao(false)
 			const primeira = await enviar(caminho, init, usado)
 			if (primeira.status !== 401) return ler<T>(primeira)
 
 			const atual = sessao.tokenAtual()
 			const outro = atual && atual !== usado ? atual : await sessao.renovarUmaVez()
-			if (!outro) return semSessao()
+			if (!outro) return semSessao(false)
 			const segunda = await enviar(caminho, init, outro)
-			if (segunda.status === 401) return semSessao()
+			if (segunda.status === 401) return semSessao(true)
 			return ler<T>(segunda)
 		},
 	}

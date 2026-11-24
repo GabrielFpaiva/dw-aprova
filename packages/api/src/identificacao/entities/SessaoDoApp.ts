@@ -9,10 +9,13 @@ export const VALIDADE_DA_SESSAO_MS = 30 * 24 * 60 * 60_000
 
 /**
  * A renovação repetida que não é alarme (decisão do Gabriel, 16/10): o app manda o refresh, a resposta se perde
- * na rede e ele tenta de novo com o mesmo. Nesses 30 segundos, se a seguinte ainda não foi usada, a repetição
- * ganha um par novo e a seguinte de antes cai, sem derrubar as outras sessões.
+ * na rede e ele tenta de novo com o mesmo. Nesses 10 minutos, se a seguinte ainda não foi usada, a repetição
+ * ganha um par novo e a seguinte de antes cai, sem derrubar as outras sessões. Eram 30 s até 24/11: o iPhone
+ * suspende o app no meio da renovação, o cliente volta minutos depois com o refresh de antes, e o alarme o mandava
+ * ao CPF (queixa de 24/11). Quem roubar o refresh ganha 10 min em vez de 30 s, e ainda assim derruba a seguinte do
+ * dono, sem ganhar uma sessão paralela.
  */
-export const TOLERANCIA_DA_REPETICAO_MS = 30_000
+export const TOLERANCIA_DA_REPETICAO_MS = 10 * 60_000
 
 export interface SessaoProps {
 	id: string
@@ -83,7 +86,7 @@ export class SessaoDoApp extends AggregateRoot {
 
 	/**
 	 * Esta já foi substituída por `seguinte`, e a repetição cabe na tolerância: as duas vigentes, a seguinte nunca
-	 * usada (não foi substituída) e nascida há no máximo 30 segundos. Fora disso, o reuso é alarme.
+	 * usada (não foi substituída) e nascida há no máximo 10 minutos. Fora disso, o reuso é alarme.
 	 */
 	toleraRepeticao(seguinte: SessaoDoApp, agora: Date): boolean {
 		return (

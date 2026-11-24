@@ -19,6 +19,11 @@ export class Sessao {
 	 */
 	private encerrando = false
 	private geracao = 0
+	/**
+	 * O refresh que a API já deu e o cofre não aceitou (Keychain ocupado): vale mais que o do cofre, que a API já
+	 * girou. A próxima renovação o usa e tenta gravá-lo de novo (queixa de 24/11: o refresh velho virava reuso).
+	 */
+	private pendente: string | null = null
 
 	constructor(
 		private readonly cofre: Cofre,
@@ -28,14 +33,30 @@ export class Sessao {
 	async entrar(par: ParDeTokens): Promise<void> {
 		this.encerrando = false
 		this.token = par.token
-		await this.cofre.gravar(par.refreshToken)
+		await this.guardar(par.refreshToken)
+	}
+
+	/** Grava no cofre; se o cofre falhar, o refresh fica pendente em memória e a sessão segue. */
+	private async guardar(refresh: string): Promise<void> {
+		this.pendente = refresh
+		try {
+			await this.cofre.gravar(refresh)
+			if (this.pendente === refresh) this.pendente = null
+		} catch {
+			// fica o pendente: a próxima renovação o usa e grava de novo
+		}
+	}
+
+	/** Sem `async`: a leitura do cofre leva os mesmos passos de antes (a ordem do "Sair" com a renovação no ar). */
+	private refreshAtual(): Promise<string | null> {
+		return this.pendente !== null ? Promise.resolve(this.pendente) : this.cofre.ler()
 	}
 
 	/** A renovação grava só se a sessão dela segue: nem "Sair" no meio, nem outra entrada depois. */
 	private async gravarRenovacao(geracao: number, par: ParDeTokens): Promise<boolean> {
 		if (this.encerrando || geracao !== this.geracao) return false
 		this.token = par.token
-		await this.cofre.gravar(par.refreshToken)
+		await this.guardar(par.refreshToken)
 		return true
 	}
 
@@ -44,7 +65,7 @@ export class Sessao {
 	}
 
 	async temSessao(): Promise<boolean> {
-		return this.token !== null || (await this.cofre.ler()) !== null
+		return this.token !== null || (await this.refreshAtual()) !== null
 	}
 
 	renovarUmaVez(): Promise<string | null> {
@@ -61,7 +82,7 @@ export class Sessao {
 	 */
 	async refreshGuardado(): Promise<string | null> {
 		if (this.renovando) await this.renovando.catch(() => null)
-		return this.cofre.ler()
+		return this.refreshAtual()
 	}
 
 	/**
@@ -78,13 +99,14 @@ export class Sessao {
 
 	async sair(): Promise<void> {
 		this.token = null
+		this.pendente = null
 		await this.cofre.apagar()
 	}
 
 	private async executar(): Promise<string | null> {
 		// lido agora, e não guardado: outra aba pode ter girado o refresh
 		const geracao = this.geracao
-		const refresh = await this.cofre.ler()
+		const refresh = await this.refreshAtual()
 		if (!refresh) {
 			this.token = null
 			return null

@@ -8,6 +8,7 @@ import {
 	useRouter,
 } from '@tanstack/react-router'
 import type { JSX } from 'react'
+import { ErroDoCofre } from '../api/cofre'
 import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
 import { codigoDoLink } from '../lib/link'
@@ -100,7 +101,7 @@ const abertura = createRoute({
 	}),
 	beforeLoad: async ({ context, search }) => {
 		fluxo.guardarCorretor(search.c)
-		if (await context.sessao.temSessao()) throw redirect({ to: '/', replace: true })
+		if (await temSessaoNaEntrada(context)) throw redirect({ to: '/', replace: true })
 	},
 	component: function Abertura() {
 		return <RotaDaAbertura aviso={abertura.useSearch().aviso} />
@@ -108,11 +109,24 @@ const abertura = createRoute({
 })
 
 /**
+ * A sessão vista pelas rotas da entrada: o cofre que não lê conta como "sem sessão", e o caminho do CPF fica sempre
+ * aberto (revisão final de 24/11). As rotas com sessão deixam o erro subir à tela de erro, que oferece entrar de novo.
+ */
+async function temSessaoNaEntrada(context: Contexto): Promise<boolean> {
+	try {
+		return await context.sessao.temSessao()
+	} catch (erro) {
+		if (erro instanceof ErroDoCofre) return false
+		throw erro
+	}
+}
+
+/**
  * As rotas da entrada são de quem ainda não entrou: com sessão, vão para onde a jornada está, com `replace`, e o
  * Voltar do aparelho depois de entrar não cai de novo no CPF ou no código (review da #285).
  */
 async function soSemSessao({ context }: { context: Contexto }) {
-	if (await context.sessao.temSessao()) throw redirect({ to: '/', replace: true })
+	if (await temSessaoNaEntrada(context)) throw redirect({ to: '/', replace: true })
 }
 
 const consentimento = createRoute({

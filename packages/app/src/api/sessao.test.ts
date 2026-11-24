@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { Cofre } from './cofre'
+import { type Cofre, ErroDoCofre } from './cofre'
 import { ErroDaApi, ErroDeRede } from './erros'
 import { Sessao } from './sessao'
 
@@ -193,4 +193,78 @@ describe('Sessao', () => {
 		expect(await sessao.renovarUmaVez()).toBe('t3')
 		expect(cofre.valor).toBe('r3')
 	})
+
+	it('cofre que não lê (ErroDoCofre) sobe o erro e não apaga o refresh', async () => {
+		let apagou = false
+		const cofre: Cofre = {
+			ler: async () => {
+				throw new ErroDoCofre()
+			},
+			gravar: async () => {},
+			apagar: async () => {
+				apagou = true
+			},
+		}
+		const sessao = new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r' }))
+		await expect(sessao.renovarUmaVez()).rejects.toBeInstanceOf(ErroDoCofre)
+		await expect(sessao.temSessao()).rejects.toBeInstanceOf(ErroDoCofre)
+		expect(apagou).toBe(false)
+	})
+
+	it('renovou e a gravação falhou: devolve o token e a próxima renovação usa o refresh novo', async () => {
+		const cofre = cofreQueNaoGrava('r1')
+		const usados: string[] = []
+		let n = 1
+		const sessao = new Sessao(cofre, async refresh => {
+			usados.push(refresh)
+			n++
+			return { token: `t${n}`, refreshToken: `r${n}` }
+		})
+		expect(await sessao.renovarUmaVez()).toBe('t2')
+		expect(await sessao.renovarUmaVez()).toBe('t3')
+		expect(usados).toEqual(['r1', 'r2'])
+	})
+
+	it('o refresh pendente vai para o cofre quando o cofre volta a gravar', async () => {
+		const cofre = cofreQueNaoGrava('r1')
+		const sessao = new Sessao(cofre, async () => ({ token: 't2', refreshToken: 'r2' }))
+		await sessao.renovarUmaVez()
+		cofre.quebrado = false
+		await sessao.renovarUmaVez()
+		expect(cofre.valor).toBe('r2')
+	})
+
+	it('entrar com a gravação falhando mantém a sessão, e o "Sair" encerra o refresh pendente', async () => {
+		const cofre = cofreQueNaoGrava(null)
+		const sessao = new Sessao(cofre, async () => ({ token: 't2', refreshToken: 'r2' }))
+		await sessao.entrar({ token: 't1', refreshToken: 'r1' })
+		expect(sessao.tokenAtual()).toBe('t1')
+		expect(await sessao.temSessao()).toBe(true)
+		expect(await sessao.refreshParaSair()).toBe('r1')
+	})
+
+	it('"Sair" esquece o refresh pendente', async () => {
+		const cofre = cofreQueNaoGrava(null)
+		const sessao = new Sessao(cofre, async () => ({ token: 't2', refreshToken: 'r2' }))
+		await sessao.entrar({ token: 't1', refreshToken: 'r1' })
+		await sessao.sair()
+		expect(await sessao.temSessao()).toBe(false)
+	})
 })
+
+function cofreQueNaoGrava(inicial: string | null): Cofre & { valor: string | null; quebrado: boolean } {
+	return {
+		valor: inicial,
+		quebrado: true,
+		async ler() {
+			return this.valor
+		},
+		async gravar(v) {
+			if (this.quebrado) throw new ErroDoCofre()
+			this.valor = v
+		},
+		async apagar() {
+			this.valor = null
+		},
+	}
+}

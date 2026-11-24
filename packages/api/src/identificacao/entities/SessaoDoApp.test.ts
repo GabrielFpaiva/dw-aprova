@@ -54,14 +54,15 @@ describe('SessaoDoApp', () => {
 		expect(a.vigente(T0)).toBe(false)
 	})
 
-	describe('repetição tolerada (30 s)', () => {
+	describe('repetição tolerada (10 min)', () => {
 		const em = (ms: number) => new Date(T0.getTime() + ms)
 
-		it('tolera até 30 s depois da seguinte nascer, se ela não foi usada', () => {
+		it('tolera até 10 min depois da seguinte nascer, se ela não foi usada (o iPhone suspende o app no meio)', () => {
 			const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
 			const { seguinte } = a.renovar(T0)
-			expect(a.toleraRepeticao(seguinte, em(30_000))).toBe(true)
-			expect(a.toleraRepeticao(seguinte, em(30_001))).toBe(false)
+			expect(a.toleraRepeticao(seguinte, em(5 * 60_000))).toBe(true)
+			expect(a.toleraRepeticao(seguinte, em(10 * 60_000))).toBe(true)
+			expect(a.toleraRepeticao(seguinte, em(10 * 60_000 + 1))).toBe(false)
 		})
 
 		it('não tolera se a seguinte já foi usada ou revogada, nem para outra sessão que não a seguinte', () => {
@@ -93,7 +94,9 @@ describe('SessaoDoApp', () => {
 		it('fora da tolerância, renovar na repetição é sessão inválida', () => {
 			const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
 			const { seguinte } = a.renovar(T0)
-			expect(codigoDoErro(() => a.renovarNaRepeticao(seguinte, em(31_000)))).toBe('SESSAO_INVALIDA')
+			expect(codigoDoErro(() => a.renovarNaRepeticao(seguinte, em(10 * 60_000 + 1_000)))).toBe(
+				'SESSAO_INVALIDA',
+			)
 		})
 	})
 })
