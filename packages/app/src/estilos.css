@@ -80,6 +80,23 @@ body,
 	padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
 }
 
+/*
+ * Área de toque de no mínimo 44 × 44 (o mínimo do iPhone) sem mudar o desenho: um `::after` invisível, centrado no
+ * elemento, recebe o toque por ele (auditoria de 24/11: seta de voltar com 36 px, links de texto com 22 px).
+ */
+@utility toque-44 {
+	position: relative;
+	&::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
+	}
+}
+
 /* Os tamanhos do pen que só o explorar, o detalhe e o interesse usam (PR E). */
 @theme {
 	--text-preco: 36px;

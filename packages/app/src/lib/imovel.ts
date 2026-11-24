@@ -1,5 +1,5 @@
 import { ErroDaApi } from '../api/erros'
-import type { Faixa, ItemDaVitrine } from '../api/tipos'
+import type { Empreendimento, Faixa, ItemDaVitrine } from '../api/tipos'
 
 const numero = (n: number) => n.toLocaleString('pt-BR')
 const intervalo = ({ de, ate }: { de: number; ate: number }) =>
@@ -31,4 +31,23 @@ export function erroDoImovel(erro: unknown): unknown {
 	if (erro instanceof ErroDaApi && erro.codigo === 'ENTRADA_INVALIDA')
 		return new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO')
 	return erro
+}
+
+/**
+ * O detalhe montado com o que a vitrine já trouxe (nome, fotos, bairro): a tela abre na hora do toque, com as fotos,
+ * em vez de esperar a API do outro lado do continente (queixa de lentidão, 24/11). Descrição, características e valor
+ * só a API sabe: ficam vazios, e os blocos aparecem quando ela responde.
+ */
+export function previaDoImovel(item: ItemDaVitrine): Empreendimento {
+	return {
+		id: item.id,
+		nome: item.nome,
+		endereco: { logradouro: '', numero: '', bairro: item.bairro, cidade: item.cidade, uf: item.uf, cep: '' },
+		descricao: '',
+		caracteristicas: [],
+		galeria: item.fotos,
+		galeriaChaves: [],
+		publicado: true,
+		valor: null,
+	}
 }

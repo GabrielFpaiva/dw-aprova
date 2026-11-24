@@ -243,7 +243,7 @@ export function Explorar({
 								aria-label="Aviso sobre a sua pré-aprovação"
 								aria-expanded={faixaAberta}
 								onClick={() => setFaixaAberta(a => !a)}
-								className={`flex size-8 items-center justify-center rounded-full ${DESENHO_DA_FAIXA[faixa].tom === 'informacao' ? 'bg-navy-soft text-navy' : 'bg-warn-soft text-warn-text'}`}
+								className={`toque-44 flex size-8 items-center justify-center rounded-full ${DESENHO_DA_FAIXA[faixa].tom === 'informacao' ? 'bg-navy-soft text-navy' : 'bg-warn-soft text-warn-text'}`}
 							>
 								{(() => {
 									const Icone = DESENHO_DA_FAIXA[faixa].icone

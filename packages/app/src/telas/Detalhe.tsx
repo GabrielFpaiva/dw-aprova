@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Empreendimento, Faixa } from '../api/tipos'
 import { WHATSAPP_DA_DW } from '../lib/contato'
 import { formatarReais } from '../lib/dinheiro'
+import { enderecoCompleto, linkDoMapa } from '../lib/endereco'
 import { textoDaFaixa } from '../lib/imovel'
 import { Botao } from '../ui/Botao'
 import { Carregando } from '../ui/Carregando'
@@ -33,6 +34,9 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 		.map(parte => parte?.trim())
 		.filter(Boolean)
 		.join(', ')
+	const descricao = e?.descricao?.trim() ?? ''
+	// sem rua, o bloco só repetiria o bairro e a cidade da linha do topo
+	const endereco = e?.endereco.logradouro.trim() ? enderecoCompleto(e.endereco) : null
 	return (
 		<main className="flex min-h-full flex-col bg-bg-warm">
 			<div className="topo-seguro bg-ph-warm" />
@@ -105,6 +109,15 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 								</div>
 							</>
 						)}
+						{descricao && (
+							<>
+								<Divisor />
+								<div className="flex flex-col gap-1.75">
+									<h2 className="font-bold text-campo text-ink leading-natural">Sobre o empreendimento</h2>
+									<p className="whitespace-pre-line text-corpo text-ink-soft leading-normal">{descricao}</p>
+								</div>
+							</>
+						)}
 						{caracteristicas.length > 0 && (
 							<>
 								<Divisor />
@@ -114,23 +127,45 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 								</div>
 							</>
 						)}
+						{endereco && (
+							<>
+								<Divisor />
+								<div className="flex flex-col gap-1.75">
+									<h2 className="font-bold text-campo text-ink leading-natural">Endereço</h2>
+									<p className="text-corpo text-ink-soft leading-normal">{endereco}</p>
+									<a
+										href={linkDoMapa(e.nome, endereco)}
+										target="_blank"
+										rel="noreferrer"
+										className="-my-2.5 flex min-h-11 items-center self-start font-bold text-corpo text-green-dark leading-natural underline"
+									>
+										Ver no mapa
+									</a>
+								</div>
+							</>
+						)}
 					</div>
-					<div className="pe-seguro flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
-						{/* isolate: no WebKit, filho com transform escapa do recorte redondo sem contexto de empilhamento próprio */}
-						<a
-							href={WHATSAPP_DA_DW}
-							target="_blank"
-							rel="noreferrer"
-							aria-label="Falar com a assistente da DW no WhatsApp"
-							className="isolate block size-18 self-end overflow-hidden rounded-full bg-green-soft shadow-cartao"
-						>
-							<img
-								src="/mascote/corretor-celular.png"
-								alt=""
-								className="size-full origin-top -translate-x-2.5 scale-200 object-cover object-top"
-							/>
-						</a>
-						<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
+					{/* mt-auto: com poucos dados (o cadastro de produção em 24/11), o "Tenho interesse" fica no pé da tela, não
+					    colado no nome; e não pula quando os dados da API chegam sobre a prévia da vitrine */}
+					{/* o .pe-seguro (CSS fora das camadas) zera o `pb` do mesmo elemento: fica no de fora, o respiro no de dentro */}
+					<div className="pe-seguro mt-auto">
+						<div className="flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
+							{/* isolate: no WebKit, filho com transform escapa do recorte redondo sem contexto de empilhamento próprio */}
+							<a
+								href={WHATSAPP_DA_DW}
+								target="_blank"
+								rel="noreferrer"
+								aria-label="Falar com a assistente da DW no WhatsApp"
+								className="isolate block size-18 self-end overflow-hidden rounded-full bg-green-soft shadow-cartao"
+							>
+								<img
+									src="/mascote/corretor-celular.png"
+									alt=""
+									className="size-full origin-top -translate-x-2.5 scale-200 object-cover object-top"
+								/>
+							</a>
+							<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
+						</div>
 					</div>
 				</>
 			) : (

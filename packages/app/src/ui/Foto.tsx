@@ -22,8 +22,10 @@ export function Foto({ src, className, carregar = 'lazy' }: Props) {
 			src={src}
 			alt=""
 			loading={carregar}
+			decoding="async"
 			onError={() => setQuebrada(src)}
-			className={`object-cover ${className}`}
+			// o fundo `ph-warm` aparece enquanto a foto baixa (a rede do celular é lenta): nunca o quadro em branco
+			className={`bg-ph-warm object-cover ${className}`}
 		/>
 	)
 }

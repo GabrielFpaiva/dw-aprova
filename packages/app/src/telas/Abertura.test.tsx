@@ -192,6 +192,50 @@ describe('01 · Abertura com toque, arrasto e relógio de 3 s (task 119)', () =>
 		expect(pagina()).toBe(1)
 	})
 
+	/** O toque como o iPhone manda (`touches`: os dedos que ficam na tela; `changedTouches`: os que mudaram). */
+	const toque = (tipo: string, dedos: { id: number; x: number; y: number }[], naTela: number[] = []) =>
+		act(async () => {
+			const lista = (ds: { id: number; x: number; y: number }[]) =>
+				ds.map(d => ({ identifier: d.id, clientX: d.x, clientY: d.y, target: secao() }))
+			const evento = new Event(tipo, { bubbles: true }) as Event & Record<string, unknown>
+			Object.assign(evento, {
+				changedTouches: lista(dedos),
+				touches: lista(naTela.map(id => ({ id, x: 0, y: 0 }))),
+			})
+			secao().dispatchEvent(evento)
+		})
+
+	it('no iPhone, o arrasto que o navegador cancela (pointercancel) termina pelo touchend e troca a página', async () => {
+		await montar()
+		await ponteiro(secao(), 'pointerdown', 200, 100)
+		await toque('touchstart', [{ id: 7, x: 200, y: 100 }], [7])
+		// o WebKit toma o gesto que saiu na diagonal: cancela o ponteiro, mas o toque segue até o fim
+		await ponteiro(secao(), 'pointercancel', 190, 104)
+		await ponteiro(secao(), 'pointerout', 190, 104)
+		await toque('touchend', [{ id: 7, x: 100, y: 130 }])
+		expect(pagina()).toBe(1)
+	})
+
+	it('o touchend depois de um pointerup que já mediu o gesto não troca duas vezes', async () => {
+		await montar()
+		await ponteiro(secao(), 'pointerdown', 200, 100)
+		await toque('touchstart', [{ id: 7, x: 200, y: 100 }], [7])
+		await ponteiro(secao(), 'pointerup', 100, 100)
+		await toque('touchend', [{ id: 7, x: 100, y: 100 }])
+		expect(pagina()).toBe(1)
+	})
+
+	it('a pinça cancelada não vira arrasto quando os dedos sobem', async () => {
+		await montar()
+		await ponteiro(secao(), 'pointerdown', 200, 100, { id: 1 })
+		await toque('touchstart', [{ id: 7, x: 200, y: 100 }], [7])
+		await toque('touchstart', [{ id: 8, x: 260, y: 100 }], [7, 8])
+		await ponteiro(secao(), 'pointercancel', 200, 100, { id: 1 })
+		await toque('touchend', [{ id: 8, x: 320, y: 100 }], [7])
+		await toque('touchend', [{ id: 7, x: 100, y: 100 }])
+		expect(pagina()).toBe(0)
+	})
+
 	it('o gesto aos 2,9 s não deixa trocar aos 3,0 s: a troca sozinha vem 3 s depois do gesto', async () => {
 		await montar()
 		await passar(2900)

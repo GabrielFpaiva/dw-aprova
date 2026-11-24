@@ -36,7 +36,7 @@ export function Consentimento({ aoAutorizar, aoVoltar, urlDosTermos, aviso }: Pr
 						href={urlDosTermos}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="font-semibold text-corpo text-ink-soft leading-natural"
+						className="toque-44 font-semibold text-corpo text-ink-soft leading-natural"
 					>
 						Ler os termos completos
 					</a>

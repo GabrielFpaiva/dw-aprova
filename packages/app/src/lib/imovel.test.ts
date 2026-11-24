@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi, ErroDeRede } from '../api/erros'
 import { acaoDoErro } from '../telas/acaoDoErro'
-import { contagemDeImoveis, erroDoImovel, resumoDoCartao, textoDaFaixa } from './imovel'
+import { contagemDeImoveis, erroDoImovel, previaDoImovel, resumoDoCartao, textoDaFaixa } from './imovel'
 
 /** A faixa da vitrine é `{ de, ate }` (I3): um texto errado aqui dizia "undefined a undefined quartos". */
 describe('texto da faixa de quartos e metragem', () => {
@@ -49,5 +49,32 @@ describe('erro do imóvel pelo endereço', () => {
 		expect(erroDoImovel(rede)).toBe(rede)
 		const outro = new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO')
 		expect(erroDoImovel(outro)).toBe(outro)
+	})
+})
+
+describe('prévia do imóvel pela vitrine', () => {
+	const item = {
+		id: 'e1',
+		nome: 'Vila Real',
+		bairro: 'Bessa',
+		cidade: '',
+		uf: '',
+		fotos: ['https://fotos/1.jpg', 'https://fotos/2.jpg'],
+		quartos: null,
+		metragem: null,
+	}
+
+	it('o detalhe abre já com nome, fotos e bairro da vitrine, sem esperar a API', () => {
+		const previa = previaDoImovel(item)
+		expect(previa.nome).toBe('Vila Real')
+		expect(previa.galeria).toEqual(['https://fotos/1.jpg', 'https://fotos/2.jpg'])
+		expect(previa.endereco.bairro).toBe('Bessa')
+	})
+
+	it('o que só a API sabe fica vazio, e o bloco some até ela responder (nada de "R$ 0")', () => {
+		const previa = previaDoImovel(item)
+		expect(previa.valor).toBeNull()
+		expect(previa.descricao).toBe('')
+		expect(previa.caracteristicas).toEqual([])
 	})
 })

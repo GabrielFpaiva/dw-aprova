@@ -43,3 +43,26 @@ export const SemValor: StoryObj<typeof Detalhe> = {
 }
 export const SemFoto: StoryObj<typeof Detalhe> = { args: { empreendimento: { ...RESIDENCIAL, galeria: [] } } }
 export const Carregando: StoryObj<typeof Detalhe> = { args: { empreendimento: undefined } }
+
+/** Com a descrição e o endereço completo (24/11): os blocos "Sobre o empreendimento" e "Endereço" ainda não estão no pen. */
+export const ComDescricao: StoryObj<typeof Detalhe> = {
+	args: {
+		empreendimento: {
+			...RESIDENCIAL,
+			descricao:
+				'Condomínio fechado a 5 minutos do Centro de Mangabeira.\nApartamentos de 2 quartos com varanda e vaga de garagem.',
+		},
+	},
+}
+
+/** Como o cadastro de produção em 24/11: fotos e bairro, sem cidade, valor, descrição nem características. */
+export const CadastroParcial: StoryObj<typeof Detalhe> = {
+	args: {
+		empreendimento: {
+			...RESIDENCIAL,
+			endereco: { logradouro: '', numero: '', bairro: 'Bessa', cidade: '', uf: '', cep: '' },
+			caracteristicas: [],
+			valor: null,
+		},
+	},
+}

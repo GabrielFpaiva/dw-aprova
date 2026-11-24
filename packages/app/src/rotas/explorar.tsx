@@ -6,7 +6,7 @@ import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { type Aviso, type CaixaDeAvisos, DESTINO_DO_AVISO } from '../lib/avisos'
 import { faixaDoExplorar } from '../lib/faixa'
-import { erroDoImovel } from '../lib/imovel'
+import { erroDoImovel, previaDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
 import {
 	abrirIdentidade,
@@ -181,7 +181,7 @@ export function RotaDoImovel(): JSX.Element {
 	const item = (vitrine.data?.empreendimentos ?? []).find(i => i.id === id)
 	return (
 		<Detalhe
-			empreendimento={imovel.data?.empreendimento}
+			empreendimento={imovel.data?.empreendimento ?? (item ? previaDoImovel(item) : undefined)}
 			faixa={item ? { quartos: item.quartos, metragem: item.metragem } : undefined}
 			aoVoltar={() => void voltarAoExplorar(router)}
 			aoTerInteresse={() => void abrirInteresse(router, id)}
