@@ -57,6 +57,22 @@ describe('criarCliente', () => {
 		expect(renovacoes).toBe(1)
 	})
 
+	it('cofre que devolve "nada" (no iPhone, também o Keychain trancado): SESSAO_INVALIDA sem apagar o cofre', async () => {
+		let apagou = false
+		const cofreVazio: Cofre = {
+			ler: async () => null,
+			gravar: async () => {},
+			apagar: async () => {
+				apagou = true
+			},
+		}
+		const sessao = new Sessao(cofreVazio, async () => ({ token: 'novo', refreshToken: 'r2' }))
+		const cliente = criarCliente({ base: 'http://api', sessao, fetch: async () => resposta(200, {}) })
+		const erro = await cliente.pedir('/jornada').catch(e => e)
+		expect((erro as ErroDaApi).codigo).toBe('SESSAO_INVALIDA')
+		expect(apagou).toBe(false)
+	})
+
 	it('401 de novo depois da renovação: apaga a sessão e lança SESSAO_INVALIDA, sem laço', async () => {
 		const sessao = new Sessao(cofre('r1'), async () => ({ token: 'novo', refreshToken: 'r2' }))
 		await sessao.entrar({ token: 'velho', refreshToken: 'r1' })

@@ -6,6 +6,14 @@ export interface Cofre {
 }
 
 const CHAVE = 'dw.refresh'
+
+/** O cofre não respondeu (Keychain ou Keystore indisponível). Não é "sem sessão": o refresh pode estar lá. */
+export class ErroDoCofre extends Error {
+	constructor(causa?: unknown) {
+		super('cofre', { cause: causa })
+		this.name = 'ErroDoCofre'
+	}
+}
 type Armazenamento = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 /**
@@ -47,25 +55,35 @@ export type PluginSeguro = {
 	remove(chave: string): Promise<unknown>
 }
 
+const TENTATIVAS_DE_GRAVAR = 3
+const esperar = (ms: number) => new Promise(r => setTimeout(r, ms))
+
 /**
- * No Android, o Keystore pelo plugin. Como no navegador, a falha do plugin (chave ausente, Keystore indisponível)
- * vira "sem sessão" e nunca derruba a guarda: o pior caso é entrar de novo pelo CPF.
+ * No Android o Keystore, no iPhone o Keychain, pelo plugin. Chave ausente é `get` que resolve `null` ("sem sessão").
+ * Plugin que lança **não** é "sem sessão" (queixa de 24/11: tratar assim mandava o cliente de volta ao CPF): a leitura
+ * lança `ErroDoCofre` e a tela oferece tentar de novo. A gravação tenta 3 vezes antes de lançar; quem chama guarda o
+ * refresh em memória (`Sessao`).
  */
 export function cofreSeguro(plugin: PluginSeguro): Cofre {
 	return {
 		async ler() {
+			let valor: unknown
 			try {
-				const valor = await plugin.get(CHAVE)
-				return typeof valor === 'string' ? valor : null
-			} catch {
-				return null
+				valor = await plugin.get(CHAVE)
+			} catch (erro) {
+				throw new ErroDoCofre(erro)
 			}
+			return typeof valor === 'string' ? valor : null
 		},
 		async gravar(valor) {
-			try {
-				await plugin.set(CHAVE, valor)
-			} catch {
-				// a sessão vale até fechar o app
+			for (let tentativa = 1; ; tentativa++) {
+				try {
+					await plugin.set(CHAVE, valor)
+					return
+				} catch (erro) {
+					if (tentativa >= TENTATIVAS_DE_GRAVAR) throw new ErroDoCofre(erro)
+					await esperar(50 * tentativa)
+				}
 			}
 		},
 		async apagar() {
