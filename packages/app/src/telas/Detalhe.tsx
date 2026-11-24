@@ -145,22 +145,27 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 							</>
 						)}
 					</div>
-					<div className="pe-seguro flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
-						{/* isolate: no WebKit, filho com transform escapa do recorte redondo sem contexto de empilhamento próprio */}
-						<a
-							href={WHATSAPP_DA_DW}
-							target="_blank"
-							rel="noreferrer"
-							aria-label="Falar com a assistente da DW no WhatsApp"
-							className="isolate block size-18 self-end overflow-hidden rounded-full bg-green-soft shadow-cartao"
-						>
-							<img
-								src="/mascote/corretor-celular.png"
-								alt=""
-								className="size-full origin-top -translate-x-2.5 scale-200 object-cover object-top"
-							/>
-						</a>
-						<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
+					{/* mt-auto: com poucos dados (o cadastro de produção em 24/11), o "Tenho interesse" fica no pé da tela, não
+					    colado no nome; e não pula quando os dados da API chegam sobre a prévia da vitrine */}
+					{/* o .pe-seguro (CSS fora das camadas) zera o `pb` do mesmo elemento: fica no de fora, o respiro no de dentro */}
+					<div className="pe-seguro mt-auto">
+						<div className="flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
+							{/* isolate: no WebKit, filho com transform escapa do recorte redondo sem contexto de empilhamento próprio */}
+							<a
+								href={WHATSAPP_DA_DW}
+								target="_blank"
+								rel="noreferrer"
+								aria-label="Falar com a assistente da DW no WhatsApp"
+								className="isolate block size-18 self-end overflow-hidden rounded-full bg-green-soft shadow-cartao"
+							>
+								<img
+									src="/mascote/corretor-celular.png"
+									alt=""
+									className="size-full origin-top -translate-x-2.5 scale-200 object-cover object-top"
+								/>
+							</a>
+							<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
+						</div>
 					</div>
 				</>
 			) : (

@@ -65,6 +65,17 @@ describe('16 · Detalhe', () => {
 		expect(pagina.match(/Bessa/g)?.length).toBe(1)
 	})
 
+	it('com poucos dados, o "Tenho interesse" desce ao pé da tela (mt-auto no bloco de baixo)', () => {
+		const pagina = html(empreendimento(null, { caracteristicas: [] }))
+		expect(pagina).toMatch(/<div class="[^"]*\bmt-auto\b[^"]*"[^>]*>(?:(?!<\/div>).)*Falar com a assistente/s)
+	})
+
+	it('o respiro de 26 px sob o botão não divide o elemento com o .pe-seguro, que o zeraria (CSS fora das camadas)', () => {
+		const classes = [...html(empreendimento(null)).matchAll(/class="([^"]*)"/g)].map(m => m[1].split(' '))
+		expect(classes.some(c => c.includes('pe-seguro') && c.includes('pb-6.5'))).toBe(false)
+		expect(classes.some(c => c.includes('pb-6.5'))).toBe(true)
+	})
+
 	it('sem endereço nenhum, a seção de endereço some', () => {
 		const e = empreendimento(null)
 		const vazio = { logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' }
