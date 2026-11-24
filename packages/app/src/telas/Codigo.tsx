@@ -66,7 +66,7 @@ export function Codigo({
 							aoMudar(limparCodigo(await navigator.clipboard.readText()))
 						} catch {}
 					}}
-					className="self-start font-bold text-corpo text-green-dark leading-natural underline"
+					className="toque-44 self-start font-bold text-corpo text-green-dark leading-natural underline"
 				>
 					Colar código
 				</button>
@@ -80,7 +80,7 @@ export function Codigo({
 						aria-busy={reenviando || undefined}
 						aria-disabled={ocupado || undefined}
 						onClick={() => !reenviando && !ocupado && aoReenviar()}
-						className="self-start font-bold text-corpo text-green-dark leading-natural underline"
+						className="toque-44 self-start font-bold text-corpo text-green-dark leading-natural underline"
 					>
 						Reenviar código
 					</button>

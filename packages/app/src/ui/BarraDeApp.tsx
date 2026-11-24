@@ -7,7 +7,7 @@ import { ArrowLeft } from '@phosphor-icons/react'
 export function BarraDeApp({ voltar, passo }: { voltar: () => void; passo?: string }) {
 	return (
 		<div className="flex h-14 shrink-0 items-center gap-3.5 px-5">
-			<button type="button" onClick={voltar} aria-label="Voltar" className="-m-2 p-2 text-ink">
+			<button type="button" onClick={voltar} aria-label="Voltar" className="toque-44 -m-2 p-2 text-ink">
 				<ArrowLeft weight="bold" size={20} aria-hidden="true" />
 			</button>
 			{passo && <p className="font-semibold text-ink-soft text-nota leading-natural">{passo}</p>}

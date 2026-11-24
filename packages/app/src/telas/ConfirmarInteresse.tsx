@@ -92,7 +92,7 @@ export function ConfirmarInteresse({
 								<button
 									type="button"
 									onClick={aoVoltarAosImoveis}
-									className="w-full text-center font-semibold text-apoio text-ink-soft"
+									className="toque-44 w-full text-center font-semibold text-apoio text-ink-soft"
 								>
 									Voltar aos imóveis
 								</button>
