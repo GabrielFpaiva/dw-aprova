@@ -1,4 +1,4 @@
-import { type FocusEvent, type PointerEvent, useRef } from 'react'
+import { type FocusEvent, type PointerEvent, type TouchEvent, useRef } from 'react'
 import { gestoDoPonteiro, useCarrossel } from '../lib/carrossel'
 import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
@@ -82,6 +82,43 @@ export function Abertura({
 		pouso.current = null
 		carrossel.enviar({ tipo: 'SOLTAR', por: 'dedo' })
 	}
+	/**
+	 * O pouso do dedo que o navegador cancelou. No iPhone, o arrasto que sai um pouco na diagonal vira rolagem: o WebKit
+	 * manda `pointercancel` e nunca o `pointerup`, e o arrasto se perdia (queixa de 24/11). Os eventos de toque seguem
+	 * até o fim: o `touchend` mede o gesto contra este pouso. Pinça (dois dedos) não vale.
+	 */
+	const pousoCancelado = useRef<{ x: number; y: number; instante: number } | null>(null)
+	const dedoDoToque = useRef<number | null>(null)
+	const variosDedos = useRef(false)
+	const cancelarDedo = (evento: PointerEvent<HTMLElement>) => {
+		const inicio = pouso.current
+		if (inicio && eDoPouso(evento) && evento.pointerType === 'touch' && !variosDedos.current)
+			pousoCancelado.current = { x: inicio.x, y: inicio.y, instante: inicio.instante }
+		soltarDedo(evento)
+	}
+	const tocar = (evento: TouchEvent<HTMLElement>) => {
+		if (evento.touches.length > 1) {
+			variosDedos.current = true
+			pousoCancelado.current = null
+			return
+		}
+		dedoDoToque.current = evento.changedTouches[0]?.identifier ?? null
+	}
+	const tirarODedo = (evento: TouchEvent<HTMLElement>) => {
+		const inicio = pousoCancelado.current
+		const dedo = Array.from(evento.changedTouches).find(t => t.identifier === dedoDoToque.current)
+		if (evento.touches.length === 0) {
+			pousoCancelado.current = null
+			dedoDoToque.current = null
+		}
+		if (variosDedos.current) {
+			if (evento.touches.length === 0) variosDedos.current = false
+			return
+		}
+		if (!inicio || !dedo) return
+		const gesto = gestoDoPonteiro(inicio, { x: dedo.clientX, y: dedo.clientY }, Date.now() - inicio.instante)
+		if (gesto === 'proxima' || gesto === 'anterior') carrossel.enviar({ tipo: 'ARRASTAR', para: gesto })
+	}
 	const soltarFoco = (evento: FocusEvent<HTMLElement>) => {
 		if (!evento.currentTarget.contains(evento.relatedTarget as Node | null))
 			carrossel.enviar({ tipo: 'SOLTAR', por: 'foco' })
@@ -102,6 +139,7 @@ export function Abertura({
 				onPointerDown={evento => {
 					// só o botão principal do mouse (o clique direito abre o menu); toque e caneta têm `button` 0
 					if (pouso.current || evento.button !== 0) return
+					pousoCancelado.current = null
 					pouso.current = {
 						x: evento.clientX,
 						y: evento.clientY,
@@ -123,8 +161,13 @@ export function Abertura({
 					if (gesto === 'toque') carrossel.enviar({ tipo: 'TOCAR' })
 					else if (gesto) carrossel.enviar({ tipo: 'ARRASTAR', para: gesto })
 				}}
-				onPointerCancel={soltarDedo}
+				onPointerCancel={cancelarDedo}
 				onPointerLeave={soltarDedo}
+				onTouchStart={tocar}
+				onTouchEnd={tirarODedo}
+				onTouchCancel={() => {
+					pousoCancelado.current = null
+				}}
 				onFocus={evento => {
 					if (focoDeTeclado(evento)) carrossel.enviar({ tipo: 'SEGURAR', por: 'foco' })
 				}}
