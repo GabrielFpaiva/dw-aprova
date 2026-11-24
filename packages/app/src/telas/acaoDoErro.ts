@@ -1,3 +1,4 @@
+import { ErroDoCofre } from '../api/cofre'
 import { ErroDaApi } from '../api/erros'
 
 export type AcaoDoErro = { tipo: 'tentar' | 'entrar' | 'explorar'; rotulo: string }
@@ -17,6 +18,11 @@ const ACAO_POR_CODIGO: Record<string, AcaoDoErro> = {
 	UNIDADE_INDISPONIVEL: EXPLORAR,
 }
 
+/**
+ * O cofre que não lê (Keystore que não abre mais) se repete a cada tentativa: o botão leva a entrar de novo, que
+ * apaga o cofre e volta à abertura (revisão final de 24/11).
+ */
 export function acaoDoErro(erro: unknown): AcaoDoErro {
+	if (erro instanceof ErroDoCofre) return ENTRAR
 	return erro instanceof ErroDaApi ? (ACAO_POR_CODIGO[erro.codigo] ?? TENTAR) : TENTAR
 }

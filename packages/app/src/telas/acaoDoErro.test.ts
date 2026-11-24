@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { ErroDoCofre } from '../api/cofre'
 import { ErroDaApi, ErroDeRede } from '../api/erros'
 import { acaoDoErro } from './acaoDoErro'
 
@@ -24,6 +25,10 @@ describe('acaoDoErro (o botão da tela de erro)', () => {
 			tipo: 'entrar',
 			rotulo: 'Entrar de novo',
 		})
+	})
+
+	it('o cofre que não lê leva a entrar de novo: repetir daria o mesmo erro', () => {
+		expect(acaoDoErro(new ErroDoCofre())).toEqual({ tipo: 'entrar', rotulo: 'Entrar de novo' })
 	})
 
 	it('rede, 5xx e código desconhecido tentam de novo', () => {

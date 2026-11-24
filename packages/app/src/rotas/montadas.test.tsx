@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
-import type { Cofre } from '../api/cofre'
+import { type Cofre, ErroDoCofre } from '../api/cofre'
 import { ErroDaApi, ErroDeRede } from '../api/erros'
 import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
@@ -747,6 +747,28 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		}
 		return { raiz, router, queryClient, desmontar }
 	}
+
+	/** O Keystore que não abre mais (revisão final de 24/11): o cliente nunca fica sem caminho até o CPF. */
+	const cofreQuebrado: Cofre = {
+		ler: async () => {
+			throw new ErroDoCofre()
+		},
+		gravar: async () => {},
+		apagar: async () => {},
+	}
+
+	it('cofre que não lê: a abertura abre, e o caminho do CPF segue alcançável', async () => {
+		const { desmontar } = await montarEm('/abertura', {} as Api, cofreQuebrado)
+		await esperarAte(() => naTela('Sua casa começa aqui'))
+		await desmontar()
+	})
+
+	it('cofre que não lê numa rota com sessão: a tela de erro oferece "Entrar de novo", não um "Tentar" que repete', async () => {
+		const { desmontar } = await montarEm('/perfil', {} as Api, cofreQuebrado)
+		await esperarAte(() => naTela('Entrar de novo'))
+		expect(naTela('Tentar de novo')).toBe(false)
+		await desmontar()
+	})
 
 	/** Review 2 da D (classe): query com dado em cache cuja releitura falha não lança no render; o dado fica na tela. */
 	it('o explorar com dado em cache, cuja releitura da vitrine e da jornada falha, segue com o dado', async () => {
