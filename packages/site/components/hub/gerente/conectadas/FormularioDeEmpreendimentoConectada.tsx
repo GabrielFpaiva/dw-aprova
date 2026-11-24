@@ -24,6 +24,7 @@ import {
 import { mensagemAoSalvarEmpreendimento } from '@/lib/hub/empreendimento'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar } from '@/lib/hub/navegacao'
+import { reduzirImagem } from '@/lib/hub/reduzirImagem'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoDoFormulario, FormularioDeEmpreendimento } from '../FormularioDeEmpreendimento'
 
@@ -132,8 +133,10 @@ function Formulario({
 		const enviadas = await Promise.all(
 			aceitos.map(async arquivo => {
 				try {
-					if (arquivo.size > TETO_DA_IMAGEM_BYTES) throw 'acima-do-teto'
-					return await enviarImagem(arquivo)
+					// reduzida antes do teto: a foto grande da câmera desce a 1200 px em vez de ser recusada (24/11)
+					const reduzida = await reduzirImagem(arquivo)
+					if (reduzida.size > TETO_DA_IMAGEM_BYTES) throw 'acima-do-teto'
+					return await enviarImagem(reduzida)
 				} catch (e) {
 					falhas.push(mensagemDoEnvioDaImagem(arquivo.name, e))
 					return null
