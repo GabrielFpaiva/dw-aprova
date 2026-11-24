@@ -24,7 +24,7 @@ import {
 import { mensagemAoSalvarEmpreendimento } from '@/lib/hub/empreendimento'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar } from '@/lib/hub/navegacao'
-import { reduzirImagem } from '@/lib/hub/reduzirImagem'
+import { reduzirUmaPorVez } from '@/lib/hub/reduzirImagem'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoDoFormulario, FormularioDeEmpreendimento } from '../FormularioDeEmpreendimento'
 
@@ -130,11 +130,13 @@ function Formulario({
 		if (aceitos.length < arquivos.length)
 			falhas.push('A galeria aceita só PNG ou JPG. As outras imagens ficaram de fora.')
 		setEnviando(n => n + aceitos.length)
+		// reduzidas antes do teto, uma de cada vez (a memória do WebView do iPhone): a foto grande da câmera desce a
+		// 1200 px em vez de ser recusada (24/11); os envios seguem em paralelo
+		const reduzidas = await reduzirUmaPorVez(aceitos)
 		const enviadas = await Promise.all(
-			aceitos.map(async arquivo => {
+			aceitos.map(async (arquivo, i) => {
 				try {
-					// reduzida antes do teto: a foto grande da câmera desce a 1200 px em vez de ser recusada (24/11)
-					const reduzida = await reduzirImagem(arquivo)
+					const reduzida = reduzidas[i] ?? arquivo
 					if (reduzida.size > TETO_DA_IMAGEM_BYTES) throw 'acima-do-teto'
 					return await enviarImagem(reduzida)
 				} catch (e) {
