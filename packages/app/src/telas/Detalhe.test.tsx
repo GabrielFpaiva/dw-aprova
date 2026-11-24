@@ -40,6 +40,31 @@ describe('16 · Detalhe', () => {
 		expect(vazio).not.toContain('text-nota leading-natural"></p>')
 		expect(vazio).not.toContain('>, </p>')
 	})
+	it('a descrição aparece em "Sobre o empreendimento", com as quebras de linha', () => {
+		const pagina = html(empreendimento(null, { descricao: 'Perto da praia.\nPiscina e quadra.' }))
+		expect(pagina).toContain('Sobre o empreendimento')
+		expect(pagina).toMatch(/whitespace-pre-line[^>]*>Perto da praia.\nPiscina e quadra.</)
+	})
+
+	it('sem descrição (ou só espaços), a seção "Sobre" some', () => {
+		expect(html(empreendimento(null, { descricao: '  ' }))).not.toContain('Sobre o empreendimento')
+	})
+
+	it('o endereço completo aparece, com o link do mapa', () => {
+		const pagina = html(empreendimento(null))
+		expect(pagina).toContain('Rua A, 1 – Mangabeira, João Pessoa/PB')
+		expect(pagina).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=')
+		expect(pagina).toContain('Ver no mapa')
+	})
+
+	it('sem endereço nenhum, a seção de endereço some', () => {
+		const e = empreendimento(null)
+		const vazio = { logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' }
+		const pagina = html({ ...e, endereco: vazio })
+		expect(pagina).not.toContain('Ver no mapa')
+		expect(pagina).not.toContain('>Endereço<')
+	})
+
 	it('mostra o assistente com atalho para o WhatsApp da DW', () => {
 		const h = html(empreendimento(null))
 		expect(h).toContain('Falar com a assistente da DW no WhatsApp')

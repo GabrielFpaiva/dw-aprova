@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Empreendimento, Faixa } from '../api/tipos'
 import { WHATSAPP_DA_DW } from '../lib/contato'
 import { formatarReais } from '../lib/dinheiro'
+import { enderecoCompleto, linkDoMapa } from '../lib/endereco'
 import { textoDaFaixa } from '../lib/imovel'
 import { Botao } from '../ui/Botao'
 import { Carregando } from '../ui/Carregando'
@@ -33,6 +34,8 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 		.map(parte => parte?.trim())
 		.filter(Boolean)
 		.join(', ')
+	const descricao = e?.descricao?.trim() ?? ''
+	const endereco = e ? enderecoCompleto(e.endereco) : null
 	return (
 		<main className="flex min-h-full flex-col bg-bg-warm">
 			<div className="topo-seguro bg-ph-warm" />
@@ -105,12 +108,38 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 								</div>
 							</>
 						)}
+						{descricao && (
+							<>
+								<Divisor />
+								<div className="flex flex-col gap-1.75">
+									<h2 className="font-bold text-campo text-ink leading-natural">Sobre o empreendimento</h2>
+									<p className="whitespace-pre-line text-corpo text-ink-soft leading-normal">{descricao}</p>
+								</div>
+							</>
+						)}
 						{caracteristicas.length > 0 && (
 							<>
 								<Divisor />
 								<div className="flex flex-col gap-1.75">
 									<h2 className="font-bold text-campo text-ink leading-natural">No condomínio</h2>
 									<p className="text-corpo text-ink-soft leading-normal">{caracteristicas.join(' · ')}</p>
+								</div>
+							</>
+						)}
+						{endereco && (
+							<>
+								<Divisor />
+								<div className="flex flex-col gap-1.75">
+									<h2 className="font-bold text-campo text-ink leading-natural">Endereço</h2>
+									<p className="text-corpo text-ink-soft leading-normal">{endereco}</p>
+									<a
+										href={linkDoMapa(e.nome, endereco)}
+										target="_blank"
+										rel="noreferrer"
+										className="-my-2.5 flex min-h-11 items-center self-start font-bold text-corpo text-green-dark leading-natural underline"
+									>
+										Ver no mapa
+									</a>
 								</div>
 							</>
 						)}
