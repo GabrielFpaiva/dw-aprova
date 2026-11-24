@@ -184,7 +184,7 @@ describe('identificação do app por HTTP', () => {
 		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO', telaAtual: '05K-dados-de-contato' })
 	})
 
-	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo, token curto inclusive', async () => {
+	it('o refresh renova, e o antigo usado de novo depois de 10 min dá 401 e derruba o novo, token curto inclusive', async () => {
 		const { desafioId } = (await (
 			await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: ACEITE })
 		).json()) as {
@@ -205,8 +205,8 @@ describe('identificação do app por HTTP', () => {
 		// vivo, o token curto identifica o cliente e lê a jornada que nasceu na verificação (frente 3)
 		expect((await jornada()).status).toBe(200)
 
-		// passados os 30 s da repetição tolerada, o reuso é alarme
-		setSystemTime(new Date(Date.now() + 31_000))
+		// passados os 10 min da repetição tolerada, o reuso é alarme
+		setSystemTime(new Date(Date.now() + 10 * 60_000 + 1_000))
 		try {
 			expect((await post('/clientes/sessao/renovar', { refreshToken: antigo })).status).toBe(401)
 			expect((await post('/clientes/sessao/renovar', { refreshToken: novo })).status).toBe(401)

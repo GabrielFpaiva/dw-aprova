@@ -23,8 +23,8 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
 import { RenovarSessao } from './RenovarSessao'
 
-/** Passa da tolerância da repetição (30 s): o reuso volta a ser alarme. */
-const passarDaTolerancia = () => setSystemTime(new Date(Date.now() + 31_000))
+/** Passa da tolerância da repetição (10 min): o reuso volta a ser alarme. */
+const passarDaTolerancia = () => setSystemTime(new Date(Date.now() + 10 * 60_000 + 1_000))
 
 const codigoDo = async (p: Promise<unknown>) =>
 	((await tryCatchAsync(() => p)).error as { code?: string } | null)?.code
@@ -92,12 +92,12 @@ describe('RenovarSessao', () => {
 		expect(vale.filter(Boolean)).toHaveLength(1)
 	})
 
-	describe('repetição em até 30 segundos (a resposta se perdeu)', () => {
+	describe('repetição em até 10 minutos (a resposta se perdeu, o iPhone suspendeu o app)', () => {
 		it('ganha um par novo, a seguinte de antes cai, e as outras sessões seguem', async () => {
 			const outroAparelho = await aberta()
 			const antigo = await aberta()
 			const perdida = await renovar.execute({ refreshToken: antigo }, {})
-			setSystemTime(new Date(Date.now() + 29_000))
+			setSystemTime(new Date(Date.now() + 5 * 60_000))
 			const alarmes = spyOn(console, 'warn').mockImplementation(() => {})
 			try {
 				const repetida = await renovar.execute({ refreshToken: antigo }, {})
@@ -116,7 +116,7 @@ describe('RenovarSessao', () => {
 			expect(eventos.filter(e => 'revogadas' in (e.dados as object))).toHaveLength(0)
 		})
 
-		it('se a seguinte já foi usada, a repetição é alarme mesmo dentro dos 30 segundos', async () => {
+		it('se a seguinte já foi usada, a repetição é alarme mesmo dentro dos 10 minutos', async () => {
 			const antigo = await aberta()
 			const { refreshToken: seguinte } = await renovar.execute({ refreshToken: antigo }, {})
 			const { refreshToken: atual } = await renovar.execute({ refreshToken: seguinte }, {})
