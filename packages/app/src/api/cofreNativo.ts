@@ -3,7 +3,13 @@ import { cofreSeguro, type PluginSeguro } from './cofre'
 
 type Armazenamento = {
 	get(chave: string): Promise<unknown>
-	set(chave: string, valor: string, converterData?: boolean, sync?: boolean, acesso?: KeychainAccess): Promise<void>
+	set(
+		chave: string,
+		valor: string,
+		converterData?: boolean,
+		sync?: boolean,
+		acesso?: KeychainAccess,
+	): Promise<void>
 	remove(chave: string): Promise<unknown>
 }
 
