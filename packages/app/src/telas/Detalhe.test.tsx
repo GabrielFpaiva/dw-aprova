@@ -57,6 +57,14 @@ describe('16 · Detalhe', () => {
 		expect(pagina).toContain('Ver no mapa')
 	})
 
+	it('sem rua, a seção de endereço não repete o bairro que a linha do topo já mostra', () => {
+		const e = empreendimento(null)
+		const soBairro = { logradouro: '', numero: '', bairro: 'Bessa', cidade: '', uf: '', cep: '' }
+		const pagina = html({ ...e, endereco: soBairro })
+		expect(pagina).not.toContain('>Endereço<')
+		expect(pagina.match(/Bessa/g)?.length).toBe(1)
+	})
+
 	it('sem endereço nenhum, a seção de endereço some', () => {
 		const e = empreendimento(null)
 		const vazio = { logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' }

@@ -35,7 +35,8 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 		.filter(Boolean)
 		.join(', ')
 	const descricao = e?.descricao?.trim() ?? ''
-	const endereco = e ? enderecoCompleto(e.endereco) : null
+	// sem rua, o bloco só repetiria o bairro e a cidade da linha do topo
+	const endereco = e?.endereco.logradouro.trim() ? enderecoCompleto(e.endereco) : null
 	return (
 		<main className="flex min-h-full flex-col bg-bg-warm">
 			<div className="topo-seguro bg-ph-warm" />
