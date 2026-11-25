@@ -66,7 +66,7 @@ bun run fidelity --group app-entrada       # e app-explorar
 - **Web:** projeto próprio na Vercel, raiz `packages/app`, publicado em `https://dw-aprova-app.vercel.app`. Só a
   `main` publica (`vercel.json`). Envs: `VITE_API_URL` (a API do Render) e `VITE_SITE_URL`. O `vercel.json` traz a
   CSP: só scripts do próprio domínio e `connect-src` só para a API, porque o refresh token mora no `localStorage`.
-- **Android:** o APK de teste, gerado à mão (abaixo). Loja fica para quando houver conta paga.
+- **Android:** na Play Store pelo AAB assinado ("AAB da Play Store", abaixo); o APK de teste segue para teste à mão.
 
 ## Push de visita (Android e web)
 
@@ -172,3 +172,34 @@ assinado com a chave de debug do Android Studio: serve para teste, não para a l
   permissão `CAMERA` no manifesto; o WebView do Capacitor a pede na hora): a câmera de trás pelo seletor de arquivo na
   foto do documento, e a da frente pelo `getUserMedia` na selfie. Com a identidade ligada na API, conferir no aparelho
   a 04B à 04D e a 04G na hora. O passo a passo de ligar em produção está em `docs/identidade-no-celular.md`.
+
+## AAB da Play Store
+
+O app sai na Play pelo Play App Signing: o Google guarda a chave que assina o app, e nós só a **chave de envio**
+(`upload`). Ela fica fora do repo, em `~/.android-keys/dw-aprova-upload.jks`, e a senha em
+`android/keystore.properties` (fora do git; cópia em `~/.android-keys/dw-aprova-upload.properties`):
+
+```properties
+storeFile=/Users/<você>/.android-keys/dw-aprova-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Sem esse arquivo, o `build.gradle` gera o release sem assinatura e o debug segue igual. Perdeu a chave de envio? O
+dono da conta pede outra no Play Console (Integridade do app → Assinatura), sem perder o app.
+
+O SDK também pode vir só pela linha de comando, sem o Android Studio: `brew install --cask android-commandlinetools`,
+`sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"` e `sdk.dir=` dele no
+`android/local.properties`. O JDK 21 do sistema basta.
+
+Antes de cada envio, suba o `versionCode` em `android/app/build.gradle` (a Play recusa número repetido). De dentro
+de `packages/app`:
+
+```bash
+VITE_PUSH=true VITE_API_URL=https://dw-aprova-z2lo.onrender.com VITE_SITE_URL=https://www.dwimoveisjp.com.br bun x vite build
+bun x cap sync android
+(cd android && ./gradlew bundleRelease)
+```
+
+O AAB sai em `android/app/build/outputs/bundle/release/app-release.aab`.
