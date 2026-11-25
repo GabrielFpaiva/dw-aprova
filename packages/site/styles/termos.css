@@ -23,13 +23,18 @@
 	font-size: var(--text-corpo);
 }
 .termos p,
-.termos ul {
+.termos ul,
+.termos ol {
 	margin: 0 0 16px;
 	color: var(--color-ink-soft);
 }
 .termos ul {
 	padding-left: 1.25em;
 	list-style: disc;
+}
+.termos ol {
+	padding-left: 1.25em;
+	list-style: decimal;
 }
 .termos li + li {
 	margin-top: 8px;
