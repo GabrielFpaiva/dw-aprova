@@ -5,7 +5,7 @@ import { chamarApi } from './api'
 import { navegar } from './navegacao'
 
 /**
- * O push do Hub dentro do app iOS (`packages/hub-ios`). O app é uma casca que abre este site, então
+ * O push do Hub dentro do app iOS ou Android (`packages/hub`). O app é uma casca que abre este site, então
  * não há `@capacitor/*` no bundle: o Capacitor injeta `window.Capacitor` na página remota, e o plugin
  * de push chega por `Capacitor.Plugins`. Fora do app (navegador, PWA) o objeto não existe e nada roda.
  */

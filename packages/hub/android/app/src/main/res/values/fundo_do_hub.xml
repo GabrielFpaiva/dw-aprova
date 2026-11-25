@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- a cor da barra do topo do Hub (navy do site) -->
+    <color name="fundo_do_hub">#12284C</color>
+</resources>

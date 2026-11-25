@@ -2,12 +2,13 @@
 	"name": "@dw-aprova/hub",
 	"private": true,
 	"type": "module",
-	"description": "Casca Capacitor iOS do DW Hub: abre https://www.dwimoveisjp.com.br/dwhub (docs/specs/dw-hub-ios-app-store.md, opção A).",
+	"description": "Casca Capacitor do DW Hub (iOS e Android): abre https://www.dwimoveisjp.com.br/dwhub (docs/specs/dw-hub-ios-app-store.md, opção A).",
 	"dependencies": {
 		"@capacitor/core": "8.5.3",
 		"@capacitor/push-notifications": "8.1.3"
 	},
 	"devDependencies": {
+		"@capacitor/android": "8.5.3",
 		"@capacitor/cli": "8.5.3",
 		"@capacitor/ios": "8.5.3"
 	}
