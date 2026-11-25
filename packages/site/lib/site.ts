@@ -14,4 +14,11 @@ export const URL_SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dwimoveisjp
 export const PODE_INDEXAR = process.env.NEXT_PUBLIC_INDEXAR === 'true'
 
 /** Rotas públicas da landing. O /dwhub é do painel e nunca entra aqui. */
-export const ROTAS_PUBLICAS = ['/', '/como-funciona', '/colaboradores', '/duvidas', '/termos'] as const
+export const ROTAS_PUBLICAS = [
+	'/',
+	'/como-funciona',
+	'/colaboradores',
+	'/duvidas',
+	'/termos',
+	'/excluir-conta',
+] as const
