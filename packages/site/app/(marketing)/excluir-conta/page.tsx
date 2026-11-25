@@ -45,9 +45,9 @@ export default function PaginaDeExcluirConta() {
 
 				<h2>O que acontece depois</h2>
 				<p>
-					A equipe da DW analisa o pedido e responde em até 15 dias. São apagados a conta e os dados que você
-					deu ao app: CPF, e-mail, telefone, o resultado da confirmação de identidade e os documentos
-					enviados.
+					A equipe da DW confirma que o pedido é seu, analisa e responde em até 15 dias. Nada é apagado na
+					hora. A exclusão alcança a conta e os dados que você deu ao app: CPF, e-mail, telefone, o resultado
+					da confirmação de identidade e os documentos enviados.
 				</p>
 				<p>
 					Alguns dados podem ser mantidos por obrigação legal, como os de uma compra em andamento, de um
