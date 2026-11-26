@@ -35,4 +35,5 @@ bun x cap sync android
 (cd android && ./gradlew bundleRelease)    # AAB da Play:  android/app/build/outputs/bundle/release/
 ```
 
-Antes de cada envio à Play, suba o `versionCode` em `android/app/build.gradle`.
+Antes de cada envio à Play, suba o `versionCode` em `android/app/build.gradle`. Depois, da raiz:
+`bun run play:enviar hub` sobe o AAB para o teste interno (ver `scripts/play/README.md`).

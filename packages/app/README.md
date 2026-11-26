@@ -203,3 +203,8 @@ bun x cap sync android
 ```
 
 O AAB sai em `android/app/build/outputs/bundle/release/app-release.aab`.
+
+### Envio à Play pela linha de comando
+
+Da raiz: `bun run play:enviar app` sobe esse AAB para o teste interno (`alpha` ou `beta` no segundo argumento para o
+teste fechado ou aberto). Produção não: promover é no Play Console. Ver `scripts/play/README.md`.
