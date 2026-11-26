@@ -3,7 +3,7 @@
 `bun run play:enviar <app|hub> [internal|alpha|beta]` sobe o AAB já gerado para uma faixa de teste, pela API de
 publicação. Faixa padrão: `internal` (teste interno). Produção fica de fora: promover uma versão é no Play Console.
 
-O script não gera o AAB: antes, rode o build do README de cada app (`packages/app`, `packages/hub`) com o
+O script só roda na `main` e não gera o AAB: antes, rode o build do README de cada app (`packages/app`, `packages/hub`) com o
 `versionCode` maior que o último enviado.
 
 ## A conta de serviço (uma vez)

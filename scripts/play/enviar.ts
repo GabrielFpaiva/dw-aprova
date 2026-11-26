@@ -45,6 +45,15 @@ export function lerArgumentos(args: string[]) {
 	return { pacote, aab, faixa }
 }
 
+// o AAB vai para quem testa: só o da main, depois de revisar e mesclar a PR
+export function exigirMain(ramo: string) {
+	if (ramo !== 'main') {
+		throw new Error(
+			`Você está em "${ramo}". Gere o AAB na main atualizada (PR mesclada e pull) e envie de lá.`,
+		)
+	}
+}
+
 export function assercaoJwt(conta: ContaDeServico, agoraEmSegundos: number): string {
 	const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
 	const cabecalhoECorpo = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
@@ -121,6 +130,7 @@ export async function enviar(o: {
 if (import.meta.main) {
 	try {
 		const { pacote, aab, faixa } = lerArgumentos(process.argv.slice(2))
+		exigirMain((await Bun.$`git rev-parse --abbrev-ref HEAD`.text()).trim())
 		const caminhoDaConta =
 			process.env.PLAY_SERVICE_ACCOUNT ?? join(homedir(), '.android-keys/play-service-account.json')
 		if (!existsSync(caminhoDaConta)) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
-import { assercaoJwt, type ContaDeServico, enviar, lerArgumentos } from './enviar'
+import { assercaoJwt, type ContaDeServico, enviar, exigirMain, lerArgumentos } from './enviar'
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
 const CONTA: ContaDeServico = {
@@ -25,6 +25,13 @@ describe('lerArgumentos', () => {
 		expect(() => lerArgumentos(['hub', 'production'])).toThrow(/produção/)
 		expect(() => lerArgumentos(['site'])).toThrow(/app ou hub/)
 		expect(() => lerArgumentos([])).toThrow(/app ou hub/)
+	})
+})
+
+describe('exigirMain', () => {
+	it('só envia da main', () => {
+		expect(() => exigirMain('main')).not.toThrow()
+		expect(() => exigirMain('feat/hub-android')).toThrow(/feat\/hub-android.*main/)
 	})
 })
 
