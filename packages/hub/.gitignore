@@ -1,0 +1,4 @@
+node_modules/
+# o plist do Firebase fica só na máquina de quem builda (o google-services.json do Android também, logo abaixo)
+ios/App/App/GoogleService-Info.plist
+android/app/google-services.json
