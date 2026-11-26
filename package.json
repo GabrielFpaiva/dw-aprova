@@ -19,7 +19,8 @@
 		"stack:reset": "supabase db reset && bun x nx run api:migrate:dev",
 		"fidelity": "bun scripts/fidelity/run.ts",
 		"fidelity:pen": "bun scripts/fidelity/pen.ts",
-		"escala": "bun scripts/escala/run.ts"
+		"escala": "bun scripts/escala/run.ts",
+		"play:enviar": "bun scripts/play/enviar.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
