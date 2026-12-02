@@ -5086,6 +5086,24 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	box-shadow: 0 24px 60px -8px #12284c59;
 }
 
+/*
+ * No desktop o painel pode abrir para cima (`data-lado`, que o `FolhaDeFiltros` mede): com o botão perto do pé da
+ * janela e a página travada, embaixo não caberia. `--folha-recuo`: o quanto ele invade o botão quando nem o maior
+ * dos lados tem o piso. A folha do celular é fixa no pé e não lê nenhum dos dois.
+ */
+@media (min-width: 901px) {
+	.dwhub-folha-de-filtros {
+		margin-top: calc(-1 * var(--folha-recuo, 0px));
+	}
+
+	.dwhub-folha-de-filtros[data-lado="cima"] {
+		top: auto;
+		bottom: calc(100% + var(--espaco-2));
+		margin-top: 0;
+		margin-bottom: calc(-1 * var(--folha-recuo, 0px));
+	}
+}
+
 .dwhub-folha-de-filtros-cabecalho {
 	display: flex;
 	flex-shrink: 0;
@@ -6263,7 +6281,8 @@ html:has(.dwhub-fundo-escurecido) {
 	a.dwhub-painel-acao,
 	button.dwhub-painel-acao,
 	.dwhub-visualizador-icone,
-	.dwhub-dialogo-fechar {
+	.dwhub-dialogo-fechar,
+	.dwhub-chip-de-filtro-tirar {
 		position: relative;
 	}
 
@@ -6272,7 +6291,8 @@ html:has(.dwhub-fundo-escurecido) {
 	a.dwhub-painel-acao::before,
 	button.dwhub-painel-acao::before,
 	.dwhub-visualizador-icone::before,
-	.dwhub-dialogo-fechar::before {
+	.dwhub-dialogo-fechar::before,
+	.dwhub-chip-de-filtro-tirar::before {
 		position: absolute;
 		top: 50%;
 		left: 50%;

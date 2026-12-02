@@ -2,17 +2,19 @@ import { describe, expect, it, mock } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ListChecks, Megaphone, UserRound } from 'lucide-react'
+import { PresenceContext } from 'motion/react'
 import * as React from 'react'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mudancasDeLimparTudo } from '@/lib/hub/barraDeFiltros'
 import { BarraDeFiltros, type BarraDeFiltrosProps, type DimensaoDoFiltro } from './BarraDeFiltros'
 import { Botao } from './Botao'
+import { CartaoDoDialogo } from './Dialogo'
 import {
-	alturaDoPainel,
 	FolhaDeFiltros,
 	type FolhaDeFiltrosProps,
 	oToqueFoiFora,
+	posicaoDoPainel,
 	prenderOFundo,
 } from './FolhaDeFiltros'
 
@@ -420,86 +422,139 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 		expect(ligada.splash.inert).toBe(true)
 	})
 
-	it('o painel termina dentro da janela, com o "Ver N" à vista', () => {
-		// na A02 o Filtrar fica em y ≈ 396 e o painel começa em 452: com a página travada, ele só tem até o pé da janela
-		expect(alturaDoPainel(452, 900)).toBe(432)
-		expect(alturaDoPainel(452, 768)).toBe(300)
-		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')
-		expect(css).toMatch(
-			/\n\.dwhub-folha-de-filtros \{[^}]*max-height: min\(560px, var\(--folha-max, 70vh\)\);/,
-		)
-
-		// a ligação: ao abrir e a cada resize, o cartão ganha a altura que sobra abaixo dele
-		let aoRedimensionar: (() => void) | undefined
+	/**
+	 * Roda o efeito que mede o painel contra um cartão falso, cujo botão (o `offsetParent`) está em `botao`, numa
+	 * janela de `alturaDaJanela`; devolve o que o efeito escreveu no cartão e como redimensionar a janela.
+	 */
+	function medirOPainel(botao: { top: number; bottom: number }, alturaDaJanela: number) {
 		const janela = {
-			innerHeight: 900,
+			innerHeight: alturaDaJanela,
+			ouvinte: undefined as (() => void) | undefined,
 			addEventListener: mock((_tipo: string, ouvinte: () => void) => {
-				aoRedimensionar = ouvinte
+				janela.ouvinte = ouvinte
 			}),
 			removeEventListener: mock((_tipo: string, _ouvinte: () => void) => {}),
 		}
+		const setProperty = mock((_nome: string, _valor: string) => {})
+		const setAttribute = mock((_nome: string, _valor: string) => {})
+		const cartao = {
+			offsetParent: { getBoundingClientRect: () => botao },
+			style: { setProperty },
+			setAttribute,
+		}
 		const global = globalThis as unknown as { window?: unknown }
-		global.window = janela
-		try {
-			const setProperty = mock((_nome: string, _valor: string) => {})
-			// o cartão a 56 px do topo da caixa do botão (48 + a folga de 8), que está em y = 396
-			const cartao = {
-				offsetTop: 56,
-				offsetParent: { getBoundingClientRect: () => ({ top: 396 }) },
-				style: { setProperty },
+		/** O `window` do teste só existe enquanto o efeito, o resize ou a limpeza rodam. */
+		const comJanela = <T,>(roda: () => T): T => {
+			global.window = janela
+			try {
+				return roda()
+			} finally {
+				delete global.window
 			}
-			const efeitos: EfeitoDeLayout[] = []
-			montar(FolhaDeFiltros, folha(), { refs: [null, cartao], layout: efeitos })()
-			const limpeza = efeitos[1]?.()
-			expect(setProperty).toHaveBeenLastCalledWith('--folha-max', '432px')
-			janela.innerHeight = 768
-			aoRedimensionar?.()
-			expect(setProperty).toHaveBeenLastCalledWith('--folha-max', '300px')
-			expect(janela.addEventListener).toHaveBeenCalledWith('resize', aoRedimensionar)
-			limpeza?.()
-			expect(janela.removeEventListener).toHaveBeenCalledWith('resize', aoRedimensionar)
+		}
+		const efeitos: EfeitoDeLayout[] = []
+		montar(FolhaDeFiltros, folha(), { refs: [null, cartao], layout: efeitos })()
+		const soltar = comJanela(() => efeitos[1]?.())
+		return {
+			janela,
+			setProperty,
+			setAttribute,
+			limpeza: () => comJanela(() => soltar?.()),
+			/** Redimensiona a janela e roda o ouvinte do `resize`. */
+			redimensionar: (altura: number) =>
+				comJanela(() => {
+					janela.innerHeight = altura
+					janela.ouvinte?.()
+				}),
+		}
+	}
+
+	it('o painel termina dentro da janela, com o "Ver N" à vista', () => {
+		// na A02 o Filtrar fica em y 396 a 444 (o painel começa 8 px abaixo): com a página travada, o painel só tem até o
+		// pé da janela, menos a folga de 16
+		expect(posicaoDoPainel({ top: 396, bottom: 444 }, 900)).toEqual({ lado: 'baixo', altura: 432, recuo: 0 })
+		expect(posicaoDoPainel({ top: 396, bottom: 444 }, 768)).toEqual({ lado: 'baixo', altura: 300, recuo: 0 })
+
+		// a ligação: ao abrir e a cada resize, o cartão ganha o lado, a altura e o recuo
+		const { setProperty, setAttribute, redimensionar, janela, limpeza } = medirOPainel(
+			{ top: 396, bottom: 444 },
+			900,
+		)
+		expect(setProperty).toHaveBeenCalledWith('--folha-max', '432px')
+		expect(setProperty).toHaveBeenLastCalledWith('--folha-recuo', '0px')
+		expect(setAttribute).toHaveBeenLastCalledWith('data-lado', 'baixo')
+		redimensionar(768)
+		expect(setProperty).toHaveBeenCalledWith('--folha-max', '300px')
+		expect(janela.addEventListener).toHaveBeenCalledWith('resize', janela.ouvinte)
+		limpeza()
+		expect(janela.removeEventListener).toHaveBeenCalledWith('resize', janela.ouvinte)
+	})
+
+	it('o painel abre para cima quando embaixo não cabe', () => {
+		// 1280×720 com o Filtrar perto do pé (600 a 648): embaixo sobram 48, em cima 576
+		expect(posicaoDoPainel({ top: 600, bottom: 648 }, 720)).toEqual({ lado: 'cima', altura: 576, recuo: 0 })
+		// embaixo sobram exatamente 240 (o piso): cabe, e fica embaixo mesmo com mais lugar em cima
+		expect(posicaoDoPainel({ top: 688, bottom: 736 }, 1000)).toEqual({ lado: 'baixo', altura: 240, recuo: 0 })
+		// 915×412 deitado, Filtrar em 200 a 248: embaixo 140, em cima 176; nenhum lado dá os 240, a altura é o piso e o
+		// painel recua 64 px sobre o botão em vez de sair da janela
+		expect(posicaoDoPainel({ top: 200, bottom: 248 }, 412)).toEqual({ lado: 'cima', altura: 240, recuo: 64 })
+		// os dois lados pequenos e embaixo é o maior: fica embaixo, com o piso (embaixo 190, em cima 126)
+		expect(posicaoDoPainel({ top: 150, bottom: 198 }, 412)).toEqual({ lado: 'baixo', altura: 240, recuo: 50 })
+		// a janela nem comporta o piso: a altura é a janela menos as duas folgas
+		expect(posicaoDoPainel({ top: 60, bottom: 108 }, 200)).toEqual({ lado: 'baixo', altura: 168, recuo: 100 })
+
+		// a ligação: o cartão recebe o lado, a altura e o recuo medidos, ao abrir e a cada resize
+		const { setProperty, setAttribute, redimensionar } = medirOPainel({ top: 600, bottom: 648 }, 720)
+		expect(setAttribute).toHaveBeenLastCalledWith('data-lado', 'cima')
+		expect(setProperty).toHaveBeenCalledWith('--folha-max', '576px')
+		redimensionar(1100)
+		expect(setAttribute).toHaveBeenLastCalledWith('data-lado', 'baixo')
+		expect(setProperty).toHaveBeenCalledWith('--folha-max', '428px')
+
+		// o CSS acompanha, só no desktop: sobe a partir do topo do botão e recua pelo `--folha-recuo`
+		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')
+		const sobe = css.match(
+			/@media \(min-width: 901px\) \{[^@]*\n\t\.dwhub-folha-de-filtros\[data-lado="cima"\] \{[^}]*top: auto;[^}]*bottom: calc\(100% \+ var\(--espaco-2\)\);[^}]*margin-bottom: calc\(-1 \* var\(--folha-recuo, 0px\)\);/,
+		)
+		expect(sobe).not.toBeNull()
+	})
+
+	it('o cartão que sai fica inert', () => {
+		const presenca = PresenceContext as unknown as { _currentValue: unknown }
+		const anterior = presenca._currentValue
+		const cartaoDe = () => {
+			const filhos = elementos(montar(FolhaDeFiltros, folha())())
+			return filhos.find(e => e.type === CartaoDoDialogo)
+		}
+		try {
+			// presente: o cartão responde ao toque e ao Tab
+			expect(cartaoDe()?.props.inert).toBeUndefined()
+			// saindo (os 140 ms do `AnimatePresence`): o Esc + Tab não cai no ✕, e clicar numa opção não troca a URL
+			presenca._currentValue = { isPresent: false, register: () => () => {} }
+			expect(cartaoDe()?.props.inert).toBe(true)
 		} finally {
-			delete global.window
+			presenca._currentValue = anterior
 		}
 	})
 
-	it('cruzar 900 px com a folha aberta não a desmonta', () => {
-		const global = globalThis as unknown as { matchMedia?: unknown; innerWidth?: number }
-		const naLargura = (largura: number) => {
-			global.innerWidth = largura
-			global.matchMedia = (consulta: string) => {
-				const min = Number(consulta.match(/min-width:\s*(\d+)/)?.[1] ?? 0)
-				const max = Number(consulta.match(/max-width:\s*(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY)
-				return {
-					matches: largura >= min && largura <= max,
-					media: consulta,
-					addEventListener() {},
-					removeEventListener() {},
-				}
-			}
-			const render = montar(BarraDeFiltros, props())
-			clicar(porSlot(render(), 'filtrar')[0])
-			const arvore = render()
-			// o elemento da folha, pelo tipo e pela chave: trocar um ou outro na largura é desmontar e montar outra
-			const folhas = elementos(arvore)
-				.filter(e => e.type === FolhaDeFiltros)
-				.map(e => e.key)
-			return { html: renderToStaticMarkup(arvore), folhas }
-		}
-		try {
-			const noCelular = naLargura(390)
-			const noDesktop = naLargura(1024)
-			// o mesmo diálogo, o mesmo botão, nas duas larguras: nada troca por JS, a posição é do CSS
-			expect(noDesktop.folhas).toEqual(noCelular.folhas)
-			expect(noCelular.folhas).toHaveLength(1)
-			expect(noDesktop.html).toBe(noCelular.html)
-			expect(noCelular.html.match(/role="dialog"/g)).toHaveLength(1)
-			expect(noCelular.html.match(/data-slot="filtrar"/g)).toHaveLength(1)
-		} finally {
-			delete global.matchMedia
-			delete global.innerWidth
-		}
+	it('a folha e o painel são o mesmo componente, sem key por largura', () => {
+		const render = montar(BarraDeFiltros, props())
+		clicar(porSlot(render(), 'filtrar')[0])
+		const arvore = render()
+		// um só elemento da folha, com a key fixa do `AnimatePresence`: trocar o tipo ou a key por largura seria
+		// desmontar e montar outra
+		const folhas = elementos(arvore).filter(e => e.type === FolhaDeFiltros)
+		expect(folhas).toHaveLength(1)
+		expect(folhas[0]?.key).toBe('folha')
+		const html = renderToStaticMarkup(arvore)
+		expect(html.match(/role="dialog"/g)).toHaveLength(1)
+		expect(html.match(/data-slot="filtrar"/g)).toHaveLength(1)
+		// nenhum dos dois decide pela largura: a posição é do CSS (o que cruza 900 px de fato é da prova de clique A2c)
+		for (const arquivo of ['BarraDeFiltros.tsx', 'FolhaDeFiltros.tsx'])
+			expect(readFileSync(join(import.meta.dir, arquivo), 'utf8')).not.toMatch(/matchMedia|innerWidth/)
+	})
 
+	it('o CSS ancora o painel sob o botão no desktop e prende a folha à janela no celular', () => {
 		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')
 		// fora de media query (coluna 0): o painel ancorado sob o botão
 		expect(css).toMatch(/\n\.dwhub-folha-de-filtros \{[^}]*position: absolute;/)
@@ -509,7 +564,29 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 		)
 	})
 
-	it('a trava de rolagem é a do html:has(fundo), nunca body.style', () => {
+	it('o CSS limita a altura pelo --folha-max', () => {
+		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')
+		expect(css).toMatch(
+			/\n\.dwhub-folha-de-filtros \{[^}]*max-height: min\(560px, var\(--folha-max, 70vh\)\);/,
+		)
+	})
+
+	it('o ✕ do chip tem 44 px de toque com ponteiro grosso', () => {
+		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')
+		// o bloco `pointer: coarse` do item 66: o `::before` transparente de 44 × 44 centrado no controle
+		const bloco = css.match(/@media \(pointer: coarse\) \{([^@]*?)\n\}/)?.[1] ?? ''
+		const regras = [...bloco.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, lista = '', corpo = '']) => ({
+			seletores: lista.split(',').map(s => s.trim()),
+			corpo,
+		}))
+		const doSeletor = (seletor: string) => regras.find(r => r.seletores.includes(seletor))?.corpo ?? ''
+		// o ✕ vira o ponto de referência do `::before`, e o `::before` mede 44 × 44
+		expect(doSeletor('.dwhub-chip-de-filtro-tirar')).toContain('position: relative;')
+		expect(doSeletor('.dwhub-chip-de-filtro-tirar::before')).toContain('width: max(100%, 44px);')
+		expect(doSeletor('.dwhub-chip-de-filtro-tirar::before')).toContain('height: max(100%, 44px);')
+	})
+
+	it('a trava é pelo html:has, sem body.style', () => {
 		const html = barraAberta(props())
 		expect(html).toContain('class="dwhub-fundo-escurecido dwhub-folha-de-filtros-fundo"')
 		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')

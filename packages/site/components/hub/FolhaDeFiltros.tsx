@@ -56,15 +56,40 @@ export function oToqueFoiFora(cartao: { contains(no: never): boolean } | null, a
 	return !!cartao && !cartao.contains(alvo as never)
 }
 
-/** A folga entre o pé do painel e o pé da janela. */
+/** A folga entre a borda do painel e a borda da janela. */
 const FOLGA_DO_PAINEL = 16
+/** O vão entre o botão e o painel (o `--espaco-2` do CSS). */
+const VAO_DO_PAINEL = 8
+/** A altura mínima do painel, quando a janela a comporta: abaixo disso as opções não se alcançam. */
+const PISO_DO_PAINEL = 240
+
+/** Onde o painel do desktop fica e quanto ele pode ter de altura. */
+export interface PosicaoDoPainel {
+	lado: 'baixo' | 'cima'
+	/** O `max-height` do painel. */
+	altura: number
+	/** O quanto o painel invade o botão para caber quando nem o maior dos lados tem o piso (0 se cabe). */
+	recuo: number
+}
 
 /**
- * A altura que o painel do desktop tem até o pé da janela: com a página travada, o que passasse dele (o "Ver N" do
- * rodapé) ficaria fora de alcance. O botão pode estar no meio da tela (na A02, abaixo dos indicadores).
+ * O lado e a altura do painel do desktop, dada a caixa do botão: com a página travada, o que passasse da janela (o
+ * "Ver N" do rodapé) ficaria fora de alcance, e o botão pode estar em qualquer altura (na A02, abaixo dos
+ * indicadores; no celular deitado, quase no pé). Abre para cima quando embaixo sobra menos que o piso e em cima
+ * sobra mais. A altura é o que sobra do lado escolhido, com o piso de 240 px quando a janela o comporta; se o lado
+ * não o dá, o painel recua sobre o botão (`recuo`) em vez de sair da janela.
  */
-export function alturaDoPainel(topo: number, alturaDaJanela: number): number {
-	return alturaDaJanela - topo - FOLGA_DO_PAINEL
+export function posicaoDoPainel(
+	botao: { top: number; bottom: number },
+	alturaDaJanela: number,
+): PosicaoDoPainel {
+	const embaixo = alturaDaJanela - botao.bottom - VAO_DO_PAINEL - FOLGA_DO_PAINEL
+	const emCima = botao.top - VAO_DO_PAINEL - FOLGA_DO_PAINEL
+	const lado = embaixo < PISO_DO_PAINEL && emCima > embaixo ? 'cima' : 'baixo'
+	const sobra = Math.max(0, lado === 'cima' ? emCima : embaixo)
+	const piso = Math.min(PISO_DO_PAINEL, Math.max(0, alturaDaJanela - 2 * FOLGA_DO_PAINEL))
+	const altura = Math.max(sobra, piso)
+	return { lado, altura, recuo: altura - sobra }
 }
 
 /** O "Ver N <unidade>" do rodapé; relendo ou com a leitura em erro, "Ver <plural>" sem número. */
@@ -116,16 +141,19 @@ export function FolhaDeFiltros({
 		return prenderOFundo(raiz.current)
 	})
 
-	// O painel mede o topo pela caixa do botão (`offsetParent`) e pelo `offsetTop`, que a animação de entrada não
-	// desloca. A folha do celular é fixa, sem `offsetParent`: lá a altura é a do CSS. O resize cobre cruzar 900 px.
+	// O painel se mede pela caixa do botão (o `offsetParent`, que a animação de entrada não desloca): o lado, a altura
+	// e o recuo viram `data-lado`, `--folha-max` e `--folha-recuo`, que só o CSS do desktop lê. A folha do celular é
+	// fixa, sem `offsetParent`: lá a altura é a do CSS. O resize cobre cruzar 900 px.
 	useLayoutEffect(() => {
 		const el = cartao.current
 		if (!el) return
 		const medir = () => {
 			const ancora = el.offsetParent
 			if (!ancora) return
-			const topo = ancora.getBoundingClientRect().top + el.offsetTop
-			el.style.setProperty('--folha-max', `${alturaDoPainel(topo, window.innerHeight)}px`)
+			const { lado, altura, recuo } = posicaoDoPainel(ancora.getBoundingClientRect(), window.innerHeight)
+			el.setAttribute('data-lado', lado)
+			el.style.setProperty('--folha-max', `${altura}px`)
+			el.style.setProperty('--folha-recuo', `${recuo}px`)
 		}
 		medir()
 		window.addEventListener('resize', medir)
@@ -165,6 +193,9 @@ export function FolhaDeFiltros({
 				aria-modal="true"
 				aria-labelledby={ids.titulo}
 				data-slot="folha-de-filtros"
+				// irmão do fundo, que já sai inerte: sem isto, nos 140 ms da saída o Tab cairia no ✕ e o clique numa opção
+				// chamaria `aoTrocar` com o painel fechado
+				inert={!presente || undefined}
 			>
 				<header className="dwhub-folha-de-filtros-cabecalho">
 					<h2 id={ids.titulo} ref={titulo} tabIndex={-1}>
