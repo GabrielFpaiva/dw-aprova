@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { situacaoNaFila } from './correspondente/situacoes'
+import { ESTADO as ESTADO_DO_CORRETOR } from './corretor/Leads'
 import {
 	ETAPA_BANCARIA,
 	ETAPA_CLIENTE,
@@ -11,6 +12,7 @@ import {
 	SITUACAO_NEGOCIACAO,
 	situacaoDaNegociacao,
 } from './etapas'
+import { ESTADO as ESTADO_DO_GERENTE } from './gerente/Leads'
 
 /**
  * Task 41: o cliente com o imóvel entregue ganhou etapa própria na API. Site e API sobem separados, e a
@@ -99,5 +101,45 @@ describe('hub · selo de um valor que o site ainda não conhece', () => {
 		expect(etapaBancaria('CREDITO_NAO_APROVADO')).toBe(ETAPA_BANCARIA.CREDITO_NAO_APROVADO)
 		expect(situacaoDaNegociacao('CONFORME')).toBe(SITUACAO_NEGOCIACAO.CONFORME)
 		expect(situacaoNaFila('ANALISAR_CREDITO').rotulo).toBe('Analisar crédito')
+	})
+})
+
+/**
+ * C-16 e D-10: o tom de cada etapa do cliente e de cada estado do lead segue o mapa de cores das listas.
+ * Vermelho só para a urgência (não conforme; o "vencendo o prazo" é selo à parte); âmbar espera alguém;
+ * verde deu certo; azul é o novo; cinza, o resto.
+ */
+describe('hub · mapa de cores das listas (D-10)', () => {
+	const tons = (mapa: Record<string, { tom: string }>) =>
+		Object.fromEntries(Object.entries(mapa).map(([chave, selo]) => [chave, selo.tom]))
+
+	it('todos os tons seguem o mapa da D-10', () => {
+		expect(tons(ETAPA_CLIENTE)).toEqual({
+			SEM_NEGOCIACAO: 'neutro',
+			INTERESSE_RECEBIDO: 'neutro',
+			VISITA_AGENDADA: 'warn',
+			UNIDADE_ESCOLHIDA: 'neutro',
+			NEGOCIACAO_INICIADA: 'warn',
+			FINANCIAMENTO: 'warn',
+			INCONFORME: 'danger',
+			CONFORME: 'green',
+			CONTRATO_ASSINADO: 'green',
+			IMOVEL_ENTREGUE: 'green',
+		})
+		expect(tons(ESTADO_DO_GERENTE)).toEqual({
+			NOVO: 'info',
+			CONTATO_PENDENTE: 'warn',
+			CONTATO_REALIZADO: 'warn',
+			EM_AVALIACAO: 'warn',
+			RECUPERADO: 'green',
+		})
+		expect(tons(ESTADO_DO_CORRETOR)).toEqual({
+			NOVO: 'info',
+			CONTATO_PENDENTE: 'warn',
+			CONTATO_REALIZADO: 'warn',
+			EM_AVALIACAO: 'warn',
+			RECUPERADO: 'green',
+			SEM_POSSIBILIDADE: 'neutro',
+		})
 	})
 })

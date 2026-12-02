@@ -36,10 +36,11 @@ import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
 
 /**
- * O selo de cada estado, como no pen (lQNyh). O "Contato pendente" dentro do prazo fica em `warn`: o
- * `danger` é do vencendo o prazo, que é o que o Gerente precisa ver primeiro (task 53).
+ * O selo de cada estado, como no pen (lQNyh), pelo mapa de cores da D-10: o vermelho não entra aqui. Ele é só
+ * do "Vencendo o prazo", selo à parte, a urgência que o Gerente precisa ver primeiro (task 53). Âmbar espera
+ * alguém; verde deu certo; azul é o novo; o resto fica cinza.
  */
-const ESTADO: Record<EstadoNaFilaDoGerente, { rotulo: string; tom: TomSelo }> = {
+export const ESTADO: Record<EstadoNaFilaDoGerente, { rotulo: string; tom: TomSelo }> = {
 	NOVO: { rotulo: 'Novo', tom: 'info' },
 	CONTATO_PENDENTE: { rotulo: 'Contato pendente', tom: 'warn' },
 	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'warn' },

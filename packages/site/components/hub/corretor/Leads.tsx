@@ -36,9 +36,9 @@ export type EstadoDoLead =
 
 export type AbaDeLeads = 'TODOS' | EstadoDoLead
 
-const ESTADO: Record<EstadoDoLead, { rotulo: string; tom: TomSelo }> = {
+export const ESTADO: Record<EstadoDoLead, { rotulo: string; tom: TomSelo }> = {
 	NOVO: { rotulo: 'Novo', tom: 'info' },
-	CONTATO_PENDENTE: { rotulo: 'Contato pendente', tom: 'danger' },
+	CONTATO_PENDENTE: { rotulo: 'Contato pendente', tom: 'warn' },
 	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'warn' },
 	EM_AVALIACAO: { rotulo: 'Em avaliação', tom: 'warn' },
 	RECUPERADO: { rotulo: 'Recuperado', tom: 'green' },

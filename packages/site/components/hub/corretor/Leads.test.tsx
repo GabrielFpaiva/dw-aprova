@@ -173,6 +173,21 @@ describe('hub · B02 · encerrar o lead', () => {
 	})
 })
 
+/**
+ * C-16 e D-15: na B02, o contato pendente é âmbar (warn). O vermelho ficou para a urgência, que a leitura
+ * do corretor não traz (`vencendoOPrazo`). O botão cheio do contato é da B4 (a linha de L-3), não deste teste.
+ */
+describe('hub · B02 · o contato pendente é âmbar (C-16, D-15)', () => {
+	const base = Padrao.args as PropsDaB02
+
+	it('o selo de contato pendente é warn', () => {
+		const pendentes = base.leads.map(lead => ({ ...lead, estado: 'CONTATO_PENDENTE' as const }))
+		const html = renderToStaticMarkup(<Leads {...base} leads={pendentes} />)
+		const selos = [...html.matchAll(/data-tom="\w+">Contato pendente/g)].map(([selo]) => selo)
+		expect(selos).toEqual(pendentes.map(() => 'data-tom="warn">Contato pendente'))
+	})
+})
+
 /** Task 101: o diálogo de Liberar segue o padrão dos diálogos da PR A enquanto envia. */
 describe('hub · B03 · liberando', () => {
 	const botaoCom = (html: string, texto: string) =>
