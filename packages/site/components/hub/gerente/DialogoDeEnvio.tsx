@@ -22,6 +22,8 @@ export interface DialogoDeEnvioProps {
 	semOpcoes: string
 	enviando?: boolean
 	erro?: string
+	/** Onde o foco cai ao fechar se o botão que abriu saiu da página (o "Enviar" some com o envio aguardando). */
+	focoDeRetorno?: () => HTMLElement | null
 	aoBuscar?: (texto: string) => void
 	aoEscolher?: (id: string) => void
 	aoCancelar?: () => void
@@ -46,6 +48,7 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 		<Dialogo
 			topo={107}
 			icone={Send}
+			focoDeRetorno={props.focoDeRetorno}
 			tom="navy"
 			titulo={props.titulo}
 			subtitulo={props.subtitulo}

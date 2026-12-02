@@ -82,6 +82,18 @@ describe('acoesDoLeadDoGerente (L-2)', () => {
 			})
 		})
 
+		/**
+		 * L-2 lê `delegadaA !== null`: a string vazia é uma delegação viva, e não "sem delegação". A tela que lê
+		 * `delegadaA` como verdadeiro/falso (o lote "Delegar (n)", o "com X", o Retomar) discordaria da regra.
+		 */
+		it('delegadaA vazio conta como delegada', () => {
+			expect(acoesDoLeadDoGerente(gerente({ temTriagem: true, delegadaA: '' }))).toEqual({
+				principal: 'RETOMAR',
+				menu: ['TRIAR'],
+			})
+			expect(acoesDoLeadDoGerente(gerente({ temTriagem: true, delegadaA: '' })).menu).not.toContain('DELEGAR')
+		})
+
 		it('ENVIAR: com "Enviar ao corretor"', () => {
 			expect(acoesDoLeadDoGerente(gerente({ acaoDeEnvio: 'Enviar ao corretor' }))).toEqual({
 				principal: 'ENVIAR',
@@ -353,6 +365,14 @@ describe('acoesDoLeadDoCorretor (L-3)', () => {
 			})
 		})
 
+		/** O rótulo vem de `rotuloDoContato`, que nunca devolve só espaços; a regra aqui é só "tem rótulo". */
+		it('contato só de espaços é rótulo', () => {
+			expect(acoesDoLeadDoCorretor(corretor({ estado: 'NOVO', contato: '  ' }))).toEqual({
+				principal: CONTATO('  '),
+				menu: [],
+			})
+		})
+
 		it('Encerrar é sempre o último do menu', () => {
 			const { menu } = acoesDoLeadDoCorretor(
 				corretor({
@@ -403,6 +423,12 @@ describe('urgenciaDoLead (L-4)', () => {
 	it('prazo de contato zero ou não inteiro não dá o prazo era', () => {
 		for (const prazo of [0, -0, -1, 1.5, 0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])
 			expect(urgenciaDoLead(true, prazo)).toEqual({ urgente: true, prazoEraDias: null })
+	})
+
+	/** A leitura vem da rede: um prazo que chega como texto ou objeto não é um número de dias. */
+	it('prazo não numérico não dá prazo era', () => {
+		for (const prazo of ['3', '', 'abc', {}, []])
+			expect(urgenciaDoLead(true, prazo as unknown as number)).toEqual({ urgente: true, prazoEraDias: null })
 	})
 
 	it('sem urgência e sem prazo: nada', () => {

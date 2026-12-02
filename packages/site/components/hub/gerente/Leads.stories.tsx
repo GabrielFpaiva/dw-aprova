@@ -49,6 +49,8 @@ const padrao: LeadsParaRecuperarProps = {
 	corretorEscolhido: 'Todos os corretores',
 	busca: '',
 	subtituloDaFila: 'Vencendo o prazo de 2 dias primeiro, depois o mais antigo',
+	// o prazo de contato da G05: as duas linhas vencendo dizem "prazo era 2 d"
+	prazoDeContatoDias: 2,
 	vazio: 'Nenhum lead na fila.',
 	leads: [
 		{

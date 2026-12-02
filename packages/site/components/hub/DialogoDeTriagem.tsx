@@ -18,6 +18,8 @@ export interface DialogoDeTriagemProps {
 	enviando?: boolean
 	/** A recusa da API, acima do rodapé. */
 	erro?: string
+	/** Onde o foco cai ao fechar se o botão que abriu saiu da página (`FocoDoDialogo.focoDeRetorno`). */
+	focoDeRetorno?: () => HTMLElement | null
 	aoEscolher?: (triagem: string) => void
 	aoDescrever?: (descricao: string) => void
 	aoCancelar?: () => void
@@ -65,6 +67,7 @@ export function DialogoDeTriagem(props: DialogoDeTriagemProps) {
 		<Dialogo
 			topo={251}
 			icone={ClipboardCheck}
+			focoDeRetorno={props.focoDeRetorno}
 			tom="navy"
 			titulo="Triar lead"
 			subtitulo={props.subtitulo}

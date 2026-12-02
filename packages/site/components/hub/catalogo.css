@@ -3148,36 +3148,9 @@ a.dwhub-linha-acao:hover {
 	}
 }
 
-/* o envio aguardando o aceite: tag retangular em tom pastel, com o relógio, o nome em negrito e o prazo embaixo */
-.dwhub-envio-aguardando {
-	display: inline-flex;
-	gap: 6px;
-	align-items: flex-start;
-	max-width: 100%;
-	padding: 6px 8px;
-	border: 1px solid var(--warn-dark);
-	border-radius: 6px;
-	background: var(--warn-soft);
+/* 125-B3 (T6): o envio aguardando o aceite, em texto âmbar na 2ª linha do corretor, sem a caixa de antes */
+.dwhub-envio-em-texto {
 	color: var(--warn-dark);
-}
-
-.dwhub-envio-aguardando > svg {
-	flex-shrink: 0;
-	margin-top: 2px;
-}
-
-.dwhub-envio-aguardando strong,
-.dwhub-envio-aguardando small {
-	display: block;
-}
-
-.dwhub-envio-aguardando strong {
-	font-size: var(--texto-3);
-	font-weight: 700;
-}
-
-.dwhub-envio-aguardando small {
-	font-size: var(--texto-1);
 }
 
 .dwhub-tabela-acoes {
@@ -3191,13 +3164,6 @@ a.dwhub-linha-acao:hover {
 	flex-direction: column;
 	align-items: stretch;
 	gap: var(--espaco-2);
-}
-
-/* A02 (alterações de 01/10): a triagem em linha — selo, com quem está e as ações lado a lado */
-.dwhub-triagem[data-em-linha] {
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
 }
 
 .dwhub-tabela-acoes[data-compactas] {
@@ -3227,26 +3193,41 @@ a.dwhub-linha-acao:hover {
 	color: var(--surface);
 }
 
-/* A02 do Gerente (task 62): a triagem da linha — o selo, com quem ela está e as ações, empilhados */
-.dwhub-triagem {
-	display: inline-flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--espaco-2);
-}
-
 .dwhub-triagem-vazia {
 	color: var(--text-secondary);
 	font-size: var(--texto-1);
 }
 
-/* A02 do Gerente (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
+/* 125-B3 (T5): o ponto da triagem em texto, no tom dela (as mesmas cores do selo, sem o fundo) */
+.dwhub-triagem-ponto {
+	color: var(--text-muted);
+}
+
+[data-slot="triagem-do-lead"][data-tom="green"] .dwhub-triagem-ponto {
+	color: var(--green);
+}
+
+[data-slot="triagem-do-lead"][data-tom="warn"] .dwhub-triagem-ponto {
+	color: var(--warn);
+}
+
+[data-slot="triagem-do-lead"][data-tom="danger"] .dwhub-triagem-ponto {
+	color: var(--danger);
+}
+
+[data-slot="triagem-do-lead"]:is([data-tom="info"], [data-tom="info-neutro"]) .dwhub-triagem-ponto {
+	color: var(--info);
+}
+
+/* A02 do Gerente (task 53, L-4): a espera do lead vencendo o prazo de contato, em $danger */
 .dwhub-espera-vencida {
-	display: inline-flex;
-	gap: var(--espaco-2);
-	align-items: center;
 	color: var(--danger);
 	font-weight: 600;
+}
+
+/* L-4: o "prazo era N d" embaixo da espera; depois da regra da 2ª linha, que é mais específica que a classe só */
+.dwhub-celula-em-duas-linhas .dwhub-prazo-era[data-slot="segunda-linha"] {
+	color: var(--danger);
 }
 
 /* Corpo do diálogo da B03: gap 18 e o texto corrido, sem o recuo do ícone da C07 */

@@ -17,8 +17,9 @@ interface Aberto {
  * O "Triar" da A02 (Gerente) e da C01 (correspondente), task 62: abre o diálogo, grava pela
  * `PUT /leads/:id/triagem` e relê a lista. A recusa de linha velha (outra aba triou, o Gerente retomou)
  * fecha o diálogo, relê e deixa o texto sobre a lista (`erroNaTela`); as outras ficam no diálogo.
+ * `focoDeRetorno` (opcional): onde o foco cai ao fechar se o botão que abriu saiu da página (a A02: a região da lista).
  */
-export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
+export function useDialogoDeTriagem(reler: () => Promise<unknown>, focoDeRetorno?: () => HTMLElement | null) {
 	const [aberto, setAberto] = useState<Aberto | null>(null)
 	const [triagem, setTriagem] = useState('')
 	const [descricao, setDescricao] = useState('')
@@ -74,6 +75,7 @@ export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
 			descricao={descricao}
 			enviando={enviando}
 			erro={erro}
+			focoDeRetorno={focoDeRetorno}
 			aoEscolher={setTriagem}
 			aoDescrever={setDescricao}
 			aoCancelar={fechar}

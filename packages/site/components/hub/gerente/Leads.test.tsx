@@ -13,17 +13,24 @@ const {
 	OrdenadoPorRecentes,
 	OrdenadoPorAntigos,
 } = await import('./Leads.stories')
-const { LeadsParaRecuperar, leadsDoLote } = await import('./Leads')
+const { LeadsParaRecuperar, leadsDoLote, acoesDaLinhaDoLead, devolverOFocoARegiao, tempoDoEnvio } =
+	await import('./Leads')
 type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
 const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
+
+/** Cada `<tr>` do corpo da tabela, para provar o que a linha tem e o que não tem. */
+const linhasDe = (markup: string) => markup.split('<tr class="dwhub-tabela-linha"').slice(1)
+/** Os botões cheios (verdes) de um trecho: a ação principal da linha. */
+const cheias = (trecho: string) => trecho.match(/data-forma="botao" data-destaque="true"/g)?.length ?? 0
 
 /** Task 53: a fila de leads do Gerente. */
 describe('hub · A02 leads do Gerente', () => {
 	it('nem "Registrar", nem "Liberar" (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')
+		// o ⋯ fechado não traz item: a ausência com o menu aberto é do e2e (leads-do-gerente.spec.ts)
 	})
 
 	/**
@@ -37,10 +44,57 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comAcao).toMatch(/data-slot="navbar"[\s\S]*data-variante="primario"[^>]*>[\s\S]*?Novo lead/)
 	})
 
-	it('a linha vencendo o prazo tem o selo e a espera em destaque; a do prazo, o selo do estado', () => {
-		expect(html.match(/Vencendo o prazo<\/span>/g)).toHaveLength(2)
-		expect(html.match(/dwhub-espera-vencida/g)).toHaveLength(2)
-		expect(html).toContain('data-tom="warn">Contato pendente')
+	/**
+	 * C-15 (L-4): a urgência é da linha (`data-urgente`, a faixa na borda) e da espera ("prazo era N d"); o selo
+	 * continua o do estado, e não vira "Vencendo o prazo".
+	 */
+	it('a linha urgente mantém o selo de estado', () => {
+		const linhas = linhasDe(html)
+		const urgentes = (markup: string) =>
+			markup.match(/<tr class="dwhub-tabela-linha"[^>]*data-urgente=""/g)?.length ?? 0
+		// as duas linhas vencendo o prazo da story: a faixa, a espera e o prazo de 2 dias da leitura
+		expect(urgentes(html)).toBe(2)
+		expect(linhas[0]).toContain('data-tom="warn">Contato pendente')
+		expect(linhas[0]).toContain('prazo era 2 d')
+		// a cor da urgência é de classe (do `catalogo.css`, com tokens), não de estilo inline
+		expect(linhas[0]).toContain('<span class="dwhub-espera-vencida" data-slot="espera-vencida">')
+		expect(linhas[0]).toContain('<span class="dwhub-prazo-era" data-slot="segunda-linha">prazo era 2 d')
+		expect(linhas[1]).toContain('data-tom="warn">Contato pendente')
+		expect(html).not.toContain('Vencendo o prazo</span>')
+		// a linha dentro do prazo (Sandra Lima) não leva faixa nem "prazo era"
+		expect(linhas[5]).toContain('Sandra Lima')
+		expect(linhas[5]).not.toContain('data-urgente')
+		expect(linhas[5]).not.toContain('prazo era')
+		// sem o prazo da leitura: a faixa fica, e o "prazo era" não
+		const semPrazo = renderToStaticMarkup(<LeadsParaRecuperar {...props} prazoDeContatoDias={undefined} />)
+		expect(urgentes(semPrazo)).toBe(2)
+		expect(semPrazo).not.toContain('prazo era')
+	})
+
+	/**
+	 * 125-B3: a cor do ponto da triagem, da espera vencida e do envio aguardando é de classe do `catalogo.css`
+	 * (só com tokens), não de `style` na célula; o resto da tabela do Gerente também não leva estilo inline.
+	 */
+	it('a tabela não leva estilo inline: as cores são de classe', () => {
+		const regiao = (markup: string) => markup.slice(markup.indexOf('data-slot="regiao-da-lista"'))
+		const comEnvio = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...(FiltradoPorEnvioOrigemECredito.args as ComponentProps<typeof LeadsParaRecuperar>)}
+			/>,
+		)
+		expect(regiao(html)).toContain('class="dwhub-triagem-ponto"')
+		// o que a `Tabela` põe de estilo são variáveis de largura (`--coluna-largura`), não cor nem peso de célula
+		const corInline = /<span[^>]* style="[^"]*(?:color|font-weight)/
+		expect(regiao(html)).not.toMatch(corInline)
+		expect(regiao(comEnvio)).toContain('class="dwhub-envio-em-texto"')
+		expect(regiao(comEnvio)).not.toMatch(corInline)
+	})
+
+	/** T6: o envio vivo diz só o tempo que falta; o `apoio` da task 76 traz também o aviso "Não alterar notificação". */
+	it('o tempo do envio é o que vem depois do ponto do apoio', () => {
+		expect(tempoDoEnvio('Não alterar notificação • 4 min')).toBe('4 min')
+		expect(tempoDoEnvio('Não alterar notificação • 35 s')).toBe('35 s')
+		expect(tempoDoEnvio('4 min')).toBe('4 min')
 	})
 
 	/** Task 78 e segunda review da #201: o Gerente chega à A07 pelo menu, não só pela URL. */
@@ -111,13 +165,22 @@ describe('hub · A02 leads do Gerente', () => {
 			expect(linha({ triagem: { ...triado, encerrada: false } })).toContain('>Triar<')
 		})
 
-		/** Task 81: depois da triagem, o "Delegar" da linha some. */
+		/**
+		 * `delegadaA` se lê como a L-2 (`!== null`): a string vazia é uma delegação viva. O lote "Delegar (n)" lia
+		 * como verdadeiro/falso e deixaria delegar de novo o lead que a linha já mostra com Retomar.
+		 */
+		it('o lote não delega o lead com delegadaA vazio: ele conta como delegado', () => {
+			const leads = [lead('a'), lead('b', { delegadaA: '' })]
+			expect(leadsDoLote(leads, new Set(['a', 'b']), true).paraDelegar.map(l => l.id)).toEqual(['a'])
+		})
+
+		/** Task 81: depois da triagem, o "Delegar" da linha some; ele fica no ⋯ (D-9), nunca é o botão cheio. */
 		it('a linha triada não oferece "Delegar"', () => {
-			const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
-			const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
-				renderToStaticMarkup(<LeadsParaRecuperar {...props} leads={[lead('x', extra)]} triagem={acoes} />)
-			expect(linha({})).toContain('>Delegar<')
-			expect(linha({ triagem: triado })).not.toContain('>Delegar<')
+			expect(acoesDaLinhaDoLead(lead('x'), true).menu).toContain('DELEGAR')
+			expect(acoesDaLinhaDoLead(lead('x', { triagem: triado }), true).menu).not.toContain('DELEGAR')
+			expect(acoesDaLinhaDoLead(lead('x', { delegadaA: '' }), true).menu).not.toContain('DELEGAR')
+			// sem a coluna de triagem (a API de antes), nada de Triar nem de Delegar
+			expect(acoesDaLinhaDoLead(lead('x'), false)).toEqual({ principal: null, menu: [] })
 		})
 
 		it('envia só o marcado que tem "Enviar" na linha', () => {
@@ -162,8 +225,8 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(antigos).toContain('Mais antigos primeiro')
 	})
 
-	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira selo de aviso. */
-	it('os filtros de origem e de crédito aparecem só com os dados, e o envio vivo é um selo', () => {
+	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira texto âmbar na 2ª linha do corretor (T6). */
+	it('os filtros de origem e de crédito aparecem só com os dados, e o envio vivo é um texto', () => {
 		expect(html).not.toContain('Filtrar por origem')
 		expect(html).not.toContain('Filtrar por crédito')
 		const comTudo = renderToStaticMarkup(
@@ -174,9 +237,13 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comTudo).toContain('Filtrar por origem')
 		expect(comTudo).toContain('Filtrar por crédito')
 		expect(comTudo).toContain('Envio expirado')
-		expect(comTudo).toContain('data-slot="envio-aguardando"')
-		expect(comTudo).toContain('<strong>Aguardando Rafael Lima</strong>')
-		expect(comTudo).toContain('Não alterar notificação • 4 min')
+		// texto na 2ª linha da célula do corretor, sem a caixa de antes (T6)
+		// o texto da spec (C-11, T6): "Aguardando <nome> · <tempo>", e a cor é de classe, não de estilo inline
+		expect(comTudo).toContain(
+			'data-slot="segunda-linha"><span class="dwhub-envio-em-texto" data-slot="envio-aguardando">Aguardando Rafael Lima · 4 min</span>',
+		)
+		expect(comTudo).not.toContain('Não alterar notificação')
+		expect(comTudo).not.toContain('<strong>Aguardando Rafael Lima</strong>')
 		// com o filtro da 72 só, o cabeçalho é o de antes (sem os dois novos)
 		const daSetentaEDois = renderToStaticMarkup(
 			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
@@ -223,38 +290,46 @@ describe('hub · A02 leads do Gerente', () => {
 	 * Task 62: a coluna do motivo (sem fonte desde a task 58) virou a da triagem. O selo do resultado, com
 	 * quem a triagem está, e as ações: "Retomar" só com a delegação viva, "Delegar" sem ela.
 	 */
-	it('a coluna TRIAGEM mostra o resultado, a delegação e as ações', () => {
+	it('a triagem sai da coluna própria: o resultado e a delegação vão na célula da Situação', () => {
 		expect(html).not.toContain('MOTIVO DO BLOQUEIO')
-		expect(html).toContain('TRIAGEM')
-		expect(html).toContain('data-tom="warn">Pendente')
-		expect(html).toContain('title="Dívida pequena no cartão, quer quitar"')
+		expect(html).not.toContain('>TRIAGEM<')
+		expect(html).toMatch(/<th[^>]*data-papel="estado"[^>]*>SITUAÇÃO</)
+		// o resultado em texto com ponto, a descrição no `title`, e quem está com ela depois
+		expect(html).toMatch(
+			/data-slot="triagem-do-lead" data-tom="warn" title="Dívida pequena no cartão, quer quitar"><span class="dwhub-triagem-ponto" aria-hidden="true">●<\/span> Pendente/,
+		)
 		expect(html).toContain('com Rodrigo Caldas')
+		// o Retomar é o botão cheio da linha delegada; Triar, o da linha sem delegação (Delegar fica no ⋯)
 		expect(html.match(/>Retomar</g)).toHaveLength(1)
-		// "Delegar" só antes da triagem e sem delegação viva (task 81)
-		const delegaveis = props.leads.filter(l => !l.triagem && !l.delegadaA).length
-		expect(delegaveis).toBeGreaterThan(0)
-		expect(delegaveis).toBeLessThan(props.leads.length - 1)
-		expect(html.match(/>Delegar</g)).toHaveLength(delegaveis)
-		expect(html.match(/>Triar</g)).toHaveLength(props.leads.length)
+		expect(html.match(/>Triar</g)).toHaveLength(props.leads.length - 1)
+		expect(html).not.toContain('>Delegar<')
 		expect(html).toContain('Não triado')
 	})
 
-	/** Task 79: o lead sem triagem se destaca, num selo, em vez do texto apagado de antes. */
-	it('o lead sem triagem vem num selo de destaque', () => {
-		expect(html).toContain('data-tom="info">Não triado')
-		expect(html).not.toContain('dwhub-triagem-vazia">Não triado')
+	/** Task 79: o lead sem triagem se destaca, agora em texto com ponto azul, em vez do selo de antes (T5). */
+	it('o lead sem triagem vem em texto com ponto, no tom de informação', () => {
+		expect(html).toMatch(
+			/data-slot="triagem-do-lead" data-tom="info"[^>]*><span class="dwhub-triagem-ponto" aria-hidden="true">●<\/span> Não triado/,
+		)
+		expect(html).not.toContain('data-tom="info">Não triado')
 	})
 
-	it('sem as ações (a API de antes da triagem), a coluna só mostra, sem link', () => {
+	it('sem as ações (a API de antes da triagem), a coluna só mostra, sem botão nem ⋯', () => {
 		const semAcoes = renderToStaticMarkup(<LeadsParaRecuperar {...props} triagem={undefined} />)
 		expect(semAcoes).not.toContain('>Triar<')
-		expect(semAcoes).not.toContain('>Delegar<')
+		expect(semAcoes).not.toContain('Mais ações para')
+		expect(semAcoes).not.toContain('AÇÕES')
+		expect(semAcoes).toContain('Não triado')
 	})
 
-	it('o lead da captura mostra o WhatsApp junto do nome; o do cliente, não', () => {
+	it('o lead da captura mostra o WhatsApp na 2ª linha do nome; o do cliente, não', () => {
 		expect(html).toContain('Patrícia da Captura')
 		expect(html.match(/wa\.me\/5583999990000/g)).toHaveLength(1)
 		expect(html).toContain('aria-label="WhatsApp de Patrícia da Captura"')
+		const captura = linhasDe(html).find(l => l.includes('Patrícia da Captura')) as string
+		expect(captura).toMatch(
+			/data-slot="segunda-linha"><span data-slot="origem-do-lead">Instagram<\/span> · <a[^>]*wa\.me/,
+		)
 	})
 })
 
@@ -262,16 +337,19 @@ describe('hub · A02 leads do Gerente', () => {
 describe('hub · A02 · envio ao corretor', () => {
 	const primeiro = props.leads[0]!
 
-	it('sem ação em nenhuma linha, a tabela fica como no pen, sem a coluna AÇÕES', () => {
-		expect(html).not.toContain('AÇÕES')
+	it('sem ação em nenhuma linha (sem a triagem nem envio), a tabela fica sem a coluna AÇÕES', () => {
+		const semAcao = renderToStaticMarkup(<LeadsParaRecuperar {...props} triagem={undefined} />)
+		expect(semAcao).not.toContain('AÇÕES')
+		expect(html).toContain('AÇÕES')
 	})
 
 	it('com a ação, a coluna aparece; a linha com envio aguardando fica sem ela e diz o prazo', () => {
 		const comEnvio = renderToStaticMarkup(
 			<LeadsParaRecuperar
 				{...props}
+				triagem={undefined}
 				leads={[
-					{ ...primeiro, id: 'a', corretor: '—', acaoDeEnvio: 'Enviar' },
+					{ ...primeiro, id: 'a', corretor: '—', acaoDeEnvio: 'Enviar ao corretor' },
 					{
 						...primeiro,
 						id: 'b',
@@ -283,7 +361,7 @@ describe('hub · A02 · envio ao corretor', () => {
 			/>,
 		)
 		expect(comEnvio).toContain('AÇÕES')
-		expect(comEnvio.match(/>Enviar</g)).toHaveLength(1)
+		expect(comEnvio.match(/>Enviar ao corretor</g)).toHaveLength(1)
 		expect(comEnvio).toContain('data-slot="segunda-linha">Aguardando Rafael Lima · até 14:32')
 	})
 
@@ -435,19 +513,28 @@ describe('hub · A02 · envio ao corretor', () => {
 describe('hub · A02 · vínculo do lead da captura ao cliente', () => {
 	const primeiro = props.leads[0]!
 
-	it('a ação aparece só na linha que a tem, ao lado do envio', () => {
+	/** D-9: o "Vincular" nunca é o botão cheio; vai ao ⋯ da linha que o tem, e só dela. */
+	it('a ação vai ao ⋯ só da linha que a tem; o envio fica como o botão cheio das duas', () => {
+		const lead = (id: string, acaoDeVinculo: boolean) => ({
+			...primeiro,
+			id,
+			nome: `Lead ${id}`,
+			href: null,
+			acaoDeEnvio: 'Enviar ao corretor',
+			acaoDeVinculo,
+		})
+		expect(acoesDaLinhaDoLead(lead('a', true), true).menu).toContain('VINCULAR')
+		expect(acoesDaLinhaDoLead(lead('b', false), true).menu).not.toContain('VINCULAR')
+		expect(acoesDaLinhaDoLead(lead('a', true), true).principal).toBe('ENVIAR')
 		const comVinculo = renderToStaticMarkup(
-			<LeadsParaRecuperar
-				{...props}
-				leads={[
-					{ ...primeiro, id: 'a', href: null, acaoDeEnvio: 'Enviar', acaoDeVinculo: true },
-					{ ...primeiro, id: 'b', acaoDeEnvio: 'Enviar', acaoDeVinculo: false },
-				]}
-			/>,
+			<LeadsParaRecuperar {...props} leads={[lead('a', true), lead('b', false)]} />,
 		)
 		expect(comVinculo).toContain('AÇÕES')
-		expect(comVinculo.match(/>Vincular</g)).toHaveLength(1)
-		expect(comVinculo.match(/>Enviar</g)).toHaveLength(2)
+		expect(comVinculo).not.toContain('>Vincular<')
+		expect(comVinculo.match(/>Enviar ao corretor</g)).toHaveLength(2)
+		// as duas linhas têm menu (Triar e Delegar), e o ⋯ leva o nome do lead
+		expect(comVinculo).toContain('aria-label="Mais ações para Lead a"')
+		expect(comVinculo).toContain('aria-label="Mais ações para Lead b"')
 	})
 
 	it('o diálogo oferece o cliente com o mesmo WhatsApp e, na outra escolha, o CPF', () => {
@@ -482,43 +569,107 @@ describe('hub · A02 · vínculo do lead da captura ao cliente', () => {
 /** Alterações de 01/10 (tasks 79 e 80): a A02 mais compacta, a triagem junto do nome e as ações à vista. */
 describe('hub · A02 · layout e ações', () => {
 	const primeiro = props.leads[0]!
-	const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
 
 	it('as linhas ficam mais juntas: respiro 10, e não o 13 do pen', () => {
 		expect(html).toContain(`--tabela-respiro:${espaco(10)}`)
 	})
 
-	it('o nome tem largura fixa e a triagem fica logo ao lado, com a sobra', () => {
-		// a largura do pen vai em `--coluna-largura` (task 91); sem largura, a coluna fica com a sobra
-		expect(html).toMatch(/<th style="--coluna-largura:320px" data-largura="true">LEAD</)
-		expect(html).toMatch(/<th>TRIAGEM</)
+	/** C-11 (T1, T5): a sobra vai ao nome; a triagem saiu da coluna própria; cada coluna declara o papel dela. */
+	it('os papéis das colunas: Lead com a sobra, Situação, Corretor, Espera e as ações', () => {
+		// sem `--coluna-largura`: a coluna do nome fica com a sobra
+		expect(html).toMatch(/<th data-papel="titulo">LEAD</)
+		expect(html).toMatch(/<th[^>]*data-papel="estado">SITUAÇÃO</)
+		expect(html).toMatch(/<th[^>]*data-papel="contexto">CORRETOR</)
+		expect(html).toMatch(/<th[^>]*data-papel="numero">ESPERA</)
+		expect(html).toMatch(/<th[^>]*data-papel="acao">AÇÕES</)
+		expect(html).not.toMatch(/<th[^>]*>(TRIAGEM|STATUS)</)
 	})
 
-	it('Triar e Delegar são botões, na mesma linha do selo: a triagem não aumenta a linha', () => {
-		const linha = renderToStaticMarkup(
-			<LeadsParaRecuperar
-				{...props}
-				leads={[{ ...primeiro, triagem: null, delegadaA: null }]}
-				triagem={acoes}
-			/>,
+	/** C-11: origem · WhatsApp · CPF mascarado na 2ª linha do nome (D-7: o CPF como a máscara de hoje). */
+	it('o CPF mascarado vai à 2ª linha do nome, com a origem; a linha sem nenhum dos dois não tem 2ª linha', () => {
+		const [primeira] = linhasDe(html) as [string]
+		expect(primeira).toMatch(
+			/data-slot="segunda-linha"><span data-slot="cpf-do-lead">CPF •••\.318\.•••-••<\/span>/,
 		)
-		expect(linha).toMatch(/data-forma="botao"[^>]*>Triar</)
-		expect(linha).toMatch(/data-forma="botao"[^>]*>Delegar</)
-		expect(linha).toContain('data-slot="triagem-do-lead" data-em-linha')
-		expect(linha).not.toContain('data-empilhadas')
+		const comOrigem = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} leads={[{ ...primeiro, origem: 'Instagram' }]} />,
+		)
+		expect(comOrigem).toMatch(
+			/data-slot="segunda-linha"><span data-slot="origem-do-lead">Instagram<\/span> · <span data-slot="cpf-do-lead">CPF •••\.318\.•••-••<\/span>/,
+		)
+		const nada = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} leads={[{ ...primeiro, cpf: '—', origem: null }]} />,
+		)
+		expect(nada).not.toMatch(/data-papel="titulo"(?:(?!<\/td>)[\s\S])*segunda-linha/)
 	})
 
-	it('o Enviar é o botão cheio da linha; o Vincular, de contorno', () => {
-		const linha = renderToStaticMarkup(
+	/**
+	 * C-14, sítio A02 (D-9): uma ação cheia por linha. Retomar, Enviar e Triar disputam o lugar nesta ordem, e o
+	 * resto vai ao ⋯ (Delegar, Redistribuir e Vincular nunca são o botão cheio). Sem ação, sem botão e sem ⋯.
+	 */
+	it('uma ação cheia por linha', () => {
+		// a fila da story: nenhuma linha passa de uma
+		for (const linha of linhasDe(html)) expect(cheias(linha)).toBeLessThanOrEqual(1)
+		// tudo disponível: o Retomar é o único botão, e o ⋯ guarda o resto
+		const tudo = renderToStaticMarkup(
 			<LeadsParaRecuperar
 				{...props}
-				leads={[{ ...primeiro, acaoDeEnvio: 'Enviar ao corretor', acaoDeVinculo: true }]}
+				leads={[{ ...primeiro, delegadaA: 'Rita', acaoDeEnvio: 'Enviar ao corretor', acaoDeVinculo: true }]}
 			/>,
 		)
-		expect(linha).toMatch(/data-forma="botao" data-destaque="true"[^>]*>.*Enviar ao corretor</)
-		expect(linha).toMatch(/data-forma="botao"[^>]*>Vincular</)
-		// na coluna AÇÕES, um embaixo do outro (task 80)
-		expect(linha).toContain('class="dwhub-tabela-acoes" data-empilhadas')
+		expect(cheias(tudo)).toBe(1)
+		expect(tudo.match(/<button[^>]*data-slot="link"/g)).toHaveLength(1)
+		expect(tudo).toMatch(/data-destaque="true"[^>]*>Retomar</)
+		for (const fora of ['>Triar<', '>Delegar<', '>Enviar ao corretor<', '>Redistribuir<', '>Vincular<'])
+			expect(tudo).not.toContain(fora)
+		expect(tudo).toContain('data-slot="menu-da-linha"')
+		// o Redistribuir nunca é cheio: sem triagem, a linha fica só com o ⋯
+		const redistribuir = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				triagem={undefined}
+				leads={[{ ...primeiro, acaoDeEnvio: 'Redistribuir' }]}
+			/>,
+		)
+		expect(cheias(redistribuir)).toBe(0)
+		expect(redistribuir.match(/<button[^>]*data-slot="link"/g)).toBeNull()
+		expect(redistribuir).toContain('data-slot="menu-da-linha"')
+		// triagem encerrada, sem envio nem vínculo: sem botão e sem ⋯
+		const nenhuma = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[
+					{ ...primeiro, triagem: { rotulo: 'Nada consta', tom: 'green', descricao: null, encerrada: true } },
+				]}
+			/>,
+		)
+		expect(nenhuma).not.toContain('data-slot="menu-da-linha"')
+		expect(nenhuma).not.toContain('data-slot="link"')
+	})
+
+	/**
+	 * C-14, sítio A02, e a matriz de estados (ação principal): a ação que tira o botão da linha (Retomar, Enviar)
+	 * ou a releitura que tira a linha deixa o foco no `body`. A região da lista (`tabIndex={-1}`) o recebe.
+	 */
+	it('a ação que tira o ⋯ devolve o foco à região', () => {
+		expect(html).toMatch(
+			/<div[^>]*data-slot="regiao-da-lista"[^>]*tabindex="-1"|<div[^>]*tabindex="-1"[^>]*data-slot="regiao-da-lista"/,
+		)
+		const focos: unknown[] = []
+		const regiao = { focus: (opcoes?: FocusOptions) => focos.push(opcoes) }
+		const corpo = {}
+		// o botão (ou o ⋯) que tinha o foco saiu da página e o foco caiu no body
+		expect(devolverOFocoARegiao({ ultimo: { isConnected: false }, ativo: corpo, corpo, regiao })).toBe(true)
+		expect(focos).toEqual([{ preventScroll: true }])
+		// o elemento continua na página, ou o foco já está noutro lugar (o diálogo): não se mexe
+		focos.length = 0
+		expect(devolverOFocoARegiao({ ultimo: { isConnected: true }, ativo: corpo, corpo, regiao })).toBe(false)
+		expect(devolverOFocoARegiao({ ultimo: { isConnected: false }, ativo: {}, corpo, regiao })).toBe(false)
+		expect(devolverOFocoARegiao({ ultimo: null, ativo: corpo, corpo, regiao })).toBe(false)
+		expect(devolverOFocoARegiao({ ultimo: { isConnected: false }, ativo: corpo, corpo, regiao: null })).toBe(
+			false,
+		)
+		expect(focos).toEqual([])
 	})
 })
 

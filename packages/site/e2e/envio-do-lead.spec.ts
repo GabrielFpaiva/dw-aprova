@@ -76,9 +76,8 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 	let enviado = false
 	const pedidos: unknown[] = []
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
-		json(
-			route,
-			fila(
+		json(route, {
+			...fila(
 				enviado
 					? {
 							...LEAD,
@@ -87,7 +86,9 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 						}
 					: LEAD,
 			),
-		),
+			// a API com triagem: o "Delegar" fica no ⋯ depois do envio, e a ausência de "Enviar" se prova com o menu aberto
+			correspondentes: [],
+		}),
 	)
 	await page.route(`${API}/leads/l1/envios`, async route => {
 		pedidos.push(route.request().postDataJSON())
@@ -112,10 +113,14 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 	expect(pedidos).toEqual([{ corretorId: MARCIA, responsavelEsperadoId: null }])
 	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado a Márcia Souza' })).toBeVisible()
 	// task 76: o envio vivo é um selo com o que falta do prazo (review da #197: o texto de antes ficou aqui)
-	await expect(linhas(page).first()).toContainText(
-		/Aguardando Márcia Souza[\s\S]*Não alterar notificação • [45] min/,
-	)
+	await expect(linhas(page).first()).toContainText(/Aguardando Márcia Souza · [45] min/)
+	// o "Enviar" saiu da linha com o envio, e o foco não se perde no <body>: cai na região da lista
+	await expect(page.locator('[data-slot="regiao-da-lista"]')).toBeFocused()
 	await expect(linhas(page).first().getByRole('button', { name: 'Enviar' })).toHaveCount(0)
+	// a ausência só prova algo com o ⋯ aberto: o "Delegar" visível mostra que o menu está aberto
+	await linhas(page).first().getByRole('button', { name: 'Mais ações para Ana Paula Moreira' }).click()
+	await expect(page.getByRole('menuitem', { name: 'Delegar' })).toBeVisible()
+	await expect(page.getByRole('menuitem', { name: /^(Enviar ao corretor|Redistribuir)$/ })).toHaveCount(0)
 })
 
 /** Task 118 (C-14): a gerente se escolhe como destino. A leitura traz `voce`; o envio a si vale na hora. */
@@ -191,7 +196,9 @@ test('o lead com responsável é redistribuído, e o responsável não está ent
 	)
 
 	await page.goto('/dwhub/leads')
-	await linhas(page).first().getByRole('button', { name: 'Redistribuir' }).click()
+	// "Redistribuir" nunca é a ação cheia da linha (task 125-B3): mora no ⋯
+	await linhas(page).first().getByRole('button', { name: 'Mais ações para Ana Paula Moreira' }).click()
+	await page.getByRole('menuitem', { name: 'Redistribuir' }).click()
 
 	const dialogo = page.getByRole('dialog', { name: 'Redistribuir lead' })
 	await expect(dialogo).toContainText('Ana Paula Moreira · hoje com Rafael Lima')

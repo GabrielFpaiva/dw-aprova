@@ -185,6 +185,12 @@ interface VinculoAberto {
 const ESPERA_DA_BUSCA_MS = 300
 
 /**
+ * O `focoDeRetorno` dos diálogos de Triar e Delegar (125-B3, C-14): o `Dialogo` devolve o foco ao ⋯ que abriu se ele
+ * continua na linha, e, senão (a linha saiu da leitura), cai aqui, na região da lista (`tabIndex={-1}`, de `Leads`).
+ */
+const regiaoDaLista = () => document.querySelector<HTMLElement>('[data-slot="regiao-da-lista"]')
+
+/**
  * A02 do Gerente ligada à API (task 53). Aba, corretor, busca, triagem e atribuição (task 72) moram na URL; a troca mantém a tela e
  * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
  */
@@ -321,7 +327,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	}, [vinculoFechaSozinho])
 
 	// Task 62: triar, delegar e retomar.
-	const triar = useDialogoDeTriagem(leitura.recarregar)
+	const triar = useDialogoDeTriagem(leitura.recarregar, regiaoDaLista)
 	/** Um lead pela coluna TRIAGEM, ou vários pela seleção em lote: o mesmo diálogo, um PUT por lead. */
 	const [delegando, setDelegando] = useState<{ ids: string[]; nome: string } | null>(null)
 	const [correspondente, setCorrespondente] = useState('')
@@ -643,6 +649,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				busca={texto}
 				aoBuscar={buscar}
 				subtituloDaFila={subtituloDaFila(prazoDeContatoDias, aplicado?.ordem ?? null)}
+				prazoDeContatoDias={prazoDeContatoDias}
 				vazio={vazioDaFila({
 					...filtros,
 					triagem: aplicado?.triagem ?? null,
@@ -862,6 +869,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			{delegando ? (
 				<DialogoDeEscolha
 					icone={UserRoundCheck}
+					focoDeRetorno={regiaoDaLista}
 					titulo="Delegar a triagem"
 					subtitulo={`${delegando.nome} · o correspondente tria e a linha volta com o resultado`}
 					campo={{ rotulo: 'Correspondente', icone: UserRoundCheck, vazio: 'Escolha o correspondente' }}

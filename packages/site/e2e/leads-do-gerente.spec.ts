@@ -109,7 +109,8 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	page,
 }) => {
 	await entrar(page, 'GERENTE')
-	await fila(page)
+	// com `correspondentes` a linha ganha um ⋯ (com "Delegar"): sem menu, "não há botão de corretor" passaria à toa
+	await fila(page, () => ({ ...FILA, correspondentes: [] }))
 
 	await page.getByRole('navigation').getByRole('link', { name: 'Leads' }).click()
 
@@ -119,14 +120,21 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	const primeira = linhas(page).first()
 	await expect(primeira).toContainText('Ana Paula Moreira')
 	await expect(primeira).toContainText('Camila Rocha')
-	await expect(primeira).toContainText('Vencendo o prazo')
+	// a linha urgente mantém o selo do estado real e marca a urgência no atributo e na espera (task 125-B3)
+	await expect(primeira).toHaveAttribute('data-urgente', '')
+	await expect(primeira).toContainText('Contato pendente')
+	await expect(primeira).toContainText('prazo era 2 d')
+	await expect(primeira).not.toContainText('Vencendo o prazo')
+	await expect(linhas(page).nth(1)).not.toHaveAttribute('data-urgente', '')
 	await expect(linhas(page).nth(1)).toContainText('Diego Barros')
 	await expect(page.getByText('1 vencendo o prazo')).toBeVisible()
 	await expect(page.getByText('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')).toBeVisible()
-	// só leitura: o Gerente vê e não opera (decisão 11)
-	await expect(
-		page.getByRole('button', { name: /Registrar|Marcar contato|Enviar para avaliação|Liberar/ }),
-	).toHaveCount(0)
+	// só leitura: o Gerente vê e não opera (decisão 11). A ausência se prova com o ⋯ da linha aberto
+	await primeira.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' }).click()
+	await expect(page.getByRole('menuitem', { name: 'Delegar' })).toBeVisible()
+	const operar = /Registrar|Marcar contato|Enviar para avaliação|Liberar/
+	await expect(page.getByRole('menuitem', { name: operar })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: operar })).toHaveCount(0)
 })
 
 test('a aba e a busca vão à URL e à API', async ({ page }) => {

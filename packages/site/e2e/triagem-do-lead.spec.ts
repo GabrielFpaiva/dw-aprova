@@ -119,6 +119,58 @@ test('o Gerente tria o lead: "Outro" pede a descrição, e a linha volta com o s
 	expect(corpos).toEqual([{ triagem: 'OUTRO', descricao: 'Mora em outra cidade' }])
 	await expect(linha).toContainText('Outro')
 	await expect(linha).not.toContainText('Não triado')
+	// o "Triar" continua na linha (a triagem refaz-se até ser encerrada): o foco volta ao botão que abriu o diálogo
+	await expect(linha.getByRole('button', { name: 'Triar' })).toBeFocused()
+})
+
+/**
+ * 125-B3 (C-14): o "Triar" e o "Delegar" que tiram o lead da lista (a leitura relida já não o traz, como numa lista
+ * filtrada) devolvem o foco à região da lista, e não ao <body>: o botão e o ⋯ que abriram o diálogo saíram com a linha.
+ */
+test('o Triar e o Delegar que tiram a linha da lista devolvem o foco à região', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	let saiu = false
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		const corpo = fila(linhaDoCliente())
+		return json(route, saiu ? { ...corpo, leads: corpo.leads.filter(l => l.id !== 'l1') } : corpo)
+	})
+	await page.route(`${API}/leads/l1/triagem`, route => {
+		saiu = true
+		return json(route, { triagem: 'NOME_SUJO', triagemDescricao: null, triadaEm: new Date() })
+	})
+	await page.route(`${API}/leads/l1/triagem/delegacao`, route => {
+		saiu = true
+		return json(route, {
+			correspondenteId: RODRIGO,
+			correspondente: 'Rodrigo Caldas',
+			delegadaEm: new Date(),
+		})
+	})
+	await page.goto('/dwhub/leads')
+	const regiao = page.locator('[data-slot="regiao-da-lista"]')
+
+	// Triar: o botão cheio da linha
+	await linhaDe(page, 'Ana Paula Moreira').getByRole('button', { name: 'Triar' }).click()
+	let dialogo = page.getByRole('dialog')
+	await dialogo.getByLabel('Resultado').selectOption('NOME_SUJO')
+	await dialogo.getByRole('button', { name: 'Salvar triagem' }).click()
+	await expect(dialogo).toHaveCount(0)
+	await expect(linhaDe(page, 'Ana Paula Moreira')).toHaveCount(0)
+	await expect(regiao).toBeFocused()
+
+	// Delegar: pelo ⋯ da linha, que também sai com ela
+	saiu = false
+	await page.reload()
+	await linhaDe(page, 'Ana Paula Moreira')
+		.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' })
+		.click()
+	await page.getByRole('menuitem', { name: 'Delegar' }).click()
+	dialogo = page.getByRole('dialog')
+	await dialogo.getByLabel('Correspondente').selectOption(RODRIGO)
+	await dialogo.getByRole('button', { name: 'Delegar' }).click()
+	await expect(dialogo).toHaveCount(0)
+	await expect(linhaDe(page, 'Ana Paula Moreira')).toHaveCount(0)
+	await expect(regiao).toBeFocused()
 })
 
 test('o lead da captura mostra o WhatsApp junto do nome', async ({ page }) => {
@@ -158,17 +210,23 @@ test('o Gerente delega a um correspondente e retoma; o "Retomar" velho relê e e
 	await page.goto('/dwhub/leads')
 
 	const linha = linhaDe(page, 'Ana Paula Moreira')
-	await linha.getByRole('button', { name: 'Delegar' }).click()
+	// "Delegar" nunca é a ação cheia da linha (task 125-B3): mora no ⋯
+	await linha.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' }).click()
+	await page.getByRole('menuitem', { name: 'Delegar' }).click()
 	const dialogo = page.getByRole('dialog')
 	await dialogo.getByLabel('Correspondente').selectOption(RODRIGO)
 	await dialogo.getByRole('button', { name: 'Delegar' }).click()
 	await expect(dialogo).toHaveCount(0)
 	expect(pedidos[0]).toEqual({ metodo: 'PUT', corpo: { correspondenteId: RODRIGO } })
 	await expect(linha).toContainText('com Rodrigo Caldas')
+	// o ⋯ que abriu o diálogo continua na linha delegada (com "Triar"): o foco volta a ele
+	await expect(linha.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' })).toBeFocused()
 
 	await linha.getByRole('button', { name: 'Retomar' }).click()
 	await expect(linha).not.toContainText('com Rodrigo Caldas')
 	expect(pedidos[1]?.metodo).toBe('DELETE')
+	// o "Retomar" saiu da linha e levou o foco junto: ele cai na região da lista, não no <body>
+	await expect(page.locator('[data-slot="regiao-da-lista"]')).toBeFocused()
 
 	// a tela velha: a linha ainda diz "com Rodrigo", mas ele já triou
 	atual = linhaDoCliente({ triagemDelegadaA: { id: RODRIGO, nome: 'Rodrigo Caldas' } })
@@ -189,7 +247,10 @@ test('sem correspondente ativo, o "Delegar" diz o que fazer em vez de oferecer u
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => json(route, fila(linhaDoCliente(), [])))
 	await page.goto('/dwhub/leads')
 
-	await linhaDe(page, 'Ana Paula Moreira').getByRole('button', { name: 'Delegar' }).click()
+	await linhaDe(page, 'Ana Paula Moreira')
+		.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' })
+		.click()
+	await page.getByRole('menuitem', { name: 'Delegar' }).click()
 	await expect(page.getByRole('dialog')).toContainText('Nenhum correspondente ativo')
 	await expect(page.getByRole('dialog').getByRole('button', { name: 'Delegar' })).toBeDisabled()
 })
@@ -197,11 +258,21 @@ test('sem correspondente ativo, o "Delegar" diz o que fazer em vez de oferecer u
 test('com a API de antes da triagem, a A02 não oferece triar nem delegar', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const { correspondentes: _, ...semTriagem } = fila(linhaDoCliente())
-	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => json(route, semTriagem))
+	// a captura ganha `podeVincular` para a linha ter um ⋯ (só com "Vincular"): sem menu, a ausência passaria à toa
+	const comVinculo = {
+		...semTriagem,
+		leads: semTriagem.leads.map(l => ({ ...l, podeVincular: l.id === 'l2' })),
+	}
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => json(route, comVinculo))
 	await page.goto('/dwhub/leads')
 
-	await expect(linhaDe(page, 'Ana Paula Moreira')).toContainText('Não triado')
+	const captura = linhaDe(page, 'Carla da Captura')
+	await captura.getByRole('button', { name: 'Mais ações para Carla da Captura' }).click()
+	// o menu está aberto (o "Vincular" aparece); aí sim a ausência de "Triar" e "Delegar" prova algo
+	await expect(page.getByRole('menuitem', { name: 'Vincular' })).toBeVisible()
+	await expect(page.getByRole('menuitem', { name: /^(Triar|Delegar)$/ })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: /^(Triar|Delegar)$/ })).toHaveCount(0)
+	await expect(linhaDe(page, 'Ana Paula Moreira')).toContainText('Não triado')
 })
 
 test('o correspondente tria o lead delegado na C01, e a linha sai', async ({ page }) => {
