@@ -66,7 +66,7 @@ seu spec novo). `Modelo: sonnet` sem motivo escrito = o padrão do papel (`ts-im
 - **Depende de:** nada
 - **Files:**
   - `packages/site/components/hub/Tabela.tsx` (`Coluna.papel`, `LinhaDaTabela.urgente` → `data-urgente`, `data-papel` nas células; sem `papel` o HTML é o de hoje; **o `CONTROLE` de `:45` ganha `[role="menu"]`** — o `[role="menuitem"]` é redundante, os itens são `button`) e `Tabela.test.tsx` (:5 e :130 da coluna CPF passam a uma coluna qualquer; casos novos dos papéis; o HTML de uma tabela sem papéis comparado ao de antes; **linha com `href`: clicar no contêiner do menu não navega**)
-  - `packages/site/components/hub/MenuDaLinha.tsx` (novo: botão ⋯ `aria-haspopup="menu"`, nome "Mais ações para <nome>", `role="menu"`/`menuitem`, foco no 1º item, setas, Esc devolve o foco ao ⋯, toque fora fecha por `pointerdown`, item `perigo` em `--danger`; `data-slot` no ⋯ e nos itens; **ao escolher um item, devolve o foco ao ⋯ antes de chamar a ação dele**; **o menu `position: fixed` fecha ao rolar ou redimensionar e quando a linha sai da leitura (releitura de 30 s da A02), com o foco na região da lista**; reusa `teclaNoMenu` de `lib/hub/teclasDoSeletor.ts`) e `MenuDaLinha.test.tsx`, `MenuDaLinha.stories.tsx`
+  - `packages/site/components/hub/MenuDaLinha.tsx` (novo: botão ⋯ `aria-haspopup="menu"`, nome "Mais ações para <nome>", `role="menu"`/`menuitem`, foco no 1º item, setas, Esc devolve o foco ao ⋯, toque fora fecha por `pointerdown`, item `perigo` em `--danger`; `data-slot` no ⋯ e nos itens; **ao escolher um item, devolve o foco ao ⋯ antes de chamar a ação dele**; **o menu `position: fixed` fecha ao rolar ou redimensionar com o foco no ⋯; quando a linha sai da leitura (releitura de 30 s da A02), com o foco na região da lista** (decisão do ts-consultor, 02/12: a mesma regra do `focoDeRetorno` do diálogo); reusa `teclaNoMenu` de `lib/hub/teclasDoSeletor.ts`) e `MenuDaLinha.test.tsx`, `MenuDaLinha.stories.tsx`
   - `packages/site/components/hub/catalogo.css` (desktop: 2ª linha do título, `data-urgente` com a faixa `--danger` na borda esquerda, `data-papel="numero"` com `tabular-nums` à direita, o menu sobre o painel sem ser cortado pelo `overflow` dele — abre por `position: fixed` calculada ou para cima quando falta espaço)
 - **Interfaces:** spec § Contratos (`Coluna.papel`, `LinhaDaTabela.urgente`).
 - **Critérios:** C-10 (vermelho: mudar o HTML de uma tabela sem papel e ver o teste de igualdade falhar); C-14, lado do
@@ -169,7 +169,7 @@ de novo os scripts da A (camada nova: o ⋯ é `position: fixed`).
 - **B3c** · **Agente:** ts-testador-e2e · **Modelo:** sonnet · **Depende de:** B3
   - **Files:** `packages/site/e2e/menu-da-linha-da-a02.spec.ts` (novo)
   - **O quê:** o botão principal e o ⋯ de cada linha da A02, cada item do menu (o diálogo certo abre; Esc fecha e o foco
-    volta ao ⋯); **rolar a página ou redimensionar com o menu aberto: ele fecha**; a ação que tira o ⋯ (Retomar) leva o
+    volta ao ⋯); **rolar a página ou redimensionar com o menu aberto: ele fecha e o foco fica no ⋯ da mesma linha** (a 1280 px: abrir o ⋯ pelo teclado, rolar o painel de lado, conferir que o elemento ativo é o ⋯ daquela linha); a ação que tira o ⋯ (Retomar) leva o
     foco à região da lista; o clique no contêiner do menu não navega pela linha.
   - **Critérios:** C-14, C-15 · **Portão:** `cd packages/site && PLAYWRIGHT_PORT=3190 PLAYWRIGHT_CHANNEL=chrome bun x playwright test e2e/menu-da-linha-da-a02.spec.ts --workers=1`
 - **B4c** · **Agente:** ts-testador-e2e · **Modelo:** sonnet · **Depende de:** B4
