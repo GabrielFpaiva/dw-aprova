@@ -20,6 +20,8 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 		abaAtiva: 'TODOS',
 		busca: '',
 		contagem: { TODOS: 32, EM_NEGOCIACAO: 12, AGUARDANDO_DOCUMENTO: 5, SEM_NEGOCIACAO: 15 },
+		// o desenho do pen (nHnV7): "Filtrar" sem filtro ligado e "32 clientes"
+		total: 32,
 		clientes: [
 			{
 				id: '1',
@@ -120,6 +122,20 @@ export const ComCreditoNaoAprovado: StoryObj<typeof ClientesDoCorretor> = {
 	},
 }
 
+/**
+ * 125-A: a etapa "Documentos" ligada na aba "Todos" e a busca: o chip, o "Filtrar (1)", o "Limpar tudo" e o "1 de 32
+ * clientes" (a etapa recorta a lista e não a contagem da aba). Fora do pen e da régua.
+ */
+export const ComEtapaEBusca: StoryObj<typeof ClientesDoCorretor> = {
+	args: {
+		...Padrao.args,
+		etapa: 'DOCUMENTOS',
+		busca: 'ricardo',
+		total: 1,
+		clientes: (Padrao.args?.clientes ?? []).filter(c => c.etapa === 'DOCUMENTOS'),
+	},
+}
+
 /** A carteira sem cliente: a tabela diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
 export const Vazia: StoryObj<typeof ClientesDoCorretor> = {
 	args: {
@@ -127,6 +143,7 @@ export const Vazia: StoryObj<typeof ClientesDoCorretor> = {
 		abaAtiva: 'TODOS',
 		busca: '',
 		contagem: { TODOS: 0, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 0, SEM_NEGOCIACAO: 0 },
+		total: 0,
 		clientes: [],
 	},
 }

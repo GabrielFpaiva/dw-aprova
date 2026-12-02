@@ -16,7 +16,7 @@ import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulac
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
-import { type AbaClientes, Clientes } from '../Clientes'
+import { type AbaClientes, Clientes, LeituraFalhaDaCarteira } from '../Clientes'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
@@ -119,14 +119,25 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
 	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0, leitura.relendo)
 	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
-	if (leitura.estado !== 'pronta')
+	const escopo = correspondente ? 'clientes dos seus processos' : undefined
+	if (leitura.estado === 'erro')
+		// a leitura falhou: o erro de sempre, com a barra acima e os chips à vista para desfazer o filtro (125-A, matriz de
+		// estados). Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL escolheu.
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.A03}
+			<LeituraFalhaDaCarteira
 				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				erro={leitura.erro}
+				escopo={escopo}
+				abaAtiva={aba}
+				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+				corretorId={corretorId}
+				filtroDeCredito={credito ? { escolhido: credito } : undefined}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
 			/>
 		)
+	if (leitura.estado !== 'pronta') return <EstadoDaTela forma={ESQUELETO_DA_TELA.A03} navbar={navbar} />
 
 	const agora = new Date()
 	return (
@@ -134,24 +145,21 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 			<Clientes
 				paginacao={{ pagina: leitura.dados.pagina, aoIrPara: paginas.aoIrPara }}
 				iniciais={iniciais}
-				escopo={correspondente ? 'clientes dos seus processos' : undefined}
+				escopo={escopo}
 				navbarDoPapel={navbarDoPapel}
 				contagem={leitura.dados.contagem}
 				abaAtiva={aba}
 				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
 				corretores={opcoesDaLeitura(leitura.dados.corretores)}
 				corretorId={corretorId}
-				aoFiltrarCorretor={id => trocar({ corretor: id })}
 				busca={busca.texto}
 				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
+				// o `pagina.total` é o do recorte (aba, corretor, crédito e busca); enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : leitura.dados.pagina?.total}
 				filtroDeCredito={
 					// o crédito da URL só aparece escolhido se a leitura diz que o aplicou (review da #192)
-					leitura.dados.recorte
-						? {
-								escolhido: creditoNaTela(credito, leitura.dados.recorte),
-								aoFiltrar: novo => trocar({ credito: novo }),
-							}
-						: undefined
+					leitura.dados.recorte ? { escolhido: creditoNaTela(credito, leitura.dados.recorte) } : undefined
 				}
 				clientes={leitura.dados.clientes.map(c => ({
 					id: c.id,

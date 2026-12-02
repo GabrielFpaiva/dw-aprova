@@ -74,23 +74,25 @@ test.describe('B04 · Meus clientes do corretor', () => {
 		await page.goto('/dwhub/clientes')
 		await expect(page.getByRole('link', { name: 'Thiago Souza' })).toBeVisible()
 
-		// o seletor abre a lista, e Esc fecha e devolve o foco ao gatilho (task 46, parcial)
-		const seletor = page.getByRole('button', { name: 'Filtrar por etapa: Todas as etapas' })
-		await seletor.click()
-		await expect(page.getByRole('listbox')).toBeVisible()
+		// a etapa mora no painel do "Filtrar" (125-A): ele abre, e Esc fecha e devolve o foco ao botão
+		const filtrar = page.locator('[data-slot="filtrar"]')
+		const painel = page.getByRole('dialog', { name: 'Filtros' })
+		await filtrar.click()
+		await expect(painel).toBeVisible()
 		await page.keyboard.press('Escape')
-		await expect(page.getByRole('listbox')).toHaveCount(0)
-		await expect(seletor).toBeFocused()
+		await expect(painel).toHaveCount(0)
+		await expect(filtrar).toBeFocused()
 
-		// o toque fora fecha: só `pointerdown`, sem o `mousedown` que o toque não manda (task 46)
-		await seletor.click()
-		await expect(page.getByRole('listbox')).toBeVisible()
-		await page.locator('body').dispatchEvent('pointerdown')
-		await expect(page.getByRole('listbox')).toHaveCount(0)
-
-		await seletor.click()
-		await page.getByRole('option', { name: 'Simulação pronta' }).click()
+		await filtrar.click()
+		await painel
+			.getByRole('group', { name: 'Etapa' })
+			.locator('label', { hasText: 'Simulação pronta' })
+			.click()
 		await expect(page).toHaveURL(/\/dwhub\/clientes\?etapa=SIMULACAO_PRONTA$/)
+		await painel.getByRole('button', { name: /^Ver / }).click()
+		await expect(painel).toHaveCount(0)
+		await expect(filtrar).toContainText('Filtrar (1)')
+		await expect(page.getByRole('button', { name: 'Tirar o filtro Etapa: Simulação pronta' })).toBeVisible()
 		await expect(page.getByText('Nenhum cliente na etapa "Simulação pronta".')).toBeVisible()
 		expect(pedidos).toContain('/hub/corretor/clientes?etapa=SIMULACAO_PRONTA')
 
@@ -101,12 +103,11 @@ test.describe('B04 · Meus clientes do corretor', () => {
 
 		// recarregar mantém o recorte: a URL é quem guarda
 		await page.reload()
-		await expect(page.getByRole('button', { name: 'Filtrar por etapa: Simulação pronta' })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Tirar o filtro Etapa: Simulação pronta' })).toBeVisible()
 		await expect(page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })).toHaveValue('Thiago')
 
-		// "Todas as etapas" tira o filtro da URL
-		await page.getByRole('button', { name: 'Filtrar por etapa: Simulação pronta' }).click()
-		await page.getByRole('option', { name: 'Todas as etapas' }).click()
+		// o ✕ do chip tira o filtro da URL e deixa a busca
+		await page.getByRole('button', { name: 'Tirar o filtro Etapa: Simulação pronta' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/clientes\?busca=Thiago$/)
 
 		// o "Clientes" da navbar, na própria tela, limpa a URL: o campo segue, e não devolve o texto

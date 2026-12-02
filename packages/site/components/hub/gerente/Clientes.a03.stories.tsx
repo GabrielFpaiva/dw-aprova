@@ -28,6 +28,8 @@ export const Padrao: StoryObj<typeof Clientes> = {
 			SEM_NEGOCIACAO: 185,
 		},
 		abaAtiva: 'TODOS',
+		// o desenho do pen (pfG6f): "Filtrar" sem filtro ligado e "342 clientes"
+		total: 342,
 		clientes: [
 			{
 				id: '1',

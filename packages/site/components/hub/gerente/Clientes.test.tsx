@@ -8,6 +8,8 @@ const { Carteira, CarteiraComCredito, ContratoEEntrega } = await import('./Clien
 const { ComCreditoNaoAprovado, Padrao: DoCorretor } = await import('../corretor/Clientes.stories')
 const { Clientes } = await import('./Clientes')
 const { ClientesDoCorretor } = await import('../corretor/Clientes')
+const { BarraDeFiltros } = await import('../BarraDeFiltros')
+const { propsDoTipo } = await import('@/lib/testes/semDom')
 
 type Props = ComponentProps<typeof Clientes>
 type PropsDoCorretor = ComponentProps<typeof ClientesDoCorretor>
@@ -48,17 +50,20 @@ describe('hub · imóvel entregue na carteira (A03 e B04)', () => {
 
 /** Task 72: a etiqueta do crédito (task 65) e o filtro da fila de quem espera a análise. */
 describe('hub · crédito na carteira (A03 e B04)', () => {
+	/** As chaves das dimensões que a A03 deu à barra (125-A): o crédito só com a API que o aplica. */
+	const dimensoesDaBarra = (props: Props) =>
+		propsDoTipo(Clientes(props), BarraDeFiltros)?.dimensoes.map(d => d.chave)
+
 	it('sem crédito e sem o filtro, a A03 fica como no pen', () => {
 		const html = renderToStaticMarkup(<Clientes {...(Carteira.args as Props)} />)
-		expect(html).not.toContain('data-slot="filtro-do-credito"')
+		expect(dimensoesDaBarra(Carteira.args as Props)).toEqual(['corretor'])
 		expect(html).not.toContain('Aguardando análise')
 		expect(html).not.toContain('Crédito não aprovado')
 	})
 
-	it('a linha com crédito troca o selo, e o filtro fica junto do corretor', () => {
+	it('a linha com crédito troca o selo, e o filtro do crédito é a dimensão que vem depois do corretor na barra', () => {
 		const html = renderToStaticMarkup(<Clientes {...(CarteiraComCredito.args as Props)} />)
-		expect(html).toContain('data-slot="filtro-do-credito"')
-		expect(html).toContain('Todo crédito')
+		expect(dimensoesDaBarra(CarteiraComCredito.args as Props)).toEqual(['corretor', 'credito'])
 		expect(html).toContain('data-tom="warn">Aguardando análise')
 		expect(html).toContain('data-tom="danger">Crédito não aprovado')
 	})

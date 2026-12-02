@@ -12,7 +12,7 @@ import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFil
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
-import { ClientesDoCorretor, ETAPAS_DA_ABA } from '../Clientes'
+import { ClientesDoCorretor, ETAPAS_DA_ABA, LeituraFalhaDosClientes } from '../Clientes'
 import { NAVBAR_DO_CORRETOR } from './navbar'
 
 /** O que `GET /hub/corretor/clientes` devolve (CarteiraDoCorretorOutputSchema, na API). */
@@ -38,7 +38,7 @@ interface CarteiraLida {
 const ABAS: readonly AbaDeClientes[] = ['EM_NEGOCIACAO', 'AGUARDANDO_DOCUMENTO', 'SEM_NEGOCIACAO']
 
 /**
- * B04 ligada à API. Aba, etapa e busca moram na URL (`?aba=&etapa=&busca=`, task 20) e vão à API: a
+ * B04 ligada à API. Aba, etapa (o filtro da barra) e busca moram na URL (`?aba=&etapa=&busca=`, task 20) e vão à API: a
  * lista chega com 50 linhas no máximo (item 33).
  */
 export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) {
@@ -61,14 +61,28 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Novo cliente', icone: UserPlus, iconeNoCelular: Plus, aoClicar: aoNovoCliente },
 	}
-	if (leitura.estado !== 'pronta')
+	// a etapa da aba que a troca leva: a de outra aba não cabe na nova e sai junto
+	const trocarAba = (nova: AbaDeClientes) =>
+		trocar({
+			aba: nova === 'TODOS' ? null : nova,
+			etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
+		})
+	if (leitura.estado === 'erro')
+		// a leitura falhou: o erro de sempre, com a barra acima e o chip da etapa à vista para desfazer o filtro (125-A,
+		// matriz de estados)
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.B04}
+			<LeituraFalhaDosClientes
 				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				erro={leitura.erro}
+				abaAtiva={aba}
+				aoTrocarAba={trocarAba}
+				etapa={etapa}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
 			/>
 		)
+	if (leitura.estado !== 'pronta') return <EstadoDaTela forma={ESQUELETO_DA_TELA.B04} navbar={navbar} />
 
 	const agora = new Date()
 	const clientes: ClienteDoCorretor[] = leitura.dados.clientes.map(c => ({
@@ -95,15 +109,11 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 				busca={busca.texto}
 				etapa={etapa}
 				clientes={clientes}
-				// a etapa de outra aba não cabe na nova: sai junto
-				aoTrocarAba={nova =>
-					trocar({
-						aba: nova === 'TODOS' ? null : nova,
-						etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
-					})
-				}
-				aoFiltrarEtapa={nova => trocar({ etapa: nova })}
+				aoTrocarAba={trocarAba}
 				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
+				// o `pagina.total` é o do recorte (aba, etapa e busca); enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : leitura.dados.pagina?.total}
 				aoNovoCliente={aoNovoCliente}
 			/>
 		</EsmaeceAoRecarregar>

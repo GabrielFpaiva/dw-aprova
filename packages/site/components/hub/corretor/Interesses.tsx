@@ -108,6 +108,8 @@ export function Interesses(props: InteressesProps) {
 						'Empreendimento sem interesse nesta lista',
 					)}
 					opcoes={empreendimentos}
+					// ligado com o empreendimento escolhido, inclusive o que saiu das opções (125-A, D-5)
+					ativo={!!props.empreendimentoId}
 					aoEscolher={id => props.aoFiltrarEmpreendimento?.(id || null)}
 				/>
 			</Cabecalho>

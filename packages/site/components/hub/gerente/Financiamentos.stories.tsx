@@ -33,6 +33,8 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 			INCONFORME: 8,
 		},
 		abaAtiva: 'TODOS',
+		// o desenho do pen (s1u8HC): busca e "51 processos"
+		total: 51,
 		processos: [
 			{
 				id: '1',
@@ -89,6 +91,16 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 				etapa: 'AGUARDANDO_TROCA',
 			},
 		],
+	},
+}
+
+/** 125-A: a busca ligada, com o "Limpar tudo" e o "1 de 51 processos". Fora do pen e da régua. */
+export const ComBusca: StoryObj<typeof Financiamentos> = {
+	args: {
+		...Padrao.args,
+		busca: '0841',
+		total: 1,
+		processos: (Padrao.args?.processos ?? []).slice(0, 1),
 	},
 }
 

@@ -1,15 +1,16 @@
 import { Funnel, Plus, UserPlus } from 'lucide-react'
 import Link from 'next/link'
+import type { ComponentProps } from 'react'
 import { seloNaCarteira } from '@/lib/hub/creditoNaCarteira'
-import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
+import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, seloDesconhecido } from '../etapas'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -38,7 +39,7 @@ export type AbaDeClientes = 'TODOS' | 'EM_NEGOCIACAO' | 'AGUARDANDO_DOCUMENTO' |
 
 /**
  * As etapas que cada aba junta, na ordem do caminho — as mesmas de `ABAS_DA_CARTEIRA_DO_CORRETOR`, na
- * API. O seletor "Todas as etapas" oferece as da aba aberta: escolher uma etapa de fora dela daria
+ * API. O filtro de etapa da barra oferece as da aba aberta: escolher uma etapa de fora dela daria
  * sempre a lista vazia.
  */
 const EM_NEGOCIACAO: readonly EtapaDoCliente[] = [
@@ -105,22 +106,88 @@ export interface ClientesDoCorretorProps {
 	contagem: Record<AbaDeClientes, number>
 	abaAtiva: AbaDeClientes
 	busca: string
-	/** O seletor "Todas as etapas" (task 20): null é todas. */
+	/** A etapa do filtro da barra (task 20): null é todas. */
 	etapa?: EtapaDoCliente | null
 	clientes: ClienteDoCorretor[]
 	aoTrocarAba?: (aba: AbaDeClientes) => void
-	aoFiltrarEtapa?: (etapa: EtapaDoCliente | null) => void
 	aoBuscar?: (texto: string) => void
+	/** A `trocar` da barra (o ✕ do chip, o painel, o "Limpar tudo"): recebe `etapa` e `busca`, `null` tirando o filtro. */
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	/** O `pagina.total` da leitura, para o "N de M" (M é a contagem da aba ativa); indefinido enquanto a lista relê. */
+	total?: number
 	/** O botão da navbar, que leva à B14: nunca falta, o botão sempre age (spec 2026-09-25, decisão 3). */
 	aoNovoCliente: () => void
 }
 
+const semTroca = () => {}
+
+/** A dimensão da barra da B04: a etapa, entre as da aba aberta. */
+export function dimensoesDosClientes(
+	filtros: Pick<ClientesDoCorretorProps, 'abaAtiva' | 'etapa'>,
+): DimensaoDoFiltro[] {
+	return [
+		{
+			chave: 'etapa',
+			nome: 'Etapa',
+			icone: Funnel,
+			todos: 'Todas as etapas',
+			opcoes: ETAPAS_DA_ABA[filtros.abaAtiva].map(id => ({ id, rotulo: ETAPA[id].rotulo })),
+			escolhido: filtros.etapa ?? null,
+		},
+	]
+}
+
+/** As abas da barra: "Todos" e uma por situação. Sem `contagem` (a leitura falhou), só os rótulos. */
+const abasDosClientes = (contagem?: Record<AbaDeClientes, number>) =>
+	ABAS.map(aba => ({ ...aba, ...(contagem ? { contagem: contagem[aba.id] } : {}) }))
+
+export interface LeituraFalhaDosClientesProps
+	extends Pick<
+		ClientesDoCorretorProps,
+		'abaAtiva' | 'busca' | 'etapa' | 'aoTrocarAba' | 'aoBuscar' | 'aoTrocarFiltros'
+	> {
+	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
+	erro: Error
+}
+
+/**
+ * A B04 com a leitura da lista falhada (matriz de estados da 125-A): o `EstadoDaTela` de erro de sempre, com a barra
+ * acima dele e o chip da etapa da URL à vista, para desfazer o filtro que causou a falha. Sem a leitura não há
+ * contagem: as abas ficam só com o rótulo, e o rodapé do painel diz "Não foi possível contar".
+ */
+export function LeituraFalhaDosClientes({ navbar, erro, ...barra }: LeituraFalhaDosClientesProps) {
+	return (
+		<EstadoDaTela
+			navbar={navbar}
+			erro={erro}
+			acima={
+				<>
+					<Cabecalho titulo="Meus clientes" subtitulo="Os clientes da sua carteira" />
+					<BarraDeFiltros
+						abas={
+							<Abas
+								ativa={barra.abaAtiva}
+								aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDeClientes)}
+								abas={abasDosClientes()}
+							/>
+						}
+						dimensoes={dimensoesDosClientes(barra)}
+						aoTrocar={barra.aoTrocarFiltros ?? semTroca}
+						busca={{
+							placeholder: 'Buscar por nome ou CPF',
+							valor: barra.busca,
+							aoMudar: barra.aoBuscar ?? semTroca,
+						}}
+						total={{ erro: true, unidade: ['cliente', 'clientes'] }}
+					/>
+				</>
+			}
+		/>
+	)
+}
+
 /** B04 · Corretor — meus clientes (nHnV7). */
 export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
-	const etapas = comTodos(
-		'Todas as etapas',
-		ETAPAS_DA_ABA[props.abaAtiva].map(id => ({ id, rotulo: ETAPA[id].rotulo })),
-	)
 	return (
 		<TelaHub
 			navbar={{
@@ -138,27 +205,32 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 			<Cabecalho
 				titulo="Meus clientes"
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
-			>
-				<Seletor
-					icone={Funnel}
-					nome="Filtrar por etapa"
-					rotulo={rotuloDoFiltro(etapas, props.etapa ?? null, 'Todas as etapas')}
-					opcoes={etapas}
-					aoEscolher={id => props.aoFiltrarEtapa?.((id || null) as EtapaDoCliente | null)}
-				/>
-			</Cabecalho>
-			<Abas
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeClientes)}
-				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
-				<Busca
-					placeholder="Buscar por nome ou CPF"
-					largura={300}
-					valor={props.busca}
-					aoMudar={props.aoBuscar}
-				/>
-			</Abas>
+			/>
+			{/*
+			  A barra de filtros (125-A, C-2): as abas na 1ª linha; a busca, o "Filtrar (n)" com a etapa, o chip e o "N de M"
+			  na de baixo. A etapa saiu do cabeçalho.
+			*/}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={props.abaAtiva}
+						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeClientes)}
+						abas={abasDosClientes(props.contagem)}
+					/>
+				}
+				dimensoes={dimensoesDosClientes(props)}
+				aoTrocar={props.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: props.busca,
+					aoMudar: props.aoBuscar ?? semTroca,
+				}}
+				total={{
+					total: props.total,
+					daAba: props.contagem[props.abaAtiva],
+					unidade: ['cliente', 'clientes'],
+				}}
+			/>
 			<Painel
 				titulo="Carteira"
 				subtitulo="Etapa comercial mais recente de cada cliente"
