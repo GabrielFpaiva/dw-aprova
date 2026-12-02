@@ -1,15 +1,18 @@
 """Gera as logos da DW (horizontal e vertical; IMÓVEIS e APROVA; para fundo escuro e claro).
 
 Rodar da raiz: python3 design/marca/gerar.py
-O símbolo vem de packages/site/public/brand/monograma-cores.png; o texto usa a Avenir Next do macOS.
+O símbolo é o vetor do kit da marca no Drive (design/marca/dw-07-monograma-cores.svg), desenhado pelo
+rsvg-convert (brew install librsvg); o texto usa a Avenir Next do macOS.
 """
 
+import io
+import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
-SIMBOLO = RAIZ / 'packages/site/public/brand/monograma-cores.png'
+SIMBOLO = RAIZ / 'design/marca/dw-07-monograma-cores.svg'
 SAIDA = RAIZ / 'packages/site/public/brand'
 FONTE = '/System/Library/Fonts/Avenir Next.ttc'
 REGULAR, MEDIUM = 7, 5
@@ -26,7 +29,8 @@ CRECI = 'CRECI 2067 J'
 
 def simbolo(altura: int, fundo_escuro: bool) -> Image.Image:
 	"""O DW com o D (e as janelas) em branco no fundo escuro e em navy no claro; o W sempre verde."""
-	im = Image.open(SIMBOLO).convert('RGBA')
+	png = subprocess.run(['rsvg-convert', '-h', str(altura), str(SIMBOLO)], capture_output=True, check=True).stdout
+	im = Image.open(io.BytesIO(png)).convert('RGBA')
 	if fundo_escuro:
 		px = im.load()
 		for y in range(im.height):
@@ -34,8 +38,7 @@ def simbolo(altura: int, fundo_escuro: bool) -> Image.Image:
 				r, g, b, a = px[x, y]
 				if a and not g > r + 30:  # o que não é o verde do W é o navy do D
 					px[x, y] = (*BRANCO, a)
-	largura = round(im.width * altura / im.height)
-	return im.resize((largura, altura), Image.LANCZOS)
+	return im
 
 
 def fonte(tamanho: int, face: int = REGULAR) -> ImageFont.FreeTypeFont:

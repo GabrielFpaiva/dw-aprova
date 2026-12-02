@@ -907,12 +907,12 @@ test.describe('larguras de tablet', () => {
 		expect(await colunas(1180)).toBe(3)
 	})
 
-	test('o logo da barra mede 168×44 e o do /contato não é esticado', async ({ page }) => {
+	test('o logo da barra mede 175×44 e o do /contato não é esticado', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 })
 		await page.goto('/')
 		// a home abre com o logo branco (a barra sobre a foto): mede o que está à vista
 		const barra = await page.locator('.barra .marca-dw img').filter({ visible: true }).first().boundingBox()
-		expect(Math.round(barra?.width ?? 0)).toBe(168)
+		expect(Math.round(barra?.width ?? 0)).toBe(175)
 		expect(Math.round(barra?.height ?? 0)).toBe(44)
 		await page.goto('/contato')
 		const logo = await page.locator('.marca-dw img').first().boundingBox()

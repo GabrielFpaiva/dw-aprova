@@ -89,7 +89,7 @@ function htmlDoEmail(conteudo: ConteudoDoEmail, acao: LinkDoEmail | undefined, l
 		// o Outlook do Windows ignora o max-width: sem o atributo, o cartão ocupa a janela inteira
 		`<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px">`,
 		`<tr><td bgcolor="${NAVY}" style="padding:24px 32px;background:${NAVY};border-bottom:4px solid ${VERDE};border-radius:12px 12px 0 0">`,
-		`<img src="${LOGO_DO_EMAIL}" alt="DW Imóveis" width="200" height="52" style="display:block;border:0;color:#ffffff;${FONTE};font-size:14px">`,
+		`<img src="${LOGO_DO_EMAIL}" alt="DW Imóveis" width="200" height="50" style="display:block;border:0;color:#ffffff;${FONTE};font-size:14px">`,
 		'</td></tr>',
 		'<tr><td style="padding:32px">',
 		...linhas,

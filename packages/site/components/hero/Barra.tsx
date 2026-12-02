@@ -70,7 +70,7 @@ export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 						className="marca-clara"
 						src="/brand/dw-imoveis-horizontal-cores.png"
 						alt="DW Imóveis — Início"
-						width={168}
+						width={175}
 						height={44}
 						priority={tom === 'claro'}
 					/>
@@ -79,7 +79,7 @@ export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 							className="marca-branca"
 							src="/brand/dw-imoveis-horizontal-branco.png"
 							alt="DW Imóveis — Início"
-							width={168}
+							width={175}
 							height={44}
 							priority
 						/>

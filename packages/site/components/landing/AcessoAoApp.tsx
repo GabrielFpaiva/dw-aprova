@@ -73,7 +73,7 @@ export function AcessoAoApp({ captura }: { captura: boolean }) {
 					src="/brand/dw-aprova-horizontal-cores.png"
 					alt="DW Aprova"
 					width={200}
-					height={52}
+					height={50}
 				/>
 				<h2 id="acesso-titulo" className="lp-titulo">
 					{captura ? 'Libere seu acesso ao app' : 'Baixe o app'}
