@@ -346,6 +346,11 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const caminho = caminhoDosLeadsDoGerente(filtros)
 	const caminhoComPagina = `${caminho}${caminho.includes('?') ? '&' : '?'}pagina=${pagina}`
 	const leitura = useLeitura<LeadsLidos>(caminhoComPagina, { manterAoTrocar: true })
+	// se a barra já apareceu nesta montagem (a falha ou a fila): o `carregando` de depois usa a mesma raiz e não a remonta
+	const barraJaApareceu = useRef(false)
+	useEffect(() => {
+		if (leitura.estado !== 'carregando') barraJaApareceu.current = true
+	}, [leitura.estado])
 	const irParaPagina = (n: number) => {
 		const rota = rotaDosLeads(filtros)
 		router.push(`${rota}${rota.includes('?') ? '&' : '?'}pagina=${n}`, { scroll: false })
@@ -527,15 +532,17 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		if (recusa !== undefined && linhaVelha(recusa)) await leitura.recarregar()
 	}
 
-	if (leitura.estado === 'erro')
-		// a leitura falhou: a mesma tela da fila (`LeadsParaRecuperar` com `erro`) sob a mesma raiz, com a barra e os chips
-		// à vista para desfazer o filtro (125-A, matriz de estados). Só o miolo troca; a barra não remonta, e o painel
-		// aberto e o foco ficam. Os filhos seguem as posições da fila: o 2º (os diálogos da triagem) e o 3º (o novo lead).
+	if (leitura.estado === 'erro' || (leitura.estado === 'carregando' && barraJaApareceu.current))
+		// a leitura falhou, ou corre depois de a barra já ter aparecido (o ✕ do chip na tela de erro, o erro em cache
+		// relido): a mesma tela da fila (`LeadsParaRecuperar` com `erro`) sob a mesma raiz, com a barra e os chips à vista
+		// para desfazer o filtro (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando, `erro` nulo); a
+		// barra não remonta, e o painel aberto e o foco ficam. Os filhos seguem as posições da fila: o 2º (os diálogos da
+		// triagem) e o 3º (o novo lead).
 		return (
 			<EsmaeceAoRecarregar recarregando={false}>
 				<LeadsParaRecuperar
 					navbar={navbar}
-					erro={leitura.erro}
+					erro={leitura.estado === 'erro' ? leitura.erro : null}
 					abaAtiva={filtros.estado ?? 'TODOS'}
 					aoTrocarAba={aba => trocar({ estado: aba === 'TODOS' ? null : aba })}
 					busca={texto}

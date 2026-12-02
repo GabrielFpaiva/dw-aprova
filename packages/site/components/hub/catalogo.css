@@ -6708,13 +6708,19 @@ html:has(.dwhub-fundo-escurecido) {
 /*
  * Abas que rolam de lado dentro da lista em qualquer largura (`Abas` com `rolaSempre`, 125-A): a B02 tem sete e passam de
  * 1024 px, onde a página rolaria de lado. O resto das telas só rola a 390 px (o bloco do celular acima), porque a lista
- * que rola corta o anel de foco das abas. Aqui o anel cabe: o respiro de 6 px em cima e embaixo (o anel tem 2 px de
- * traço e 2 de afastamento) sai da conta com a margem negativa, e a lista segue com a altura de sempre.
+ * que rola corta o anel de foco das abas. Aqui o anel cabe: o respiro de 6 px em cima, embaixo e dos lados (o anel tem 2 px
+ * de traço e 2 de afastamento, e a lista que rola o cortaria na borda de "Todos" e da última aba) sai da conta com a
+ * margem negativa, e a lista segue com a altura e a posição de sempre. O `max-width` deixa a folga da esquerda sair da
+ * caixa e guarda a da direita dentro dela: com a dos dois lados a lista passaria da borda da barra e a barra rolaria de
+ * lado. O `scroll-padding-inline` é a mesma folga para a rolagem que o navegador faz sozinho (o foco, o `scrollIntoView`).
  */
 .dwhub-abas-lista[data-rola-sempre] {
-	max-width: 100%;
+	max-width: calc(100% + var(--espaco-1));
 	padding-block: var(--espaco-1);
+	padding-inline: var(--espaco-1);
 	margin-block: calc(var(--espaco-1) * -1);
+	margin-inline: calc(var(--espaco-1) * -1);
+	scroll-padding-inline: var(--espaco-1);
 	overflow-x: auto;
 	scrollbar-width: none;
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { Plus, UserPlus } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -52,6 +53,11 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, busca.aplicada, etapa, pagina), {
 		manterAoTrocar: true,
 	})
+	// se a barra já apareceu nesta montagem (a falha ou a lista): o `carregando` de depois usa a mesma raiz e não a remonta
+	const barraJaApareceu = useRef(false)
+	useEffect(() => {
+		if (leitura.estado !== 'carregando') barraJaApareceu.current = true
+	}, [leitura.estado])
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
 	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0, leitura.relendo)
 	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
@@ -67,15 +73,16 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 			aba: nova === 'TODOS' ? null : nova,
 			etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
 		})
-	if (leitura.estado === 'erro')
-		// a leitura falhou: a mesma tela da carteira (`ClientesDoCorretor` com `erro`) sob a mesma raiz, com a barra e o chip
-		// da etapa à vista para desfazer o filtro (125-A, matriz de estados). Só o miolo troca; a barra não remonta, e o
-		// painel aberto e o foco ficam.
+	if (leitura.estado === 'erro' || (leitura.estado === 'carregando' && barraJaApareceu.current))
+		// a leitura falhou, ou corre depois de a barra já ter aparecido (o ✕ do chip na tela de erro, o erro em cache
+		// relido): a mesma tela da carteira (`ClientesDoCorretor` com `erro`) sob a mesma raiz, com a barra e o chip da
+		// etapa à vista para desfazer o filtro (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando,
+		// `erro` nulo); a barra não remonta, e o painel aberto e o foco ficam.
 		return (
 			<EsmaeceAoRecarregar recarregando={false}>
 				<ClientesDoCorretor
 					navbar={navbar}
-					erro={leitura.erro}
+					erro={leitura.estado === 'erro' ? leitura.erro : null}
 					abaAtiva={aba}
 					aoTrocarAba={trocarAba}
 					etapa={etapa}

@@ -412,6 +412,38 @@ test('o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page }) =
 	await expect(filtrar(page)).toBeFocused()
 })
 
+/**
+ * A primeira leitura da tela já traz o filtro da URL e falha: não há fila antes, e o ✕ do chip leva a leitura sem
+ * filtro por um `carregando` (ela não está no cache) antes da fila. O `carregando` que vem depois de a barra ter
+ * aparecido usa a mesma raiz da falha e da fila, ou a barra remontaria e o foco cairia no `body`.
+ */
+test('A02 o ✕ do chip quando a primeira leitura falha deixa o foco no Filtrar', async ({ page }) => {
+	await entrarComoGerente(page)
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, async route => {
+		if (new URL(route.request().url()).searchParams.get('triagem'))
+			return route.fulfill({ status: 502, body: 'Bad Gateway' })
+		// devagar o bastante para o `carregando` ficar à vista
+		await new Promise(resolve => setTimeout(resolve, 600))
+		return json(route, { ...FILA, recorte: { triagem: null, atribuicao: null } })
+	})
+	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+	const chip = page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })
+	await expect(chip).toBeVisible()
+	// o nó do "Filtrar" de agora: se a barra remontar, o que sobra é outro
+	await filtrar(page).evaluate(el => {
+		el.dataset.marca = 'o-mesmo'
+	})
+
+	await chip.click()
+	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(filtrar(page)).toBeFocused()
+	await expect(linhas(page)).toHaveCount(2)
+	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
+	await expect(filtrar(page)).toBeFocused()
+	await expect(filtrar(page)).toHaveAttribute('data-marca', 'o-mesmo')
+})
+
 /** Review da #192: o filtro da URL só aparece escolhido se a leitura diz que o aplicou. */
 test('a triagem da URL que a leitura não aplicou não aparece escolhida', async ({ page }) => {
 	await entrarComoGerente(page)

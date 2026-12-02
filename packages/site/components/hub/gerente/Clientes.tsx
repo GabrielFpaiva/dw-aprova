@@ -13,7 +13,7 @@ import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import type { EstadoDaTela } from '../EstadoDaTela'
-import { FalhaDaLeitura } from '../EstadoDaTela'
+import { CarregandoDoMiolo, FalhaDaLeitura } from '../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
@@ -160,7 +160,8 @@ export interface LeituraFalhaDaCarteiraProps
 		| 'aoTrocarFiltros'
 	> {
 	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
-	erro: Error
+	/** A falha da leitura; `null` é a leitura que corre depois de a barra ter aparecido (o `carregando` entre a falha e a lista). */
+	erro: Error | null
 }
 
 /**
@@ -195,9 +196,9 @@ function telaDaLeituraFalhada({ navbar, erro, escopo, ...barra }: LeituraFalhaDa
 					valor: barra.busca ?? '',
 					aoMudar: barra.aoBuscar ?? semTroca,
 				}}
-				total={{ erro: true, unidade: ['cliente', 'clientes'] }}
+				total={{ erro: erro !== null, unidade: ['cliente', 'clientes'] }}
 			/>
-			<FalhaDaLeitura erro={erro} />
+			{erro ? <FalhaDaLeitura erro={erro} /> : <CarregandoDoMiolo />}
 		</TelaHub>
 	)
 }

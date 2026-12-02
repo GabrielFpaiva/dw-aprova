@@ -23,7 +23,7 @@ import type { BotaoDeOrdemProps } from '../BotaoDeOrdem'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import type { EstadoDaTela } from '../EstadoDaTela'
-import { FalhaDaLeitura } from '../EstadoDaTela'
+import { CarregandoDoMiolo, FalhaDaLeitura } from '../EstadoDaTela'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
@@ -241,7 +241,8 @@ export interface LeituraFalhaDaFilaProps
 		'abaAtiva' | 'busca' | 'filtros' | 'ordem' | 'aoTrocarAba' | 'aoTrocarFiltros' | 'aoBuscar'
 	> {
 	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
-	erro: Error
+	/** A falha da leitura; `null` é a leitura que corre depois de a barra ter aparecido (o `carregando` entre a falha e a fila). */
+	erro: Error | null
 }
 
 /**
@@ -297,10 +298,10 @@ function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProp
 					valor: barra.busca,
 					aoMudar: barra.aoBuscar ?? semTroca,
 				}}
-				total={{ erro: true, unidade: ['lead', 'leads'] }}
+				total={{ erro: erro !== null, unidade: ['lead', 'leads'] }}
 				ordem={barra.ordem}
 			/>
-			<FalhaDaLeitura erro={erro} />
+			{erro ? <FalhaDaLeitura erro={erro} /> : <CarregandoDoMiolo />}
 			{null}
 			{null}
 		</TelaHub>

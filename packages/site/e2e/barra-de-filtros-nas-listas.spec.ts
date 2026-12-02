@@ -526,7 +526,14 @@ test.describe('B02', () => {
 			lista.evaluate(el => ({ rola: el.scrollWidth > el.clientWidth + 1, esquerda: el.scrollLeft }))
 		expect((await medidaDaLista()).rola).toBe(true)
 
-		await page.getByRole('tab', { name: /^Todos/ }).focus()
+		// o anel de foco (2 px de traço, 2 de afastamento) de "Todos" cabe à esquerda dele: a lista que rola corta o que passa
+		const todos = page.getByRole('tab', { name: /^Todos/ })
+		await todos.focus()
+		await expect(todos).toBeFocused()
+		const [caixaDaListaNoInicio, caixaDeTodos] = [await lista.boundingBox(), await todos.boundingBox()]
+		if (!caixaDaListaNoInicio || !caixaDeTodos) throw new Error('a lista e a aba têm de estar na página')
+		expect(caixaDeTodos.x - caixaDaListaNoInicio.x).toBeGreaterThanOrEqual(4)
+
 		await page.keyboard.press('End')
 		const ultima = page.getByRole('tab', { name: /^Sem possibilidade/ })
 		await expect(ultima).toBeFocused()
@@ -534,9 +541,9 @@ test.describe('B02', () => {
 
 		const [caixaDaLista, caixaDaAba] = [await lista.boundingBox(), await ultima.boundingBox()]
 		if (!caixaDaLista || !caixaDaAba) throw new Error('a lista e a aba têm de estar na página')
-		// à vista: dentro da lista (menos a borda esmaecida, que a rolagem deixa livre)
-		expect(caixaDaAba.x + caixaDaAba.width).toBeLessThanOrEqual(caixaDaLista.x + caixaDaLista.width + 0.5)
-		// o anel de foco (2 px de traço, 2 de afastamento) cabe em cima e embaixo da aba
+		// à vista, com o anel: a última aba para a 4 px ou mais da borda da lista (a borda esmaecida a rolagem deixa livre)
+		expect(caixaDaLista.x + caixaDaLista.width - (caixaDaAba.x + caixaDaAba.width)).toBeGreaterThanOrEqual(4)
+		// o anel de foco cabe em cima e embaixo da aba
 		expect(caixaDaAba.y - caixaDaLista.y).toBeGreaterThanOrEqual(4)
 		expect(caixaDaLista.y + caixaDaLista.height - (caixaDaAba.y + caixaDaAba.height)).toBeGreaterThanOrEqual(
 			4,
@@ -548,6 +555,37 @@ test.describe('B02', () => {
 		}))
 		expect(documento.rola).toBeLessThanOrEqual(documento.cabe)
 		expect(documento.esquerda).toBe(0)
+	})
+
+	/**
+	 * A aba ativa vem da URL e cabe a 1440 px, onde a lista não rola. Quando só a largura muda (a janela estreita, o
+	 * aparelho gira), a lista passa a rolar sem que a aba ativa tenha mudado: ela sai da faixa visível, e o `[ativa]` não
+	 * dispara de novo. O observador da lista a traz de volta.
+	 */
+	test('a aba ativa fica à vista quando a janela estreita', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await entrarComoCorretor(page)
+		await filaDoCorretor(page)
+		await page.goto('/dwhub/leads?estado=SEM_POSSIBILIDADE')
+		await expect(linhas(page)).toHaveCount(1)
+		const lista = page.getByRole('tablist')
+		const ativa = page.getByRole('tab', { name: /^Sem possibilidade/ })
+		await expect(ativa).toHaveAttribute('aria-selected', 'true')
+		// a 1440 a lista cabe inteira: nada rola, e a ativa está à vista de graça
+		expect(await lista.evaluate(el => el.scrollWidth > el.clientWidth + 1)).toBe(false)
+
+		await page.setViewportSize({ width: 1024, height: 768 })
+		expect(await lista.evaluate(el => el.scrollWidth > el.clientWidth + 1)).toBe(true)
+		const folgaNaFaixa = async () => {
+			const [caixaDaLista, caixaDaAba] = [await lista.boundingBox(), await ativa.boundingBox()]
+			if (!caixaDaLista || !caixaDaAba) throw new Error('a lista e a aba têm de estar na página')
+			const sobraDaDireita = caixaDaLista.x + caixaDaLista.width - (caixaDaAba.x + caixaDaAba.width)
+			const sobraDaEsquerda = caixaDaAba.x - caixaDaLista.x
+			return Math.min(sobraDaDireita, sobraDaEsquerda)
+		}
+		// inteira na faixa, a 4 px ou mais das bordas (o anel de foco), e o foco onde estava
+		await expect.poll(folgaNaFaixa).toBeGreaterThanOrEqual(4)
+		await expect(ativa).not.toBeFocused()
 	})
 
 	test('Limpar tudo em menos de 300 ms deixa o campo vazio e a URL sem a busca velha', async ({ page }) => {

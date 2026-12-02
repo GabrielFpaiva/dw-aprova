@@ -95,7 +95,8 @@ export function bordasDaLista({
  * não puxa o sublinhado desta.
  *
  * A 390 px a lista rola de lado dentro dela, com a borda esmaecida do lado que corta, e a aba ativa entra na vista
- * ao trocar sem rolar a página (125-A, C-7). No desktop a lista cabe e nada disso muda o desenho.
+ * ao trocar, ou quando só a largura muda, sem rolar a página (125-A, C-7). No desktop a lista cabe e nada disso muda o
+ * desenho.
  */
 export function Abas({ abas, ativa, aoTrocar, children, gap = 26, rolaSempre }: AbasProps) {
 	const sublinhado = `dwhub-aba-sublinhado-${useId()}`
@@ -120,13 +121,19 @@ export function Abas({ abas, ativa, aoTrocar, children, gap = 26, rolaSempre }: 
 		}
 		marcar()
 		el.addEventListener('scroll', marcar, { passive: true })
-		const observador = new ResizeObserver(marcar)
+		const observador = new ResizeObserver(() => {
+			marcar()
+			// só a largura mudou (a janela estreita, o aparelho gira): a lista passa a rolar sem a ativa ter mudado, e o
+			// efeito de cima não dispara de novo. Traz a ativa à vista, sem animar e sem mexer no foco.
+			const aba = el.querySelector<HTMLElement>(`[data-aba="${CSS.escape(ativa)}"]`)
+			if (aba) trazerAAbaAVista(el, aba)
+		})
 		observador.observe(el)
 		return () => {
 			el.removeEventListener('scroll', marcar)
 			observador.disconnect()
 		}
-	}, [])
+	}, [ativa])
 
 	function aoTeclar(evento: KeyboardEvent<HTMLDivElement>) {
 		const proxima = abaPelaTecla(

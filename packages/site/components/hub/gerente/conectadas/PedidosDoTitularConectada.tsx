@@ -9,7 +9,7 @@ import { prazoDoPedido } from '@/lib/hub/gerente'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
-import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
+import { type AbaDePedidos, PedidosDoTitular, TODOS_OS_TIPOS } from '../PedidosDoTitular'
 import {
 	type CANAL_DO_PEDIDO,
 	type EstadoDoPedido,
@@ -100,7 +100,7 @@ export function PedidosDoTitularConectada({
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<PedidosDoTitular
 				iniciais={iniciais}
-				filtroDeTipo={tipo ? TIPO_DO_PEDIDO[tipo] : 'Todos os tipos'}
+				filtroDeTipo={tipo ? TIPO_DO_PEDIDO[tipo] : TODOS_OS_TIPOS}
 				aoFiltrarTipo={proximoTipo}
 				aoRegistrar={aoRegistrar}
 				pedidosDoApp={<PedidosDoAppConectada />}

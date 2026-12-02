@@ -400,3 +400,38 @@ test('B04 o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page 
 	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
 	await expect(filtrar(page)).toBeFocused()
 })
+
+/**
+ * A primeira leitura da tela já traz o filtro da URL e falha: não há lista antes, e o ✕ do chip leva a leitura sem
+ * filtro por um `carregando` (ela não está no cache) antes da lista. O `carregando` que vem depois de a barra ter
+ * aparecido usa a mesma raiz da falha e da lista, ou a barra remontaria e o foco cairia no `body`.
+ */
+test('B04 o ✕ do chip quando a primeira leitura falha deixa o foco no Filtrar', async ({ page }) => {
+	await entrarComo(page, 'CORRETOR', 'Marina Souza')
+	await page.route(new RegExp(`^${API}/hub/corretor/clientes`), async route => {
+		if (new URL(route.request().url()).searchParams.has('etapa'))
+			return route.fulfill({ status: 502, body: 'Bad Gateway' })
+		// devagar o bastante para o `carregando` ficar à vista
+		await new Promise(resolve => setTimeout(resolve, 600))
+		return json(route, {
+			contagem: { TODOS: 1, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 1, SEM_NEGOCIACAO: 0 },
+			clientes: [CLIENTE_DO_CORRETOR],
+		})
+	})
+	await page.goto('/dwhub/clientes?etapa=SIMULACAO_PRONTA')
+	await expect(page.locator('.dwhub-estado-erro')).toContainText(COM_A_LEITURA_FALHA)
+	const chip = page.getByRole('button', { name: 'Tirar o filtro Etapa: Simulação pronta' })
+	await expect(chip).toBeVisible()
+	// o nó do "Filtrar" de agora: se a barra remontar, o que sobra é outro
+	await filtrar(page).evaluate(el => {
+		el.dataset.marca = 'o-mesmo'
+	})
+
+	await chip.click()
+	await expect(page).toHaveURL(/\/dwhub\/clientes$/)
+	await expect(filtrar(page)).toBeFocused()
+	await expect(linhasDaLista(page)).toHaveCount(1)
+	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
+	await expect(filtrar(page)).toBeFocused()
+	await expect(filtrar(page)).toHaveAttribute('data-marca', 'o-mesmo')
+})

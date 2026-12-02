@@ -2,6 +2,7 @@
 
 import { Calculator, Plus, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { useEffect, useRef } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { creditoNaTela, IDS_DOS_CREDITOS } from '@/lib/hub/creditoNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -116,20 +117,26 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
+	// se a barra já apareceu nesta montagem (a falha ou a lista): o `carregando` de depois usa a mesma raiz e não a remonta
+	const barraJaApareceu = useRef(false)
+	useEffect(() => {
+		if (leitura.estado !== 'carregando') barraJaApareceu.current = true
+	}, [leitura.estado])
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
 	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0, leitura.relendo)
 	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
 	const escopo = correspondente ? 'clientes dos seus processos' : undefined
-	if (leitura.estado === 'erro')
-		// a leitura falhou: a mesma tela da carteira (`Clientes` com `erro`) sob a mesma raiz, com a barra e os chips à vista
-		// para desfazer o filtro (125-A, matriz de estados). Só o miolo troca; a barra não remonta, e o painel aberto e o
-		// foco ficam. Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL escolheu. Os filhos seguem as
-		// posições da carteira: o 2º é o diálogo da nova simulação.
+	if (leitura.estado === 'erro' || (leitura.estado === 'carregando' && barraJaApareceu.current))
+		// a leitura falhou, ou corre depois de a barra já ter aparecido (o ✕ do chip na tela de erro, o erro em cache
+		// relido): a mesma tela da carteira (`Clientes` com `erro`) sob a mesma raiz, com a barra e os chips à vista para
+		// desfazer o filtro (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando, `erro` nulo); a barra
+		// não remonta, e o painel aberto e o foco ficam. Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a
+		// URL escolheu. Os filhos seguem as posições da carteira: o 2º é o diálogo da nova simulação.
 		return (
 			<EsmaeceAoRecarregar recarregando={false}>
 				<Clientes
 					navbar={navbar}
-					erro={leitura.erro}
+					erro={leitura.estado === 'erro' ? leitura.erro : null}
 					escopo={escopo}
 					abaAtiva={aba}
 					aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
