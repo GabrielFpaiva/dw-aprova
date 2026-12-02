@@ -6,6 +6,7 @@ import {
 	FILTROS_DE_ATRIBUICAO,
 	FILTROS_DE_CREDITO_DO_LEAD,
 	FILTROS_DE_ORIGEM,
+	FILTROS_DE_PRAZO,
 	FILTROS_DE_TRIAGEM,
 	LeiturasDoHub,
 	ORDENS_DA_FILA,
@@ -40,6 +41,11 @@ export const LeadsDoGerenteInputSchema = z.object({
 	 * primeiro; `ANTIGOS` (17/11), o que entrou primeiro. Uma ordem que esta API não conhece é ignorada, como os filtros.
 	 */
 	ordem: z.enum(ORDENS_DA_FILA).optional().catch(undefined),
+	/**
+	 * 125-D: a aba "Vencendo o prazo", em parâmetro separado do `estado` (que, com ele, é ignorado). Um valor que
+	 * esta API não conhece é ignorado, como os filtros de cima.
+	 */
+	prazo: z.enum(FILTROS_DE_PRAZO).optional().catch(undefined),
 	/** Task 121: 10 por página; sem ela, a primeira. */
 	pagina: PaginaInput,
 })
@@ -125,6 +131,11 @@ export const LeadsDoGerenteOutputSchema = z.object({
 		credito: z.enum(FILTROS_DE_CREDITO_DO_LEAD).nullable(),
 		/** Task 95: a ordem aplicada; é pela presença do campo que o site sabe que a API ordena. */
 		ordem: z.enum(ORDENS_DA_FILA).nullable(),
+		/**
+		 * 125-D: o prazo aplicado. É pela **chave** (`'prazo' in recorte`, nula quando não há recorte) que o site sabe
+		 * que a API recorta a aba; a API de antes manda o `recorte` só com as cinco de cima.
+		 */
+		prazo: z.enum(FILTROS_DE_PRAZO).nullable(),
 	}),
 })
 
@@ -165,6 +176,7 @@ export class LeadsDoGerente extends Handler<
 				origem: input.origem,
 				credito: input.credito,
 				ordem: input.ordem,
+				prazo: input.prazo,
 				pagina: input.pagina,
 			},
 			ctx.usuario!.id,
@@ -178,6 +190,7 @@ export class LeadsDoGerente extends Handler<
 				origem: input.origem ?? null,
 				credito: input.credito ?? null,
 				ordem: input.ordem ?? null,
+				prazo: input.prazo ?? null,
 			},
 		}
 	}

@@ -1441,8 +1441,18 @@ export type FiltroDeCreditoDoLead = ResultadoAnaliseCredito
 export const ORDENS_DA_FILA = ['RECENTES', 'ANTIGOS'] as const
 export type OrdemDaFila = (typeof ORDENS_DA_FILA)[number]
 
+/**
+ * O recorte "vencendo o prazo" da A02 (125-D): o `CONTATO_PENDENTE` parado há mais que o prazo da G05, o mesmo
+ * fragmento do indicador `vencendoOPrazo`. Parâmetro separado do `estado`, que ele substitui.
+ */
+export const FILTROS_DE_PRAZO = ['VENCENDO'] as const
+export type FiltroDePrazo = (typeof FILTROS_DE_PRAZO)[number]
+
 export interface FiltroDosLeadsDoGerente {
+	/** Com `prazo`, o `estado` é ignorado (125-D, L-5). */
 	estado?: EstadoNaFila
+	/** 125-D: recorta só a lista (e o `pagina.total`); a contagem e os indicadores não mudam. */
+	prazo?: FiltroDePrazo
 	corretorId?: string
 	busca?: string
 	triagem?: FiltroDeTriagem

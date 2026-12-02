@@ -29,8 +29,10 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { eq, inArray, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
+import { ZodError } from 'zod'
 import { LeadsDoGerente } from './LeadsDoGerente'
 
 /** Task 53: a fila de leads da imobiliária inteira, que o Gerente vê e não opera (decisão 11). */
@@ -516,6 +518,7 @@ describe('hub · A02 leads do Gerente', () => {
 				origem: null,
 				credito: null,
 				ordem: null,
+				prazo: null,
 			})
 		})
 
@@ -526,6 +529,7 @@ describe('hub · A02 leads do Gerente', () => {
 				origem: null,
 				credito: null,
 				ordem: null,
+				prazo: null,
 			})
 			expect((await ler()).recorte).toEqual({
 				triagem: null,
@@ -533,6 +537,7 @@ describe('hub · A02 leads do Gerente', () => {
 				origem: null,
 				credito: null,
 				ordem: null,
+				prazo: null,
 			})
 		})
 	})
@@ -921,6 +926,7 @@ describe('hub · A02 leads do Gerente', () => {
 				origem: null,
 				credito: null,
 				ordem: null,
+				prazo: null,
 			})
 
 			const aplicado = await ler({ origem: 'INSTAGRAM', credito: 'RECUSADO', atribuicao: 'ACEITO' })
@@ -930,6 +936,7 @@ describe('hub · A02 leads do Gerente', () => {
 				origem: OrigemDoLead.INSTAGRAM,
 				credito: ResultadoAnaliseCredito.RECUSADO,
 				ordem: null,
+				prazo: null,
 			})
 		})
 	})
@@ -1006,6 +1013,115 @@ describe('hub · A02 leads do Gerente', () => {
 			const padrao = await ler()
 			expect(antigos.contagem).toEqual(padrao.contagem)
 			expect(antigos.indicadores).toEqual(padrao.indicadores)
+		})
+	})
+
+	/**
+	 * 125-D (D-3, L-5, C-21): a aba "Vencendo o prazo" recorta a lista pelo mesmo fragmento `vencendo` dos
+	 * indicadores. É um parâmetro separado (`prazo`), sem `estado`; a contagem e os indicadores não mudam.
+	 */
+	describe('recorte "vencendo o prazo" (125-D)', () => {
+		const semear = async () => {
+			await lead('Novo antigo', 'NOVO', 10)
+			await lead('Pendente no prazo', 'CONTATO_PENDENTE', 1)
+			await lead('Vencido há 3', 'CONTATO_PENDENTE', 3)
+			await lead('Realizado', 'CONTATO_REALIZADO', 4)
+			await lead('Vencido há 6', 'CONTATO_PENDENTE', 6)
+		}
+		const nomes = (tela: { leads: { cliente: string }[] }) => tela.leads.map(l => l.cliente)
+
+		it('LeadsDoGerente com prazo=VENCENDO a lista só tem os vencendo e o pagina.total conta só eles', async () => {
+			await semear()
+
+			const tela = await ler({ prazo: 'VENCENDO' })
+
+			expect(nomes(tela)).toEqual(['Vencido há 6', 'Vencido há 3'])
+			expect(tela.leads.every(l => l.vencendoOPrazo)).toBe(true)
+			expect(tela.pagina.total).toBe(2)
+			expect((await ler()).pagina.total).toBe(5)
+		})
+
+		it('LeadsDoGerente com prazo=VENCENDO a contagem e os indicadores são os de sem prazo', async () => {
+			await semear()
+
+			const comPrazo = await ler({ prazo: 'VENCENDO' })
+			const semPrazo = await ler()
+
+			expect(comPrazo.contagem).toEqual(semPrazo.contagem)
+			expect(comPrazo.indicadores).toEqual(semPrazo.indicadores)
+			expect(comPrazo.indicadores.vencendoOPrazo).toBe(2)
+		})
+
+		it('LeadsDoGerente com prazo=VENCENDO soma com a busca e com o corretor', async () => {
+			await semear()
+			await lead('Vencido do outro', 'CONTATO_PENDENTE', 5, { corretorId: OUTRO_CORRETOR })
+
+			expect(nomes(await ler({ prazo: 'VENCENDO', busca: 'há 3' }))).toEqual(['Vencido há 3'])
+			const doOutro = await ler({ prazo: 'VENCENDO', corretor: OUTRO_CORRETOR })
+			expect(nomes(doOutro)).toEqual(['Vencido do outro'])
+			expect(doOutro.pagina.total).toBe(1)
+			expect(doOutro.indicadores.vencendoOPrazo).toBe(1)
+		})
+
+		it('LeadsDoGerente com prazo e estado juntos vale o prazo, e o estado é ignorado', async () => {
+			await semear()
+
+			// com `estado: NOVO` valendo, a lista seria o "Novo antigo" (que não vence) e o `recorte` o diria
+			const comEstado = await ler({ prazo: 'VENCENDO', estado: 'NOVO' })
+			expect(nomes(comEstado)).toEqual(['Vencido há 6', 'Vencido há 3'])
+			expect(comEstado.pagina.total).toBe(2)
+			expect(comEstado.recorte.prazo).toBe('VENCENDO')
+			// o par: só o `estado`, sem `prazo`, recorta pelo estado como sempre
+			expect(nomes(await ler({ estado: 'NOVO' }))).toEqual(['Novo antigo'])
+		})
+
+		it('LeadsDoGerente com prazo desconhecido responde 200 sem recorte, com recorte.prazo nulo', async () => {
+			await semear()
+
+			const ignorado = await ler({ prazo: 'PRAZO_DO_FUTURO' })
+
+			expect(ignorado.pagina.total).toBe(5)
+			expect(ignorado.recorte.prazo).toBeNull()
+			expect('prazo' in ignorado.recorte).toBe(true)
+			// o par: o prazo conhecido recorta
+			expect((await ler({ prazo: 'VENCENDO' })).pagina.total).toBe(2)
+		})
+
+		it('LeadsDoGerente com estado fora da lista continua recusado (400), com ou sem prazo', async () => {
+			await semear()
+
+			expect(await erroDe(ler({ estado: 'ESTADO_DO_FUTURO' }))).toBeInstanceOf(ZodError)
+			expect(await erroDe(ler({ prazo: 'VENCENDO', estado: 'ESTADO_DO_FUTURO' }))).toBeInstanceOf(ZodError)
+			// o par: um estado da lista passa
+			expect((await ler({ estado: 'NOVO' })).pagina.total).toBe(1)
+		})
+
+		it('LeadsDoGerente o recorte devolve as 5 chaves de hoje mais prazo', async () => {
+			await semear()
+			const CHAVES = ['atribuicao', 'credito', 'ordem', 'origem', 'prazo', 'triagem']
+
+			const semPrazo = (await ler()).recorte
+			const comPrazo = (await ler({ prazo: 'VENCENDO', ordem: 'RECENTES', triagem: 'NAO_TRIADO' })).recorte
+
+			// o site decide pela chave (`'prazo' in recorte`): sem prazo ela vem nula, e as 5 de antes ficam
+			expect(Object.keys(semPrazo).sort()).toEqual(CHAVES)
+			expect(semPrazo).toEqual({
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+				ordem: null,
+				prazo: null,
+			})
+			expect(Object.keys(comPrazo).sort()).toEqual(CHAVES)
+			expect(comPrazo).toEqual({
+				triagem: 'NAO_TRIADO',
+				atribuicao: null,
+				origem: null,
+				credito: null,
+				ordem: 'RECENTES',
+				prazo: 'VENCENDO',
+			})
 		})
 	})
 })

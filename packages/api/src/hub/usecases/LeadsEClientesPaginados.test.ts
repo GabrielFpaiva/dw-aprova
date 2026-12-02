@@ -20,6 +20,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { inArray } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { CarteiraDeClientes } from './CarteiraDeClientes'
@@ -269,6 +270,24 @@ describe('hub · leads e clientes paginados, 10 por página (task 121)', () => {
 			const noEstado = await b02({ estado: 'CONTATO_PENDENTE', pagina: 1 })
 			expect(noEstado.pagina).toEqual({ atual: 1, porPagina: 10, total: 0 })
 			expect(noEstado.leads).toEqual([])
+		})
+
+		it('o recorte "vencendo o prazo" (125-D): o total e as páginas são só dos vencendo', async () => {
+			const vencendo = await semear(12, CORRETOR_ID)
+			await semear(9, OUTRO_CORRETOR)
+			// parados há 10 dias em CONTATO_PENDENTE: passam do prazo da G05
+			await db
+				.update(lead)
+				.set({ estado: 'CONTATO_PENDENTE', updatedAt: new Date(AGORA.getTime() - 10 * 24 * 3600 * 1000) })
+				.where(inArray(lead.id, vencendo.leads))
+
+			await confereAsPaginas(pagina => a02({ pagina, prazo: 'VENCENDO' }), ids, vencendo.leads)
+			// a contagem das abas e os indicadores seguem a fila inteira, em qualquer página
+			const segunda = await a02({ pagina: 2, prazo: 'VENCENDO' })
+			expect(segunda.contagem.TODOS).toBe(21)
+			expect(segunda.indicadores.vencendoOPrazo).toBe(12)
+			// o par: sem o `prazo`, a fila inteira
+			expect((await a02({ pagina: 1 })).pagina.total).toBe(21)
 		})
 
 		it('lista vazia: nenhuma linha e total 0', async () => {
