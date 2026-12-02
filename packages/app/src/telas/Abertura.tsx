@@ -131,7 +131,11 @@ export function Abertura({
 				</div>
 			)}
 			{/* mt-4: a folga sob a barra de status; no iPhone de 47 px a logo cai nos 63 px (47 + 16) que o pen desenha (task 119). `mt` no filho: o `.topo-seguro` do pai vence um `pt` da utility. */}
-			<img src="/marca/logo-aprova.png" alt="DW Aprova" className="mt-4 size-24 object-contain" />
+			<img
+				src="/marca/dw-aprova-vertical-cores.png"
+				alt="DW Aprova"
+				className="mt-4 size-24 object-contain"
+			/>
 			<section
 				aria-roledescription="carrossel"
 				aria-label="Conheça a DW"
