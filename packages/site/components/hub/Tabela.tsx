@@ -112,10 +112,12 @@ function atributosDaColuna(coluna: Coluna) {
 }
 
 /**
- * O título do cartão no celular: a coluna em destaque (o nome) ou, sem ela, a primeira coluna com
- * rótulo que não é a caixa de seleção nem a das ações.
+ * O título do cartão no celular: a coluna de `papel: 'titulo'` (125-C), a coluna em destaque (o nome) ou,
+ * sem elas, a primeira coluna com rótulo que não é a caixa de seleção nem a das ações.
  */
 function indiceDoTitulo(colunas: Coluna[]): number {
+	const doPapel = colunas.findIndex(coluna => coluna.papel === 'titulo')
+	if (doPapel !== -1) return doPapel
 	const destaque = colunas.findIndex(coluna => coluna.destaque)
 	if (destaque !== -1) return destaque
 	return colunas.findIndex(coluna => coluna.rotulo !== '' && !coluna.selecao && !coluna.acoes)
@@ -128,8 +130,14 @@ function indiceDoTitulo(colunas: Coluna[]): number {
  */
 export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 	const titulo = indiceDoTitulo(colunas)
+	// 125-C: o cartão do celular pelos papéis é de quem declara algum; as outras ficam no cartão de rótulo e valor
+	const comPapeis = colunas.some(coluna => coluna.papel !== undefined)
 	return (
-		<table className="dwhub-tabela" style={{ '--tabela-respiro': espaco(respiro) } as CSSProperties}>
+		<table
+			className="dwhub-tabela"
+			data-com-papeis={comPapeis ? '' : undefined}
+			style={{ '--tabela-respiro': espaco(respiro) } as CSSProperties}
+		>
 			<thead>
 				<tr className="dwhub-tabela-colunas">
 					{colunas.map(coluna => (
@@ -166,7 +174,7 @@ export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 									data-destaque={coluna.destaque || undefined}
 									data-rotulo={coluna.rotulo || undefined}
 									data-titulo={i === titulo || undefined}
-									data-acoes={coluna.acoes || undefined}
+									data-acoes={coluna.acoes || coluna.papel === 'acao' || undefined}
 									data-marcador={coluna.selecao || undefined}
 								>
 									{celula}

@@ -298,6 +298,43 @@ describe('hub · Tabela · papéis de coluna (125-B, D-8)', () => {
 		expect(h.match(/<tr[^>]*data-urgente=""[^>]*>/g)).toHaveLength(1)
 		expect(h).toMatch(/<tr class="dwhub-tabela-linha" data-urgente=""><td[^>]*>Ana Lima/)
 	})
+
+	/** C-18 (125-C): o cartão do celular pelos papéis é do CSS que casa `[data-com-papeis]` na `<table>`. */
+	it('data-com-papeis só com coluna de papel', () => {
+		const tabela = (colunas: Coluna[], linhas: LinhaDaTabela[] = []) =>
+			renderToStaticMarkup(<Tabela colunas={colunas} linhas={linhas} vazio="Nenhum." />)
+		// uma só coluna com papel, entre outras sem, já marca; a tabela vazia também (o atributo é das colunas)
+		expect(
+			tabela([
+				{ rotulo: 'NOME', destaque: true },
+				{ rotulo: 'ESPERA', papel: 'numero' },
+			]),
+		).toMatch(/<table[^>]*data-com-papeis=""/)
+		// a tabela sem nenhum papel (as nove telas que não o declaram) não ganha o atributo
+		expect(tabela(colunasSemPapel)).not.toContain('data-com-papeis')
+		expect(tabela(colunasSemPapel, [linhaSemPapel('1')])).not.toContain('data-com-papeis')
+	})
+
+	/**
+	 * No cartão do celular, `data-titulo` abre o cartão e abre espaço para a caixa de seleção do canto, e
+	 * `data-acoes` fecha o cartão com a divisória. O papel diz qual é a coluna, sem `destaque` nem `acoes`.
+	 */
+	it('o papel titulo é o título do cartão e o papel acao liga data-acoes', () => {
+		const h = renderToStaticMarkup(
+			<Tabela
+				colunas={[
+					{ rotulo: 'ESPERA', papel: 'numero' },
+					{ rotulo: 'LEAD', papel: 'titulo' },
+					{ rotulo: '', papel: 'acao' },
+				]}
+				linhas={[{ id: '1', celulas: ['3 d', 'Ana Lima', 'Enviar'] }]}
+			/>,
+		)
+		expect(h).toMatch(/<td[^>]*data-titulo="true"[^>]*>Ana Lima</)
+		expect(h).not.toMatch(/data-titulo="true"[^>]*>3 d</)
+		expect(h).toMatch(/<td[^>]*data-acoes="true"[^>]*>Enviar</)
+		expect(h.match(/data-titulo="true"/g)).toHaveLength(1)
+	})
 })
 
 /** O `tr` da primeira linha, pelo elemento que a `Tabela` devolve (sem DOM no teste: o clique é a prop dele). */

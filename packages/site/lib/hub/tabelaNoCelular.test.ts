@@ -55,3 +55,71 @@ describe('hub · tabela no celular', () => {
 		expect(foraDaMedia).not.toContain('attr(data-rotulo)')
 	})
 })
+
+/** As regras de um trecho de CSS, sem comentário: o seletor inteiro (a vírgula de `:not(a, b)` não parte) e o corpo. */
+function regras(trecho: string): { seletor: string; corpo: string }[] {
+	const semComentario = trecho.replace(/\/\*[\s\S]*?\*\//g, '')
+	return [...semComentario.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, seletor, corpo]) => ({
+		seletor: (seletor ?? '').trim(),
+		corpo: (corpo ?? '').trim(),
+	}))
+}
+
+/**
+ * 125-C (D-8, C-18): o cartão pelos papéis de coluna é opt-in. A `Tabela` marca a `<table>` com
+ * `data-com-papeis` quando alguma coluna declara `papel`; o rótulo desenhado (`::before`) é do cartão de
+ * rótulo e valor e não vale nessa tabela. As duas perguntas abaixo são a mesma montagem (as regras do
+ * `::before` de rótulo, dentro da media query) com a tabela trocada: uma só prova o "não" porque a outra
+ * dá o "sim".
+ */
+describe('hub · tabela no celular · o cartão pelos papéis (125-C)', () => {
+	const celular = regras(blocos('@media (max-width: 900px) {').join('\n'))
+	const doRotulo = celular.filter(r => /content:\s*attr\(data-rotulo\)/.test(r.corpo))
+
+	/** O seletor casa o `td` de uma tabela com (ou sem) `data-com-papeis`? Só as duas formas que o CSS usa. */
+	const casaNaTabela = (seletor: string, comPapeis: boolean) =>
+		comPapeis
+			? !seletor.includes(':not([data-com-papeis])')
+			: !seletor.replace(':not([data-com-papeis])', '').includes('[data-com-papeis]')
+
+	it('o cartão com papéis não tem rótulo', () => {
+		expect(doRotulo.length).toBeGreaterThan(0)
+		expect(doRotulo.filter(r => casaNaTabela(r.seletor, true))).toEqual([])
+	})
+
+	it('o cartão sem papéis continua com rótulo', () => {
+		const casam = doRotulo.filter(r => casaNaTabela(r.seletor, false))
+		expect(casam).toHaveLength(1)
+		expect(casam[0]?.seletor).toContain('td[data-rotulo]:not([data-titulo], [data-acoes])::before')
+	})
+
+	it('a grade dos papéis só vale na tabela com data-com-papeis', () => {
+		const dosPapeis = celular.filter(r => r.seletor.includes('data-papel'))
+		expect(dosPapeis.length).toBeGreaterThan(0)
+		expect(dosPapeis.filter(r => !r.seletor.includes('.dwhub-tabela[data-com-papeis]'))).toEqual([])
+	})
+
+	it('o toque de 44 px só vale no cartão com papéis', () => {
+		const de44 = celular.filter(r => /min-(height|width):\s*44px/.test(r.corpo))
+		expect(de44.length).toBeGreaterThanOrEqual(3)
+		expect(de44.filter(r => !r.seletor.includes('.dwhub-tabela[data-com-papeis]'))).toEqual([])
+	})
+
+	it('o papel de uma célula vazia sai da grade, sem deixar o espaço de uma linha', () => {
+		const vazia = celular.find(r => r.seletor.includes('td[data-papel]:empty'))
+		expect(vazia?.corpo).toMatch(/display:\s*none/)
+	})
+
+	it('a faixa da linha urgente fica na borda esquerda do cartão, como no desktop', () => {
+		const faixa = celular.find(r => r.seletor.includes('data-urgente'))
+		expect(faixa?.corpo).toMatch(/box-shadow:\s*inset 3px 0 0 var\(--danger\)/)
+	})
+
+	it('a ação principal, o ⋯ e os itens do menu têm 44 px de toque', () => {
+		const alvo = (parte: string) =>
+			celular.find(r => r.seletor.includes(parte) && /min-height:\s*44px/.test(r.corpo))
+		expect(alvo('td[data-papel="acao"] :is(.dwhub-link')).toBeDefined()
+		expect(alvo('.dwhub-menu-da-linha-gatilho')).toBeDefined()
+		expect(alvo('[data-slot="menu-da-linha-item"]')).toBeDefined()
+	})
+})

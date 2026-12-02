@@ -5849,7 +5849,9 @@ html:has(.dwhub-fundo-escurecido) {
 		overflow-wrap: anywhere;
 	}
 
-	.dwhub-tabela-linha > td[data-rotulo]:not([data-titulo], [data-acoes])::before {
+	.dwhub-tabela:not([data-com-papeis])
+		.dwhub-tabela-linha
+		> td[data-rotulo]:not([data-titulo], [data-acoes])::before {
 		content: attr(data-rotulo);
 		/* biome-ignore lint/suspicious/noDuplicateProperties: o leitor de tela ja le o cabecalho da coluna, e o texto alternativo vazio impede o rotulo desenhado de ser lido de novo; a declaracao de cima fica para o navegador que nao entende a barra */
 		content: attr(data-rotulo) / "";
@@ -5883,6 +5885,112 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-tabela-linha > td[data-acoes] .dwhub-tabela-acoes {
 		flex-wrap: wrap;
+	}
+
+	/*
+	 * 125-C (C-18, C-19): o cartão pelos papéis de coluna. Só a tabela que declara `papel` (a `Tabela` põe
+	 * `data-com-papeis` na <table>); a que não declara fica no cartão de rótulo e valor acima, sem uma regra a
+	 * mais. 1ª linha: o título (com a 2ª linha dele) e o `numero` à direita; 2ª, o `estado`; 3ª, o `contexto` em
+	 * cinza; embaixo, a `acao`. Sem rótulo por campo: a regra do `::before` acima exclui esta tabela. É grade de
+	 * colocação automática, na ordem dos papéis, e não de áreas nomeadas: o papel que a tela não declara não
+	 * deixa linha vazia (nem o `gap` dela). A caixa de seleção do lote (`data-marcador`) é `position: absolute`
+	 * e fica fora da grade.
+	 */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--espaco-5) 0;
+	}
+
+	/* a célula sem papel (uma coluna a mais que a tela declarou) fecha o cartão, sem rótulo */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td:not([data-marcador], [data-papel]) {
+		grid-column: 1 / -1;
+		order: 6;
+	}
+
+	/* o papel que a linha não preenche (o lead sem corretor, a linha sem ação) sai da grade: sem o `gap` de uma linha vazia */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel]:empty {
+		display: none;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="titulo"] {
+		display: flex;
+		flex-direction: column;
+		grid-column: 1;
+		order: 1;
+		gap: var(--espaco-1);
+		color: var(--text-primary);
+		font-weight: 700;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="titulo"] [data-slot="segunda-linha"] {
+		color: var(--text-secondary);
+		font-size: var(--texto-1);
+		font-weight: 400;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="numero"] {
+		grid-column: 2;
+		order: 2;
+		align-self: start;
+		margin-left: var(--espaco-4);
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+
+	/* o `numero` fica no canto onde a caixa de seleção do lote pousa: ele cede o lugar */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha:has(> td[data-marcador]) > td[data-papel="numero"] {
+		padding-right: var(--espaco-16);
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="estado"] {
+		grid-column: 1 / -1;
+		order: 3;
+		justify-self: start;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="contexto"] {
+		grid-column: 1 / -1;
+		order: 4;
+		color: var(--text-secondary);
+	}
+
+	/* a ação principal e o ⋯ embaixo do cartão: o botão ocupa o que sobra, o ⋯ vai à direita */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] {
+		display: flex;
+		grid-column: 1 / -1;
+		order: 5;
+		gap: var(--espaco-4);
+		align-items: center;
+	}
+
+	/* toque de 44 px (C-19): o botão principal, o ⋯ e os itens do menu dele */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] :is(.dwhub-link, .dwhub-botao) {
+		flex: 1;
+		min-height: 44px;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] .dwhub-menu-da-linha {
+		margin-left: auto;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] .dwhub-menu-da-linha-gatilho {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	/* a lista do menu é filha do `.dwhub-menu-da-linha` (sem portal): continua dentro da célula, ainda que `fixed` */
+	.dwhub-tabela[data-com-papeis]
+		.dwhub-tabela-linha
+		> td[data-papel="acao"]
+		.dwhub-menu-da-linha-lista
+		[data-slot="menu-da-linha-item"] {
+		min-height: 44px;
+	}
+
+	/* o lead vencendo o prazo (L-4): a mesma faixa na borda esquerda do desktop, por sombra para não empurrar o cartão */
+	.dwhub-tabela-linha[data-urgente] {
+		box-shadow: inset 3px 0 0 var(--danger);
 	}
 
 	/* Cabeçalho de página, de entidade e abas: o que não cabe desce de linha. */
