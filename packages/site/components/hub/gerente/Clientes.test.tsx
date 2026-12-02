@@ -12,6 +12,82 @@ const { ClientesDoCorretor } = await import('../corretor/Clientes')
 type Props = ComponentProps<typeof Clientes>
 type PropsDoCorretor = ComponentProps<typeof ClientesDoCorretor>
 
+/** O texto de um trecho de HTML: sem os marcadores que o React põe entre dois textos, e sem as tags. */
+const textoDe = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '')
+const linhasDaTabela = (html: string) => html.split('<tr class="dwhub-tabela-linha"').slice(1)
+const cabecalhosDaTabela = (html: string) => [...html.matchAll(/<th(?:\s[^>]*)?>(.*?)<\/th>/g)].map(m => m[1])
+/** O HTML da célula da coluna com esse papel (`data-papel`), na linha. */
+const celulaDoPapel = (linha: string, papel: string) =>
+	new RegExp(`<td[^>]*data-papel="${papel}"[^>]*>(.*?)</td>`).exec(linha)?.[1] ?? ''
+/** O HTML da 2ª linha da célula, ou null quando ela não tem. */
+const segundaLinhaDe = (celula: string) =>
+	/<span data-slot="segunda-linha">(.*?)<\/span>/.exec(celula)?.[1] ?? null
+
+/** Task 125-B5 (D-7, C-13): a linha com hierarquia da A03 e da D04: o CPF mascarado vai à 2ª linha do nome. */
+describe('hub · A03 e D04 · a linha com hierarquia', () => {
+	const base = Carteira.args as Props
+
+	it('sem coluna CPF', () => {
+		expect(cabecalhosDaTabela(renderToStaticMarkup(<Clientes {...base} />))).toEqual([
+			'CLIENTE',
+			'ETAPA',
+			'EQUIPE',
+			'ATUALIZADO',
+		])
+		// com a API que manda o WhatsApp, o CONTATO também fica de fora
+		const comWhatsApp = base.clientes.map(c => ({ ...c, whatsapp: '83999124477' }))
+		expect(cabecalhosDaTabela(renderToStaticMarkup(<Clientes {...base} clientes={comWhatsApp} />))).toEqual([
+			'CLIENTE',
+			'ETAPA',
+			'EQUIPE',
+			'ATUALIZADO',
+		])
+		// os papéis: nome, estado, contexto e número
+		const html = renderToStaticMarkup(<Clientes {...base} />)
+		for (const papel of ['titulo', 'estado', 'contexto', 'numero']) {
+			expect(html).toMatch(new RegExp(`<th[^>]*data-papel="${papel}"`))
+		}
+	})
+
+	it('o CPF mascarado na segunda linha', () => {
+		const html = renderToStaticMarkup(<Clientes {...base} />)
+		const linhas = linhasDaTabela(html)
+		expect(linhas).toHaveLength(base.clientes.length)
+		for (const cliente of base.clientes) {
+			const linha = linhas.find(l => textoDe(celulaDoPapel(l, 'titulo')).startsWith(cliente.nome))
+			const segunda = segundaLinhaDe(celulaDoPapel(linha ?? '', 'titulo'))
+			expect(textoDe(segunda ?? '')).toContain(`CPF ${cliente.cpf}`)
+			// uma vez só: o CPF não ficou também numa coluna
+			expect(html.split(cliente.cpf)).toHaveLength(2)
+		}
+	})
+
+	it('a unidade vai à segunda linha do nome, e a linha sem unidade não deixa travessão', () => {
+		const linhas = linhasDaTabela(renderToStaticMarkup(<Clientes {...base} />))
+		const segundaDe = (nome: string) =>
+			textoDe(
+				segundaLinhaDe(
+					celulaDoPapel(
+						linhas.find(l => textoDe(celulaDoPapel(l, 'titulo')).startsWith(nome)) ?? '',
+						'titulo',
+					),
+				) ?? '',
+			)
+		expect(segundaDe('Ana Paula Santos')).toBe('Reserva do Vale · T2 · 704 · CPF •••.482.•••-••')
+		expect(segundaDe('Priscila Andrade')).toBe('CPF •••.390.•••-••')
+	})
+
+	it('a Equipe leva o corretor e, embaixo, o correspondente; sem correspondente, só o corretor', () => {
+		const linhas = linhasDaTabela(renderToStaticMarkup(<Clientes {...base} />))
+		const equipeDe = (nome: string) =>
+			celulaDoPapel(linhas.find(l => textoDe(celulaDoPapel(l, 'titulo')).startsWith(nome)) ?? '', 'contexto')
+		expect(textoDe(equipeDe('Ana Paula Santos'))).toBe('Marina Souzacorresp. Rodrigo Caldas')
+		expect(textoDe(segundaLinhaDe(equipeDe('Ana Paula Santos')) ?? '')).toBe('corresp. Rodrigo Caldas')
+		expect(textoDe(equipeDe('Letícia Prado'))).toBe('Camila Rocha')
+		expect(segundaLinhaDe(equipeDe('Letícia Prado'))).toBeNull()
+	})
+})
+
 /** Task 41: o entregue tem o próprio selo na A03, e a etapa que o site não conhece não derruba a tela. */
 describe('hub · imóvel entregue na carteira (A03 e B04)', () => {
 	it('na aba de contrato, o assinado e o entregue com o selo de cada um', () => {
@@ -89,7 +165,7 @@ describe('hub · crédito na carteira (A03 e B04)', () => {
 describe('hub · A03 WhatsApp do cliente', () => {
 	const base = Carteira.args as Props
 
-	it('com a API que manda o número, a coluna CONTATO leva ao WhatsApp, e o sem número fica com o travessão', () => {
+	it('com a API que manda o número, o WhatsApp vai à segunda linha do nome, e o sem número não deixa travessão', () => {
 		const [primeiro, segundo, ...resto] = base.clientes
 		const html = renderToStaticMarkup(
 			<Clientes
@@ -102,8 +178,18 @@ describe('hub · A03 WhatsApp do cliente', () => {
 			/>,
 		)
 
-		expect(html).toContain('CONTATO')
-		expect(html).toContain('href="https://wa.me/5583999124477"')
+		const [linha1, linha2] = linhasDaTabela(html)
+		expect(cabecalhosDaTabela(html)).not.toContain('CONTATO')
+		expect(segundaLinhaDe(celulaDoPapel(linha1 ?? '', 'titulo'))).toContain(
+			'href="https://wa.me/5583999124477"',
+		)
+		expect(textoDe(celulaDoPapel(linha1 ?? '', 'titulo'))).toBe(
+			'Ana Paula SantosReserva do Vale · T2 · 704 · WhatsApp · CPF •••.482.•••-••',
+		)
+		expect(textoDe(celulaDoPapel(linha2 ?? '', 'titulo'))).toBe(
+			'Carlos Henrique LimaVista Norte · T1 · 302 · CPF •••.927.•••-••',
+		)
+		expect(html.split('wa.me')).toHaveLength(2)
 	})
 
 	it('com a API de antes (sem o campo), a A03 fica como no pen', () => {

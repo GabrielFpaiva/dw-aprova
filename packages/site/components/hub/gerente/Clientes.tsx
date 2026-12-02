@@ -1,5 +1,6 @@
 import { BadgeDollarSign, Users } from 'lucide-react'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import {
 	CREDITOS_NA_CARTEIRA,
 	type CreditoNaCarteira,
@@ -7,6 +8,7 @@ import {
 	vazioDoCredito,
 } from '@/lib/hub/creditoNaCarteira'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import { linkDoWhatsApp } from '@/lib/hub/whatsapp'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
@@ -148,44 +150,50 @@ export function Clientes(props: ClientesProps) {
 										? 'Nenhum cliente na carteira ainda.'
 										: 'Nenhum cliente nesta etapa.'
 					}
+					// 125-B (D-7, C-13): o nome com a 2ª linha (unidade, WhatsApp, CPF mascarado) e a etapa logo depois
 					colunas={[
-						{ rotulo: 'CLIENTE', destaque: true },
-						...(comContato ? [{ rotulo: 'CONTATO', largura: 120 }] : []),
-						{ rotulo: 'CPF', largura: 140 },
-						{ rotulo: 'UNIDADE', largura: 210 },
-						{ rotulo: 'CORRETOR', largura: 140 },
-						{ rotulo: 'CORRESPONDENTE', largura: 160 },
-						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
+						{ rotulo: 'CLIENTE', destaque: true, papel: 'titulo' },
 						// 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
-						{ rotulo: 'ETAPA', largura: 220 },
+						{ rotulo: 'ETAPA', largura: 220, papel: 'estado' },
+						{ rotulo: 'EQUIPE', largura: 180, papel: 'contexto' },
+						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right', papel: 'numero' },
 					]}
 					linhas={props.clientes.map(cliente => ({
 						id: cliente.id,
 						href: cliente.href,
 						celulas: [
-							cliente.href ? (
-								<Link key="nome" className="dwhub-celula-link" href={cliente.href}>
-									{cliente.nome}
-								</Link>
-							) : (
-								cliente.nome
-							),
-							...(comContato
-								? [
-										<BotaoWhatsApp
-											key="contato"
-											forma="link"
-											telefone={cliente.whatsapp ?? null}
-											de={cliente.nome}
-										/>,
-									]
-								: []),
-							cliente.cpf,
-							cliente.unidade ?? '—',
-							cliente.corretor,
-							cliente.correspondente ?? '—',
-							cliente.atualizado,
+							<span key="nome" className="dwhub-celula-em-duas-linhas">
+								{cliente.href ? (
+									<Link className="dwhub-celula-link" href={cliente.href}>
+										{cliente.nome}
+									</Link>
+								) : (
+									<span>{cliente.nome}</span>
+								)}
+								<SegundaLinhaDoNome
+									partes={[
+										cliente.unidade,
+										// a API da task 92 manda o campo em toda linha; sem telefone utilizável, não há o que mostrar
+										comContato && linkDoWhatsApp(cliente.whatsapp) ? (
+											<BotaoWhatsApp
+												key="contato"
+												forma="link"
+												telefone={cliente.whatsapp ?? null}
+												de={cliente.nome}
+											/>
+										) : null,
+										`CPF ${cliente.cpf}`,
+									]}
+								/>
+							</span>,
 							<SeloDaEtapa key="etapa" cliente={cliente} />,
+							<span key="equipe" className="dwhub-celula-em-duas-linhas">
+								<span>{cliente.corretor}</span>
+								{cliente.correspondente ? (
+									<span data-slot="segunda-linha">{`corresp. ${cliente.correspondente}`}</span>
+								) : null}
+							</span>,
+							cliente.atualizado,
 						],
 					}))}
 				/>
@@ -216,6 +224,16 @@ function SeletorDeCorretor(props: ClientesProps) {
 			opcoes={corretores}
 			aoEscolher={id => props.aoFiltrarCorretor?.(id || null)}
 		/>
+	)
+}
+
+/** A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por " · "; a que falta não deixa travessão. */
+function SegundaLinhaDoNome({ partes }: { partes: (ReactNode | null)[] }) {
+	const presentes = partes.filter(parte => parte !== null && parte !== '')
+	return (
+		<span data-slot="segunda-linha">
+			{presentes.flatMap((parte, i) => (i === 0 ? [parte] : [' · ', parte]))}
+		</span>
 	)
 }
 
