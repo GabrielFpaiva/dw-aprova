@@ -617,27 +617,41 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
  * sem nenhuma, a linha não tem 2ª linha.
  */
 function SegundaLinhaDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
-	const partes: ReactNode[] = []
-	if (lead.origem)
-		partes.push(
-			<span key="origem" data-slot="origem-do-lead">
-				{lead.origem}
-			</span>,
-		)
+	const partes: ParteDaSegundaLinha[] = []
+	if (lead.origem) partes.push({ id: 'origem', no: <span data-slot="origem-do-lead">{lead.origem}</span> })
 	if (!lead.href && lead.whatsapp)
-		partes.push(<BotaoWhatsApp key="whatsapp" telefone={lead.whatsapp} forma="link" de={lead.nome} />)
+		partes.push({
+			id: 'whatsapp',
+			no: <BotaoWhatsApp telefone={lead.whatsapp} forma="link" de={lead.nome} />,
+		})
 	if (lead.cpf && lead.cpf !== '—')
-		partes.push(
-			<span key="cpf" data-slot="cpf-do-lead">
-				{`CPF ${lead.cpf}`}
-			</span>,
-		)
+		partes.push({ id: 'cpf', no: <span data-slot="cpf-do-lead">{`CPF ${lead.cpf}`}</span> })
 	if (partes.length === 0) return null
-	return (
-		<span data-slot="segunda-linha">
-			{partes.flatMap((parte, i) => (i === 0 ? [parte] : [' · ', parte]))}
-		</span>
-	)
+	return <span data-slot="segunda-linha">{partesDaSegundaLinha(partes)}</span>
+}
+
+/** Uma parte da 2ª linha do nome (D-7): a origem, o WhatsApp, o CPF mascarado, a unidade… */
+export interface ParteDaSegundaLinha {
+	id: string
+	no: ReactNode
+}
+
+/**
+ * As partes da 2ª linha do nome, uma a uma e inteiras (125-BC-fix4): cada uma num `[data-parte]`, que o CSS
+ * deixa em `nowrap`, para a linha quebrar entre as partes e nunca dentro de uma (o CPF mascarado partia no
+ * hífen a 901 px). O "·" vai no fim da parte de antes, dentro do `nowrap`: nunca abre uma linha. O espaço entre
+ * as partes é o único ponto de quebra. É de todas as listas com nome e 2ª linha (A02, B02, A03/D04, B04).
+ */
+export function partesDaSegundaLinha(partes: readonly ParteDaSegundaLinha[]): ReactNode {
+	return partes.map(({ id, no }, i) => (
+		<Fragment key={id}>
+			{i > 0 ? ' ' : null}
+			<span data-parte="">
+				{no}
+				{i < partes.length - 1 ? ' ·' : null}
+			</span>
+		</Fragment>
+	))
 }
 
 /**

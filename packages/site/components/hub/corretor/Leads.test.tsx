@@ -337,8 +337,8 @@ describe('hub · B02 meus leads · o foco do menu da linha', () => {
 	const nada = () => {}
 	const acoes = { aoRegistrarContato: nada, aoLiberar: nada, aoInformarCpf: nada, aoEncerrar: nada }
 
-	function menuDa(celula: ReactElement<{ children?: ReactNode }>) {
-		const filhos = Children.toArray(celula.props.children)
+	function menuDa(celula: ReactElement<{ children?: ReactNode }> | null) {
+		const filhos = Children.toArray(celula?.props.children)
 		return filhos.find(
 			(filho): filho is ReactElement<ComponentProps<typeof MenuDaLinha>> =>
 				isValidElement(filho) && filho.type === MenuDaLinha,
@@ -402,6 +402,85 @@ describe('hub · B02 meus leads · a segunda linha do nome', () => {
 		expect(html).not.toContain('CPF —')
 		// sem origem, sem WhatsApp e sem CPF a linha não existe, em vez de uma 2ª linha vazia
 		expect(sem).toBeUndefined()
+	})
+
+	/**
+	 * 125-BC-fix4: a 2ª linha quebra entre as partes, nunca dentro de uma (o CPF partia no hífen a 901 px), e o "·" fica
+	 * no fim da parte de antes: nunca abre uma linha (a B04 a 390 px abria uma com "· corresp."). O `nowrap` é do CSS,
+	 * na parte (`[data-parte]`); aqui, o desenho do HTML que ele pede.
+	 */
+	it('cada parte da 2ª linha vai inteira, e o "·" fica no fim da parte de antes', () => {
+		const html = renderToStaticMarkup(
+			<Leads {...base} leads={[{ ...primeiro, origem: 'Instagram', whatsapp: '(83) 9 9999-8888' }]} />,
+		).replace(/<!-- -->/g, '')
+		const [, segunda = ''] =
+			html.match(/<span data-slot="segunda-linha">(.*?)<\/span>(?=<\/span><\/td>)/) ?? []
+		const partes = [...segunda.matchAll(/<span data-parte="">(.*?)<\/span>(?= <span data-parte="">|$)/g)].map(
+			([, parte]) => parte as string,
+		)
+		const texto = (parte: string) => parte.replace(/<[^>]*>/g, '')
+		expect(partes.map(texto)).toEqual(['Instagram ·', 'WhatsApp (83) 9 9999-8888 ·', 'CPF •••.318.•••-••'])
+		// nada fora das partes além do espaço entre elas: o "·" não fica solto, onde uma quebra de linha o abriria
+		expect(segunda).toBe(partes.map(parte => `<span data-parte="">${parte}</span>`).join(' '))
+	})
+})
+
+/**
+ * 125-BC-fix4 (B02 no cartão do celular): a parte que a linha não tem some. A linha recuperada sem contato não deixa
+ * a caixa das ações (a célula é vazia, e o cartão a esconde por `td:empty`), e o motivo ausente não vira um "—" numa
+ * linha própria do cartão.
+ */
+describe('hub · B02 meus leads · a parte que a linha não tem', () => {
+	const base = Padrao.args as PropsDaB02
+	const primeiro = primeiroDe(base)
+	const nada = () => {}
+	const acoes = { aoRegistrarContato: nada, aoLiberar: nada, aoInformarCpf: nada, aoEncerrar: nada }
+	const regiao = () => null
+	const celulasDe = (html: string, papel: string) =>
+		[...html.matchAll(new RegExp(`<td[^>]*data-papel="${papel}"[^>]*>(.*?)</td>`, 'g'))].map(
+			([, celula]) => celula,
+		)
+	const semAcao = {
+		...primeiro,
+		id: 'sem-acao',
+		estado: 'RECUPERADO' as const,
+		podeLiberar: false,
+		podeEncerrar: false,
+		podeInformarCpf: false,
+		contato: null,
+	}
+
+	it('a linha sem ação não deixa a caixa das ações', () => {
+		// o controle: a linha com ação devolve a célula de ação
+		expect(
+			AcoesDaLinhaDoLead({ lead: primeiro, acoes, registrando: false, focoDeRetorno: regiao }),
+		).not.toBeNull()
+		expect(AcoesDaLinhaDoLead({ lead: semAcao, acoes, registrando: false, focoDeRetorno: regiao })).toBeNull()
+
+		const html = renderToStaticMarkup(<Leads {...base} leads={[primeiro, semAcao]} />)
+		const [comAcao, vazia, ...resto] = celulasDe(html, 'acao')
+		expect(resto).toHaveLength(0)
+		expect(comAcao).not.toBe('')
+		// a célula é vazia de verdade (`td:empty`): nem a caixa vazia, nem espaço
+		expect(vazia).toBe('')
+	})
+
+	it('o botão e o ⋯ são filhos diretos da célula de ação, como na A02: no cartão o ⋯ vai à direita', () => {
+		const html = renderToStaticMarkup(<Leads {...base} leads={[primeiro]} />)
+		const [celula = ''] = celulasDe(html, 'acao')
+		expect(celula).toMatch(
+			/^<button[^>]*data-destaque="true"[^>]*>.*<\/button><div class="dwhub-menu-da-linha">/,
+		)
+		expect(html).not.toContain('dwhub-tabela-acoes')
+	})
+
+	it('o motivo ausente não vira traço', () => {
+		const lead = (id: string, motivo: string) => ({ ...primeiro, id, motivo })
+		const html = renderToStaticMarkup(
+			<Leads {...base} leads={[lead('a', 'Restrição no CPF'), lead('b', '—'), lead('c', '')]} />,
+		)
+		// o controle: o motivo que existe aparece; o que falta (o travessão que a API de antes mandava, ou o vazio) deixa a célula vazia
+		expect(celulasDe(html, 'contexto')).toEqual(['Restrição no CPF', '', ''])
 	})
 })
 

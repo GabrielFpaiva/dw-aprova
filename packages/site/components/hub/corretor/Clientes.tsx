@@ -9,6 +9,7 @@ import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente, seloDesconhecido } from '../etapas'
+import { partesDaSegundaLinha } from '../gerente/Leads'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -198,18 +199,19 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 								)}
 								<SegundaLinhaDoNome
 									partes={[
-										cliente.unidade,
-										// sem telefone utilizável, não há o que mostrar (antes era o travessão da coluna CONTATO)
-										linkDoWhatsApp(cliente.telefone) ? (
-											<BotaoWhatsApp
-												key="contato"
-												forma="link"
-												telefone={cliente.telefone}
-												de={cliente.nome}
-											/>
-										) : null,
-										`CPF ${cliente.cpf}`,
-										cliente.correspondente ? `corresp. ${cliente.correspondente}` : null,
+										{ id: 'unidade', no: cliente.unidade },
+										{
+											id: 'contato',
+											// sem telefone utilizável, não há o que mostrar (antes era o travessão da coluna CONTATO)
+											no: linkDoWhatsApp(cliente.telefone) ? (
+												<BotaoWhatsApp forma="link" telefone={cliente.telefone} de={cliente.nome} />
+											) : null,
+										},
+										{ id: 'cpf', no: `CPF ${cliente.cpf}` },
+										{
+											id: 'correspondente',
+											no: cliente.correspondente ? `corresp. ${cliente.correspondente}` : null,
+										},
 									]}
 								/>
 							</span>,
@@ -224,14 +226,13 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 	)
 }
 
-/** A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por " · "; a que falta não deixa travessão. */
-function SegundaLinhaDoNome({ partes }: { partes: (ReactNode | null)[] }) {
-	const presentes = partes.filter(parte => parte !== null && parte !== '')
-	return (
-		<span data-slot="segunda-linha">
-			{presentes.flatMap((parte, i) => (i === 0 ? [parte] : [' · ', parte]))}
-		</span>
-	)
+/**
+ * A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por "·"; a que falta não deixa travessão.
+ * Cada parte vai inteira (`partesDaSegundaLinha`, 125-BC-fix4).
+ */
+function SegundaLinhaDoNome({ partes }: { partes: { id: string; no: ReactNode | null }[] }) {
+	const presentes = partes.filter(({ no }) => no !== null && no !== '')
+	return <span data-slot="segunda-linha">{partesDaSegundaLinha(presentes)}</span>
 }
 
 /** O selo da etapa (ou do crédito, task 72), com o link da negociação quando há. */

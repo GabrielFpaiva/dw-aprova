@@ -21,6 +21,7 @@ import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
+import { partesDaSegundaLinha } from './Leads'
 
 export type AbaClientes = 'TODOS' | 'EM_NEGOCIACAO' | 'FINANCIAMENTO' | 'CONTRATO_ASSINADO' | 'SEM_NEGOCIACAO'
 
@@ -172,17 +173,16 @@ export function Clientes(props: ClientesProps) {
 								)}
 								<SegundaLinhaDoNome
 									partes={[
-										cliente.unidade,
-										// a API da task 92 manda o campo em toda linha; sem telefone utilizável, não há o que mostrar
-										comContato && linkDoWhatsApp(cliente.whatsapp) ? (
-											<BotaoWhatsApp
-												key="contato"
-												forma="link"
-												telefone={cliente.whatsapp ?? null}
-												de={cliente.nome}
-											/>
-										) : null,
-										`CPF ${cliente.cpf}`,
+										{ id: 'unidade', no: cliente.unidade },
+										{
+											id: 'contato',
+											// a API da task 92 manda o campo em toda linha; sem telefone utilizável, não há o que mostrar
+											no:
+												comContato && linkDoWhatsApp(cliente.whatsapp) ? (
+													<BotaoWhatsApp forma="link" telefone={cliente.whatsapp ?? null} de={cliente.nome} />
+												) : null,
+										},
+										{ id: 'cpf', no: `CPF ${cliente.cpf}` },
 									]}
 								/>
 							</span>,
@@ -227,14 +227,13 @@ function SeletorDeCorretor(props: ClientesProps) {
 	)
 }
 
-/** A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por " · "; a que falta não deixa travessão. */
-function SegundaLinhaDoNome({ partes }: { partes: (ReactNode | null)[] }) {
-	const presentes = partes.filter(parte => parte !== null && parte !== '')
-	return (
-		<span data-slot="segunda-linha">
-			{presentes.flatMap((parte, i) => (i === 0 ? [parte] : [' · ', parte]))}
-		</span>
-	)
+/**
+ * A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por "·"; a que falta não deixa travessão.
+ * Cada parte vai inteira (`partesDaSegundaLinha`, 125-BC-fix4).
+ */
+function SegundaLinhaDoNome({ partes }: { partes: { id: string; no: ReactNode | null }[] }) {
+	const presentes = partes.filter(({ no }) => no !== null && no !== '')
+	return <span data-slot="segunda-linha">{partesDaSegundaLinha(presentes)}</span>
 }
 
 /** O selo da etapa, ou o do crédito (task 72) quando a linha tem um. */

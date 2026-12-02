@@ -13,8 +13,12 @@ const linhasDaTabela = (html: string) => html.split('<tr class="dwhub-tabela-lin
 const cabecalhosDaTabela = (html: string) => [...html.matchAll(/<th(?:\s[^>]*)?>(.*?)<\/th>/g)].map(m => m[1])
 /** O HTML da célula do nome (`data-papel="titulo"`) da linha. */
 const celulaDoNome = (linha: string) => /<td[^>]*data-papel="titulo"[^>]*>(.*?)<\/td>/.exec(linha)?.[1] ?? ''
+/**
+ * A 2ª linha é a última coisa da célula do nome (`<span celula>…<span segunda-linha>…</span></span>`): acaba onde só
+ * falta o `</span>` da célula. Cada parte vem num `<span data-parte="">` (125-BC-fix4).
+ */
 const segundaLinhaDe = (celula: string) =>
-	/<span data-slot="segunda-linha">(.*?)<\/span>/.exec(celula)?.[1] ?? ''
+	/<span data-slot="segunda-linha">(.*?)<\/span>(?=<\/span>$|$)/.exec(celula)?.[1] ?? ''
 
 /** Task 125-B5 (D-7, C-13): a linha com hierarquia da B04: o CPF mascarado vai à 2ª linha do nome. */
 describe('hub · B04 · a linha com hierarquia', () => {
@@ -52,6 +56,31 @@ describe('hub · B04 · a linha com hierarquia', () => {
 			'Reserva do Vale · T3 · 802 · CPF •••.201.•••-•• · corresp. Luiz Tavares',
 		)
 		expect(segundaDe('Priscila Andrade')).toBe('WhatsApp · CPF •••.390.•••-••')
+	})
+})
+
+/**
+ * 125-BC-fix4: a 2ª linha quebra entre as partes e o "·" fica no fim da parte de antes: a B04 a 390 px abria uma linha
+ * com "· corresp. …". O `nowrap` da parte é do CSS (`[data-parte]`).
+ */
+describe('hub · B04 · a 2ª linha do nome quebra entre as partes', () => {
+	const args = Padrao.args as ComponentProps<typeof ClientesDoCorretor>
+
+	it('cada parte vai inteira, e o "·" fica no fim da parte de antes', () => {
+		const linhas = linhasDaTabela(renderToStaticMarkup(<ClientesDoCorretor {...args} />))
+		const linha = linhas.find(l => textoDe(celulaDoNome(l)).startsWith('Ana Paula Santos')) ?? ''
+		const segunda = segundaLinhaDe(celulaDoNome(linha)).replace(/<!-- -->/g, '')
+		const partes = [...segunda.matchAll(/<span data-parte="">(.*?)<\/span>(?= <span data-parte="">|$)/g)].map(
+			([, parte]) => textoDe(parte as string),
+		)
+		expect(partes).toEqual([
+			'Reserva do Vale · T2 · 704 ·',
+			'WhatsApp ·',
+			'CPF •••.482.•••-•• ·',
+			'corresp. Rodrigo Caldas',
+		])
+		// nada solto entre as partes além do espaço: o "·" não fica onde uma quebra de linha o abriria
+		expect(segunda.replace(/<span data-parte="">.*?<\/span>/g, '').replace(/ /g, '')).toBe('')
 	})
 })
 

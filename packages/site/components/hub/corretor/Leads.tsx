@@ -3,7 +3,7 @@
 import { Funnel, KeyRound, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
-import { Fragment, type ReactNode, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { type AcaoDoCorretor, acoesDoLeadDoCorretor } from '@/lib/hub/acaoDaLinha'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
@@ -15,7 +15,7 @@ import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
-import { devolverOFocoARegiao } from '../gerente/Leads'
+import { devolverOFocoARegiao, partesDaSegundaLinha } from '../gerente/Leads'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { type ItemDoMenu, MenuDaLinha } from '../MenuDaLinha'
 import { Nota } from '../Nota'
@@ -71,7 +71,7 @@ export interface LeadDoCorretor {
 	nome: string
 	/** Já mascarado: "•••.318.•••-••" */
 	cpf: string
-	/** "Restrição no CPF"; travessão enquanto o domínio não guarda o motivo. */
+	/** "Restrição no CPF". Vazio, ou o travessão que a API de antes manda enquanto o domínio não guarda o motivo, é "sem motivo": a célula fica vazia. */
 	motivo: string
 	/** "2 d" */
 	espera: string
@@ -194,24 +194,27 @@ export function itensDoMenuDoLead(lead: LeadDoCorretor, acoes: AcoesDaLinha): It
 /**
  * Onde o foco cai quando o diálogo de um lead fecha e quem o abriu saiu da página: o ⋯ da linha dele, se ela
  * continua com um (o lead encerrado ainda tem o "Reabrir" no menu), e senão a região da lista (`tabIndex={-1}`),
- * como o `focoDeRetorno` do diálogo manda (#280, C-14).
+ * como o `focoDeRetorno` do diálogo manda (#280, C-14). A linha se acha pelo `data-lead` do nome dela: a célula de
+ * ação não tem caixa própria para levá-lo (o botão e o ⋯ são filhos diretos da célula, como na A02).
  */
 export function focoDeRetornoDoLead(
 	regiao: HTMLElement | null,
 	leadId: string | null | undefined,
 ): HTMLElement | null {
 	if (!regiao) return null
-	const acoes = leadId
+	const nome = leadId
 		? Array.from(regiao.querySelectorAll('[data-lead]')).find(el => el.getAttribute('data-lead') === leadId)
 		: null
-	return acoes?.querySelector<HTMLElement>('[data-slot="menu-da-linha"]') ?? regiao
+	return nome?.closest('tr')?.querySelector<HTMLElement>('[data-slot="menu-da-linha"]') ?? regiao
 }
 
 /**
  * A célula de ação da linha (L-3): um botão cheio com a ação principal e, se sobrou ação, o ⋯ com o resto. O
- * "Encerrar" nunca é o botão: fica só no menu, em vermelho. Sem principal e sem menu, a célula é vazia. O
- * `focoDeRetorno` é a região da lista: o menu o usa quando a linha sai da leitura com o foco no ⋯ ou no menu aberto
- * (spec :428); obrigatório, para a omissão não passar no `tsc`.
+ * "Encerrar" nunca é o botão: fica só no menu, em vermelho. Sem principal e sem menu, devolve `null` e a célula é
+ * vazia (`td:empty`): no cartão do celular ela some, sem a faixa de uma caixa vazia (125-BC-fix4, a mesma regra da
+ * A02). O botão e o ⋯ são filhos diretos da célula, como na A02: o CSS do cartão os põe lado a lado, com o ⋯ à
+ * direita. O `focoDeRetorno` é a região da lista: o menu o usa quando a linha sai da leitura com o foco no ⋯ ou no
+ * menu aberto (spec :428); obrigatório, para a omissão não passar no `tsc`.
  */
 export function AcoesDaLinhaDoLead({
 	lead,
@@ -225,9 +228,10 @@ export function AcoesDaLinhaDoLead({
 	focoDeRetorno: () => HTMLElement | null
 }) {
 	const { principal, menu } = acoesDoLead(lead)
+	if (!principal && menu.length === 0) return null
 	const itens = itensDoMenuDoLead(lead, acoes)
 	return (
-		<div className="dwhub-tabela-acoes" data-compactas data-lead={lead.id}>
+		<>
 			{principal?.tipo === 'CONTATO' ? (
 				<LinkDeAcao
 					forma="botao"
@@ -244,18 +248,8 @@ export function AcoesDaLinhaDoLead({
 				</LinkDeAcao>
 			) : null}
 			{menu.length > 0 ? <MenuDaLinha nome={lead.nome} itens={itens} focoDeRetorno={focoDeRetorno} /> : null}
-		</div>
+		</>
 	)
-}
-
-/** Os pedaços da 2ª linha do nome separados por "·": origem, WhatsApp e CPF (D-7). */
-function separadosPorPonto(pedacos: { id: string; no: ReactNode }[]): ReactNode {
-	return pedacos.map(({ id, no }, i) => (
-		<Fragment key={id}>
-			{i > 0 ? ' · ' : null}
-			{no}
-		</Fragment>
-	))
 }
 
 /** B02 · Corretor — meus leads (K18Emj). */
@@ -419,12 +413,15 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							{ rotulo: 'AÇÕES', largura: 230, acoes: true, papel: 'acao' },
 						]}
 						linhas={props.leads.map(lead => {
+							// o `data-lead` é o que `focoDeRetornoDoLead` acha para chegar ao ⋯ desta linha
 							const titulo = lead.href ? (
-								<Link key="nome" className="dwhub-celula-link" href={lead.href}>
+								<Link key="nome" className="dwhub-celula-link" href={lead.href} data-lead={lead.id}>
 									{lead.nome}
 								</Link>
 							) : (
-								<span key="nome">{lead.nome}</span>
+								<span key="nome" data-lead={lead.id}>
+									{lead.nome}
+								</span>
 							)
 							// A 2ª linha do nome: a origem (só quando existe), o WhatsApp como link para a conversa (task 92: no
 							// lead da captura, sem cliente para abrir, é o caminho até a pessoa) e o CPF mascarado (D-7). O lead da
@@ -454,12 +451,14 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 									pedacos.length ? (
 										<span key="lead" className="dwhub-celula-em-duas-linhas">
 											{titulo}
-											<span data-slot="segunda-linha">{separadosPorPonto(pedacos)}</span>
+											<span data-slot="segunda-linha">{partesDaSegundaLinha(pedacos)}</span>
 										</span>
 									) : (
 										titulo
 									),
-									lead.motivo,
+									// o motivo que a linha não tem (vazio, ou o travessão da API de antes) deixa a célula vazia: no cartão
+									// do celular ela some, sem um "—" numa linha própria (125-BC-fix4, C-18)
+									lead.motivo && lead.motivo !== '—' ? lead.motivo : null,
 									lead.espera,
 									<Selo key="estado" tom={ESTADO[lead.estado].tom}>
 										{ESTADO[lead.estado].rotulo}

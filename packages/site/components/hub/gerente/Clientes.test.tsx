@@ -19,9 +19,13 @@ const cabecalhosDaTabela = (html: string) => [...html.matchAll(/<th(?:\s[^>]*)?>
 /** O HTML da célula da coluna com esse papel (`data-papel`), na linha. */
 const celulaDoPapel = (linha: string, papel: string) =>
 	new RegExp(`<td[^>]*data-papel="${papel}"[^>]*>(.*?)</td>`).exec(linha)?.[1] ?? ''
-/** O HTML da 2ª linha da célula, ou null quando ela não tem. */
+/**
+ * O HTML da 2ª linha da célula, ou null quando ela não tem. Cada parte vem num `<span data-parte="">` (125-BC-fix4):
+ * a 2ª linha é a última coisa da célula (`<span celula>…<span segunda-linha>…</span></span>`), e acaba onde só falta
+ * o `</span>` da célula.
+ */
 const segundaLinhaDe = (celula: string) =>
-	/<span data-slot="segunda-linha">(.*?)<\/span>/.exec(celula)?.[1] ?? null
+	/<span data-slot="segunda-linha">(.*?)<\/span>(?=<\/span>$|$)/.exec(celula)?.[1] ?? null
 
 /** Task 125-B5 (D-7, C-13): a linha com hierarquia da A03 e da D04: o CPF mascarado vai à 2ª linha do nome. */
 describe('hub · A03 e D04 · a linha com hierarquia', () => {
@@ -75,6 +79,18 @@ describe('hub · A03 e D04 · a linha com hierarquia', () => {
 			)
 		expect(segundaDe('Ana Paula Santos')).toBe('Reserva do Vale · T2 · 704 · CPF •••.482.•••-••')
 		expect(segundaDe('Priscila Andrade')).toBe('CPF •••.390.•••-••')
+	})
+
+	/** 125-BC-fix4: a 2ª linha quebra entre as partes e o "·" fica no fim da parte de antes; o `nowrap` da parte é do CSS. */
+	it('cada parte da 2ª linha vai inteira, e o "·" fica no fim da parte de antes', () => {
+		const linhas = linhasDaTabela(renderToStaticMarkup(<Clientes {...base} />))
+		const segunda = (segundaLinhaDe(celulaDoPapel(linhas[0] ?? '', 'titulo')) ?? '').replace(/<!-- -->/g, '')
+		const partes = [...segunda.matchAll(/<span data-parte="">(.*?)<\/span>(?= <span data-parte="">|$)/g)].map(
+			([, parte]) => textoDe(parte as string),
+		)
+		expect(partes).toEqual(['Reserva do Vale · T2 · 704 ·', 'CPF •••.482.•••-••'])
+		// nada solto entre as partes além do espaço: o "·" não fica onde uma quebra de linha o abriria
+		expect(segunda.replace(/<span data-parte="">.*?<\/span>/g, '').replace(/ /g, '')).toBe('')
 	})
 
 	it('a Equipe leva o corretor e, embaixo, o correspondente; sem correspondente, só o corretor', () => {

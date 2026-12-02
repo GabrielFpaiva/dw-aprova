@@ -328,7 +328,7 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html).toContain('aria-label="WhatsApp de Patrícia da Captura"')
 		const captura = linhasDe(html).find(l => l.includes('Patrícia da Captura')) as string
 		expect(captura).toMatch(
-			/data-slot="segunda-linha"><span data-slot="origem-do-lead">Instagram<\/span> · <a[^>]*wa\.me/,
+			/data-slot="segunda-linha"><span data-parte=""><span data-slot="origem-do-lead">Instagram<\/span> ·<\/span> <span data-parte=""><a[^>]*wa\.me/,
 		)
 	})
 })
@@ -589,13 +589,14 @@ describe('hub · A02 · layout e ações', () => {
 	it('o CPF mascarado vai à 2ª linha do nome, com a origem; a linha sem nenhum dos dois não tem 2ª linha', () => {
 		const [primeira] = linhasDe(html) as [string]
 		expect(primeira).toMatch(
-			/data-slot="segunda-linha"><span data-slot="cpf-do-lead">CPF •••\.318\.•••-••<\/span>/,
+			/data-slot="segunda-linha"><span data-parte=""><span data-slot="cpf-do-lead">CPF •••\.318\.•••-••<\/span><\/span><\/span>/,
 		)
 		const comOrigem = renderToStaticMarkup(
 			<LeadsParaRecuperar {...props} leads={[{ ...primeiro, origem: 'Instagram' }]} />,
 		)
+		// 125-BC-fix4: cada parte inteira, e o "·" no fim da parte de antes, dentro dela (nunca abre uma linha)
 		expect(comOrigem).toMatch(
-			/data-slot="segunda-linha"><span data-slot="origem-do-lead">Instagram<\/span> · <span data-slot="cpf-do-lead">CPF •••\.318\.•••-••<\/span>/,
+			/data-slot="segunda-linha"><span data-parte=""><span data-slot="origem-do-lead">Instagram<\/span> ·<\/span> <span data-parte=""><span data-slot="cpf-do-lead">CPF •••\.318\.•••-••<\/span><\/span><\/span>/,
 		)
 		const nada = renderToStaticMarkup(
 			<LeadsParaRecuperar {...props} leads={[{ ...primeiro, cpf: '—', origem: null }]} />,

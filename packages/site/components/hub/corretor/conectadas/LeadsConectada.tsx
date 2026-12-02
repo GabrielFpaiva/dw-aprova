@@ -205,8 +205,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			nome: l.cliente,
 			cpf: l.cpf || '—',
 			whatsapp: l.telefone ? mascararTelefone(l.telefone) : null,
-			// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
-			motivo: l.motivoDoBloqueio ?? '—',
+			// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: fica vazio, e a célula da tabela e a linha do cartão somem.
+			motivo: l.motivoDoBloqueio ?? '',
 			espera: duracaoDesde(l.esperandoDesdeEm, agora),
 			estado: l.estado,
 			podeLiberar: l.podeLiberar,

@@ -3109,6 +3109,22 @@ a.dwhub-linha-acao:hover {
 }
 
 /*
+ * 125-BC-fix4: a 2ª linha do nome quebra entre as partes (origem, WhatsApp, CPF, unidade…), nunca dentro de uma: o
+ * `nowrap` é de cada parte (`partesDaSegundaLinha`), e não do conjunto, que continua descendo de linha. O "·" vai no
+ * fim da parte de antes, dentro do `nowrap`: a parte que não cabe ao lado da outra desce inteira, com o "·" de antes
+ * ainda na linha de cima. A 901 px o CPF mascarado partia no hífen ("•••.318.•••-" e, embaixo, "••").
+ */
+[data-slot="segunda-linha"] > [data-parte] {
+	white-space: nowrap;
+}
+
+/* o WhatsApp da 2ª linha é do tamanho e da cor dela: o 14 verde do link da B04 (GEpDd) o deixava maior que o CPF ao lado */
+[data-slot="segunda-linha"] .dwhub-link-whatsapp {
+	color: inherit;
+	font-size: inherit;
+}
+
+/*
  * 125-B (D-8): os papéis de coluna da linha com hierarquia (`Coluna.papel` vira `data-papel`). Opt-in:
  * nada daqui casa numa tabela sem papel. Só no desktop: o cartão do celular pelos papéis é da 125-C.
  * Depois da `.dwhub-celula-em-duas-linhas`: a 2ª linha do título é o mesmo `data-slot`, mais específico.
@@ -3163,10 +3179,6 @@ a.dwhub-linha-acao:hover {
 .dwhub-tabela-acoes[data-empilhadas] {
 	flex-direction: column;
 	align-items: stretch;
-	gap: var(--espaco-2);
-}
-
-.dwhub-tabela-acoes[data-compactas] {
 	gap: var(--espaco-2);
 }
 
