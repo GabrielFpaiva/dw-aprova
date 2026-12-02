@@ -83,7 +83,7 @@ export interface ClienteDoCorretor {
 	href?: string
 	/** Já mascarado. */
 	cpf: string
-	/** "Reserva do Vale · T2 · 704"; null vira travessão. */
+	/** "Reserva do Vale · T2 · 704"; null some da 2ª linha do nome. */
 	unidade: string | null
 	correspondente: string | null
 	/** "há 2 h" */
@@ -91,7 +91,7 @@ export interface ClienteDoCorretor {
 	etapa: EtapaDoCliente
 	/** Para onde o selo da etapa leva (a negociação, B08); sem ele o selo é só selo. */
 	negociacaoHref?: string
-	/** Completo, para o WhatsApp da coluna CONTATO; sem ele, travessão. */
+	/** Completo, para o WhatsApp da 2ª linha do nome; sem telefone utilizável, a parte some. */
 	telefone: string | null
 	/**
 	 * Task 72: a etiqueta do crédito (`CreditoNaCarteira`), que troca o selo "Financiamento" por

@@ -39,7 +39,7 @@ export interface ClienteNaCarteira {
 	href?: string
 	/** Já mascarado. */
 	cpf: string
-	/** "Reserva do Vale · T2 · 704"; null vira travessão. */
+	/** "Reserva do Vale · T2 · 704"; null some da 2ª linha do nome. */
 	unidade: string | null
 	corretor: string
 	correspondente: string | null
@@ -52,8 +52,8 @@ export interface ClienteNaCarteira {
 	 */
 	credito?: string | null
 	/**
-	 * Task 92: o WhatsApp do cliente, só dígitos; `null` sem telefone. Ausente (a API de antes), a coluna
-	 * CONTATO nem aparece, e a A03 fica como no pen.
+	 * Task 92: o WhatsApp do cliente, só dígitos; `null` sem telefone. Aparece na 2ª linha do nome; sem
+	 * telefone utilizável, ou ausente (a API de antes), a parte some.
 	 */
 	whatsapp?: string | null
 }

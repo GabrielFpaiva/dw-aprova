@@ -122,4 +122,24 @@ describe('hub · tabela no celular · o cartão pelos papéis (125-C)', () => {
 		expect(alvo('.dwhub-menu-da-linha-gatilho')).toBeDefined()
 		expect(alvo('[data-slot="menu-da-linha-item"]')).toBeDefined()
 	})
+
+	/**
+	 * Tablet em paisagem a 1024 px: a A02 e a B02 são tabela (a media de 900 px não vale), mas o toque é
+	 * grosso. O ⋯ e os itens do menu entram na lista `(pointer: coarse)` dos alvos de toque (item 66), sem
+	 * escopo de papel: o ⋯ só existe nas listas com papel.
+	 */
+	it('o ⋯ tem 44 px de toque com ponteiro grosso', () => {
+		const grosso = regras(blocos('@media (pointer: coarse) {').join('\n'))
+		const gatilho = grosso.find(
+			r =>
+				r.seletor.includes('.dwhub-menu-da-linha-gatilho') &&
+				/min-width:\s*44px/.test(r.corpo) &&
+				/min-height:\s*44px/.test(r.corpo),
+		)
+		const item = grosso.find(
+			r => r.seletor.includes('[data-slot="menu-da-linha-item"]') && /min-height:\s*44px/.test(r.corpo),
+		)
+		expect(gatilho).toBeDefined()
+		expect(item).toBeDefined()
+	})
 })

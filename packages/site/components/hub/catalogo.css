@@ -1217,9 +1217,10 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 
 /*
  * O ⋯ da linha (`MenuDaLinha`, 125-B). O menu reusa a caixa e os itens do menu do perfil, mas é
- * `position: fixed`, com o `top`/`bottom` e o `right` calculados do ⋯ na abertura: o painel da A02 rola
- * de lado entre 901 e 1439 px, e o `overflow` dele cortaria um menu absoluto. Por isso ele fecha ao
- * rolar e ao redimensionar. Fica abaixo da gaveta (9) e do fundo do diálogo (10).
+ * `position: fixed`, com o `top`/`bottom` e o `right` recalculados do ⋯ a cada quadro enquanto aberto
+ * (`acompanharOGatilho`, que segue o ⋯ quando a releitura da lista o move): o painel da A02 rola de lado
+ * entre 901 e 1439 px, e o `overflow` dele cortaria um menu absoluto. Por isso o menu fecha ao rolar e ao
+ * redimensionar. Fica abaixo da gaveta (9) e do fundo do diálogo (10).
  */
 .dwhub-menu-da-linha {
 	display: inline-flex;
@@ -6224,6 +6225,20 @@ html:has(.dwhub-fundo-escurecido) {
 		height: max(100%, 44px);
 		transform: translate(-50%, -50%);
 		content: "";
+	}
+
+	/*
+	 * O ⋯ da linha (125-B) e os itens do menu dele: 44 px também em tela de toque larga (um tablet em
+	 * paisagem a 1024 px mostra a A02 e a B02 como tabela, e a media de 900 px não vale). Sem escopo de
+	 * papel: o ⋯ só existe nas listas com papel.
+	 */
+	.dwhub-menu-da-linha-gatilho {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	.dwhub-menu-da-linha-lista [data-slot="menu-da-linha-item"] {
+		min-height: 44px;
 	}
 }
 

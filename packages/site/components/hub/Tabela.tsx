@@ -125,8 +125,9 @@ function indiceDoTitulo(colunas: Coluna[]): number {
 
 /**
  * Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). Abaixo de 900 px
- * cada linha vira um cartão empilhado (task 91, reunião de 08/10): o cabeçalho sai da vista e cada
- * célula mostra o próprio rótulo (`data-rotulo`), com o título em cima e as ações embaixo.
+ * cada linha vira um cartão empilhado (task 91, reunião de 08/10): o cabeçalho sai da vista, com o título
+ * em cima e as ações embaixo. Na tabela sem papéis cada célula mostra o próprio rótulo (`data-rotulo`); na
+ * que declara `papel` em alguma coluna (`data-com-papeis`, 125-C) não há rótulo, e a célula vazia sai do cartão.
  */
 export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 	const titulo = indiceDoTitulo(colunas)
