@@ -100,10 +100,24 @@ for (const codigo of LISTAS) {
 				pagina: document.documentElement.scrollWidth,
 				tabelas: [...document.querySelectorAll('table.dwhub-tabela')].map(tabela => ({
 					rola: tabela.scrollWidth > tabela.clientWidth + 1,
-					// o cartão: a linha empilha as células, uma embaixo da outra
-					empilhada: [...tabela.querySelectorAll('tr.dwhub-tabela-linha')].every(
-						linha => getComputedStyle(linha).flexDirection === 'column',
-					),
+					// o cartão, medido por posição (task 125-C1c): o `flex-direction: column` da linha continua
+					// verdadeiro na grade do cartão com papéis, mesmo com a ação ao lado do título. O título vem
+					// acima das outras células (o número, na grade, fica ao lado dele) e a ação, abaixo de todas
+					empilhada: [...tabela.querySelectorAll('tr.dwhub-tabela-linha')].every(linha => {
+						const titulo = linha.querySelector(':scope > td[data-titulo]')
+						if (!titulo) return true
+						const caixa = (el: Element) => el.getBoundingClientRect()
+						const outras = [
+							...linha.querySelectorAll(':scope > td:not([data-titulo], [data-marcador])'),
+						].filter(el => caixa(el).height > 0 && el.getAttribute('data-papel') !== 'numero')
+						const acao = linha.querySelector(':scope > td[data-acoes]')
+						return (
+							outras.every(el => caixa(el).top >= caixa(titulo).bottom - 1) &&
+							(!acao ||
+								caixa(acao).height === 0 ||
+								outras.every(el => caixa(acao).bottom >= caixa(el).bottom - 1))
+						)
+					}),
 				})),
 			}))
 			if (medida.pagina > 390) falhas.push(`${story.id}: a página tem ${medida.pagina} px`)
@@ -114,6 +128,59 @@ for (const codigo of LISTAS) {
 		}
 		expect(falhas).toEqual([])
 	})
+}
+
+/**
+ * Task 125-C1c: a ação do cartão fica abaixo do título, medida por posição. A A02 e a B02 declaram a coluna de
+ * ação (`data-papel="acao"`): em cada linha que tem a ação, ela começa depois do fim do título e termina depois de
+ * todas as outras células. A prova só vale se alguma linha tem ação.
+ */
+for (const codigo of ['A02', 'B02']) {
+	for (const largura of LARGURAS) {
+		test(`${codigo} a ${largura} px: a ação do cartão fica abaixo do título`, async ({ page }) => {
+			await page.setViewportSize({ width: largura, height: 800 })
+			const stories = await storiesDe(page, [codigo])
+			expect(stories.length, `nenhuma story com o código ${codigo}`).toBeGreaterThan(0)
+			let linhasComAcao = 0
+			const falhas: string[] = []
+			for (const story of stories) {
+				await abrir(page, story.id)
+				const linhas = await page.evaluate(() =>
+					[...document.querySelectorAll('tr.dwhub-tabela-linha')].flatMap(linha => {
+						const titulo = linha.querySelector(':scope > td[data-papel="titulo"]')
+						const acao = linha.querySelector(':scope > td[data-papel="acao"]')
+						if (!titulo || !acao || acao.getBoundingClientRect().height === 0) return []
+						const outras = [...linha.querySelectorAll(':scope > td[data-papel]')]
+							.filter(el => el !== acao)
+							.map(el => el.getBoundingClientRect())
+							.filter(caixa => caixa.height > 0)
+						return [
+							{
+								titulo: (titulo.textContent ?? '').slice(0, 30),
+								acaoTopo: acao.getBoundingClientRect().top,
+								acaoBase: acao.getBoundingClientRect().bottom,
+								tituloBase: titulo.getBoundingClientRect().bottom,
+								outrasBase: Math.max(...outras.map(caixa => caixa.bottom)),
+							},
+						]
+					}),
+				)
+				linhasComAcao += linhas.length
+				for (const l of linhas) {
+					if (l.acaoTopo < l.tituloBase - 1)
+						falhas.push(
+							`${story.id} · ${l.titulo}: a ação começa em ${l.acaoTopo}, o título termina em ${l.tituloBase}`,
+						)
+					if (l.acaoBase < l.outrasBase - 1)
+						falhas.push(
+							`${story.id} · ${l.titulo}: a ação termina em ${l.acaoBase}, acima de outra célula (${l.outrasBase})`,
+						)
+				}
+			}
+			expect(linhasComAcao, `${codigo}: linhas com ação nas stories`).toBeGreaterThan(0)
+			expect(falhas).toEqual([])
+		})
+	}
 }
 
 /**
