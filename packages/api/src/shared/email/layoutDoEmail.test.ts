@@ -12,7 +12,7 @@ describe('layoutDoEmail', () => {
 		// o Outlook do Windows ignora o max-width: a largura vem também do atributo
 		expect(html).toMatch(/<table[^>]* width="600"[^>]* style="width:100%;max-width:600px/)
 		// com `www`: sem ele o site responde 308, e cliente de e-mail que não segue o redirecionamento perde a logo
-		expect(LOGO_DO_EMAIL).toBe('https://www.dwimoveisjp.com.br/brand/logo-aprova.png')
+		expect(LOGO_DO_EMAIL).toBe('https://www.dwimoveisjp.com.br/brand/dw-imoveis-horizontal-branco.png')
 		expect(html).toContain(`<img src="${LOGO_DO_EMAIL}"`)
 		expect(html).toContain('alt="DW Imóveis"')
 		// com a imagem bloqueada, o alt aparece em branco sobre o navy, e não em preto

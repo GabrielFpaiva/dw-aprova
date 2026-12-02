@@ -4,7 +4,7 @@ import { escaparHtml } from './escaparHtml'
  * A logo de todo e-mail: o PNG que o site já publica, pela origem fixa (D-9 da task 119). Fixa porque o `HUB_URL` pode
  * faltar no ambiente, e um `localhost` quebraria a imagem em todo e-mail.
  */
-export const LOGO_DO_EMAIL = 'https://www.dwimoveisjp.com.br/brand/logo-aprova.png'
+export const LOGO_DO_EMAIL = 'https://www.dwimoveisjp.com.br/brand/dw-imoveis-horizontal-branco.png'
 
 const RODAPE = 'DW Imóveis · CRECI-PB 2067-J'
 
@@ -89,7 +89,7 @@ function htmlDoEmail(conteudo: ConteudoDoEmail, acao: LinkDoEmail | undefined, l
 		// o Outlook do Windows ignora o max-width: sem o atributo, o cartão ocupa a janela inteira
 		`<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px">`,
 		`<tr><td bgcolor="${NAVY}" style="padding:24px 32px;background:${NAVY};border-bottom:4px solid ${VERDE};border-radius:12px 12px 0 0">`,
-		`<img src="${LOGO_DO_EMAIL}" alt="DW Imóveis" width="48" height="48" style="display:block;border:0;color:#ffffff;${FONTE};font-size:14px">`,
+		`<img src="${LOGO_DO_EMAIL}" alt="DW Imóveis" width="200" height="52" style="display:block;border:0;color:#ffffff;${FONTE};font-size:14px">`,
 		'</td></tr>',
 		'<tr><td style="padding:32px">',
 		...linhas,

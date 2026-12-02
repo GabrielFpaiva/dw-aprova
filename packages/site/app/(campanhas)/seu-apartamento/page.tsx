@@ -140,10 +140,10 @@ export default function SeuApartamento() {
 					<div className="campanha-app-simbolo">
 						<Image
 							className="campanha-app-logo"
-							src="/brand/logo-aprova.png"
+							src="/brand/dw-aprova-vertical-branco.png"
 							alt=""
-							width={132}
-							height={132}
+							width={200}
+							height={182}
 						/>
 						<p>
 							Seu próximo endereço.
