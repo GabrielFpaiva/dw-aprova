@@ -1752,6 +1752,17 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	color: var(--text-muted);
 }
 
+/* 125-A, C-1 · o filtro está ligado: borda (o outline do gatilho), texto e ícone no navy, fundo no navy suave */
+.dwhub-seletor[data-ativo] {
+	background: var(--navy-soft);
+	outline-color: var(--navy);
+	color: var(--navy);
+}
+
+.dwhub-seletor[data-ativo] .dwhub-seletor-icone {
+	color: var(--navy);
+}
+
 .dwhub-icone-tonal[data-tamanho="34"] {
 	width: 34px;
 	height: 34px;
