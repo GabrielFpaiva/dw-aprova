@@ -107,6 +107,15 @@ async function fila(page: Page, comOrigemECredito: boolean) {
 
 const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
 
+/** Abre o painel "Filtros" da barra (125-A3), escolhe a opção (vale na hora, D-12) e fecha o painel. */
+async function escolherNoPainel(page: Page, opcao: string) {
+	await page.locator('[data-slot="filtrar"]').click()
+	const painel = page.getByRole('dialog', { name: 'Filtros' })
+	await painel.getByText(opcao, { exact: true }).click()
+	await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+	await expect(painel).toHaveCount(0)
+}
+
 test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem recarregar a página', async ({
 	page,
 }) => {
@@ -119,31 +128,27 @@ test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem
 	await expect(page.getByText(/Aguardando Rafael Lima/)).toBeVisible()
 	await expect(page.getByText(/Não alterar notificação • [45] min/)).toBeVisible()
 
-	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
-	await page.getByRole('option', { name: 'Envio expirado' }).click()
+	await escolherNoPainel(page, 'Envio expirado')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?atribuicao=EXPIRADO&ordem=RECENTES&pagina=1')
 
-	await page.getByRole('button', { name: 'Filtrar por origem' }).click()
-	await page.getByRole('option', { name: 'Instagram' }).click()
+	await escolherNoPainel(page, 'Instagram')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&origem=INSTAGRAM$/)
 	await expect(linhas(page)).toHaveCount(1)
 	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')
 
-	await page.getByRole('button', { name: 'Filtrar por crédito' }).click()
-	await page.getByRole('option', { name: 'Recusado' }).click()
+	await escolherNoPainel(page, 'Recusado')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO$/)
 	await expect
 		.poll(() => pedidos.at(-1))
 		.toBe('/hub/dono/leads?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO&ordem=RECENTES&pagina=1')
 
 	await page.reload()
-	await expect(page.getByRole('button', { name: 'Filtrar por origem' })).toContainText('Instagram')
-	await expect(page.getByRole('button', { name: 'Filtrar por crédito' })).toContainText('Recusado')
+	await expect(page.getByRole('button', { name: 'Tirar o filtro Origem: Instagram' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Tirar o filtro Crédito: Recusado' })).toBeVisible()
 
-	// "Toda origem" tira o filtro da URL e da API
-	await page.getByRole('button', { name: 'Filtrar por origem' }).click()
-	await page.getByRole('option', { name: 'Toda origem' }).click()
+	// o ✕ do chip tira o filtro da URL e da API
+	await page.getByRole('button', { name: 'Tirar o filtro Origem: Instagram' }).click()
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&credito=RECUSADO$/)
 })
 
@@ -156,15 +161,17 @@ test('com a API da 72, a A02 não oferece a origem nem o crédito, mas segue com
 	await page.goto('/dwhub/leads?origem=INSTAGRAM')
 	await expect(linhas(page)).toHaveCount(3)
 
-	await expect(page.getByRole('button', { name: 'Filtrar por origem' })).toHaveCount(0)
-	await expect(page.getByRole('button', { name: 'Filtrar por crédito' })).toHaveCount(0)
-	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Filtrar por atribuição' })).toBeVisible()
+	// a barra tem um só "Filtrar": o painel traz Triagem e Atribuição, sem Origem nem Crédito
+	await page.locator('[data-slot="filtrar"]').click()
+	const painel = page.getByRole('dialog', { name: 'Filtros' })
+	await expect(painel.getByText('Triagem', { exact: true })).toBeVisible()
+	await expect(painel.getByText('Atribuição', { exact: true })).toBeVisible()
+	await expect(painel.getByText('Origem', { exact: true })).toHaveCount(0)
+	await expect(painel.getByText('Crédito', { exact: true })).toHaveCount(0)
 
 	// review da #197: o estado completo do envio também é da 76; a API da 72 o descartaria calada
-	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
-	await expect(page.getByRole('option', { name: 'Aguardando aceite' })).toBeVisible()
-	await expect(page.getByRole('option', { name: 'Envio expirado' })).toHaveCount(0)
-	await expect(page.getByRole('option', { name: 'Envio aceito' })).toHaveCount(0)
-	await expect(page.getByRole('option', { name: 'Envio recusado' })).toHaveCount(0)
+	await expect(painel.getByText('Aguardando aceite', { exact: true })).toBeVisible()
+	await expect(painel.getByText('Envio expirado', { exact: true })).toHaveCount(0)
+	await expect(painel.getByText('Envio aceito', { exact: true })).toHaveCount(0)
+	await expect(painel.getByText('Envio recusado', { exact: true })).toHaveCount(0)
 })

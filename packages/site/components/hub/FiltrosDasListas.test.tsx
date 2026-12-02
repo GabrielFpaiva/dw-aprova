@@ -39,12 +39,13 @@ describe('hub · filtros e buscas das listas', () => {
 		expect(renderToStaticMarkup(<VisaoGeralCorretor {...props} />)).toContain('Últimos 30 dias')
 	})
 
-	it('B02 · o status do seletor é o da aba, e o vazio diz qual status', () => {
+	it('B02 · o status é a aba, e o vazio diz qual status; o seletor "Todos os status" saiu (125-A, C-4)', () => {
 		const props = args<Parameters<typeof LeadsDoCorretor>[0]>(LeadsStories.Padrao)
 		const html = renderToStaticMarkup(<LeadsDoCorretor {...props} abaAtiva="EM_AVALIACAO" leads={[]} />)
-		expect(html).toContain('aria-label="Filtrar por status: Em avaliação"')
+		expect(html).toMatch(/aria-selected="true"[^>]*data-aba="EM_AVALIACAO"/)
+		expect(html).not.toContain('Filtrar por status')
 		expect(html).toContain('Nenhum lead em &quot;Em avaliação&quot;.')
-		expect(renderToStaticMarkup(<LeadsDoCorretor {...props} />)).toContain('Todos os status')
+		expect(renderToStaticMarkup(<LeadsDoCorretor {...props} />)).not.toContain('Todos os status')
 	})
 
 	it('B04 · a etapa escolhida, e o vazio dela', () => {

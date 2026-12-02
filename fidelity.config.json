@@ -37,6 +37,10 @@
 		],
 		"admin": [
 			{
+				"node": "usvJ9",
+				"label": "A02 · Leads para recuperar"
+			},
+			{
 				"node": "pfG6f",
 				"label": "A03 · Clientes"
 			},

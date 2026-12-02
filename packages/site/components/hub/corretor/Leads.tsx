@@ -1,16 +1,16 @@
 'use client'
 
-import { Funnel, KeyRound, MessageSquareText, ShieldCheck } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { KeyRound, MessageSquareText, ShieldCheck } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import { useRef } from 'react'
-import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
+import { BarraDeFiltros } from '../BarraDeFiltros'
 import { Botao } from '../Botao'
-import { BotaoDeOrdem, type BotaoDeOrdemProps } from '../BotaoDeOrdem'
+import type { BotaoDeOrdemProps } from '../BotaoDeOrdem'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
@@ -18,7 +18,6 @@ import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -46,20 +45,15 @@ const ESTADO: Record<EstadoDoLead, { rotulo: string; tom: TomSelo }> = {
 }
 
 /**
- * O seletor "Todos os status" (task 20) é o mesmo recorte das abas, com o "Recuperado" que não tem
- * aba: escolher um status marca a aba dele, e clicar numa aba muda o rótulo do seletor.
+ * As abas da B02, na ordem do pen: cada status do lead tem a sua, o "Recuperado" entre "Em avaliação" e "Sem
+ * possibilidade" (125-A, D-6). O seletor "Todos os status" (task 20) saiu: ele só dava o que faltava de aba.
  */
-const STATUS = comTodos(
-	'Todos os status',
-	(Object.keys(ESTADO) as EstadoDoLead[]).map(id => ({ id, rotulo: ESTADO[id].rotulo })),
-)
-
-/** As abas da B02, na ordem do pen. */
 const ABAS: EstadoDoLead[] = [
 	'NOVO',
 	'CONTATO_PENDENTE',
 	'CONTATO_REALIZADO',
 	'EM_AVALIACAO',
+	'RECUPERADO',
 	'SEM_POSSIBILIDADE',
 ]
 
@@ -119,6 +113,10 @@ export interface LeadsDoCorretorProps {
 	encerramento?: DialogoDeEncerrarLeadProps
 	aoTrocarAba?: (aba: AbaDeLeads) => void
 	aoBuscar?: (texto: string) => void
+	/** A `trocar` da barra: sem dimensões, o "Limpar tudo" só manda `busca: null` (a URL perde a busca na hora). */
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	/** O `pagina.total` da leitura, para o "N de M" (M é a contagem da aba ativa); indefinido enquanto a lista relê. */
+	total?: number
 	aoLiberar?: (id: string) => void
 	aoEncerrar?: (id: string) => void
 	/** Aberto, o "Informar CPF" (o vínculo ao cliente, 04/11) por cima da lista. */
@@ -135,7 +133,7 @@ export interface LeadsDoCorretorProps {
 	respondendo?: string | null
 	paginacao?: PaginacaoProps
 	/**
-	 * O botão "Mais recentes / Mais antigos" (pedido de 17/11), ao lado do filtro de status. Só com a API que ordena:
+	 * O botão "Mais recentes / Mais antigos" (pedido de 17/11), no fim da barra de filtros. Só com a API que ordena:
 	 * a de antes ignoraria o parâmetro.
 	 */
 	ordem?: BotaoDeOrdemProps
@@ -147,15 +145,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 	/** A fila recebe o foco quando o diálogo fecha sem o botão que o abriu (o lead encerrado perde o "Encerrar"). */
 	const fila = useRef<HTMLDivElement>(null)
 	const focoDeRetorno = () => fila.current
-	const seletorDeStatus = (
-		<Seletor
-			icone={Funnel}
-			nome="Filtrar por status"
-			rotulo={rotuloDoFiltro(STATUS, props.abaAtiva, 'Todos os status')}
-			opcoes={STATUS}
-			aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaDeLeads)}
-		/>
-	)
 	return (
 		<TelaHub
 			navbar={{
@@ -165,32 +154,32 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
-			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
-				{/* sem a ordem, o seletor sozinho, como no pen (K18Emj); com ela, os dois lado a lado e, no celular, à
-				    esquerda como o seletor sozinho ficava */}
-				{props.ordem ? (
-					<div className="dwhub-filtros" data-slot="filtros-da-fila">
-						{seletorDeStatus}
-						<BotaoDeOrdem {...props.ordem} />
-					</div>
-				) : (
-					seletorDeStatus
-				)}
-			</Cabecalho>
-			<Abas
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeLeads)}
-				abas={[
-					{ id: 'TODOS', rotulo: 'Todos', contagem: contagem.TODOS },
-					...ABAS.map(estado => ({
-						id: estado,
-						rotulo: ESTADO[estado].rotulo,
-						contagem: contagem[estado],
-					})),
-				]}
-			>
-				<Busca placeholder="Buscar lead" largura={300} valor={props.busca} aoMudar={props.aoBuscar} />
-			</Abas>
+			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo} />
+			{/*
+			  A barra de filtros (125-A, C-2) sem dimensões: o recorte da B02 são as abas, a busca e a ordem, e não há
+			  "Filtrar" (K18Emj).
+			*/}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={props.abaAtiva}
+						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeLeads)}
+						abas={[
+							{ id: 'TODOS', rotulo: 'Todos', contagem: contagem.TODOS },
+							...ABAS.map(estado => ({
+								id: estado,
+								rotulo: ESTADO[estado].rotulo,
+								contagem: contagem[estado],
+							})),
+						]}
+					/>
+				}
+				dimensoes={[]}
+				aoTrocar={props.aoTrocarFiltros ?? (() => {})}
+				busca={{ placeholder: 'Buscar lead', valor: props.busca, aoMudar: props.aoBuscar ?? (() => {}) }}
+				total={{ total: props.total, daAba: contagem[props.abaAtiva], unidade: ['lead', 'leads'] }}
+				ordem={props.ordem}
+			/>
 			{props.enviados?.length ? (
 				<Painel
 					titulo="Enviados pelo Gerente"

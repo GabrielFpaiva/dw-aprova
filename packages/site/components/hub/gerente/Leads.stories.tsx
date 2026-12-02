@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { corretoresDoEnvio } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { comTodos } from '@/lib/hub/filtrosNaUrl'
 import {
 	ATRIBUICOES_DA_FILA,
 	CREDITOS_DA_FILA,
@@ -9,12 +8,12 @@ import {
 	TRIAGENS_DA_FILA,
 } from '@/lib/hub/leadsDoGerente'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { LeadsParaRecuperar, type LeadsParaRecuperarProps } from './Leads'
+import { type FiltrosDaFila, LeadsParaRecuperar, type LeadsParaRecuperarProps } from './Leads'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
 /**
- * A02 do Gerente (task 53). Sem `parameters.fidelity`: o nó lQNyh saiu do `dw-hub.pen` com o admin, e a
- * tela segue a última versão dele (`5727a11d`), lida à mão — ver a spec da task 53.
+ * A02 do Gerente (task 53). A `Padrao` segue o nó `usvJ9` do `dw-hub.pen` (125-A, D-4): o nó antigo (lQNyh) saiu do
+ * pen com o admin, e o novo desenha a barra de filtros. As outras histórias ficam fora da régua.
  */
 const meta: Meta<typeof LeadsParaRecuperar> = {
 	title: 'Hub/Gerente/A02 Leads para recuperar',
@@ -30,6 +29,18 @@ const CORRETORES = [
 	{ id: 'c3', rotulo: 'Marina Souza' },
 	{ id: 'c4', rotulo: 'Paulo Nunes' },
 ]
+
+/** Triagem, atribuição, origem e crédito, com o escolhido que a história disser (D-16: o corretor não é uma delas). */
+function filtrosDaFila(
+	escolhidos: Partial<Record<'triagem' | 'atribuicao' | 'origem' | 'credito', string>> = {},
+) {
+	return {
+		triagem: { escolhido: escolhidos.triagem ?? null, opcoes: TRIAGENS_DA_FILA },
+		atribuicao: { escolhido: escolhidos.atribuicao ?? null, opcoes: ATRIBUICOES_DA_FILA },
+		origem: { escolhido: escolhidos.origem ?? null, opcoes: ORIGENS_DA_FILA },
+		credito: { escolhido: escolhidos.credito ?? null, opcoes: CREDITOS_DA_FILA },
+	} satisfies FiltrosDaFila
+}
 
 const padrao: LeadsParaRecuperarProps = {
 	iniciais: 'GP',
@@ -48,6 +59,10 @@ const padrao: LeadsParaRecuperarProps = {
 	corretores: CORRETORES,
 	corretorEscolhido: 'Todos os corretores',
 	busca: '',
+	// o desenho do pen (usvJ9): "Filtrar" sem filtro ligado, "34 leads" e o botão "Mais recentes"
+	filtros: filtrosDaFila(),
+	total: 34,
+	ordem: { ordem: 'RECENTES', aoTrocar: () => {} },
 	subtituloDaFila: 'Vencendo o prazo de 2 dias primeiro, depois o mais antigo',
 	vazio: 'Nenhum lead na fila.',
 	leads: [
@@ -133,13 +148,18 @@ const semEfeito = () => {}
 
 export const Padrao: StoryObj<typeof LeadsParaRecuperar> = {
 	args: { ...padrao, triagem: { aoTriar: semEfeito, aoDelegar: semEfeito, aoRetomar: semEfeito } },
+	parameters: { fidelity: { pen: 'usvJ9', kind: 'screens' } },
 }
 
-/** O seletor num corretor: lista, abas e indicadores ficam no recorte dele. */
+/**
+ * Uma carteira de um corretor, como a leitura a devolve: lista, abas e indicadores no recorte dele. O corretor não é
+ * filtro da barra (D-16): o `corretorEscolhido` não vira chip.
+ */
 export const FiltradoPorCorretor: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
 		...Padrao.args,
 		corretorEscolhido: 'Camila Rocha',
+		total: 2,
 		naFila: { valor: 2, detalhe: '1 novo esta semana' },
 		contatoPendente: { valor: 1, detalhe: '1 vencendo o prazo' },
 		recuperadosNoMes: { valor: 0, detalhe: '0% dos contatados' },
@@ -156,45 +176,32 @@ export const FiltradoPorCorretor: StoryObj<typeof LeadsParaRecuperar> = {
 }
 
 /**
- * Task 72: os filtros da triagem e da atribuição junto do de corretor, aqui em "Não triado". Fora do pen
- * (e da task 36): as outras histórias, sem `filtros`, ficam com o cabeçalho da task 53.
+ * Task 72: a triagem e a atribuição (a API da 72, sem origem nem crédito), aqui com "Não triado" ligado: o chip, o
+ * "Filtrar (1)", o "Limpar tudo" e o "6 de 34 leads". Fora da régua.
  */
 export const FiltradoPorTriagem: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
 		...Padrao.args,
 		filtros: {
-			triagem: {
-				rotulo: 'Não triado',
-				opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
-			},
-			atribuicao: {
-				rotulo: 'Toda atribuição',
-				opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
-			},
-			aoFiltrarTriagem: semEfeito,
-			aoFiltrarAtribuicao: semEfeito,
+			triagem: { escolhido: 'NAO_TRIADO', opcoes: TRIAGENS_DA_FILA },
+			atribuicao: { escolhido: null, opcoes: ATRIBUICOES_DA_FILA },
 		},
 		leads: padrao.leads.filter(l => !l.triagem),
+		total: padrao.leads.filter(l => !l.triagem).length,
 	},
 }
 
 /**
- * Task 76: os filtros de origem e de crédito junto dos de antes, o estado completo do envio no seletor de
- * atribuição e o envio vivo como selo na coluna do corretor. Fora do pen, sem régua de fidelidade.
+ * Task 76: origem e crédito junto dos de antes, o estado completo do envio na atribuição e o envio vivo como selo na
+ * coluna do corretor. Dois filtros ligados (atribuição e origem) e a busca: dois chips, "Filtrar (2)". Fora do pen,
+ * sem régua de fidelidade.
  */
 export const FiltradoPorEnvioOrigemECredito: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
 		...Padrao.args,
-		filtros: {
-			triagem: { rotulo: 'Todas as triagens', opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA) },
-			atribuicao: { rotulo: 'Envio expirado', opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA) },
-			origem: { rotulo: 'Instagram', opcoes: comTodos('Toda origem', ORIGENS_DA_FILA) },
-			credito: { rotulo: 'Todo crédito', opcoes: comTodos('Todo crédito', CREDITOS_DA_FILA) },
-			aoFiltrarTriagem: semEfeito,
-			aoFiltrarAtribuicao: semEfeito,
-			aoFiltrarOrigem: semEfeito,
-			aoFiltrarCredito: semEfeito,
-		},
+		filtros: filtrosDaFila({ atribuicao: 'EXPIRADO', origem: 'INSTAGRAM' }),
+		busca: 'ana',
+		total: 3,
 		leads: padrao.leads.slice(0, 3).map((l, i) =>
 			i === 0
 				? {
@@ -213,23 +220,13 @@ export const FiltradoPorEnvioOrigemECredito: StoryObj<typeof LeadsParaRecuperar>
 
 /**
  * Task 95 (reunião de 08/10) e o botão de 17/11: a fila pelos mais recentes, com o botão "Mais recentes / Mais
- * antigos" no fim dos filtros, e a seleção em lote ligada, como na tela conectada. Fora do pen e da régua, como os
- * filtros da task 72.
+ * antigos" no fim da barra, e a seleção em lote ligada (o "Selecionar" é o `extra` da barra), como na tela conectada.
+ * Fora do pen e da régua.
  */
 export const OrdenadoPorRecentes: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
 		...Padrao.args,
 		subtituloDaFila: 'Mais recentes primeiro',
-		filtros: {
-			triagem: { rotulo: 'Todas as triagens', opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA) },
-			atribuicao: { rotulo: 'Toda atribuição', opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA) },
-			origem: { rotulo: 'Toda origem', opcoes: comTodos('Toda origem', ORIGENS_DA_FILA) },
-			credito: { rotulo: 'Todo crédito', opcoes: comTodos('Todo crédito', CREDITOS_DA_FILA) },
-			aoFiltrarTriagem: semEfeito,
-			aoFiltrarAtribuicao: semEfeito,
-			aoFiltrarOrigem: semEfeito,
-			aoFiltrarCredito: semEfeito,
-		},
 		ordem: { ordem: 'RECENTES', aoTrocar: semEfeito },
 		aoDelegarEmLote: semEfeito,
 		aoEnviarEmLote: semEfeito,
@@ -299,6 +296,7 @@ export const EnviosParaVoce: StoryObj<typeof LeadsParaRecuperar> = {
 export const Vazia: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
 		...padrao,
+		total: 0,
 		naFila: { valor: 0, detalhe: '0 novos esta semana' },
 		contatoPendente: { valor: 0, detalhe: '0 vencendo o prazo' },
 		recuperadosNoMes: { valor: 0, detalhe: '0% dos contatados' },
