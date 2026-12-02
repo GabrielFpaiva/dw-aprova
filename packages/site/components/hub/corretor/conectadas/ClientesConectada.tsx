@@ -12,7 +12,7 @@ import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFil
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
-import { ClientesDoCorretor, ETAPAS_DA_ABA, LeituraFalhaDosClientes } from '../Clientes'
+import { ClientesDoCorretor, ETAPAS_DA_ABA } from '../Clientes'
 import { NAVBAR_DO_CORRETOR } from './navbar'
 
 /** O que `GET /hub/corretor/clientes` devolve (CarteiraDoCorretorOutputSchema, na API). */
@@ -68,19 +68,22 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 			etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
 		})
 	if (leitura.estado === 'erro')
-		// a leitura falhou: o erro de sempre, com a barra acima e o chip da etapa à vista para desfazer o filtro (125-A,
-		// matriz de estados)
+		// a leitura falhou: a mesma tela da carteira (`ClientesDoCorretor` com `erro`) sob a mesma raiz, com a barra e o chip
+		// da etapa à vista para desfazer o filtro (125-A, matriz de estados). Só o miolo troca; a barra não remonta, e o
+		// painel aberto e o foco ficam.
 		return (
-			<LeituraFalhaDosClientes
-				navbar={navbar}
-				erro={leitura.erro}
-				abaAtiva={aba}
-				aoTrocarAba={trocarAba}
-				etapa={etapa}
-				busca={busca.texto}
-				aoBuscar={busca.aoMudar}
-				aoTrocarFiltros={trocar}
-			/>
+			<EsmaeceAoRecarregar recarregando={false}>
+				<ClientesDoCorretor
+					navbar={navbar}
+					erro={leitura.erro}
+					abaAtiva={aba}
+					aoTrocarAba={trocarAba}
+					etapa={etapa}
+					busca={busca.texto}
+					aoBuscar={busca.aoMudar}
+					aoTrocarFiltros={trocar}
+				/>
+			</EsmaeceAoRecarregar>
 		)
 	if (leitura.estado !== 'pronta') return <EstadoDaTela forma={ESQUELETO_DA_TELA.B04} navbar={navbar} />
 

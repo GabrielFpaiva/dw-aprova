@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { useBuscaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
@@ -8,7 +8,7 @@ import { BarraDeFiltros } from './BarraDeFiltros'
 import { Busca } from './Busca'
 import { VisaoGeral as VisaoGeralCorrespondente } from './correspondente/VisaoGeral'
 import * as VisaoGeralCorrespondenteStories from './correspondente/VisaoGeral.stories'
-import { ClientesDoCorretor, LeituraFalhaDosClientes } from './corretor/Clientes'
+import { ClientesDoCorretor } from './corretor/Clientes'
 import * as ClientesDoCorretorStories from './corretor/Clientes.stories'
 import { NAVBAR_DO_CORRETOR } from './corretor/conectadas/navbar'
 import { ImoveisDoCorretor } from './corretor/Imoveis'
@@ -21,7 +21,7 @@ import { VisaoGeralCorretor } from './corretor/VisaoGeral'
 import * as VisaoGeralCorretorStories from './corretor/VisaoGeral.stories'
 import { Auditoria } from './gerente/Auditoria'
 import * as AuditoriaStories from './gerente/Auditoria.stories'
-import { Clientes, LeituraFalhaDaCarteira } from './gerente/Clientes'
+import { Clientes } from './gerente/Clientes'
 import * as ClientesStories from './gerente/Clientes.a03.stories'
 import { Equipe } from './gerente/Equipe'
 import * as EquipeStories from './gerente/Equipe.a11.stories'
@@ -55,6 +55,13 @@ describe('hub · filtros e buscas das listas', () => {
 		expect(html).not.toContain('Filtrar por status')
 		expect(html).toContain('Nenhum lead em &quot;Em avaliação&quot;.')
 		expect(renderToStaticMarkup(<LeadsDoCorretor {...props} />)).not.toContain('Todos os status')
+	})
+
+	it('B02 · a lista das sete abas rola por dentro em qualquer largura; a das outras telas só no celular', () => {
+		const b02 = args<Parameters<typeof LeadsDoCorretor>[0]>(LeadsStories.Padrao)
+		const b04 = args<Parameters<typeof ClientesDoCorretor>[0]>(ClientesDoCorretorStories.Padrao)
+		expect(renderToStaticMarkup(<LeadsDoCorretor {...b02} />)).toMatch(/data-slot="abas" data-rola-sempre=""/)
+		expect(renderToStaticMarkup(<ClientesDoCorretor {...b04} />)).not.toContain('data-rola-sempre')
 	})
 
 	it('B04 · a etapa escolhida vira chip na barra, e o vazio dela; o seletor "Filtrar por etapa" saiu (125-A, C-2)', () => {
@@ -435,7 +442,7 @@ describe('hub · a leitura que falha com a barra acima do erro (D04 e B04)', () 
 
 	it('D04 · os chips do corretor e do crédito da URL ficam à vista, e a barra vem antes do erro', () => {
 		const tela = renderToStaticMarkup(
-			<LeituraFalhaDaCarteira
+			<Clientes
 				navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: 'GP' }}
 				erro={erro}
 				abaAtiva="FINANCIAMENTO"
@@ -452,18 +459,18 @@ describe('hub · a leitura que falha com a barra acima do erro (D04 e B04)', () 
 		expect(tela.indexOf('data-slot="barra-de-filtros"')).toBeLessThan(tela.indexOf('role="alert"'))
 		expect(tela).toMatch(/aria-selected="true"[^>]*data-aba="FINANCIAMENTO"/)
 		expect(tela).not.toContain('dwhub-barra-de-filtros-numero')
-		const elemento = LeituraFalhaDaCarteira({
+		const falhada = Clientes({
 			navbar: { ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: 'GP' },
 			erro,
 			abaAtiva: 'TODOS',
 			busca: '',
-		}) as ReactElement<{ acima: ReactNode }>
-		expect(propsDoTipo(elemento.props.acima, BarraDeFiltros)?.total?.erro).toBe(true)
+		})
+		expect(propsDoTipo(falhada, BarraDeFiltros)?.total?.erro).toBe(true)
 	})
 
 	it('B04 · o chip da etapa da URL fica à vista, e a barra vem antes do erro', () => {
 		const tela = renderToStaticMarkup(
-			<LeituraFalhaDosClientes
+			<ClientesDoCorretor
 				navbar={{ ...NAVBAR_DO_CORRETOR, ativa: 'clientes', iniciais: 'MS' }}
 				erro={erro}
 				abaAtiva="SEM_NEGOCIACAO"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
 
@@ -9,6 +9,8 @@ const { ComCreditoNaoAprovado, Padrao: DoCorretor } = await import('../corretor/
 const { Clientes } = await import('./Clientes')
 const { ClientesDoCorretor } = await import('../corretor/Clientes')
 const { BarraDeFiltros } = await import('../BarraDeFiltros')
+const { NAVBAR_DO_GERENTE } = await import('./navbar')
+const { NAVBAR_DO_CORRETOR } = await import('../corretor/conectadas/navbar')
 const { propsDoTipo } = await import('@/lib/testes/semDom')
 
 type Props = ComponentProps<typeof Clientes>
@@ -116,6 +118,49 @@ describe('hub · A03 WhatsApp do cliente', () => {
 
 		expect(html).not.toContain('CONTATO')
 		expect(html).not.toContain('wa.me')
+	})
+})
+
+/**
+ * Matriz de estados da 125-A: a carteira e a falha da leitura são o mesmo componente, com os filhos do `TelaHub` nas
+ * mesmas posições. É o que mantém a barra montada na troca (o painel aberto e o foco do ✕ não somem); o e2e prova no
+ * navegador, aqui a posição e o tipo.
+ */
+describe('hub · A03 e B04: a barra está no mesmo lugar da árvore na carteira e na falha', () => {
+	const posicaoDaBarra = (arvore: ReactElement) => {
+		const tela = arvore as ReactElement<{ children: ReactNode }>
+		const filhos = Array.isArray(tela.props.children) ? tela.props.children : [tela.props.children]
+		return {
+			tipo: tela.type,
+			indice: filhos.findIndex(f => (f as ReactElement | null)?.type === BarraDeFiltros),
+		}
+	}
+
+	it('A03', () => {
+		const naCarteira = posicaoDaBarra(Clientes(Carteira.args as Props))
+		const naFalha = posicaoDaBarra(
+			Clientes({
+				navbar: { ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: 'GP' },
+				erro: new Error('falhou'),
+				abaAtiva: 'TODOS',
+			}),
+		)
+		expect(naCarteira.indice).toBeGreaterThan(-1)
+		expect(naFalha).toEqual(naCarteira)
+	})
+
+	it('B04', () => {
+		const naCarteira = posicaoDaBarra(ClientesDoCorretor(DoCorretor.args as PropsDoCorretor))
+		const naFalha = posicaoDaBarra(
+			ClientesDoCorretor({
+				navbar: { ...NAVBAR_DO_CORRETOR, ativa: 'clientes', iniciais: 'MS' },
+				erro: new Error('falhou'),
+				abaAtiva: 'TODOS',
+				busca: '',
+			}),
+		)
+		expect(naCarteira.indice).toBeGreaterThan(-1)
+		expect(naFalha).toEqual(naCarteira)
 	})
 })
 

@@ -6704,3 +6704,35 @@ html:has(.dwhub-fundo-escurecido) {
 		);
 	}
 }
+
+/*
+ * Abas que rolam de lado dentro da lista em qualquer largura (`Abas` com `rolaSempre`, 125-A): a B02 tem sete e passam de
+ * 1024 px, onde a página rolaria de lado. O resto das telas só rola a 390 px (o bloco do celular acima), porque a lista
+ * que rola corta o anel de foco das abas. Aqui o anel cabe: o respiro de 6 px em cima e embaixo (o anel tem 2 px de
+ * traço e 2 de afastamento) sai da conta com a margem negativa, e a lista segue com a altura de sempre.
+ */
+.dwhub-abas-lista[data-rola-sempre] {
+	max-width: 100%;
+	padding-block: var(--espaco-1);
+	margin-block: calc(var(--espaco-1) * -1);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-depois] {
+	mask-image: linear-gradient(to right, #000 calc(100% - var(--espaco-16)), transparent);
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-antes] {
+	mask-image: linear-gradient(to left, #000 calc(100% - var(--espaco-16)), transparent);
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-antes][data-corta-depois] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		#000 var(--espaco-16),
+		#000 calc(100% - var(--espaco-16)),
+		transparent
+	);
+}

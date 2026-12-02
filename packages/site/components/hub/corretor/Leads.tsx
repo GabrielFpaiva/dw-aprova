@@ -162,6 +162,8 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			<BarraDeFiltros
 				abas={
 					<Abas
+						// sete abas: passam de 1024 px, e a lista rola por dentro em vez de rolar a página
+						rolaSempre
 						ativa={props.abaAtiva}
 						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeLeads)}
 						abas={[

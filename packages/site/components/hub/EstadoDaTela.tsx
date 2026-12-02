@@ -1,7 +1,7 @@
 'use client'
 
 import { LayoutDashboard, LogOut, type LucideIcon, RotateCw } from 'lucide-react'
-import { type ReactNode, useContext, useState } from 'react'
+import { useContext, useState } from 'react'
 import { relerAsLeituras } from '@/lib/hub/api'
 import type { DesenhoDoEsqueleto, FormaDaTela } from '@/lib/hub/esqueleto'
 import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
@@ -21,15 +21,12 @@ export function EstadoDaTela({
 	navbar,
 	erro,
 	forma,
-	acima,
 }: {
 	navbar: Omit<NavbarProps, 'acao'> & {
 		acao?: { rotulo: string; icone: LucideIcon; iconeNoCelular?: LucideIcon }
 	}
 	erro?: Error
 	forma?: FormaDaTela | DesenhoDoEsqueleto
-	/** Só com `erro`: o que fica acima dele (a A02 mantém a barra de filtros, com os chips para desfazer). */
-	acima?: ReactNode
 }) {
 	// Carregando e erro não agem: a ação da navbar aparece, mas desenhada desabilitada.
 	const acao = navbar.acao
@@ -43,10 +40,7 @@ export function EstadoDaTela({
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
 			{erro ? (
-				<>
-					{acima}
-					<FalhaDaLeitura erro={erro} />
-				</>
+				<FalhaDaLeitura erro={erro} />
 			) : (
 				<div role="status">
 					<span className="dwhub-sr">Carregando…</span>

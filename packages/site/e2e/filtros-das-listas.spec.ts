@@ -296,3 +296,107 @@ test.describe('A12 · Auditoria do Gerente', () => {
 		expect(pedidos).toContain(`/hub/admin/auditoria?dias=30&autorId=${RODRIGO}&busca=Ana+Paula`)
 	})
 })
+
+/**
+ * Matriz de estados da 125-A: a leitura que falha traz a falha sob a mesma barra, e é a mesma barra (o mesmo nó) nos dois
+ * estados. Se a árvore do erro fosse outra, a barra remontaria na troca: o painel aberto sumiria e o foco do ✕ do chip
+ * e da busca cairia no `body`. A leitura sem filtro lê bem e a com filtro falha: o filtro que a pessoa acabou de pôr
+ * derruba a leitura, que é a hora em que ela precisa da barra.
+ */
+const filtrar = (page: Page) => page.locator('[data-slot="filtrar"]')
+const painelDosFiltros = (page: Page) => page.getByRole('dialog', { name: 'Filtros' })
+const linhasDaLista = (page: Page) => page.locator('.dwhub-tabela-linha')
+const COM_A_LEITURA_FALHA = 'Não foi possível carregar esta tela.'
+
+/** A carteira do Gerente (A03) que lê bem sem o crédito e falha com ele. */
+async function carteiraQueFalhaComOCredito(page: Page) {
+	await page.route(new RegExp(`^${API}/hub/admin/clientes`), route => {
+		if (new URL(route.request().url()).searchParams.get('credito'))
+			return route.fulfill({ status: 502, body: 'Bad Gateway' })
+		return json(route, {
+			contagem: { TODOS: 1, EM_NEGOCIACAO: 0, FINANCIAMENTO: 1, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 0 },
+			corretores: [],
+			clientes: [
+				{
+					id: 'g1',
+					nome: 'Ana Esperando',
+					cpf: '•••.318.•••-••',
+					unidade: null,
+					corretor: 'Camila Rocha',
+					correspondente: null,
+					processoId: null,
+					atualizadoEm: '2026-09-28T12:00:00.000Z',
+					etapa: 'FINANCIAMENTO',
+					credito: null,
+				},
+			],
+			recorte: { credito: null },
+		})
+	})
+}
+
+/** A carteira do corretor (B04) que lê bem sem a etapa e falha com ela. */
+async function carteiraDoCorretorQueFalhaComAEtapa(page: Page) {
+	await page.route(new RegExp(`^${API}/hub/corretor/clientes`), route => {
+		if (new URL(route.request().url()).searchParams.has('etapa'))
+			return route.fulfill({ status: 502, body: 'Bad Gateway' })
+		return json(route, {
+			contagem: { TODOS: 1, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 1, SEM_NEGOCIACAO: 0 },
+			clientes: [CLIENTE_DO_CORRETOR],
+		})
+	})
+}
+
+test('A03 a leitura que falha com o painel aberto mantém o painel', async ({ page }) => {
+	await entrarComo(page, 'GERENTE', 'Gabriel Fernandes')
+	await carteiraQueFalhaComOCredito(page)
+	await page.goto('/dwhub/clientes')
+	await expect(linhasDaLista(page)).toHaveCount(1)
+
+	await filtrar(page).click()
+	const painel = painelDosFiltros(page)
+	await expect(painel).toBeVisible()
+	// o nó do painel de agora: se a barra remontar, o painel que sobra é outro (ou nenhum)
+	await painel.evaluate(el => {
+		el.dataset.marca = 'o-mesmo'
+	})
+	await painel.getByText('Aguardando análise de crédito', { exact: true }).click()
+
+	// a leitura do recorte novo falha com o painel aberto: a falha aparece sob a barra, e o painel fica
+	await expect(page.locator('.dwhub-estado-erro')).toContainText(COM_A_LEITURA_FALHA)
+	await expect(painel).toBeVisible()
+	await expect(painel).toHaveAttribute('data-marca', 'o-mesmo')
+	await expect(painel).toContainText('Não foi possível contar')
+	await expect(painel.getByRole('radio', { name: 'Aguardando análise de crédito' })).toBeChecked()
+	await expect(painel.getByRole('radio', { name: 'Aguardando análise de crédito' })).toBeFocused()
+	await expect(filtrar(page)).toHaveAttribute('aria-expanded', 'true')
+
+	// e o painel segue funcionando: desfazer a escolha por ele traz a lista de volta, ainda com o painel aberto
+	await painel.getByText('Todo crédito', { exact: true }).click()
+	await expect(linhasDaLista(page)).toHaveCount(1)
+	await expect(painel).toHaveAttribute('data-marca', 'o-mesmo')
+	await expect(painel).not.toContainText('Não foi possível contar')
+})
+
+test('B04 o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page }) => {
+	await entrarComo(page, 'CORRETOR', 'Marina Souza')
+	await carteiraDoCorretorQueFalhaComAEtapa(page)
+	await page.goto('/dwhub/clientes')
+	await expect(linhasDaLista(page)).toHaveCount(1)
+
+	await filtrar(page).click()
+	const painel = painelDosFiltros(page)
+	await painel.getByRole('group', { name: 'Etapa' }).locator('label', { hasText: 'Simulação pronta' }).click()
+	await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+	await expect(painel).toHaveCount(0)
+	await expect(page.locator('.dwhub-estado-erro')).toContainText(COM_A_LEITURA_FALHA)
+	const chip = page.getByRole('button', { name: 'Tirar o filtro Etapa: Simulação pronta' })
+	await expect(chip).toBeVisible()
+
+	// o ✕ do único chip leva o foco ao "Filtrar", e a lista que volta (a leitura sem filtro está no cache) não o tira de lá
+	await chip.click()
+	await expect(page).toHaveURL(/\/dwhub\/clientes$/)
+	await expect(linhasDaLista(page)).toHaveCount(1)
+	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
+	await expect(filtrar(page)).toBeFocused()
+})

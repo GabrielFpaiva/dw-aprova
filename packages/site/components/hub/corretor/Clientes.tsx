@@ -1,13 +1,14 @@
 import { Funnel, Plus, UserPlus } from 'lucide-react'
 import Link from 'next/link'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { seloNaCarteira } from '@/lib/hub/creditoNaCarteira'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
-import { EstadoDaTela } from '../EstadoDaTela'
+import type { EstadoDaTela } from '../EstadoDaTela'
+import { FalhaDaLeitura } from '../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, seloDesconhecido } from '../etapas'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
@@ -141,6 +142,15 @@ export function dimensoesDosClientes(
 const abasDosClientes = (contagem?: Record<AbaDeClientes, number>) =>
 	ABAS.map(aba => ({ ...aba, ...(contagem ? { contagem: contagem[aba.id] } : {}) }))
 
+/**
+ * A B04 com a leitura da lista falhada (matriz de estados da 125-A): a mesma tela, com a barra de filtros no lugar de
+ * sempre e a falha da leitura no lugar da carteira. O chip da etapa da URL fica à vista, para desfazer o filtro que
+ * causou a falha. Sem a leitura não há contagem: as abas ficam só com o rótulo, e o rodapé do painel diz "Não foi
+ * possível contar".
+ *
+ * É o mesmo componente da carteira (`ClientesDoCorretor`, com `erro`), e não outro: a barra tem de seguir montada na
+ * troca entre a carteira e a falha, ou o painel aberto some e o foco do ✕ e da busca cai no `body`.
+ */
 export interface LeituraFalhaDosClientesProps
 	extends Pick<
 		ClientesDoCorretorProps,
@@ -151,43 +161,54 @@ export interface LeituraFalhaDosClientesProps
 }
 
 /**
- * A B04 com a leitura da lista falhada (matriz de estados da 125-A): o `EstadoDaTela` de erro de sempre, com a barra
- * acima dele e o chip da etapa da URL à vista, para desfazer o filtro que causou a falha. Sem a leitura não há
- * contagem: as abas ficam só com o rótulo, e o rodapé do painel diz "Não foi possível contar".
+ * A tela da leitura falhada, para o `ClientesDoCorretor` com `erro`. Os filhos do `TelaHub` seguem as posições da
+ * carteira (cabeçalho, barra, miolo): só o miolo troca, e a barra é o 2º nos dois.
  */
-export function LeituraFalhaDosClientes({ navbar, erro, ...barra }: LeituraFalhaDosClientesProps) {
-	return (
-		<EstadoDaTela
-			navbar={navbar}
-			erro={erro}
-			acima={
-				<>
-					<Cabecalho titulo="Meus clientes" subtitulo="Os clientes da sua carteira" />
-					<BarraDeFiltros
-						abas={
-							<Abas
-								ativa={barra.abaAtiva}
-								aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDeClientes)}
-								abas={abasDosClientes()}
-							/>
-						}
-						dimensoes={dimensoesDosClientes(barra)}
-						aoTrocar={barra.aoTrocarFiltros ?? semTroca}
-						busca={{
-							placeholder: 'Buscar por nome ou CPF',
-							valor: barra.busca,
-							aoMudar: barra.aoBuscar ?? semTroca,
-						}}
-						total={{ erro: true, unidade: ['cliente', 'clientes'] }}
-					/>
-				</>
+function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDosClientesProps) {
+	// como o carregando e o erro de sempre (`EstadoDaTela`): a ação da navbar aparece, mas desenhada desabilitada
+	const acao = navbar.acao
+		? {
+				rotulo: navbar.acao.rotulo,
+				icone: navbar.acao.icone,
+				iconeNoCelular: navbar.acao.iconeNoCelular,
+				desabilitado: true as const,
 			}
-		/>
+		: undefined
+	return (
+		<TelaHub navbar={{ ...navbar, acao }}>
+			<Cabecalho titulo="Meus clientes" subtitulo="Os clientes da sua carteira" />
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={barra.abaAtiva}
+						aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDeClientes)}
+						abas={abasDosClientes()}
+					/>
+				}
+				dimensoes={dimensoesDosClientes(barra)}
+				aoTrocar={barra.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: barra.busca,
+					aoMudar: barra.aoBuscar ?? semTroca,
+				}}
+				total={{ erro: true, unidade: ['cliente', 'clientes'] }}
+			/>
+			<FalhaDaLeitura erro={erro} />
+		</TelaHub>
 	)
 }
 
-/** B04 · Corretor — meus clientes (nHnV7). */
-export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
+/**
+ * B04 · Corretor — meus clientes (nHnV7). Com `erro` (a leitura da lista falhou), a mesma tela com a falha no lugar da
+ * carteira: os filhos do `TelaHub` ficam nas mesmas posições, e é isso que mantém a `BarraDeFiltros` montada na troca.
+ */
+export function ClientesDoCorretor(props: LeituraFalhaDosClientesProps): ReactElement
+export function ClientesDoCorretor(props: ClientesDoCorretorProps): ReactElement
+export function ClientesDoCorretor(entrada: ClientesDoCorretorProps | LeituraFalhaDosClientesProps) {
+	// chamada, e não montada como componente: um elemento a mais no caminho remontaria a barra
+	if ('erro' in entrada) return telaDaLeituraFalhada(entrada)
+	const props = entrada
 	return (
 		<TelaHub
 			navbar={{

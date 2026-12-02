@@ -16,7 +16,7 @@ import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulac
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
-import { type AbaClientes, Clientes, LeituraFalhaDaCarteira } from '../Clientes'
+import { type AbaClientes, Clientes } from '../Clientes'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
@@ -121,21 +121,26 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
 	const escopo = correspondente ? 'clientes dos seus processos' : undefined
 	if (leitura.estado === 'erro')
-		// a leitura falhou: o erro de sempre, com a barra acima e os chips à vista para desfazer o filtro (125-A, matriz de
-		// estados). Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL escolheu.
+		// a leitura falhou: a mesma tela da carteira (`Clientes` com `erro`) sob a mesma raiz, com a barra e os chips à vista
+		// para desfazer o filtro (125-A, matriz de estados). Só o miolo troca; a barra não remonta, e o painel aberto e o
+		// foco ficam. Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL escolheu. Os filhos seguem as
+		// posições da carteira: o 2º é o diálogo da nova simulação.
 		return (
-			<LeituraFalhaDaCarteira
-				navbar={navbar}
-				erro={leitura.erro}
-				escopo={escopo}
-				abaAtiva={aba}
-				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
-				corretorId={corretorId}
-				filtroDeCredito={credito ? { escolhido: credito } : undefined}
-				busca={busca.texto}
-				aoBuscar={busca.aoMudar}
-				aoTrocarFiltros={trocar}
-			/>
+			<EsmaeceAoRecarregar recarregando={false}>
+				<Clientes
+					navbar={navbar}
+					erro={leitura.erro}
+					escopo={escopo}
+					abaAtiva={aba}
+					aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+					corretorId={corretorId}
+					filtroDeCredito={credito ? { escolhido: credito } : undefined}
+					busca={busca.texto}
+					aoBuscar={busca.aoMudar}
+					aoTrocarFiltros={trocar}
+				/>
+				<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>
+			</EsmaeceAoRecarregar>
 		)
 	if (leitura.estado !== 'pronta') return <EstadoDaTela forma={ESQUELETO_DA_TELA.A03} navbar={navbar} />
 

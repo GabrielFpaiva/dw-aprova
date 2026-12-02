@@ -18,6 +18,11 @@ export interface AbasProps {
 	children?: ReactNode
 	/** Espaço entre abas: 26 no pen, 16 quando são muitas (A07). */
 	gap?: 16 | 26
+	/**
+	 * A lista rola de lado dentro dela em qualquer largura, com a borda esmaecida (a B02 tem sete abas, que passam de
+	 * 1024 px). Sem isto só rola no celular: o anel de foco das abas seria cortado onde a lista não precisa rolar.
+	 */
+	rolaSempre?: boolean
 }
 
 /**
@@ -92,7 +97,7 @@ export function bordasDaLista({
  * A 390 px a lista rola de lado dentro dela, com a borda esmaecida do lado que corta, e a aba ativa entra na vista
  * ao trocar sem rolar a página (125-A, C-7). No desktop a lista cabe e nada disso muda o desenho.
  */
-export function Abas({ abas, ativa, aoTrocar, children, gap = 26 }: AbasProps) {
+export function Abas({ abas, ativa, aoTrocar, children, gap = 26, rolaSempre }: AbasProps) {
 	const sublinhado = `dwhub-aba-sublinhado-${useId()}`
 	// com o movimento reduzido, sem `layoutId`: o sublinhado pula para a aba nova (ver a `Navbar`)
 	const reduzido = useReducedMotionConfig()
@@ -142,6 +147,7 @@ export function Abas({ abas, ativa, aoTrocar, children, gap = 26 }: AbasProps) {
 				className="dwhub-abas-lista"
 				role="tablist"
 				data-slot="abas"
+				data-rola-sempre={rolaSempre ? '' : undefined}
 				style={{ gap: espaco(gap) }}
 				onKeyDown={aoTrocar ? aoTeclar : undefined}
 			>
