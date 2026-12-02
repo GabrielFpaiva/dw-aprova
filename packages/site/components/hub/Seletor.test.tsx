@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Filter } from 'lucide-react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Seletor } from './Seletor'
@@ -51,5 +53,20 @@ describe('Seletor · ativo (125-A, C-1)', () => {
 		const html = renderToStaticMarkup(<Seletor icone={Filter} rotulo="Últimos 7 dias" ativo />)
 		expect(html).toContain('data-ativo=""')
 		expect(html).toContain('aria-label="Últimos 7 dias, filtro ligado"')
+	})
+})
+
+describe('Seletor · o hover não apaga o filtro ligado (125-A, C-1)', () => {
+	const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+	/** Cada seletor (da lista separada por vírgula) das regras que casam o gatilho `.dwhub-seletor` com `:hover`. */
+	const hoversDoSeletor = [...css.matchAll(/([^{}]+)\{/g)]
+		.flatMap(([, lista]) => (lista ?? '').split(','))
+		.map(seletor => seletor.trim())
+		.filter(seletor => /\.dwhub-seletor(?![\w-])/.test(seletor) && seletor.includes(':hover'))
+
+	it('o hover do seletor não apaga o fundo do filtro ligado', () => {
+		expect(hoversDoSeletor.length).toBeGreaterThan(0)
+		for (const seletor of hoversDoSeletor) expect(seletor).toContain(':not([data-ativo])')
 	})
 })

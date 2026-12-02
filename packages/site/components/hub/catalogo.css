@@ -4674,7 +4674,7 @@ button.dwhub-cartao-pre-aprovacoes {
 	transition: background-color 0.15s ease;
 }
 
-.dwhub-seletor:hover,
+.dwhub-seletor:not([data-ativo]):hover,
 .dwhub-perfil:hover,
 .dwhub-dialogo-fechar:hover,
 .dwhub-sugestoes button:hover,
