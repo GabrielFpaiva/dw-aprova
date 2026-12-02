@@ -26,7 +26,7 @@ idênticos (D-8), e o teste de HTML da B1b prova isso por uma tabela sem papéis
 | `encerrar-lead.spec.ts:273, 282` | Liberar (282 conta 0, sem escopo de linha) | B02 | principal se o lead da fixture está em CONTATO_REALIZADO/EM_AVALIACAO; senão ⋯ (o testador lê a fixture); **282 afirma ausência: abrir o ⋯ da linha antes** |
 | `largura-da-b02.spec.ts:68` | Encerrar | B02 | ⋯ |
 | `novo-lead.spec.ts:387, 456, 463` | Liberar (sem escopo de linha; 463 conta 0) | B02 | idem 273; **463 afirma ausência: abrir o ⋯ da linha antes** |
-| `triagem-do-lead.spec.ts:108, 161, 169, 178, 192, 204` | Triar, Delegar, Retomar (204 conta 0 de `/^(Triar|Delegar)$/`) | A02 | Delegar sempre no ⋯; Triar/Retomar pela L-2 com o estado da fixture; **204 afirma ausência: abrir o ⋯ antes** |
+| `triagem-do-lead.spec.ts:108, 161, 169, 178, 192, 204` | Triar, Delegar, Retomar (204 conta 0 de Triar e Delegar) | A02 | Delegar sempre no ⋯; Triar/Retomar pela L-2 com o estado da fixture; **204 afirma ausência: abrir o ⋯ antes** |
 | `vinculo-do-lead.spec.ts:103, 117, 130, 161` | Vincular (117 conta 0 na 1ª linha) | A02 | ⋯; **117 afirma ausência: abrir o ⋯ da linha antes** |
 | `envio-do-lead.spec.ts:194` | Redistribuir | A02 | ⋯ |
 | `envio-do-lead.spec.ts:100, 143, 174` | Enviar (na linha da A02) | A02 | principal ou ⋯ pela L-2 com o estado da fixture (o implementador lê a fixture) |
