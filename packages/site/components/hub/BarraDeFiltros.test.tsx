@@ -427,6 +427,8 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 	 * janela de `alturaDaJanela`; devolve o que o efeito escreveu no cartão e como redimensionar a janela.
 	 */
 	function medirOPainel(botao: { top: number; bottom: number }, alturaDaJanela: number) {
+		/** Os quadros de animação pedidos: o teste roda o próximo à mão, quando quer que passe um quadro. */
+		const pedidos: (() => void)[] = []
 		const janela = {
 			innerHeight: alturaDaJanela,
 			ouvinte: undefined as (() => void) | undefined,
@@ -434,6 +436,8 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 				janela.ouvinte = ouvinte
 			}),
 			removeEventListener: mock((_tipo: string, _ouvinte: () => void) => {}),
+			requestAnimationFrame: mock((chamar: () => void) => pedidos.push(chamar)),
+			cancelAnimationFrame: mock((_quadro: number) => {}),
 		}
 		const setProperty = mock((_nome: string, _valor: string) => {})
 		const setAttribute = mock((_nome: string, _valor: string) => {})
@@ -460,6 +464,10 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 			setProperty,
 			setAttribute,
 			limpeza: () => comJanela(() => soltar?.()),
+			/** Passa um quadro de animação: roda o que o efeito pediu para o próximo. */
+			passarUmQuadro: () => comJanela(() => pedidos.pop()?.()),
+			/** Quantos quadros estão à espera (o efeito pede o seguinte a cada um que roda). */
+			quadrosPedidos: () => pedidos.length,
 			/** Redimensiona a janela e roda o ouvinte do `resize`. */
 			redimensionar: (altura: number) =>
 				comJanela(() => {
@@ -519,6 +527,47 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 		expect(sobe).not.toBeNull()
 	})
 
+	/**
+	 * Na A02, o cartão de envios para você aparece ou some acima da barra (releitura de 5 s, prazo de 5 min) com o painel
+	 * aberto: o botão se move sem resize nem rolagem (a página está travada). Medido só ao abrir, o painel ficava onde
+	 * estava, e o "Ver N" saía da janela.
+	 */
+	it('o painel aberto acompanha o botão que se move', () => {
+		const botao = { top: 396, bottom: 444 }
+		const { setProperty, setAttribute, passarUmQuadro, quadrosPedidos, limpeza, janela } = medirOPainel(
+			botao,
+			900,
+		)
+		expect(setAttribute).toHaveBeenLastCalledWith('data-lado', 'baixo')
+		expect(setProperty).toHaveBeenCalledWith('--folha-max', '432px')
+
+		// o botão desce para perto do pé da janela: o painel passa a abrir para cima, na altura que cabe
+		botao.top = 600
+		botao.bottom = 648
+		passarUmQuadro()
+		expect(setAttribute).toHaveBeenLastCalledWith('data-lado', 'cima')
+		expect(setProperty).toHaveBeenLastCalledWith('--folha-recuo', '0px')
+		expect(setProperty).toHaveBeenCalledWith('--folha-max', '576px')
+		expect(quadrosPedidos(), 'cada quadro pede o seguinte').toBe(1)
+
+		// o cartão some e o botão volta
+		botao.top = 396
+		botao.bottom = 444
+		passarUmQuadro()
+		expect(setAttribute).toHaveBeenLastCalledWith('data-lado', 'baixo')
+		expect(setProperty).toHaveBeenLastCalledWith('--folha-recuo', '0px')
+
+		// o botão parado: o quadro não escreve nada no cartão
+		const escritas = setAttribute.mock.calls.length + setProperty.mock.calls.length
+		passarUmQuadro()
+		passarUmQuadro()
+		expect(setAttribute.mock.calls.length + setProperty.mock.calls.length).toBe(escritas)
+
+		// fechado (a limpeza do efeito): para de acompanhar
+		limpeza()
+		expect(janela.cancelAnimationFrame).toHaveBeenCalledTimes(1)
+	})
+
 	it('o cartão que sai fica inert', () => {
 		const presenca = PresenceContext as unknown as { _currentValue: unknown }
 		const anterior = presenca._currentValue
@@ -571,7 +620,8 @@ describe('hub · FolhaDeFiltros, o painel do desktop e a folha do celular (125-A
 		)
 	})
 
-	it('o ✕ do chip tem 44 px de toque com ponteiro grosso', () => {
+	// só o texto do CSS; a área de toque de verdade (44 px medidos, sem rolar a faixa) é da prova de clique na story
+	it('a regra de ponteiro grosso inclui o ✕ do chip', () => {
 		const css = readFileSync(join(import.meta.dir, 'catalogo.css'), 'utf8')
 		// o bloco `pointer: coarse` do item 66: o `::before` transparente de 44 × 44 centrado no controle
 		const bloco = css.match(/@media \(pointer: coarse\) \{([^@]*?)\n\}/)?.[1] ?? ''

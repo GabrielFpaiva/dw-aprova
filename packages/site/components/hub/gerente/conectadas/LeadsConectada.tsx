@@ -33,6 +33,7 @@ import { mensagemDaAcao } from '@/lib/hub/falhas'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
+	ATRIBUICOES_DA_FILA,
 	type AtribuicaoNaFila,
 	aListaEAFila,
 	atribuicoesDaFila,
@@ -85,7 +86,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
-import { type FiltrosDaFila, LeadsParaRecuperar, LeituraFalhaDaFila } from '../Leads'
+import { type FiltrosDaFila, LeadsParaRecuperar } from '../Leads'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/gerente/leads` devolve (LeadsDoGerenteOutputSchema, na API). */
@@ -259,6 +260,34 @@ function filtrosDaBarra(
 					credito: { escolhido: aplicado.credito, opcoes: CREDITOS_DA_FILA },
 				}
 			: {}),
+	}
+}
+
+/**
+ * As dimensões da barra com a leitura falhada. Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL
+ * escolheu, e a barra tem de poder desfazê-lo: a atribuição do estado do envio (task 76) que a URL traz entra nas
+ * opções mesmo sem a origem nem o crédito na URL, que é o que diz "API da 76" numa leitura pronta. Sem isso, o
+ * `?atribuicao=EXPIRADO` não virava chip, e a pessoa ficava presa a um filtro que a tela não mostra.
+ */
+export function filtrosDaLeituraFalhada(
+	filtros: Pick<FiltrosDosLeads, 'triagem' | 'atribuicao' | 'origem' | 'credito'>,
+): FiltrosDaFila {
+	const comOrigemECredito = !!(filtros.origem || filtros.credito)
+	const daFila = atribuicoesDaFila(comOrigemECredito)
+	const da76DaUrl = ATRIBUICOES_DA_FILA.filter(o => o.id === filtros.atribuicao)
+	const barra = filtrosDaBarra({
+		triagem: filtros.triagem ?? null,
+		atribuicao: filtros.atribuicao ?? null,
+		origem: filtros.origem ?? null,
+		credito: filtros.credito ?? null,
+		comOrigemECredito,
+	})
+	return {
+		...barra,
+		atribuicao: {
+			escolhido: barra.atribuicao.escolhido,
+			opcoes: ATRIBUICOES_DA_FILA.filter(o => daFila.includes(o) || da76DaUrl.includes(o)),
+		},
 	}
 }
 
@@ -499,11 +528,12 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	}
 
 	if (leitura.estado === 'erro')
-		// a leitura falhou: o erro de sempre, com a barra acima e os chips à vista para desfazer o filtro (125-A, matriz de
-		// estados). Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL escolheu.
+		// a leitura falhou: a mesma tela da fila (`LeadsParaRecuperar` com `erro`) sob a mesma raiz, com a barra e os chips
+		// à vista para desfazer o filtro (125-A, matriz de estados). Só o miolo troca; a barra não remonta, e o painel
+		// aberto e o foco ficam. Os filhos seguem as posições da fila: o 2º (os diálogos da triagem) e o 3º (o novo lead).
 		return (
-			<>
-				<LeituraFalhaDaFila
+			<EsmaeceAoRecarregar recarregando={false}>
+				<LeadsParaRecuperar
 					navbar={navbar}
 					erro={leitura.erro}
 					abaAtiva={filtros.estado ?? 'TODOS'}
@@ -511,16 +541,11 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					busca={texto}
 					aoBuscar={fila.buscar}
 					aoTrocarFiltros={trocaDaBarraDaFila(fila, trocar)}
-					filtros={filtrosDaBarra({
-						triagem: filtros.triagem ?? null,
-						atribuicao: filtros.atribuicao ?? null,
-						origem: filtros.origem ?? null,
-						credito: filtros.credito ?? null,
-						comOrigemECredito: !!(filtros.origem || filtros.credito),
-					})}
+					filtros={filtrosDaLeituraFalhada(filtros)}
 				/>
+				{null}
 				{novoLead.dialogo}
-			</>
+			</EsmaeceAoRecarregar>
 		)
 	if (leitura.estado !== 'pronta')
 		return (

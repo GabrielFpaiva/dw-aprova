@@ -349,6 +349,55 @@ test('a 390 a faixa dos chips rola de lado dentro dela, sem rolar a página', as
 	await expect(chips(page)).toHaveCount(3)
 })
 
+/**
+ * A área de toque de 44 px do ✕ do chip (`pointer: coarse`, o `::before` do item 66) numa faixa que rola de lado. Com
+ * `overflow-x: auto` o `overflow-y` computado vira `auto` também: a faixa cortava o `::before` na altura dela (36 px)
+ * e rolava 4 px na vertical. Medido no navegador, de dedo: a caixa do ✕ (24 px) e os pontos a 21 px do centro, para
+ * cima e para baixo, que têm de ser do ✕ (a 44 px, o `elementFromPoint` devolve o ✕ ou um filho dele).
+ */
+test.describe('no toque', () => {
+	test.use({ hasTouch: true })
+
+	test('o ✕ do chip tem 44 px de toque a 390 sem rolar a faixa', async ({ page }) => {
+		await abrir(page, 390, 844)
+		expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'o toque liga a regra').toBe(
+			true,
+		)
+		await expect(chips(page)).toHaveCount(2)
+
+		const faixa = await page.evaluate(() => {
+			const f = document.querySelector('.dwhub-barra-de-filtros-chips') as HTMLElement
+			return { alturaRolavel: f.scrollHeight - f.clientHeight, rolagem: f.scrollTop }
+		})
+		expect(faixa.alturaRolavel, 'a faixa não rola na vertical').toBeLessThanOrEqual(0)
+		expect(faixa.rolagem).toBe(0)
+
+		const alvo = chips(page).first()
+		await alvo.scrollIntoViewIfNeeded()
+		const caixa = (await alvo.boundingBox()) as NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
+		const centro = { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 }
+		for (const [dx, dy] of [
+			[0, -21],
+			[0, 21],
+			[-21, 0],
+			[21, 0],
+		] as const) {
+			const quem = await alvo.evaluate(
+				(el, p) => {
+					const topo = document.elementFromPoint(p.x, p.y)
+					return {
+						ok: !!topo && (topo === el || el.contains(topo)),
+						topo: topo ? `${topo.tagName.toLowerCase()}.${topo.className}` : 'nada',
+					}
+				},
+				{ x: centro.x + dx, y: centro.y + dy },
+			)
+			expect(quem.ok, `a ${dx},${dy} do centro do ✕ (44 px de toque), quem recebe é: ${quem.topo}`).toBe(true)
+		}
+		expect(await semRolagemLateral(page), 'sem rolagem lateral da página').toBe(true)
+	})
+})
+
 test('a 390 a sombra da folha termina sem linha na borda de cima', async ({ page }) => {
 	await abrir(page, 390, 844)
 	await clicar(filtrar(page))

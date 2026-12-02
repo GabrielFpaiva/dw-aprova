@@ -14,11 +14,14 @@ const {
 	OrdenadoPorRecentes,
 	OrdenadoPorAntigos,
 } = await import('./Leads.stories')
-const { dimensoesDaFila, LeadsParaRecuperar, LeituraFalhaDaFila, leadsDoLote } = await import('./Leads')
+const { dimensoesDaFila, LeadsParaRecuperar, leadsDoLote } = await import('./Leads')
+const { filtrosDaLeituraFalhada } = await import('./conectadas/LeadsConectada')
 const { NAVBAR_DO_GERENTE } = await import('./navbar')
 const { BarraDeFiltros } = await import('../BarraDeFiltros')
 const { chamar, elementos, montarSemDom, propsDoTipo } = await import('@/lib/testes/semDom')
 type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
+type LeituraFalhaDaFilaProps = import('./Leads').LeituraFalhaDaFilaProps
+type AtribuicaoNaFila = import('@/lib/hub/leadsDoGerente').AtribuicaoNaFila
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
 const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
@@ -135,7 +138,7 @@ describe('hub · A02 leads do Gerente', () => {
 			busca: '',
 			filtros: filtradas.filtros,
 		}
-		const tela = renderToStaticMarkup(<LeituraFalhaDaFila {...falha} />)
+		const tela = renderToStaticMarkup(<LeadsParaRecuperar {...falha} />)
 		expect(tela).toContain('role="alert"')
 		expect(tela).not.toContain('Carregando…')
 		expect(tela).toContain('<span class="dwhub-filtrar-largo">Filtrar (1)</span>')
@@ -146,8 +149,87 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(tela).toMatch(/aria-selected="true"[^>]*data-aba="NOVO"/)
 		// sem leitura não há contagem: nem número, nem "N de M"
 		expect(tela).not.toContain('dwhub-barra-de-filtros-numero')
-		const elemento = LeituraFalhaDaFila(falha) as ReactElement<{ acima: ReactNode }>
-		expect(propsDoTipo(elemento.props.acima, BarraDeFiltros)?.total?.erro).toBe(true)
+		const montada = montarSemDom<LeituraFalhaDaFilaProps>(LeadsParaRecuperar, falha)
+		expect(propsDoTipo(montada.arvore, BarraDeFiltros)?.total?.erro).toBe(true)
+		montada.desmontar()
+	})
+
+	/**
+	 * A leitura da lista falhou e a URL traz a atribuição do estado do envio (task 76): sem `recorte` para dizer que a API
+	 * é a da 76, as opções eram as da 72, o `?atribuicao=EXPIRADO` não virava chip, e a pessoa ficava presa a um filtro que
+	 * a tela não mostra. As opções do erro incluem o valor da URL quando ele é da fila; o que a fila não conhece segue sem chip.
+	 */
+	it('a leitura que falha com atribuição da 76 mostra o chip', () => {
+		const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }
+		const comAtribuicao = (atribuicao: string | null) => {
+			const filtros = filtrosDaLeituraFalhada({
+				triagem: null,
+				atribuicao: atribuicao as AtribuicaoNaFila | null,
+				origem: null,
+				credito: null,
+			})
+			return renderToStaticMarkup(
+				<LeadsParaRecuperar
+					navbar={navbar}
+					erro={new Error('falhou')}
+					abaAtiva="TODOS"
+					busca=""
+					filtros={filtros}
+				/>,
+			)
+		}
+		for (const [atribuicao, rotulo] of [
+			['EXPIRADO', 'Envio expirado'],
+			['ACEITO', 'Envio aceito'],
+			['RECUSADO', 'Envio recusado'],
+			// as da 72 seguem como antes
+			['AGUARDANDO_ACEITE', 'Aguardando aceite'],
+		] as const) {
+			const tela = comAtribuicao(atribuicao)
+			expect(tela).toContain(`aria-label="Tirar o filtro Atribuição: ${rotulo}"`)
+			expect(tela).toContain('<span class="dwhub-filtrar-largo">Filtrar (1)</span>')
+		}
+		// o valor que a fila não conhece, e a URL sem atribuição: nenhum chip
+		expect(comAtribuicao('QUALQUER_COISA')).not.toContain('data-slot="tirar-filtro"')
+		expect(comAtribuicao(null)).not.toContain('data-slot="tirar-filtro"')
+		// só o valor da URL entra: as outras da 76 não aparecem como opção na leitura falhada, sem a origem nem o crédito
+		const opcoes = filtrosDaLeituraFalhada({
+			triagem: null,
+			atribuicao: 'EXPIRADO',
+			origem: null,
+			credito: null,
+		}).atribuicao.opcoes.map(o => o.id)
+		expect(opcoes).toEqual(['SEM_CORRETOR', 'AGUARDANDO_ACEITE', 'EXPIRADO'])
+	})
+
+	/**
+	 * Fila e falha são o mesmo componente com os filhos do `TelaHub` nas mesmas posições: é o que mantém a barra montada
+	 * na troca (o painel aberto e o foco do ✕ não somem). O e2e prova no navegador; aqui, a posição e o tipo.
+	 */
+	it('a barra está no mesmo lugar da árvore na fila e na falha', () => {
+		const filtradas = FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>
+		const falha = {
+			navbar: { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' },
+			erro: new Error('falhou'),
+			abaAtiva: 'NOVO' as const,
+			busca: '',
+			filtros: filtradas.filtros,
+		}
+		const naFila = montarSemDom(LeadsParaRecuperar, filtradas)
+		const naFalha = montarSemDom<LeituraFalhaDaFilaProps>(LeadsParaRecuperar, falha)
+		const posicaoDaBarra = (arvore: ReactNode) => {
+			const tela = arvore as ReactElement<{ children: ReactNode[]; navbar: unknown }>
+			const filhos = Array.isArray(tela.props.children) ? tela.props.children : [tela.props.children]
+			return {
+				tipo: tela.type,
+				indice: filhos.findIndex(f => (f as ReactElement | null)?.type === BarraDeFiltros),
+			}
+		}
+		const [fila, falhou] = [posicaoDaBarra(naFila.arvore), posicaoDaBarra(naFalha.arvore)]
+		expect(fila.indice).toBeGreaterThan(-1)
+		expect(falhou).toEqual(fila)
+		naFila.desmontar()
+		naFalha.desmontar()
 	})
 
 	/** D-2: N é o `pagina.total`; M, a contagem da aba ativa (inclusive "Todos"); relendo, sem número. */

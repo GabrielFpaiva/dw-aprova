@@ -110,7 +110,7 @@ export function EstadoNaAba({ erro }: { erro?: Error }) {
  * Sem permissão (403) ou o que não existe mais (404) diz isso, em vez de mandar a pessoa tentar de
  * novo o que vai falhar igual.
  */
-function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
+export function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
 	const motivo = motivoDaFalha(erro)
 	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivo)
 	/*

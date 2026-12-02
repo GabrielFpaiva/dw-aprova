@@ -6613,6 +6613,13 @@ html:has(.dwhub-fundo-escurecido) {
 	.dwhub-barra-de-filtros-chips {
 		order: 1;
 		flex-basis: 100%;
+		/*
+		 * O `overflow-x: auto` faz o `overflow-y` computado virar `auto`: a faixa cortava o `::before` de 44 px do ✕
+		 * (o chip tem 36) na altura dela e rolava 4 px na vertical. A folga de cima e de baixo, devolvida pela margem
+		 * negativa, dá lugar ao `::before` sem mudar o tamanho da faixa na linha.
+		 */
+		padding-block: var(--espaco-1);
+		margin-block: calc(-1 * var(--espaco-1));
 		overflow-x: auto;
 		scrollbar-width: none;
 	}

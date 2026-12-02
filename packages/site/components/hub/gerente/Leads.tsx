@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
-import { type ComponentProps, useState } from 'react'
+import { type ComponentProps, type ReactElement, useState } from 'react'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
@@ -22,7 +22,8 @@ import { Botao } from '../Botao'
 import type { BotaoDeOrdemProps } from '../BotaoDeOrdem'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
-import { EstadoDaTela } from '../EstadoDaTela'
+import type { EstadoDaTela } from '../EstadoDaTela'
+import { FalhaDaLeitura } from '../EstadoDaTela'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
@@ -226,6 +227,14 @@ export interface LeadsParaRecuperarProps {
 	aoEnviarEmLote?: (ids: string[]) => void
 }
 
+/**
+ * A A02 com a leitura da lista falhada (matriz de estados da 125-A): a mesma tela, com a barra de filtros no lugar de
+ * sempre e a falha da leitura no lugar da fila. Os chips ficam à vista para desfazer o filtro que causou a falha. Sem
+ * a leitura não há contagem: as abas ficam só com o rótulo, e o rodapé do painel diz "Não foi possível contar".
+ *
+ * É o mesmo componente da fila (`LeadsParaRecuperar`, com `erro`), e não outro: a barra tem de seguir montada na
+ * troca entre a fila e a falha, ou o painel aberto some e o foco do ✕ e da busca cai no `body`.
+ */
 export interface LeituraFalhaDaFilaProps
 	extends Pick<
 		LeadsParaRecuperarProps,
@@ -233,43 +242,6 @@ export interface LeituraFalhaDaFilaProps
 	> {
 	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
 	erro: Error
-}
-
-/**
- * A A02 com a leitura da lista falhada (matriz de estados da 125-A): o `EstadoDaTela` de erro de sempre, com a barra
- * acima dele e os chips à vista para desfazer o filtro que causou a falha. Sem a leitura não há contagem: as abas
- * ficam só com o rótulo, e o rodapé do painel diz "Não foi possível contar".
- */
-export function LeituraFalhaDaFila({ navbar, erro, ...barra }: LeituraFalhaDaFilaProps) {
-	return (
-		<EstadoDaTela
-			navbar={navbar}
-			erro={erro}
-			acima={
-				<>
-					<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA} />
-					<BarraDeFiltros
-						abas={
-							<Abas
-								ativa={barra.abaAtiva}
-								aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDosLeads)}
-								abas={abasDaFila()}
-							/>
-						}
-						dimensoes={dimensoesDaFila(barra.filtros)}
-						aoTrocar={barra.aoTrocarFiltros ?? semTroca}
-						busca={{
-							placeholder: 'Buscar por nome ou CPF',
-							valor: barra.busca,
-							aoMudar: barra.aoBuscar ?? semTroca,
-						}}
-						total={{ erro: true, unidade: ['lead', 'leads'] }}
-						ordem={barra.ordem}
-					/>
-				</>
-			}
-		/>
-	)
 }
 
 /**
@@ -290,18 +262,72 @@ export function leadsDoLote(
 }
 
 /**
+ * A tela da leitura falhada, para o `LeadsParaRecuperar` com `erro`. Os filhos do `TelaHub` seguem as posições da fila
+ * (cabeçalho, envios para você, indicadores, barra, miolo, diálogos), com `null` onde a fila tem o que não há sem
+ * leitura: a barra é o 4º, nos dois, e só o miolo troca. Sem `useState` aqui: quem chama é o `LeadsParaRecuperar`, que
+ * guarda a seleção do lote.
+ */
+function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProps) {
+	// como o carregando e o erro de sempre (`EstadoDaTela`): a ação da navbar aparece, mas desenhada desabilitada
+	const acao = navbar.acao
+		? {
+				rotulo: navbar.acao.rotulo,
+				icone: navbar.acao.icone,
+				iconeNoCelular: navbar.acao.iconeNoCelular,
+				desabilitado: true as const,
+			}
+		: undefined
+	return (
+		<TelaHub navbar={{ ...navbar, acao }}>
+			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA} />
+			{null}
+			{null}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={barra.abaAtiva}
+						aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDosLeads)}
+						abas={abasDaFila()}
+					/>
+				}
+				dimensoes={dimensoesDaFila(barra.filtros)}
+				aoTrocar={barra.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: barra.busca,
+					aoMudar: barra.aoBuscar ?? semTroca,
+				}}
+				total={{ erro: true, unidade: ['lead', 'leads'] }}
+				ordem={barra.ordem}
+			/>
+			<FalhaDaLeitura erro={erro} />
+			{null}
+			{null}
+		</TelaHub>
+	)
+}
+
+/**
  * A02 · Leads para recuperar, do Gerente (usvJ9; task 53). A fila da imobiliária inteira: "Registrar
  * contato" e "Liberar" são do corretor na B02 (decisão 11); a triagem é do Gerente (task 62), na coluna
  * que era o "Motivo do bloqueio" — sem fonte desde que o Serasa saiu do fluxo (task 58). A linha abre o
  * cliente. Desde a task 63 o Gerente envia o lead a um corretor ("Enviar"/"Redistribuir", coluna AÇÕES,
  * fora do pen): a coluna só aparece quando alguma linha tem a ação, e sem ela a tabela fica como no pen.
+ *
+ * Com `erro` (a leitura da lista falhou), a mesma tela com a falha no lugar da fila: os filhos do `TelaHub` ficam nas
+ * mesmas posições, e é isso que mantém a `BarraDeFiltros` montada na troca entre a fila e a falha.
  */
-export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
+export function LeadsParaRecuperar(props: LeituraFalhaDaFilaProps): ReactElement
+export function LeadsParaRecuperar(props: LeadsParaRecuperarProps): ReactElement
+export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFalhaDaFilaProps) {
+	const [selecionando, setSelecionando] = useState(false)
+	const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set())
+	// chamada, e não montada como componente: um elemento a mais no caminho remontaria a barra
+	if ('erro' in entrada) return telaDaLeituraFalhada(entrada)
+	const props = entrada
 	const { contagem } = props
 	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
 	const comLote = !!(props.aoDelegarEmLote || props.aoEnviarEmLote)
-	const [selecionando, setSelecionando] = useState(false)
-	const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set())
 	const { paraDelegar, paraEnviar } = leadsDoLote(props.leads, marcados, !!props.triagem)
 	const comCaixa = comLote && selecionando
 

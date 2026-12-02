@@ -143,21 +143,38 @@ export function FolhaDeFiltros({
 
 	// O painel se mede pela caixa do botão (o `offsetParent`, que a animação de entrada não desloca): o lado, a altura
 	// e o recuo viram `data-lado`, `--folha-max` e `--folha-recuo`, que só o CSS do desktop lê. A folha do celular é
-	// fixa, sem `offsetParent`: lá a altura é a do CSS. O resize cobre cruzar 900 px.
+	// fixa, sem `offsetParent`: lá a altura é a do CSS. O resize cobre cruzar 900 px. Aberto, o painel segue o botão a cada
+	// quadro: o que aparece ou some acima da barra (na A02, o cartão de envios para você, na releitura de 5 s) move o botão
+	// sem resize nem rolagem (a página está travada), e o painel medido ao abrir ficava para fora da janela. Só escreve
+	// quando o retângulo do botão ou a janela mudam.
 	useLayoutEffect(() => {
 		const el = cartao.current
 		if (!el) return
+		let ultima = ''
 		const medir = () => {
 			const ancora = el.offsetParent
 			if (!ancora) return
-			const { lado, altura, recuo } = posicaoDoPainel(ancora.getBoundingClientRect(), window.innerHeight)
+			const caixa = ancora.getBoundingClientRect()
+			const chave = `${caixa.top}|${caixa.bottom}|${window.innerHeight}`
+			if (chave === ultima) return
+			ultima = chave
+			const { lado, altura, recuo } = posicaoDoPainel(caixa, window.innerHeight)
 			el.setAttribute('data-lado', lado)
 			el.style.setProperty('--folha-max', `${altura}px`)
 			el.style.setProperty('--folha-recuo', `${recuo}px`)
 		}
 		medir()
+		let quadro = 0
+		const acompanhar = () => {
+			medir()
+			quadro = window.requestAnimationFrame(acompanhar)
+		}
+		quadro = window.requestAnimationFrame(acompanhar)
 		window.addEventListener('resize', medir)
-		return () => window.removeEventListener('resize', medir)
+		return () => {
+			window.cancelAnimationFrame(quadro)
+			window.removeEventListener('resize', medir)
+		}
 	}, [])
 
 	// `click`, e não `pointerdown`: fechar no `pointerdown` tira o fundo do caminho, e o clique cairia na linha de trás
