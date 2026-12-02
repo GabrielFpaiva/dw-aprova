@@ -384,7 +384,9 @@ test.describe('B02 · sem a análise de crédito', () => {
 		await expect(page.getByText('Letícia Prado')).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
 		await expect(page.getByText('Consulta de crédito', { exact: false })).toHaveCount(0)
-		await expect(page.getByRole('button', { name: 'Liberar' })).toBeVisible()
+		// o lead NOVO tem o contato como ação principal (L-3): o Liberar está no menu ⋯ da linha
+		await page.getByRole('button', { name: 'Mais ações para Letícia Prado' }).click()
+		await expect(page.getByRole('menuitem', { name: 'Liberar' })).toBeVisible()
 		expect(chamadas.filter(c => c.endsWith('/credito'))).toEqual([])
 	})
 })
@@ -395,72 +397,92 @@ test.describe('B02 · sem a análise de crédito', () => {
  * "atualizar a página" com o diálogo aberto e o Liberar habilitado.
  */
 test.describe('B02 · o nome leva ao cliente, e a recusa relê a fila', () => {
-	test('liberar sem o que liberar fecha o diálogo, relê e o botão some', async ({ page }) => {
-		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
-		let leituras = 0
-		const lead = {
-			id: 'l-1',
-			clienteId: 'c-1',
-			cliente: 'Letícia Prado',
-			cpf: '•••.533.•••-••',
-			motivoDoBloqueio: null,
-			esperandoDesdeEm: new Date().toISOString(),
-			estado: 'EM_AVALIACAO',
-			proximoContato: null,
-			origem: null,
-			observacao: null,
-		}
-		await page.route(`${API}/**`, async route => {
-			const req = route.request()
-			if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
-			const caminho = new URL(req.url()).pathname
-			if (caminho === '/equipe/me')
-				return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel: 'CORRETOR' })
-			if (caminho === '/hub/corretor/visao-geral')
-				return responder(route, 200, {
-					clientes: { total: 0, novosNoMes: 0 },
-					negociacoes: { ativas: 0, aguardandoCaixa: 0 },
-					precisaDeVoce: { total: 0, vencendoHoje: 0 },
-					fila: [],
-				})
-			if (caminho === '/hub/corretor/leads') {
-				leituras++
-				// a primeira leitura é a de antes (o Liberar ainda à vista); a releitura já é a da API nova
-				return responder(route, 200, {
-					contagem: {
-						TODOS: 1,
-						NOVO: 0,
-						CONTATO_PENDENTE: 0,
-						CONTATO_REALIZADO: 0,
-						EM_AVALIACAO: 1,
-						SEM_POSSIBILIDADE: 0,
-					},
-					leads: [{ ...lead, podeLiberar: leituras === 1 }],
-				})
+	// Com `podeEncerrar` a linha, sem o Liberar, ainda tem o ⋯ (com o Encerrar); sem ele, a linha fica sem ação nenhuma e
+	// sem ⋯, e o foco do diálogo cai na região da lista (C-14).
+	for (const podeEncerrar of [false, true]) {
+		test(`liberar sem o que liberar fecha o diálogo, relê e o botão some (${podeEncerrar ? 'com' : 'sem'} Encerrar no menu)`, async ({
+			page,
+		}) => {
+			await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+			let leituras = 0
+			const lead = {
+				id: 'l-1',
+				clienteId: 'c-1',
+				cliente: 'Letícia Prado',
+				cpf: '•••.533.•••-••',
+				motivoDoBloqueio: null,
+				esperandoDesdeEm: new Date().toISOString(),
+				estado: 'EM_AVALIACAO',
+				podeEncerrar,
+				proximoContato: null,
+				origem: null,
+				observacao: null,
 			}
-			if (caminho === '/leads/l-1/liberacao')
-				return responder(route, 409, { error: 'NADA_A_LIBERAR', message: 'NADA_A_LIBERAR' })
-			return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
+			await page.route(`${API}/**`, async route => {
+				const req = route.request()
+				if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+				const caminho = new URL(req.url()).pathname
+				if (caminho === '/equipe/me')
+					return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel: 'CORRETOR' })
+				if (caminho === '/hub/corretor/visao-geral')
+					return responder(route, 200, {
+						clientes: { total: 0, novosNoMes: 0 },
+						negociacoes: { ativas: 0, aguardandoCaixa: 0 },
+						precisaDeVoce: { total: 0, vencendoHoje: 0 },
+						fila: [],
+					})
+				if (caminho === '/hub/corretor/leads') {
+					leituras++
+					// a primeira leitura é a de antes (o Liberar ainda à vista); a releitura já é a da API nova
+					return responder(route, 200, {
+						contagem: {
+							TODOS: 1,
+							NOVO: 0,
+							CONTATO_PENDENTE: 0,
+							CONTATO_REALIZADO: 0,
+							EM_AVALIACAO: 1,
+							SEM_POSSIBILIDADE: 0,
+						},
+						leads: [{ ...lead, podeLiberar: leituras === 1 }],
+					})
+				}
+				if (caminho === '/leads/l-1/liberacao')
+					return responder(route, 409, { error: 'NADA_A_LIBERAR', message: 'NADA_A_LIBERAR' })
+				return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
+			})
+			await page.goto('/dwhub/login')
+			await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
+			await page.getByLabel('Senha').fill('senha-correta-123')
+			await page.getByRole('button', { name: /^Entrar$/ }).click()
+			await expect(page).toHaveURL(/\/dwhub$/)
+			await page.goto('/dwhub/leads')
+
+			await expect(page.getByRole('link', { name: 'Letícia Prado' })).toHaveAttribute(
+				'href',
+				'/dwhub/clientes/c-1',
+			)
+			await page.getByRole('button', { name: 'Liberar', exact: true }).click()
+			const dialogo = page.getByRole('dialog')
+			await dialogo.getByLabel('Motivo da liberação (obrigatório)').fill('Cliente pediu para seguir')
+			await dialogo.getByRole('button', { name: 'Liberar continuação' }).click()
+
+			await expect(dialogo).toBeHidden()
+			await expect(page.getByText('Este cliente não tem bloqueio a liberar.')).toBeVisible()
+			await expect(page.getByRole('button', { name: 'Liberar', exact: true })).toHaveCount(0)
+			const maisAcoes = page.getByRole('button', { name: 'Mais ações para Letícia Prado' })
+			if (podeEncerrar) {
+				// o Liberar era a ação principal: o foco volta ao ⋯ que a linha ainda tem. A ausência só vale com o menu aberto
+				await expect(maisAcoes).toBeFocused()
+				await maisAcoes.click()
+				await expect(page.getByRole('menuitem', { name: 'Encerrar' })).toBeVisible()
+				await expect(page.getByRole('menuitem', { name: 'Liberar', exact: true })).toHaveCount(0)
+			} else {
+				// sem ação nenhuma a linha não tem ⋯ (nenhum menu pode esconder o Liberar), e o foco fica na região da lista
+				await expect(maisAcoes).toHaveCount(0)
+				await expect(page.getByRole('menuitem')).toHaveCount(0)
+				await expect(page.locator('.dwhub-fila-de-leads')).toBeFocused()
+			}
+			expect(leituras).toBeGreaterThanOrEqual(2)
 		})
-		await page.goto('/dwhub/login')
-		await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
-		await page.getByLabel('Senha').fill('senha-correta-123')
-		await page.getByRole('button', { name: /^Entrar$/ }).click()
-		await expect(page).toHaveURL(/\/dwhub$/)
-		await page.goto('/dwhub/leads')
-
-		await expect(page.getByRole('link', { name: 'Letícia Prado' })).toHaveAttribute(
-			'href',
-			'/dwhub/clientes/c-1',
-		)
-		await page.getByRole('button', { name: 'Liberar', exact: true }).click()
-		const dialogo = page.getByRole('dialog')
-		await dialogo.getByLabel('Motivo da liberação (obrigatório)').fill('Cliente pediu para seguir')
-		await dialogo.getByRole('button', { name: 'Liberar continuação' }).click()
-
-		await expect(dialogo).toBeHidden()
-		await expect(page.getByText('Este cliente não tem bloqueio a liberar.')).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Liberar', exact: true })).toHaveCount(0)
-		expect(leituras).toBeGreaterThanOrEqual(2)
-	})
+	}
 })

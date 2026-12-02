@@ -444,6 +444,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 						: undefined
 				}
 				aoInformarCpf={abrirInformarCpf}
+				// o foco de retorno dos três diálogos: o ⋯ desta linha, se ela ainda o tem, e senão a região da lista
+				leadDoDialogo={liberando ?? encerrando?.id ?? informando?.id ?? null}
 				vinculo={
 					informando
 						? {

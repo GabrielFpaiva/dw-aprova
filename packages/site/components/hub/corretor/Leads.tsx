@@ -1,9 +1,10 @@
 'use client'
 
 import { Funnel, KeyRound, MessageSquareText, ShieldCheck } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
-import { useRef } from 'react'
+import { Fragment, type ReactNode, useRef } from 'react'
+import { type AcaoDoCorretor, acoesDoLeadDoCorretor } from '@/lib/hub/acaoDaLinha'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
@@ -15,6 +16,7 @@ import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
 import { LinkDeAcao } from '../LinkDeAcao'
+import { type ItemDoMenu, MenuDaLinha } from '../MenuDaLinha'
 import { Nota } from '../Nota'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
@@ -123,6 +125,11 @@ export interface LeadsDoCorretorProps {
 	aoEncerrar?: (id: string) => void
 	/** Aberto, o "Informar CPF" (o vínculo ao cliente, 04/11) por cima da lista. */
 	vinculo?: DialogoDeVinculoProps
+	/**
+	 * O lead do diálogo aberto (a liberação, o encerramento ou o "Informar CPF"): ao fechar, o foco volta ao ⋯ da
+	 * linha dele se ela ainda o tem, e senão à região da lista (`focoDeRetornoDoLead`). Sem ele, à região.
+	 */
+	leadDoDialogo?: string | null
 	aoInformarCpf?: (id: string) => void
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
@@ -141,12 +148,126 @@ export interface LeadsDoCorretorProps {
 	ordem?: BotaoDeOrdemProps
 }
 
+/** O que cada ação da linha chama: as mesmas da tela (`LeadsDoCorretorProps`), com o id do lead. */
+export interface AcoesDaLinha {
+	aoRegistrarContato?: (id: string) => void
+	aoLiberar?: (id: string) => void
+	aoInformarCpf?: (id: string) => void
+	aoEncerrar?: (id: string) => void
+}
+
+/** A principal e o menu ⋯ do lead pela L-3 (`acoesDoLeadDoCorretor`): ausente `podeEncerrar` ou `podeInformarCpf` conta como não. */
+function acoesDoLead(lead: LeadDoCorretor) {
+	return acoesDoLeadDoCorretor({
+		estado: lead.estado,
+		contato: lead.contato,
+		podeLiberar: lead.podeLiberar,
+		podeEncerrar: lead.podeEncerrar ?? false,
+		podeInformarCpf: lead.podeInformarCpf ?? false,
+	})
+}
+
+function itemDoMenu(acao: AcaoDoCorretor, lead: LeadDoCorretor, acoes: AcoesDaLinha): ItemDoMenu {
+	switch (acao.tipo) {
+		case 'CONTATO':
+			return { id: 'contato', rotulo: acao.rotulo, aoEscolher: () => acoes.aoRegistrarContato?.(lead.id) }
+		case 'LIBERAR':
+			return { id: 'liberar', rotulo: 'Liberar', aoEscolher: () => acoes.aoLiberar?.(lead.id) }
+		case 'INFORMAR_CPF':
+			return { id: 'informar-cpf', rotulo: 'Informar CPF', aoEscolher: () => acoes.aoInformarCpf?.(lead.id) }
+		case 'ENCERRAR':
+			return {
+				id: 'encerrar',
+				rotulo: 'Encerrar',
+				perigo: true,
+				aoEscolher: () => acoes.aoEncerrar?.(lead.id),
+			}
+	}
+}
+
+/** Os itens do menu ⋯ da linha, na ordem da L-3: contato, liberar, informar o CPF e, por último, o Encerrar em vermelho. */
+export function itensDoMenuDoLead(lead: LeadDoCorretor, acoes: AcoesDaLinha): ItemDoMenu[] {
+	return acoesDoLead(lead).menu.map(acao => itemDoMenu(acao, lead, acoes))
+}
+
+/**
+ * Onde o foco cai quando o diálogo de um lead fecha e quem o abriu saiu da página: o ⋯ da linha dele, se ela
+ * continua com um (o lead encerrado ainda tem o "Reabrir" no menu), e senão a região da lista (`tabIndex={-1}`),
+ * como o `focoDeRetorno` do diálogo manda (#280, C-14).
+ */
+export function focoDeRetornoDoLead(
+	regiao: HTMLElement | null,
+	leadId: string | null | undefined,
+): HTMLElement | null {
+	if (!regiao) return null
+	const acoes = leadId
+		? Array.from(regiao.querySelectorAll('[data-lead]')).find(el => el.getAttribute('data-lead') === leadId)
+		: null
+	return acoes?.querySelector<HTMLElement>('[data-slot="menu-da-linha"]') ?? regiao
+}
+
+/**
+ * A célula de ação da linha (L-3): um botão cheio com a ação principal e, se sobrou ação, o ⋯ com o resto. O
+ * "Encerrar" nunca é o botão: fica só no menu, em vermelho. Sem principal e sem menu, a célula é vazia. O
+ * `focoDeRetorno` é a região da lista: o menu o usa quando a linha sai da leitura com o foco no ⋯ ou no menu aberto
+ * (spec :428); obrigatório, para a omissão não passar no `tsc`.
+ */
+export function AcoesDaLinhaDoLead({
+	lead,
+	acoes,
+	registrando,
+	focoDeRetorno,
+}: {
+	lead: LeadDoCorretor
+	acoes: AcoesDaLinha
+	registrando: boolean
+	focoDeRetorno: () => HTMLElement | null
+}) {
+	const { principal, menu } = acoesDoLead(lead)
+	const itens = itensDoMenuDoLead(lead, acoes)
+	return (
+		<div className="dwhub-tabela-acoes" data-compactas data-lead={lead.id}>
+			{principal?.tipo === 'CONTATO' ? (
+				<LinkDeAcao
+					forma="botao"
+					destaque
+					carregando={registrando}
+					aoClicar={() => acoes.aoRegistrarContato?.(lead.id)}
+				>
+					{principal.rotulo}
+				</LinkDeAcao>
+			) : null}
+			{principal?.tipo === 'LIBERAR' ? (
+				<LinkDeAcao forma="botao" destaque aoClicar={() => acoes.aoLiberar?.(lead.id)}>
+					Liberar
+				</LinkDeAcao>
+			) : null}
+			{menu.length > 0 ? <MenuDaLinha nome={lead.nome} itens={itens} focoDeRetorno={focoDeRetorno} /> : null}
+		</div>
+	)
+}
+
+/** Os pedaços da 2ª linha do nome separados por "·": origem, WhatsApp e CPF (D-7). */
+function separadosPorPonto(pedacos: { id: string; no: ReactNode }[]): ReactNode {
+	return pedacos.map(({ id, no }, i) => (
+		<Fragment key={id}>
+			{i > 0 ? ' · ' : null}
+			{no}
+		</Fragment>
+	))
+}
+
 /** B02 · Corretor — meus leads (K18Emj). */
 export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 	const { contagem } = props
-	/** A fila recebe o foco quando o diálogo fecha sem o botão que o abriu (o lead encerrado perde o "Encerrar"). */
+	/**
+	 * A fila recebe o foco quando o diálogo fecha sem o botão que o abriu (o lead encerrado perde o "Encerrar"), a
+	 * não ser que a linha dele ainda tenha o ⋯: aí é o ⋯.
+	 */
 	const fila = useRef<HTMLDivElement>(null)
-	const focoDeRetorno = () => fila.current
+	const focoDeRetorno = () => focoDeRetornoDoLead(fila.current, props.leadDoDialogo)
+	/** O ⋯ que sai da página (a linha deixou a leitura) leva o foco à própria região, e não a outro ⋯. */
+	const regiaoDaLista = () => fila.current
 	const seletorDeStatus = (
 		<Seletor
 			icone={Funnel}
@@ -257,13 +378,13 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 									: `Nenhum lead em "${ESTADO[props.abaAtiva].rotulo}".`
 						}
 						colunas={[
-							{ rotulo: 'LEAD', destaque: true },
-							{ rotulo: 'CPF', largura: 140 },
-							{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220 },
-							{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
-							{ rotulo: 'STATUS', largura: 170 },
-							// 230 (era 190): cabe o "Encerrar" depois do "Liberar" (task 101)
-							{ rotulo: 'AÇÕES', largura: 230, acoes: true },
+							// o CPF saiu da coluna e foi à 2ª linha do nome (C-12, D-7)
+							{ rotulo: 'LEAD', destaque: true, papel: 'titulo' },
+							{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220, papel: 'contexto' },
+							{ rotulo: 'ESPERA', largura: 90, papel: 'numero' },
+							{ rotulo: 'SITUAÇÃO', largura: 170, papel: 'estado' },
+							// 230 (era 190): cabe o botão da ação principal e o ⋯ (task 101, 125-B4)
+							{ rotulo: 'AÇÕES', largura: 230, acoes: true, papel: 'acao' },
 						]}
 						linhas={props.leads.map(lead => {
 							const titulo = lead.href ? (
@@ -273,75 +394,51 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							) : (
 								<span key="nome">{lead.nome}</span>
 							)
-							// O WhatsApp abaixo do nome, como link para a conversa (task 92): no lead da captura (task 63),
-							// sem cliente para abrir, é o caminho até a pessoa; nos outros, o contato rápido.
-							const nome = lead.whatsapp ? (
-								<span key="nome" className="dwhub-celula-em-duas-linhas">
-									{titulo}
-									<span data-slot="segunda-linha">
-										<BotaoWhatsApp
-											forma="link"
-											telefone={lead.whatsapp}
-											rotulo={`WhatsApp ${lead.whatsapp}`}
-											de={lead.nome}
-										/>
-									</span>
-								</span>
-							) : (
-								titulo
-							)
+							// A 2ª linha do nome: a origem (só quando existe), o WhatsApp como link para a conversa (task 92: no
+							// lead da captura, sem cliente para abrir, é o caminho até a pessoa) e o CPF mascarado (D-7). O lead da
+							// captura não tem CPF ("—"): sem o que dizer, sem a 2ª linha.
+							const pedacos = [
+								lead.origem
+									? { id: 'origem', no: <span data-slot="origem-do-lead">{lead.origem}</span> }
+									: null,
+								lead.whatsapp
+									? {
+											id: 'whatsapp',
+											no: (
+												<BotaoWhatsApp
+													forma="link"
+													telefone={lead.whatsapp}
+													rotulo={`WhatsApp ${lead.whatsapp}`}
+													de={lead.nome}
+												/>
+											),
+										}
+									: null,
+								lead.cpf && lead.cpf !== '—' ? { id: 'cpf', no: `CPF ${lead.cpf}` } : null,
+							].filter(pedaco => pedaco !== null)
 							return {
 								id: lead.id,
 								celulas: [
-									// a origem só aparece quando existe: sem ela, a linha fica como no pen (ZcQjY)
-									lead.origem ? (
-										<span key="lead" className="dwhub-lead-com-origem">
-											{nome}
-											<span data-slot="origem-do-lead">
-												<Selo tom="neutro">{lead.origem}</Selo>
-											</span>
+									pedacos.length ? (
+										<span key="lead" className="dwhub-celula-em-duas-linhas">
+											{titulo}
+											<span data-slot="segunda-linha">{separadosPorPonto(pedacos)}</span>
 										</span>
 									) : (
-										nome
-									),
-									// no lead sem cliente o CPF é o que falta: a ação mora aqui, não na coluna de ações, que tem 230 px
-									lead.podeInformarCpf ? (
-										<LinkDeAcao key="cpf" aoClicar={() => props.aoInformarCpf?.(lead.id)}>
-											Informar CPF
-										</LinkDeAcao>
-									) : (
-										lead.cpf
+										titulo
 									),
 									lead.motivo,
 									lead.espera,
 									<Selo key="estado" tom={ESTADO[lead.estado].tom}>
 										{ESTADO[lead.estado].rotulo}
 									</Selo>,
-									<span key="acoes" className="dwhub-tabela-acoes">
-										{lead.contato ? (
-											<LinkDeAcao
-												carregando={props.registrandoContato === lead.id}
-												aoClicar={() => props.aoRegistrarContato?.(lead.id)}
-											>
-												{lead.contato}
-											</LinkDeAcao>
-										) : null}
-										{lead.podeLiberar ? (
-											<button
-												type="button"
-												className="dwhub-link"
-												data-slot="link"
-												onClick={() => props.aoLiberar?.(lead.id)}
-											>
-												Liberar
-											</button>
-										) : null}
-										{lead.podeEncerrar ? (
-											<LinkDeAcao tom="danger" aoClicar={() => props.aoEncerrar?.(lead.id)}>
-												Encerrar
-											</LinkDeAcao>
-										) : null}
-									</span>,
+									<AcoesDaLinhaDoLead
+										key="acoes"
+										lead={lead}
+										acoes={props}
+										registrando={props.registrandoContato === lead.id}
+										focoDeRetorno={regiaoDaLista}
+									/>,
 								],
 							}
 						})}

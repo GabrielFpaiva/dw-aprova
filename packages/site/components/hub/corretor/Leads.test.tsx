@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'bun:test'
-import type { ComponentProps } from 'react'
+import { Children, type ComponentProps, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
+import { type ItemDoMenu, ItensDoMenu, MenuDaLinha } from '../MenuDaLinha'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
 const { ComOrdem, Padrao } = await import('./Leads.stories')
-const { LeadsDoCorretor: Leads, Liberacao } = await import('./Leads')
+const { LeadsDoCorretor: Leads, Liberacao, AcoesDaLinhaDoLead, itensDoMenuDoLead } = await import('./Leads')
 
 type PropsDaB02 = ComponentProps<typeof Leads>
 
+/** O primeiro lead da fila do pen; se a story ficar sem lead o teste diz isso, em vez de quebrar mais adiante. */
+function primeiroDe(props: PropsDaB02) {
+	const [lead] = props.leads
+	if (!lead) throw new Error('a fila do pen ficou sem lead')
+	return lead
+}
+
 describe('hub · B02 meus leads · origem e observação do "Novo lead"', () => {
 	const base = Padrao.args as PropsDaB02
-	const primeiro = base.leads[0]!
+	const primeiro = primeiroDe(base)
 
 	it('a origem aparece junto do nome, e o lead sem origem fica como no pen', () => {
 		const semOrigem = renderToStaticMarkup(<Leads {...base} />)
@@ -64,7 +72,7 @@ describe('hub · B02 meus leads · o "Novo lead" na navbar', () => {
 
 describe('hub · B02 meus leads · o nome leva ao cliente', () => {
 	const base = Padrao.args as PropsDaB02
-	const primeiro = base.leads[0]!
+	const primeiro = primeiroDe(base)
 
 	it('com cliente, o nome é o link para a tela dele', () => {
 		const html = renderToStaticMarkup(
@@ -122,7 +130,7 @@ describe('hub · B02 · envios do Gerente', () => {
 	})
 
 	it('o lead da captura sai sem link e com o WhatsApp abaixo do nome', () => {
-		const primeiro = base.leads[0]!
+		const primeiro = primeiroDe(base)
 		const html = renderToStaticMarkup(
 			<Leads {...base} leads={[{ ...primeiro, href: null, whatsapp: '(83) 9 9999-8888', cpf: '—' }]} />,
 		)
@@ -132,7 +140,7 @@ describe('hub · B02 · envios do Gerente', () => {
 
 	/** Task 92 (reunião de 08/10): o WhatsApp do lead vira o link do contato rápido, em todo lead. */
 	it('o WhatsApp do lead é um link para a conversa, também no lead que abre o cliente', () => {
-		const primeiro = base.leads[0]!
+		const primeiro = primeiroDe(base)
 		const html = renderToStaticMarkup(
 			<Leads {...base} leads={[{ ...primeiro, whatsapp: '(83) 9 9999-8888' }]} />,
 		)
@@ -142,29 +150,56 @@ describe('hub · B02 · envios do Gerente', () => {
 	})
 })
 
-/** Task 101 (item 3): o "Encerrar" só na linha que a API diz que pode encerrar; ausente conta como não. */
+/**
+ * Task 101 (item 3) e 125-B4 (C-14, L-3): o "Encerrar" só na linha que a API diz que pode encerrar (ausente conta
+ * como não) e só dentro do menu ⋯, em vermelho e por último. O menu fechado não está no HTML: o conteúdo dele sai
+ * de `itensDoMenuDoLead` e se confere no `ItensDoMenu` aberto.
+ */
 describe('hub · B02 · encerrar o lead', () => {
 	const base = Padrao.args as PropsDaB02
-	const primeiro = base.leads[0]!
+	const primeiro = primeiroDe(base)
 	const encerrar = (html: string) => html.match(/<button[^>]*>Encerrar<\/button>/g) ?? []
+	const nada = () => {}
+	const acoes = { aoRegistrarContato: nada, aoLiberar: nada, aoInformarCpf: nada, aoEncerrar: nada }
+	const menuAberto = (itens: ItemDoMenu[]) =>
+		renderToStaticMarkup(
+			<ItensDoMenu id="m" rotuladoPor="g" itens={itens} referencias={{ current: [] }} aoEscolher={nada} />,
+		)
 
-	it('a fila do pen tem "Encerrar" nas cinco linhas que podem, e não na Sem possibilidade', () => {
-		expect(encerrar(renderToStaticMarkup(<Leads {...base} />))).toHaveLength(5)
+	it('Encerrar só no menu', () => {
+		const html = renderToStaticMarkup(<Leads {...base} />)
+		// nenhuma linha tem o botão Encerrar: nem as cinco que podem encerrar, nem a Sem possibilidade
+		expect(encerrar(html)).toHaveLength(0)
+		// cada linha tem o ⋯, com o nome do lead
+		for (const lead of base.leads) expect(html).toContain(`aria-label="Mais ações para ${lead.nome}"`)
+		// e o item de perigo é o último do menu das cinco que podem
+		for (const lead of base.leads.filter(l => l.podeEncerrar)) {
+			const itens = itensDoMenuDoLead(lead, acoes)
+			expect(itens.at(-1)).toMatchObject({ id: 'encerrar', rotulo: 'Encerrar', perigo: true })
+			expect(itens.filter(item => item.perigo)).toHaveLength(1)
+		}
 	})
 
-	it('o link é de perigo e vem depois do "Liberar"', () => {
-		const html = renderToStaticMarkup(<Leads {...base} leads={[{ ...primeiro, podeEncerrar: true }]} />)
-		const [link] = encerrar(html)
-		expect(link).toContain('data-tom="danger"')
+	it('no menu aberto o "Encerrar" é de perigo e vem depois do "Liberar"', () => {
+		const html = menuAberto(itensDoMenuDoLead({ ...primeiro, podeEncerrar: true }, acoes))
+		expect(html).toMatch(/<button[^>]*data-perigo=""[^>]*>Encerrar</)
+		expect(html.indexOf('>Liberar<')).toBeGreaterThan(-1)
 		expect(html.indexOf('>Liberar<')).toBeLessThan(html.indexOf('>Encerrar<'))
 	})
 
-	it('sem podeEncerrar (a API de antes), a linha fica sem o link', () => {
+	it('sem podeEncerrar (a API de antes), o menu fica sem o item', () => {
 		const { podeEncerrar: _, ...semCampo } = { ...primeiro, podeEncerrar: true }
-		expect(encerrar(renderToStaticMarkup(<Leads {...base} leads={[semCampo]} />))).toHaveLength(0)
-		expect(
-			encerrar(renderToStaticMarkup(<Leads {...base} leads={[{ ...primeiro, podeEncerrar: false }]} />)),
-		).toHaveLength(0)
+		for (const lead of [semCampo, { ...primeiro, podeEncerrar: false }]) {
+			expect(itensDoMenuDoLead(lead, acoes).map(item => item.id)).not.toContain('encerrar')
+			expect(menuAberto(itensDoMenuDoLead(lead, acoes))).not.toContain('Encerrar')
+		}
+	})
+
+	it('escolher o item chama o encerramento do lead da linha', () => {
+		const chamados: string[] = []
+		const itens = itensDoMenuDoLead(primeiro, { ...acoes, aoEncerrar: id => chamados.push(id) })
+		itens.find(item => item.id === 'encerrar')?.aoEscolher()
+		expect(chamados).toEqual([primeiro.id])
 	})
 
 	/** O pen dá 230 à coluna AÇÕES (era 190), com espaço para o terceiro link, na B02, na B03 e na B03.1. */
@@ -175,16 +210,35 @@ describe('hub · B02 · encerrar o lead', () => {
 
 /**
  * C-16 e D-15: na B02, o contato pendente é âmbar (warn). O vermelho ficou para a urgência, que a leitura
- * do corretor não traz (`vencendoOPrazo`). O botão cheio do contato é da B4 (a linha de L-3), não deste teste.
+ * do corretor não traz (`vencendoOPrazo`). E a linha tem um botão cheio só: o do contato (L-3).
  */
 describe('hub · B02 · o contato pendente é âmbar (C-16, D-15)', () => {
 	const base = Padrao.args as PropsDaB02
+	const pendentes = base.leads.map(lead => ({
+		...lead,
+		estado: 'CONTATO_PENDENTE' as const,
+		contato: 'Marcar contato realizado',
+		podeLiberar: true,
+	}))
 
 	it('o selo de contato pendente é warn', () => {
-		const pendentes = base.leads.map(lead => ({ ...lead, estado: 'CONTATO_PENDENTE' as const }))
 		const html = renderToStaticMarkup(<Leads {...base} leads={pendentes} />)
 		const selos = [...html.matchAll(/data-tom="\w+">Contato pendente/g)].map(([selo]) => selo)
 		expect(selos).toEqual(pendentes.map(() => 'data-tom="warn">Contato pendente'))
+	})
+
+	it('contato pendente tem um botão cheio, o do contato', () => {
+		const html = renderToStaticMarkup(<Leads {...base} leads={pendentes} />)
+		const linhas = html.split('<tr class="dwhub-tabela-linha"').slice(1)
+		expect(linhas).toHaveLength(pendentes.length)
+		for (const linha of linhas) {
+			const cheios = linha.match(/<button[^>]*data-destaque="true"[^>]*>[^<]*<\/button>/g) ?? []
+			expect(cheios).toHaveLength(1)
+			expect(cheios[0]).toContain('data-forma="botao"')
+			expect(cheios[0]).toContain('>Marcar contato realizado<')
+			// o Liberar, que esta linha também pode, fica no menu: não é um segundo botão
+			expect(linha).not.toContain('>Liberar<')
+		}
 	})
 })
 
@@ -229,28 +283,114 @@ describe('hub · B03 · liberando', () => {
 	})
 })
 
-/** Pedido de 04/11: o lead entra sem CPF, e o corretor o completa na linha. */
+/**
+ * Pedido de 04/11: o lead entra sem CPF, e o corretor o completa na linha. Desde a 125-B4 a ação mora no menu ⋯
+ * (L-3): não há mais a coluna do CPF onde ela ficava, e na de ações ela empurrava o "Encerrar" para fora do painel
+ * a 1440 px (largura-da-b02.spec.ts).
+ */
 describe('hub · B02 meus leads · informar o CPF', () => {
 	const base = Padrao.args as PropsDaB02
-	const primeiro = base.leads[0]!
+	const primeiro = primeiroDe(base)
+	const nada = () => {}
+	const acoes = { aoRegistrarContato: nada, aoLiberar: nada, aoInformarCpf: nada, aoEncerrar: nada }
 
-	it('a ação aparece só na linha que pode, e o diálogo abre por cima da lista', () => {
-		expect(renderToStaticMarkup(<Leads {...base} />)).not.toContain('Informar CPF')
+	it('a ação é item do menu só na linha que pode, e nunca um botão na linha', () => {
+		const rotulos = (lead: typeof primeiro) => itensDoMenuDoLead(lead, acoes).map(item => item.rotulo)
+		expect(rotulos(primeiro)).not.toContain('Informar CPF')
+		expect(rotulos({ ...primeiro, podeInformarCpf: true })).toContain('Informar CPF')
+		// no menu: antes do Encerrar, que é sempre o último (L-3)
+		expect(rotulos({ ...primeiro, podeInformarCpf: true }).slice(-2)).toEqual(['Informar CPF', 'Encerrar'])
+		expect(
+			renderToStaticMarkup(<Leads {...base} leads={[{ ...primeiro, podeInformarCpf: true }]} />),
+		).not.toContain('>Informar CPF<')
+	})
 
+	it('escolher o item chama o "Informar CPF" do lead da linha', () => {
+		const chamados: string[] = []
+		const itens = itensDoMenuDoLead(
+			{ ...primeiro, podeInformarCpf: true },
+			{ ...acoes, aoInformarCpf: id => chamados.push(id) },
+		)
+		itens.find(item => item.id === 'informar-cpf')?.aoEscolher()
+		expect(chamados).toEqual([primeiro.id])
+	})
+
+	it('o diálogo abre por cima da lista', () => {
 		const html = renderToStaticMarkup(
 			<Leads
 				{...base}
-				leads={[{ ...primeiro, podeInformarCpf: true }, ...base.leads.slice(1)]}
 				vinculo={{ subtitulo: 'Ana · WhatsApp (83) 9 9876-5432', sugestao: null, escolha: 'cpf', cpf: '' }}
 			/>,
 		)
-		expect(html).toContain('Informar CPF')
-		// na coluna do CPF, que no lead sem cliente só teria o travessão: na de ações, empurrava o "Encerrar" para
-		// fora do painel a 1440 px (largura-da-b02.spec.ts)
-		const acoes = html.match(/<span class="dwhub-tabela-acoes">.*?<\/span>(?=<\/)/g) ?? []
-		expect(acoes.some(a => a.includes('Informar CPF'))).toBe(false)
 		expect(html).toContain('Ana · WhatsApp (83) 9 9876-5432')
 		expect(html).toContain('na sua carteira')
+	})
+})
+
+/**
+ * 125-B4 (C-14, spec :428): a linha que sai da leitura com o foco no ⋯ ou no menu aberto leva o foco à região da
+ * lista. O `MenuDaLinha` já trata isso desde que receba o `focoDeRetorno`; a célula de ação o repassa tal e qual.
+ * `AcoesDaLinhaDoLead` é função pura (sem hook): o teste lê o elemento que ela devolve.
+ */
+describe('hub · B02 meus leads · o foco do menu da linha', () => {
+	const primeiro = primeiroDe(Padrao.args as PropsDaB02)
+	const nada = () => {}
+	const acoes = { aoRegistrarContato: nada, aoLiberar: nada, aoInformarCpf: nada, aoEncerrar: nada }
+
+	function menuDa(celula: ReactElement<{ children?: ReactNode }>) {
+		const filhos = Children.toArray(celula.props.children)
+		return filhos.find(
+			(filho): filho is ReactElement<ComponentProps<typeof MenuDaLinha>> =>
+				isValidElement(filho) && filho.type === MenuDaLinha,
+		)
+	}
+
+	it('o menu da linha recebe a região da lista', () => {
+		const regiao = () => null
+		const menu = menuDa(
+			AcoesDaLinhaDoLead({ lead: primeiro, acoes, registrando: false, focoDeRetorno: regiao }),
+		)
+		expect(menu).toBeDefined()
+		expect(menu?.props.focoDeRetorno).toBe(regiao)
+	})
+})
+
+/** 125-B4 (C-12, D-7): a coluna CPF sai, e o CPF mascarado vai à 2ª linha do nome, com a origem e o WhatsApp. */
+describe('hub · B02 meus leads · a segunda linha do nome', () => {
+	const base = Padrao.args as PropsDaB02
+	const primeiro = primeiroDe(base)
+	const segundaLinha = (html: string) =>
+		html.match(/<span data-slot="segunda-linha">.*?<\/span>(?=<\/span><\/td>)/)?.[0] ?? ''
+
+	it('sem coluna CPF, o CPF na segunda linha', () => {
+		const html = renderToStaticMarkup(<Leads {...base} />)
+		expect(html).not.toMatch(/<th[^>]*>CPF<\/th>/)
+		// o cabeçalho é Lead / Motivo / Espera / Situação / ações (C-12)
+		const cabecalho = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(([, rotulo]) => rotulo)
+		expect(cabecalho).toEqual(['LEAD', 'MOTIVO DO BLOQUEIO', 'ESPERA', 'SITUAÇÃO', 'AÇÕES'])
+		// o CPF mascarado de cada lead aparece uma vez, na 2ª linha, com o prefixo da D-7
+		for (const lead of base.leads) {
+			expect(html.split(lead.cpf)).toHaveLength(2)
+			expect(html).toContain(`CPF ${lead.cpf}`)
+		}
+		expect(segundaLinha(html)).toContain('CPF •••.318.•••-••')
+	})
+
+	it('a 2ª linha segue a ordem origem · WhatsApp · CPF, e o lead sem CPF não leva o travessão', () => {
+		const html = renderToStaticMarkup(
+			<Leads
+				{...base}
+				leads={[
+					{ ...primeiro, origem: 'Instagram', whatsapp: '(83) 9 9999-8888' },
+					{ ...primeiro, id: 'x', cpf: '—' },
+				]}
+			/>,
+		)
+		const [com, sem] = html.match(/<span data-slot="segunda-linha">.*?<\/span><\/span><\/td>/g) ?? []
+		expect(com).toMatch(/Instagram.*WhatsApp \(83\) 9 9999-8888.*CPF •••\.318\.•••-••/)
+		expect(html).not.toContain('CPF —')
+		// sem origem, sem WhatsApp e sem CPF a linha não existe, em vez de uma 2ª linha vazia
+		expect(sem).toBeUndefined()
 	})
 })
 

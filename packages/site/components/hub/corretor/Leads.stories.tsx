@@ -107,17 +107,14 @@ export const ComOrdem: StoryObj<typeof LeadsDoCorretor> = {
 	args: { ...FILA, ordem: { ordem: 'RECENTES', aoTrocar: () => {} } },
 }
 
-/** O fundo da B03 e da B03.1 no pen: a mesma fila, sem o "Encerrar". */
-const FILA_SEM_ENCERRAR: LeadsDoCorretorProps = {
-	...FILA,
-	leads: FILA.leads.map(({ podeEncerrar: _, ...lead }) => lead),
-}
-
-/** B03 · o diálogo de liberação, por cima da mesma fila. */
+/**
+ * B03 · o diálogo de liberação, por cima da mesma fila. O "Encerrar" mora no menu ⋯, fechado: o fundo do pen é o
+ * mesmo com ou sem ele (125-B4), e a fila é a do `Padrao`.
+ */
 export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 	parameters: { fidelity: { pen: 'ZcQjY', kind: 'screens' } },
 	args: {
-		...FILA_SEM_ENCERRAR,
+		...FILA,
 		liberacao: {
 			lead: 'Ana Paula Moreira · CPF •••.318.•••-••',
 			explicacao:
@@ -132,7 +129,7 @@ export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 export const Encerrando: StoryObj<typeof LeadsDoCorretor> = {
 	parameters: { fidelity: { pen: 'C7IQs', kind: 'screens' } },
 	args: {
-		...FILA_SEM_ENCERRAR,
+		...FILA,
 		encerramento: { nome: 'Ana Paula Moreira', detalhe: 'CPF •••.318.•••-••' },
 	},
 }

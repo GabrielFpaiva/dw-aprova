@@ -2,10 +2,11 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
- * Task 101 (PR B) · A coluna AÇÕES da B02 tem 230 px (a do "Encerrar" ao lado do "Liberar"). Entre 901 e 1440 px o
- * "Encerrar" da primeira linha tem que ser alcançável: ou cabe no painel, ou o painel rola (como na #235). A prova
- * é a ação: depois de `scrollIntoViewIfNeeded`, `click({ trial: true })` sem `force` passa, e o botão não fica
- * cortado pelo painel com overflow hidden. As medidas de cada largura saem em anotações do teste.
+ * Task 101 (PR B) · A coluna AÇÕES da B02 tem 230 px. Entre 901 e 1440 px o controle da primeira linha tem que ser
+ * alcançável (hoje o ⋯ e o botão da ação principal; antes, o "Encerrar"): ou cabe no painel, ou o painel rola
+ * (como na #235). A prova é a ação: depois de `scrollIntoViewIfNeeded`, `click({ trial: true })` sem `force`
+ * passa, e o botão não fica cortado pelo painel com overflow hidden. As medidas de cada largura saem em anotações
+ * do teste.
  */
 
 const API = 'http://localhost:3101'
@@ -58,39 +59,51 @@ async function abrirB02(page: Page) {
 	await expect(page.locator('.dwhub-tabela-linha').first()).toContainText('Ana Paula Moreira')
 }
 
+/**
+ * 125-B4 (L-3): o "Encerrar" saiu da linha e mora no menu ⋯, que fecha a linha; ao lado dele fica o botão da ação
+ * principal (aqui, o contato do lead NOVO). Os dois, o ⋯ e o botão, têm que estar alcançáveis. A medida do "Encerrar"
+ * de antes passa a ser a do ⋯, o controle que o substituiu (D-14, INVALIDA_SE da D3).
+ */
+const CONTROLES = [
+	{ nome: '⋯', rotulo: /^Mais ações para / },
+	{ nome: 'ação principal', rotulo: 'Marcar contato pendente' },
+] as const
+
 for (const largura of [901, 920, 960, 1024, 1440]) {
-	test(`a ${largura} px o "Encerrar" da primeira linha é alcançável e não fica cortado pelo painel`, async ({
-		page,
-	}, testInfo) => {
-		await page.setViewportSize({ width: largura, height: 1000 })
-		await abrirB02(page)
-		const painel = page.getByRole('region', { name: 'Fila de leads' })
-		const encerrar = page.locator('.dwhub-tabela-linha').first().getByRole('button', { name: 'Encerrar' })
-		await expect(encerrar).toBeVisible()
+	for (const controle of CONTROLES) {
+		test(`a ${largura} px o ${controle.nome} da primeira linha é alcançável e não fica cortado pelo painel`, async ({
+			page,
+		}, testInfo) => {
+			await page.setViewportSize({ width: largura, height: 1000 })
+			await abrirB02(page)
+			const painel = page.getByRole('region', { name: 'Fila de leads' })
+			const alvo = page.locator('.dwhub-tabela-linha').first().getByRole('button', { name: controle.rotulo })
+			await expect(alvo).toBeVisible()
 
-		const medida = await painel.evaluate(el => {
-			const cs = getComputedStyle(el)
-			return {
-				scrollWidth: el.scrollWidth,
-				clientWidth: el.clientWidth,
-				overflowX: cs.overflowX,
-				direita: el.getBoundingClientRect().right,
-			}
+			const medida = await painel.evaluate(el => {
+				const cs = getComputedStyle(el)
+				return {
+					scrollWidth: el.scrollWidth,
+					clientWidth: el.clientWidth,
+					overflowX: cs.overflowX,
+					direita: el.getBoundingClientRect().right,
+				}
+			})
+			const caixa = await alvo.boundingBox()
+			const nota = `${largura}px: ${controle.nome}.direita=${caixa ? Math.round(caixa.x + caixa.width) : '?'} painel.direita=${Math.round(medida.direita)} painel.scrollWidth=${medida.scrollWidth} clientWidth=${medida.clientWidth} overflow-x=${medida.overflowX}`
+			testInfo.annotations.push({ type: 'medida', description: nota })
+			console.log(nota)
+
+			// Antes de rolar por código: `overflow: hidden` rola por `scrollIntoView`, mas a pessoa não rola. O controle
+			// precisa caber no painel, ou o painel precisa rolar de verdade (overflow-x auto/scroll).
+			const cabe = !!caixa && caixa.x + caixa.width <= medida.direita + 0.5
+			const rola =
+				medida.scrollWidth > medida.clientWidth &&
+				(medida.overflowX === 'auto' || medida.overflowX === 'scroll')
+			expect(cabe || rola, `cortado pelo painel: ${nota}`).toBe(true)
+
+			await alvo.scrollIntoViewIfNeeded()
+			await alvo.click({ trial: true, timeout: 3_000 })
 		})
-		const caixa = await encerrar.boundingBox()
-		const nota = `${largura}px: Encerrar.direita=${caixa ? Math.round(caixa.x + caixa.width) : '?'} painel.direita=${Math.round(medida.direita)} painel.scrollWidth=${medida.scrollWidth} clientWidth=${medida.clientWidth} overflow-x=${medida.overflowX}`
-		testInfo.annotations.push({ type: 'medida', description: nota })
-		console.log(nota)
-
-		// Antes de rolar por código: `overflow: hidden` rola por `scrollIntoView`, mas a pessoa não rola. O botão
-		// precisa caber no painel, ou o painel precisa rolar de verdade (overflow-x auto/scroll).
-		const cabe = !!caixa && caixa.x + caixa.width <= medida.direita + 0.5
-		const rola =
-			medida.scrollWidth > medida.clientWidth &&
-			(medida.overflowX === 'auto' || medida.overflowX === 'scroll')
-		expect(cabe || rola, `cortado pelo painel: ${nota}`).toBe(true)
-
-		await encerrar.scrollIntoViewIfNeeded()
-		await encerrar.click({ trial: true, timeout: 3_000 })
-	})
+	}
 }
