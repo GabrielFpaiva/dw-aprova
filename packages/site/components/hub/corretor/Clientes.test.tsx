@@ -95,3 +95,30 @@ describe('hub · B04 meus clientes', () => {
 		expect(html).toContain('aria-label="WhatsApp de Carlos Henrique Lima"')
 	})
 })
+
+/** 125-D3 (C-22): sai o painel interno "Carteira"; o "Interesses" vai ao cabeçalho e a nota é a do painel que saiu. */
+describe('hub · B04 · a lista sem o painel interno (125-D3, C-22)', () => {
+	const html = renderToStaticMarkup(
+		<ClientesDoCorretor {...(Padrao.args as ComponentProps<typeof ClientesDoCorretor>)} />,
+	)
+	const cabecalho = html.slice(html.indexOf('<header class="dwhub-cabecalho"'), html.indexOf('</header>'))
+	const regiao = html.slice(html.indexOf('<section class="dwhub-lista-da-tela"'))
+
+	it('a região da lista tem o nome da página, e o título repetido do painel saiu', () => {
+		expect(html).toContain('<section class="dwhub-lista-da-tela" aria-label="Meus clientes"')
+		expect(html).not.toContain('<h2>Carteira</h2>')
+		expect(regiao).not.toContain('dwhub-painel')
+	})
+
+	it('o subtítulo do painel vira a nota da região, com o texto de hoje', () => {
+		expect(regiao).toContain(
+			'<p class="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">Etapa comercial mais recente de cada cliente</p>',
+		)
+	})
+
+	it('o "Interesses" está no cabeçalho da página, e não na lista', () => {
+		expect(cabecalho).toContain('href="/dwhub/interesses"')
+		expect(cabecalho).toContain('Interesses')
+		expect(regiao).not.toContain('Interesses')
+	})
+})

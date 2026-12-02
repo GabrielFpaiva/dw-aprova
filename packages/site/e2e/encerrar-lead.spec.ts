@@ -219,7 +219,7 @@ test('só com o teclado: fechar o diálogo de encerrar deixa o foco no ⋯ da li
 	})
 
 	await page.goto('/dwhub/leads')
-	const painel = page.getByRole('region', { name: 'Fila de leads' })
+	const painel = page.getByRole('region', { name: 'Meus leads' })
 	await expect(linhas(page).first()).toContainText('Ana Paula Moreira')
 	// Enter no ⋯ abre o menu com o foco no 1º item; a seta desce; Enter no item escolhe
 	await tabAte(page, maisAcoes(page))

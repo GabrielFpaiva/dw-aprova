@@ -694,3 +694,30 @@ describe('A02 · o aviso dos envios para a gerente', () => {
 		expect(html).not.toContain('envios-para-voce')
 	})
 })
+
+/**
+ * 125-D3 (C-22): sai o painel interno "Fila de leads". A região da lista é a do invólucro novo, com o nome da página;
+ * o subtítulo do painel que saiu vira a nota da região, e o "Follow-up mensal" vai ao cabeçalho da página.
+ */
+describe('A02 · a lista sem o painel interno (125-D3, C-22)', () => {
+	const cabecalho = html.slice(html.indexOf('<header class="dwhub-cabecalho"'), html.indexOf('</header>'))
+	const regiao = html.slice(html.indexOf('<section class="dwhub-lista-da-tela"'))
+
+	it('a região da lista tem o nome da página, e o título repetido do painel saiu', () => {
+		expect(html).toContain('<section class="dwhub-lista-da-tela" aria-label="Leads para recuperar"')
+		expect(html).not.toContain('Fila de leads')
+		expect(regiao).not.toContain('dwhub-painel')
+	})
+
+	it('o subtítulo do painel vira a nota da região, com o texto de hoje', () => {
+		expect(regiao).toContain(
+			'<p class="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">Vencendo o prazo de 2 dias primeiro, depois o mais antigo</p>',
+		)
+	})
+
+	it('o "Follow-up mensal" está no cabeçalho da página, e não na lista', () => {
+		expect(cabecalho).toContain('href="/dwhub/follow-ups"')
+		expect(cabecalho).toContain('Follow-up mensal')
+		expect(regiao).not.toContain('Follow-up mensal')
+	})
+})

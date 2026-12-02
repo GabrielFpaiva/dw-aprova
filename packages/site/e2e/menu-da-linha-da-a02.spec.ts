@@ -174,7 +174,9 @@ async function abrirA02(page: Page, largura: number, altura = 1000): Promise<Fal
 const linha = (page: Page, nome: string) => page.locator('.dwhub-tabela-linha').filter({ hasText: nome })
 const maisAcoes = (page: Page, nome: string) =>
 	linha(page, nome).getByRole('button', { name: `Mais ações para ${nome}` })
-const painel = (page: Page) => page.getByRole('region', { name: 'Fila de leads' })
+/** O cartão da tabela dentro da região "Leads para recuperar": é ele que rola de lado (125-D3, o painel saiu). */
+const painel = (page: Page) =>
+	page.getByRole('region', { name: 'Leads para recuperar' }).locator('.dwhub-lista-da-tela-cartao')
 const regiao = (page: Page) => page.locator('[data-slot="regiao-da-lista"]')
 /** O botão cheio da linha (`LinkDeAcao destaque`): a célula do nome também leva `data-destaque`, por isso o `button`. */
 const CHEIO = 'button[data-destaque="true"]'

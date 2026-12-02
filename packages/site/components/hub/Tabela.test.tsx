@@ -128,8 +128,27 @@ describe('hub · Tabela em cartões no celular', () => {
 			<Tabela colunas={cols} linhas={[{ id: '1', celulas: celulas.slice(0, cols.length) }]} />,
 		)
 
-	it('cada célula leva o rótulo da coluna', () => {
-		expect(html()).toContain('data-rotulo="ETAPA"')
+	it('cada célula leva o rótulo da coluna, em frase; o cabeçalho segue como está', () => {
+		expect(html()).toContain('data-rotulo="Etapa"')
+		expect(html()).not.toContain('data-rotulo="ETAPA"')
+		expect(html()).toContain('>ETAPA</th>')
+	})
+
+	/** 125-D3-fix (C-23): a sigla fica como está, e a tabela com `papel` não desenha rótulo (a célula leva o de antes). */
+	it('a sigla CPF fica CPF no rótulo do cartão; com papel, o atributo é o de antes', () => {
+		const cols = [{ rotulo: 'LEAD' }, { rotulo: 'CPF' }, { rotulo: 'MOTIVO DO BLOQUEIO' }]
+		const semPapel = renderToStaticMarkup(
+			<Tabela colunas={cols} linhas={[{ id: '1', celulas: ['Ana', '•••.318.•••-••', 'Renda'] }]} />,
+		)
+		expect(semPapel).toContain('data-rotulo="CPF"')
+		expect(semPapel).toContain('data-rotulo="Motivo do bloqueio"')
+		const comPapel = renderToStaticMarkup(
+			<Tabela
+				colunas={[{ rotulo: 'LEAD', papel: 'titulo' as const }, ...cols.slice(1)]}
+				linhas={[{ id: '1', celulas: ['Ana', '•••.318.•••-••', 'Renda'] }]}
+			/>,
+		)
+		expect(comPapel).toContain('data-rotulo="MOTIVO DO BLOQUEIO"')
 	})
 
 	it('a coluna em destaque é o título do cartão, e as ações são marcadas', () => {
@@ -249,11 +268,11 @@ describe('hub · Tabela · papéis de coluna (125-B, D-8)', () => {
 		const linha = (id: string, clicavel: boolean) =>
 			`<tr class="dwhub-tabela-linha"${clicavel ? ' data-clicavel=""' : ''}>` +
 			'<td style="--coluna-largura:40px" data-largura="true" data-marcador="true"><input type="checkbox"/></td>' +
-			'<td data-destaque="true" data-rotulo="NOME" data-titulo="true">' +
+			'<td data-destaque="true" data-rotulo="Nome" data-titulo="true">' +
 			`<a class="dwhub-celula-link" href="/dwhub/clientes/${id}">Ana Lima</a></td>` +
-			'<td style="--coluna-largura:150px" data-largura="true" data-rotulo="ETAPA">Em análise</td>' +
-			'<td style="--coluna-largura:120px" data-largura="true" data-alinhar="right" data-rotulo="VALOR">R$ 1.000,00</td>' +
-			'<td data-rotulo="AÇÕES" data-acoes="true"><button type="button">Bloquear</button></td></tr>'
+			'<td style="--coluna-largura:150px" data-largura="true" data-rotulo="Etapa">Em análise</td>' +
+			'<td style="--coluna-largura:120px" data-largura="true" data-alinhar="right" data-rotulo="Valor">R$ 1.000,00</td>' +
+			'<td data-rotulo="Ações" data-acoes="true"><button type="button">Bloquear</button></td></tr>'
 		expect(html).toBe(
 			`<table class="dwhub-tabela" style="--tabela-respiro:var(--espaco-4)">${cabecalho}` +
 				`<tbody>${linha('1', true)}${linha('2', false)}</tbody></table>` +

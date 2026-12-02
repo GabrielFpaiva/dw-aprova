@@ -11,12 +11,14 @@ import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente, seloDesconhecido } from '../etapas'
 import { partesDaSegundaLinha } from '../gerente/Leads'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
-import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+
+/** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
+const TITULO = 'Meus clientes'
 
 /**
  * A etapa da A03 mais as que a B04 precisa distinguir. `SIMULACAO_PRONTA` é da simulação por PDF:
@@ -139,7 +141,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 			}}
 		>
 			<Cabecalho
-				titulo="Meus clientes"
+				titulo={TITULO}
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
 			>
 				<Seletor
@@ -149,6 +151,9 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 					opcoes={etapas}
 					aoEscolher={id => props.aoFiltrarEtapa?.((id || null) as EtapaDoCliente | null)}
 				/>
+				<Link className="dwhub-cabecalho-atalho" href="/dwhub/interesses">
+					Interesses
+				</Link>
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}
@@ -162,67 +167,69 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 					aoMudar={props.aoBuscar}
 				/>
 			</Abas>
-			<Painel
-				titulo="Carteira"
-				subtitulo="Etapa comercial mais recente de cada cliente"
-				acao={{ rotulo: 'Interesses', href: '/dwhub/interesses' }}
-			>
-				<Tabela
-					respiro={12}
-					vazio={
-						props.busca
-							? 'Nenhum cliente com esse nome ou CPF.'
-							: props.etapa
-								? `Nenhum cliente na etapa "${ETAPA[props.etapa].rotulo}".`
-								: props.abaAtiva === 'TODOS'
-									? 'Nenhum cliente na sua carteira ainda.'
-									: 'Nenhum cliente nesta etapa.'
-					}
-					// 125-B (D-7, C-13): o nome com a 2ª linha (unidade, WhatsApp, CPF mascarado, correspondente) e a etapa logo depois
-					colunas={[
-						{ rotulo: 'CLIENTE', destaque: true, papel: 'titulo' },
-						// 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
-						{ rotulo: 'ETAPA', largura: 220, papel: 'estado' },
-						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right', papel: 'numero' },
-					]}
-					linhas={props.clientes.map(cliente => ({
-						id: cliente.id,
-						href: cliente.href,
-						celulas: [
-							<span key="nome" className="dwhub-celula-em-duas-linhas">
-								{cliente.href ? (
-									<Link className="dwhub-celula-link" href={cliente.href}>
-										{cliente.nome}
-									</Link>
-								) : (
-									<span>{cliente.nome}</span>
-								)}
-								<SegundaLinhaDoNome
-									partes={[
-										{ id: 'unidade', no: cliente.unidade },
-										{
-											id: 'contato',
-											// sem telefone utilizável, não há o que mostrar (antes era o travessão da coluna CONTATO)
-											no: linkDoWhatsApp(cliente.telefone) ? (
-												<BotaoWhatsApp forma="link" telefone={cliente.telefone} de={cliente.nome} />
-											) : null,
-											inteira: true,
-										},
-										{ id: 'cpf', no: `CPF ${cliente.cpf}`, inteira: true },
-										{
-											id: 'correspondente',
-											no: cliente.correspondente ? `corresp. ${cliente.correspondente}` : null,
-										},
-									]}
-								/>
-							</span>,
-							<EtapaDaLinha key="etapa" cliente={cliente} />,
-							cliente.atualizado,
-						],
-					}))}
-				/>
-				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
-			</Painel>
+			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
+			<section className="dwhub-lista-da-tela" aria-label={TITULO}>
+				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
+					Etapa comercial mais recente de cada cliente
+				</p>
+				<div className="dwhub-lista-da-tela-cartao">
+					<Tabela
+						respiro={12}
+						vazio={
+							props.busca
+								? 'Nenhum cliente com esse nome ou CPF.'
+								: props.etapa
+									? `Nenhum cliente na etapa "${ETAPA[props.etapa].rotulo}".`
+									: props.abaAtiva === 'TODOS'
+										? 'Nenhum cliente na sua carteira ainda.'
+										: 'Nenhum cliente nesta etapa.'
+						}
+						// 125-B (D-7, C-13): o nome com a 2ª linha (unidade, WhatsApp, CPF mascarado, correspondente) e a etapa logo depois
+						colunas={[
+							{ rotulo: 'CLIENTE', destaque: true, papel: 'titulo' },
+							// 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
+							{ rotulo: 'ETAPA', largura: 220, papel: 'estado' },
+							{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right', papel: 'numero' },
+						]}
+						linhas={props.clientes.map(cliente => ({
+							id: cliente.id,
+							href: cliente.href,
+							celulas: [
+								<span key="nome" className="dwhub-celula-em-duas-linhas">
+									{cliente.href ? (
+										<Link className="dwhub-celula-link" href={cliente.href}>
+											{cliente.nome}
+										</Link>
+									) : (
+										<span>{cliente.nome}</span>
+									)}
+									<SegundaLinhaDoNome
+										partes={[
+											{ id: 'unidade', no: cliente.unidade },
+											{
+												id: 'contato',
+												// sem telefone utilizável, não há o que mostrar (antes era o travessão da coluna CONTATO)
+												no: linkDoWhatsApp(cliente.telefone) ? (
+													<BotaoWhatsApp forma="link" telefone={cliente.telefone} de={cliente.nome} />
+												) : null,
+												inteira: true,
+											},
+											{ id: 'cpf', no: `CPF ${cliente.cpf}`, inteira: true },
+											{
+												id: 'correspondente',
+												no: cliente.correspondente ? `corresp. ${cliente.correspondente}` : null,
+											},
+										]}
+									/>
+								</span>,
+								<EtapaDaLinha key="etapa" cliente={cliente} />,
+								cliente.atualizado,
+							],
+						}))}
+					/>
+					{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
+				</div>
+			</section>
 		</TelaHub>
 	)
 }

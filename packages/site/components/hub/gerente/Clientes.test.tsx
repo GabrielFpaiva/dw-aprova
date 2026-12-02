@@ -241,3 +241,21 @@ describe('hub · A03 e B04 com mais de uma página', () => {
 		expect(renderToStaticMarkup(<ClientesDoCorretor {...args} />)).not.toContain('dwhub-paginacao')
 	})
 })
+
+/** 125-D3 (C-22): sai o painel interno "Carteira"; a região da lista leva o nome da página e a nota é a do painel que saiu. */
+describe('hub · A03 e D04 · a lista sem o painel interno (125-D3, C-22)', () => {
+	const html = renderToStaticMarkup(<Clientes {...(Carteira.args as Props)} />)
+	const regiao = html.slice(html.indexOf('<section class="dwhub-lista-da-tela"'))
+
+	it('a região da lista tem o nome da página, e o título repetido do painel saiu', () => {
+		expect(html).toContain('<section class="dwhub-lista-da-tela" aria-label="Clientes"')
+		expect(html).not.toContain('<h2>Carteira</h2>')
+		expect(regiao).not.toContain('dwhub-painel')
+	})
+
+	it('o subtítulo do painel vira a nota da região, com o texto de hoje', () => {
+		expect(regiao).toContain(
+			'<p class="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">Etapa comercial mais recente de cada cliente</p>',
+		)
+	})
+})

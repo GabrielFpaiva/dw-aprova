@@ -30,7 +30,6 @@ import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { type ItemDoMenu, MenuDaLinha } from '../MenuDaLinha'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
-import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
@@ -54,6 +53,9 @@ export const ESTADO: Record<EstadoNaFilaDoGerente, { rotulo: string; tom: TomSel
 	EM_AVALIACAO: { rotulo: 'Em avaliação', tom: 'warn' },
 	RECUPERADO: { rotulo: 'Recuperado', tom: 'green' },
 }
+
+/** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
+const TITULO = 'Leads para recuperar'
 
 /** As abas da A02, na ordem do pen. */
 const ABAS: EstadoNaFilaDoGerente[] = [
@@ -396,11 +398,12 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
-			<Cabecalho
-				titulo="Leads para recuperar"
-				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
-			>
+			<Cabecalho titulo={TITULO} subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente">
 				{props.filtros || props.ordem ? <FiltrosDaFila filtros={props.filtros} ordem={props.ordem} /> : null}
+				{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
+				<Link className="dwhub-cabecalho-atalho" href="/dwhub/follow-ups">
+					Follow-up mensal
+				</Link>
 			</Cabecalho>
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
 			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
@@ -483,113 +486,114 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					aoMudar={props.aoBuscar}
 				/>
 			</Abas>
-			{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
-			<Painel
-				titulo="Fila de leads"
-				subtitulo={props.subtituloDaFila}
-				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
-			>
-				{/* a região que recebe o foco quando a ação ou a releitura tira o botão que o tinha (C-14, #280) */}
-				<div ref={regiao} tabIndex={-1} data-slot="regiao-da-lista">
-					<Tabela
-						// alterações de 01/10: mais compacta que o 13 do pen
-						respiro={10}
-						vazio={props.vazio}
-						colunas={[
-							...(comCaixa ? [{ rotulo: '', largura: 40, selecao: true }] : []),
-							// o nome com a sobra (125-B, C-11): a triagem saiu da coluna própria e foi à Situação
-							{ rotulo: 'LEAD', papel: 'titulo', destaque: true },
-							{ rotulo: 'SITUAÇÃO', papel: 'estado', largura: 180 },
-							{ rotulo: 'CORRETOR', papel: 'contexto', largura: 180 },
-							{ rotulo: 'ESPERA', papel: 'numero', largura: 100 },
-							...(comAcoes ? [{ rotulo: 'AÇÕES', papel: 'acao' as const, largura: 220, acoes: true }] : []),
-						]}
-						linhas={linhas.map(({ lead, acoes, urgencia }) => ({
-							id: lead.id,
-							href: lead.href ?? undefined,
-							urgente: urgencia.urgente,
-							celulas: [
-								...(comCaixa
-									? [
-											<input
-												key="marcar"
-												type="checkbox"
-												data-slot="marcar-lead"
-												aria-label={`Marcar ${lead.nome}`}
-												checked={marcados.has(lead.id)}
-												onChange={() => marcar(lead.id)}
-											/>,
-										]
-									: []),
-								<Fragment key="nome">
-									<NomeDoLead lead={lead} />
-									<SegundaLinhaDoLead lead={lead} />
-								</Fragment>,
-								<span key="estado" className="dwhub-celula-em-duas-linhas">
-									<span>
-										<Selo tom={ESTADO[lead.estado].tom}>{ESTADO[lead.estado].rotulo}</Selo>
-									</span>
-									<TriagemEmTexto lead={lead} />
-								</span>,
-								lead.envioSelo || lead.envio ? (
-									<span key="corretor" className="dwhub-celula-em-duas-linhas">
-										<span>{lead.corretor}</span>
-										<span data-slot="segunda-linha">
-											{lead.envioSelo ? (
-												// task 76 e T6: "Aguardando <nome> · <tempo>" em texto âmbar, sem a caixa de antes
-												<span className="dwhub-envio-em-texto" data-slot="envio-aguardando">
-													{`${lead.envioSelo.rotulo} · ${tempoDoEnvio(lead.envioSelo.apoio)}`}
-												</span>
-											) : (
-												lead.envio
-											)}
+			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
+			<section className="dwhub-lista-da-tela" aria-label={TITULO}>
+				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
+					{props.subtituloDaFila}
+				</p>
+				<div className="dwhub-lista-da-tela-cartao">
+					{/* a região que recebe o foco quando a ação ou a releitura tira o botão que o tinha (C-14, #280) */}
+					<div ref={regiao} tabIndex={-1} data-slot="regiao-da-lista">
+						<Tabela
+							// alterações de 01/10: mais compacta que o 13 do pen
+							respiro={10}
+							vazio={props.vazio}
+							colunas={[
+								...(comCaixa ? [{ rotulo: '', largura: 40, selecao: true }] : []),
+								// o nome com a sobra (125-B, C-11): a triagem saiu da coluna própria e foi à Situação
+								{ rotulo: 'LEAD', papel: 'titulo', destaque: true },
+								{ rotulo: 'SITUAÇÃO', papel: 'estado', largura: 180 },
+								{ rotulo: 'CORRETOR', papel: 'contexto', largura: 180 },
+								{ rotulo: 'ESPERA', papel: 'numero', largura: 100 },
+								...(comAcoes ? [{ rotulo: 'AÇÕES', papel: 'acao' as const, largura: 220, acoes: true }] : []),
+							]}
+							linhas={linhas.map(({ lead, acoes, urgencia }) => ({
+								id: lead.id,
+								href: lead.href ?? undefined,
+								urgente: urgencia.urgente,
+								celulas: [
+									...(comCaixa
+										? [
+												<input
+													key="marcar"
+													type="checkbox"
+													data-slot="marcar-lead"
+													aria-label={`Marcar ${lead.nome}`}
+													checked={marcados.has(lead.id)}
+													onChange={() => marcar(lead.id)}
+												/>,
+											]
+										: []),
+									<Fragment key="nome">
+										<NomeDoLead lead={lead} />
+										<SegundaLinhaDoLead lead={lead} />
+									</Fragment>,
+									<span key="estado" className="dwhub-celula-em-duas-linhas">
+										<span>
+											<Selo tom={ESTADO[lead.estado].tom}>{ESTADO[lead.estado].rotulo}</Selo>
 										</span>
-									</span>
-								) : (
-									lead.corretor
-								),
-								// L-4: a espera em vermelho com o "prazo era N d"; a faixa da borda é do `data-urgente` da linha
-								urgencia.urgente ? (
-									<span key="espera" className="dwhub-celula-em-duas-linhas">
-										<span className="dwhub-espera-vencida" data-slot="espera-vencida">
-											{lead.espera}
-										</span>
-										{urgencia.prazoEraDias !== null ? (
-											<span className="dwhub-prazo-era" data-slot="segunda-linha">
-												{`prazo era ${urgencia.prazoEraDias} d`}
+										<TriagemEmTexto lead={lead} />
+									</span>,
+									lead.envioSelo || lead.envio ? (
+										<span key="corretor" className="dwhub-celula-em-duas-linhas">
+											<span>{lead.corretor}</span>
+											<span data-slot="segunda-linha">
+												{lead.envioSelo ? (
+													// task 76 e T6: "Aguardando <nome> · <tempo>" em texto âmbar, sem a caixa de antes
+													<span className="dwhub-envio-em-texto" data-slot="envio-aguardando">
+														{`${lead.envioSelo.rotulo} · ${tempoDoEnvio(lead.envioSelo.apoio)}`}
+													</span>
+												) : (
+													lead.envio
+												)}
 											</span>
-										) : null}
-									</span>
-								) : (
-									lead.espera
-								),
-								...(comAcoes
-									? [
-											<Fragment key="acoes">
-												{acoes.principal ? (
-													<BotaoPrincipal
-														key={acoes.principal}
-														acao={acoes.principal}
-														lead={lead}
-														props={props}
-													/>
-												) : null}
-												{acoes.menu.length > 0 ? (
-													<MenuDaLinha
-														nome={lead.nome}
-														itens={itensDoMenu(acoes.menu, lead, props)}
-														focoDeRetorno={focoDeRetorno}
-													/>
-												) : null}
-											</Fragment>,
-										]
-									: []),
-							],
-						}))}
-					/>
+										</span>
+									) : (
+										lead.corretor
+									),
+									// L-4: a espera em vermelho com o "prazo era N d"; a faixa da borda é do `data-urgente` da linha
+									urgencia.urgente ? (
+										<span key="espera" className="dwhub-celula-em-duas-linhas">
+											<span className="dwhub-espera-vencida" data-slot="espera-vencida">
+												{lead.espera}
+											</span>
+											{urgencia.prazoEraDias !== null ? (
+												<span className="dwhub-prazo-era" data-slot="segunda-linha">
+													{`prazo era ${urgencia.prazoEraDias} d`}
+												</span>
+											) : null}
+										</span>
+									) : (
+										lead.espera
+									),
+									...(comAcoes
+										? [
+												<Fragment key="acoes">
+													{acoes.principal ? (
+														<BotaoPrincipal
+															key={acoes.principal}
+															acao={acoes.principal}
+															lead={lead}
+															props={props}
+														/>
+													) : null}
+													{acoes.menu.length > 0 ? (
+														<MenuDaLinha
+															nome={lead.nome}
+															itens={itensDoMenu(acoes.menu, lead, props)}
+															focoDeRetorno={focoDeRetorno}
+														/>
+													) : null}
+												</Fragment>,
+											]
+										: []),
+								],
+							}))}
+						/>
+					</div>
+					{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 				</div>
-				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
-			</Painel>
+			</section>
 			<AnimatePresence>
 				{props.envio ? <DialogoDeEnvio {...props.envio} focoDeRetorno={focoDeRetorno} /> : null}
 			</AnimatePresence>

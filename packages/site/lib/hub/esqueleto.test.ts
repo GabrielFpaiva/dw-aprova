@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Esqueleto } from '@/components/hub/Esqueleto'
 import {
 	type DesenhoDoEsqueleto,
 	desenhoDoEsqueleto,
@@ -82,6 +85,36 @@ describe('hub · a forma do esqueleto de cada tela', () => {
 	it('as listas do Gerente com indicadores têm os 3 da tela', () => {
 		for (const tela of ['A02', 'A07', 'A09', 'A11', 'A15'] as const)
 			expect(ESQUELETO_DA_TELA[tela].indicadores).toBe(3)
+	})
+})
+
+/**
+ * 125-D3 (C-22): sem o painel interno, o esqueleto das quatro listas (A02, A03, B04, B02) desenha a tabela no cartão
+ * da lista (`dwhub-lista-da-tela-cartao`), e não no `Painel`. As outras listas ficam como eram.
+ */
+describe('hub · o esqueleto das quatro listas sem o painel interno (125-D3)', () => {
+	const QUATRO = ['A02', 'A03', 'B04', 'B02'] as const
+	const html = (desenho: DesenhoDoEsqueleto) =>
+		renderToStaticMarkup(createElement(Esqueleto, { forma: desenho }))
+
+	it('as quatro listas pedem a tabela sem o painel', () => {
+		for (const tela of QUATRO)
+			expect(ESQUELETO_DA_TELA[tela]).toMatchObject({ principal: 'tabela', semPainel: true })
+	})
+
+	it('a tabela das quatro vem no cartão da lista, sem o painel', () => {
+		for (const tela of QUATRO) {
+			const marcado = html(ESQUELETO_DA_TELA[tela])
+			expect(marcado).toContain('dwhub-lista-da-tela-cartao dwhub-esqueleto-tabela')
+			expect(marcado).not.toContain('dwhub-painel')
+		}
+	})
+
+	it('a lista que não é das quatro segue no painel (par do controle)', () => {
+		expect(ESQUELETO_DA_TELA.A07).not.toHaveProperty('semPainel')
+		const marcado = html(ESQUELETO_DA_TELA.A07)
+		expect(marcado).toContain('dwhub-painel dwhub-esqueleto-tabela')
+		expect(marcado).not.toContain('dwhub-lista-da-tela')
 	})
 })
 

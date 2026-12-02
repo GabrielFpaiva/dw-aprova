@@ -128,7 +128,10 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	await expect(linhas(page).nth(1)).not.toHaveAttribute('data-urgente', '')
 	await expect(linhas(page).nth(1)).toContainText('Diego Barros')
 	await expect(page.getByText('1 vencendo o prazo')).toBeVisible()
-	await expect(page.getByText('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')).toBeVisible()
+	// o subtítulo do painel que saiu é a nota da região da lista, que tem o nome da página (125-D3, C-22)
+	await expect(
+		page.getByRole('region', { name: 'Leads para recuperar' }).locator('[data-slot="nota-da-lista"]'),
+	).toHaveText('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')
 	// só leitura: o Gerente vê e não opera (decisão 11). A ausência se prova com o ⋯ da linha aberto
 	await primeira.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' }).click()
 	await expect(page.getByRole('menuitem', { name: 'Delegar' })).toBeVisible()

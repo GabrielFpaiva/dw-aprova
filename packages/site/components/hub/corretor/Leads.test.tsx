@@ -513,3 +513,43 @@ describe('hub · B02 meus leads · o botão "Mais recentes / Mais antigos"', () 
 		expect(html).toContain('title="Mostrar os mais recentes primeiro"')
 	})
 })
+
+/**
+ * 125-D3 (C-22): sai o painel interno "Fila de leads". A região é a do invólucro novo, com o nome da página; o
+ * subtítulo do painel vira a nota, e o "Follow-up mensal" vai ao cabeçalho. O painel "Enviados pelo Gerente" não é o
+ * que sai.
+ */
+describe('hub · B02 meus leads · a lista sem o painel interno (125-D3, C-22)', () => {
+	const html = renderToStaticMarkup(<Leads {...(Padrao.args as PropsDaB02)} />)
+	const cabecalho = html.slice(html.indexOf('<header class="dwhub-cabecalho"'), html.indexOf('</header>'))
+	const regiao = html.slice(html.indexOf('<section class="dwhub-lista-da-tela"'))
+
+	it('a região da lista tem o nome da página, e o título repetido do painel saiu', () => {
+		expect(html).toContain('<section class="dwhub-lista-da-tela" aria-label="Meus leads"')
+		expect(html).not.toContain('Fila de leads')
+		expect(regiao).not.toContain('dwhub-painel')
+	})
+
+	it('o subtítulo do painel vira a nota da região, com o texto de hoje', () => {
+		expect(regiao).toContain(
+			'<p class="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">Sua carteira · liberar a continuação não precisa de aprovação</p>',
+		)
+	})
+
+	it('o "Follow-up mensal" está no cabeçalho da página, e não na lista', () => {
+		expect(cabecalho).toContain('href="/dwhub/follow-ups"')
+		expect(cabecalho).toContain('Follow-up mensal')
+		expect(regiao).not.toContain('Follow-up mensal')
+	})
+
+	it('o painel dos envios do Gerente continua, com o título dele', () => {
+		const comEnvio = renderToStaticMarkup(
+			<Leads
+				{...(Padrao.args as PropsDaB02)}
+				enviados={[{ id: 'e1', nome: 'Rita Souza', enviadoPor: 'Patrícia', prazo: 'expira em 4 min' }]}
+			/>,
+		)
+		expect(comEnvio).toContain('aria-label="Enviados pelo Gerente"')
+		expect(comEnvio).toContain('aria-label="Meus leads"')
+	})
+})

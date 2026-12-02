@@ -57,6 +57,9 @@ const STATUS = comTodos(
 	(Object.keys(ESTADO) as EstadoDoLead[]).map(id => ({ id, rotulo: ESTADO[id].rotulo })),
 )
 
+/** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
+const TITULO = 'Meus leads'
+
 /** As abas da B02, na ordem do pen. */
 const ABAS: EstadoDoLead[] = [
 	'NOVO',
@@ -312,7 +315,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
-			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
+			<Cabecalho titulo={TITULO} subtitulo={props.subtitulo}>
 				{/* sem a ordem, o seletor sozinho, como no pen (K18Emj); com ela, os dois lado a lado e, no celular, à
 				    esquerda como o seletor sozinho ficava */}
 				{props.ordem ? (
@@ -323,6 +326,9 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				) : (
 					seletorDeStatus
 				)}
+				<Link className="dwhub-cabecalho-atalho" href="/dwhub/follow-ups">
+					Follow-up mensal
+				</Link>
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}
@@ -388,100 +394,102 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 					/>
 				</Painel>
 			) : null}
-			<Painel
-				titulo="Fila de leads"
-				subtitulo="Sua carteira · liberar a continuação não precisa de aprovação"
-				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
-			>
-				<div ref={fila} className="dwhub-fila-de-leads" tabIndex={-1}>
-					<Tabela
-						respiro={12}
-						vazio={
-							props.busca
-								? 'Nenhum lead com esse nome ou CPF.'
-								: props.abaAtiva === 'TODOS'
-									? 'Nenhum lead na sua fila.'
-									: `Nenhum lead em "${ESTADO[props.abaAtiva].rotulo}".`
-						}
-						colunas={[
-							// o CPF saiu da coluna e foi à 2ª linha do nome (C-12, D-7)
-							{ rotulo: 'LEAD', destaque: true, papel: 'titulo' },
-							{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220, papel: 'contexto' },
-							{ rotulo: 'ESPERA', largura: 90, papel: 'numero' },
-							{ rotulo: 'SITUAÇÃO', largura: 170, papel: 'estado' },
-							// 230 (era 190): cabe o botão da ação principal e o ⋯ (task 101, 125-B4)
-							{ rotulo: 'AÇÕES', largura: 230, acoes: true, papel: 'acao' },
-						]}
-						linhas={props.leads.map(lead => {
-							// o `data-lead` é o que `focoDeRetornoDoLead` acha para chegar ao ⋯ desta linha
-							const titulo = lead.href ? (
-								<Link key="nome" className="dwhub-celula-link" href={lead.href} data-lead={lead.id}>
-									{lead.nome}
-								</Link>
-							) : (
-								<span key="nome" data-lead={lead.id}>
-									{lead.nome}
-								</span>
-							)
-							// A 2ª linha do nome: a origem (só quando existe), o WhatsApp como link para a conversa (task 92: no
-							// lead da captura, sem cliente para abrir, é o caminho até a pessoa) e o CPF mascarado (D-7). O lead da
-							// captura não tem CPF ("—"): sem o que dizer, sem a 2ª linha.
-							const pedacos = [
-								lead.origem
-									? {
-											id: 'origem',
-											no: <span data-slot="origem-do-lead">{lead.origem}</span>,
-											inteira: true,
-										}
-									: null,
-								lead.whatsapp
-									? {
-											id: 'whatsapp',
-											no: (
-												<BotaoWhatsApp
-													forma="link"
-													telefone={lead.whatsapp}
-													rotulo={`WhatsApp ${lead.whatsapp}`}
-													de={lead.nome}
-												/>
-											),
-											inteira: true,
-										}
-									: null,
-								lead.cpf && lead.cpf !== '—' ? { id: 'cpf', no: `CPF ${lead.cpf}`, inteira: true } : null,
-							].filter(pedaco => pedaco !== null)
-							return {
-								id: lead.id,
-								celulas: [
-									pedacos.length ? (
-										<span key="lead" className="dwhub-celula-em-duas-linhas">
-											{titulo}
-											<span data-slot="segunda-linha">{partesDaSegundaLinha(pedacos)}</span>
-										</span>
-									) : (
-										titulo
-									),
-									// o motivo que a linha não tem (vazio, ou o travessão da API de antes) deixa a célula vazia: no cartão
-									// do celular ela some, sem um "—" numa linha própria (125-BC-fix4, C-18)
-									lead.motivo && lead.motivo !== '—' ? lead.motivo : null,
-									lead.espera,
-									<Selo key="estado" tom={ESTADO[lead.estado].tom}>
-										{ESTADO[lead.estado].rotulo}
-									</Selo>,
-									<AcoesDaLinhaDoLead
-										key="acoes"
-										lead={lead}
-										acoes={props}
-										registrando={props.registrandoContato === lead.id}
-										focoDeRetorno={regiaoDaLista}
-									/>,
-								],
+			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
+			<section className="dwhub-lista-da-tela" aria-label={TITULO}>
+				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
+					Sua carteira · liberar a continuação não precisa de aprovação
+				</p>
+				<div className="dwhub-lista-da-tela-cartao">
+					<div ref={fila} className="dwhub-fila-de-leads" tabIndex={-1}>
+						<Tabela
+							respiro={12}
+							vazio={
+								props.busca
+									? 'Nenhum lead com esse nome ou CPF.'
+									: props.abaAtiva === 'TODOS'
+										? 'Nenhum lead na sua fila.'
+										: `Nenhum lead em "${ESTADO[props.abaAtiva].rotulo}".`
 							}
-						})}
-					/>
+							colunas={[
+								// o CPF saiu da coluna e foi à 2ª linha do nome (C-12, D-7)
+								{ rotulo: 'LEAD', destaque: true, papel: 'titulo' },
+								{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220, papel: 'contexto' },
+								{ rotulo: 'ESPERA', largura: 90, papel: 'numero' },
+								{ rotulo: 'SITUAÇÃO', largura: 170, papel: 'estado' },
+								// 230 (era 190): cabe o botão da ação principal e o ⋯ (task 101, 125-B4)
+								{ rotulo: 'AÇÕES', largura: 230, acoes: true, papel: 'acao' },
+							]}
+							linhas={props.leads.map(lead => {
+								// o `data-lead` é o que `focoDeRetornoDoLead` acha para chegar ao ⋯ desta linha
+								const titulo = lead.href ? (
+									<Link key="nome" className="dwhub-celula-link" href={lead.href} data-lead={lead.id}>
+										{lead.nome}
+									</Link>
+								) : (
+									<span key="nome" data-lead={lead.id}>
+										{lead.nome}
+									</span>
+								)
+								// A 2ª linha do nome: a origem (só quando existe), o WhatsApp como link para a conversa (task 92: no
+								// lead da captura, sem cliente para abrir, é o caminho até a pessoa) e o CPF mascarado (D-7). O lead da
+								// captura não tem CPF ("—"): sem o que dizer, sem a 2ª linha.
+								const pedacos = [
+									lead.origem
+										? {
+												id: 'origem',
+												no: <span data-slot="origem-do-lead">{lead.origem}</span>,
+												inteira: true,
+											}
+										: null,
+									lead.whatsapp
+										? {
+												id: 'whatsapp',
+												no: (
+													<BotaoWhatsApp
+														forma="link"
+														telefone={lead.whatsapp}
+														rotulo={`WhatsApp ${lead.whatsapp}`}
+														de={lead.nome}
+													/>
+												),
+												inteira: true,
+											}
+										: null,
+									lead.cpf && lead.cpf !== '—' ? { id: 'cpf', no: `CPF ${lead.cpf}`, inteira: true } : null,
+								].filter(pedaco => pedaco !== null)
+								return {
+									id: lead.id,
+									celulas: [
+										pedacos.length ? (
+											<span key="lead" className="dwhub-celula-em-duas-linhas">
+												{titulo}
+												<span data-slot="segunda-linha">{partesDaSegundaLinha(pedacos)}</span>
+											</span>
+										) : (
+											titulo
+										),
+										// o motivo que a linha não tem (vazio, ou o travessão da API de antes) deixa a célula vazia: no cartão
+										// do celular ela some, sem um "—" numa linha própria (125-BC-fix4, C-18)
+										lead.motivo && lead.motivo !== '—' ? lead.motivo : null,
+										lead.espera,
+										<Selo key="estado" tom={ESTADO[lead.estado].tom}>
+											{ESTADO[lead.estado].rotulo}
+										</Selo>,
+										<AcoesDaLinhaDoLead
+											key="acoes"
+											lead={lead}
+											acoes={props}
+											registrando={props.registrandoContato === lead.id}
+											focoDeRetorno={regiaoDaLista}
+										/>,
+									],
+								}
+							})}
+						/>
+					</div>
+					{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 				</div>
-				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
-			</Painel>
+			</section>
 			<AnimatePresence>
 				{props.liberacao ? <Liberacao {...props.liberacao} focoDeRetorno={focoDeRetorno} /> : null}
 			</AnimatePresence>

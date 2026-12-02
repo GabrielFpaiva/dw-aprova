@@ -1,6 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { espaco } from '@/lib/hub/escala'
 import { navegar } from '@/lib/hub/navegacao'
+import { rotuloDoCartao } from '@/lib/hub/rotuloDoCartao'
 
 export interface Coluna {
 	rotulo: string
@@ -173,7 +174,13 @@ export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 									key={coluna.rotulo}
 									{...atributosDaColuna(coluna)}
 									data-destaque={coluna.destaque || undefined}
-									data-rotulo={coluna.rotulo || undefined}
+									data-rotulo={
+										coluna.rotulo === ''
+											? undefined
+											: comPapeis
+												? coluna.rotulo
+												: rotuloDoCartao(coluna.rotulo)
+									}
 									data-titulo={i === titulo || undefined}
 									data-acoes={coluna.acoes || coluna.papel === 'acao' || undefined}
 									data-marcador={coluna.selecao || undefined}

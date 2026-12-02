@@ -148,7 +148,9 @@ const maisAcoes = (page: Page, nome: string) =>
 	linha(page, nome).getByRole('button', { name: `Mais ações para ${nome}` })
 /** O botão cheio (`LinkDeAcao destaque`): o `td` do nome também leva `data-destaque`, por isso o `button`. */
 const CHEIO = 'button[data-destaque="true"]'
-const painel = (page: Page) => page.getByRole('region', { name: 'Fila de leads' })
+/** O cartão da tabela dentro da região "Meus leads": é ele que rola de lado (125-D3, o painel saiu). */
+const painel = (page: Page) =>
+	page.getByRole('region', { name: 'Meus leads' }).locator('.dwhub-lista-da-tela-cartao')
 
 /** Rola o painel até o fim (a coluna de ações é a última): setup do teste, a medida vem depois. */
 async function rolarOPainelAoFim(page: Page) {

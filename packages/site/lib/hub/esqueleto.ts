@@ -19,6 +19,11 @@ export interface DesenhoDoEsqueleto {
 	linhas: number
 	/** A largura da coluna da direita, como a tela passa ao `Colunas`; 0 é sem coluna. */
 	lateral: 0 | 400 | 420 | 440 | 460
+	/**
+	 * A tabela sem o `Painel` em volta (125-D3, C-22): as quatro listas (A02, A03, B04, B02) trocaram o painel interno
+	 * pelo invólucro da lista. Ausente, o painel de antes.
+	 */
+	semPainel?: true
 }
 
 const PADRAO: Record<FormaDaTela, DesenhoDoEsqueleto> = {
@@ -91,10 +96,10 @@ export const ESQUELETO_DA_TELA = {
 	B01: com('visao-geral', { linhas: 6 }),
 	C01: com('visao-geral', { principal: 'tabela', linhas: 8 }),
 	// listas
-	A02: com('lista', { indicadores: 3 }),
-	A03: com('lista'),
-	B04: com('lista'),
-	B02: com('lista'),
+	A02: com('lista', { indicadores: 3, semPainel: true }),
+	A03: com('lista', { semPainel: true }),
+	B04: com('lista', { semPainel: true }),
+	B02: com('lista', { semPainel: true }),
 	B10: com('lista', { topo: 'capa', principal: 'grade', linhas: 6 }),
 	A07: com('lista', { indicadores: 3 }),
 	A09: com('lista', { indicadores: 3, abas: false }),

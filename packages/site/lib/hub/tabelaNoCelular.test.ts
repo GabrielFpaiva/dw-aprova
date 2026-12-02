@@ -143,3 +143,63 @@ describe('hub · tabela no celular · o cartão pelos papéis (125-C)', () => {
 		expect(item).toBeDefined()
 	})
 })
+
+/**
+ * 125-D3 (C-23): a caixa alta é do cabeçalho da tabela. O rótulo que o celular desenha em cada célula (`::before`) é o
+ * `data-rotulo`, que a `Tabela` põe em frase (`rotuloDoCartao`, só nas tabelas sem `papel`). O CSS não muda a caixa: nem
+ * `uppercase` nem `lowercase` (o `lowercase` puro deixaria "CPF" como "cpf").
+ */
+describe('hub · o rótulo do cartão sem caixa alta (125-D3, C-23)', () => {
+	const celular = regras(blocos('@media (max-width: 900px) {').join('\n'))
+	const doRotulo = celular.filter(r => /::before$/.test(r.seletor) && /attr\(data-rotulo\)/.test(r.corpo))
+
+	it('o rótulo do cartão de rótulo e valor não muda a caixa pelo CSS: a frase vem do data-rotulo', () => {
+		expect(doRotulo).toHaveLength(1)
+		expect(doRotulo[0]?.corpo).not.toMatch(/text-transform/)
+	})
+})
+
+/**
+ * 125-D3 (C-22, C-23, D-14): sem o `Painel`, a região da lista (`dwhub-lista-da-tela`) leva a nota e o cartão da tabela
+ * (`dwhub-lista-da-tela-cartao`). O `thead` das quatro listas prende só a partir de 1440 px: `position: sticky` não
+ * prende dentro de um ancestral com `overflow` que não seja `visible` ou `clip`. Entre 901 e 1439 px o cartão rola de
+ * lado (a regra da #101, que era do painel) e o `thead` não prende.
+ */
+describe('hub · o cabeçalho da lista preso só a partir de 1440 px (125-D3, D-14)', () => {
+	const semComentario = css.replace(/\/\*[\s\S]*?\*\//g, '')
+	const foraDasMedias = blocos('@media').reduce((resto, bloco) => resto.replace(bloco, ''), semComentario)
+	const doCartao = /(?:^|\n)\.dwhub-lista-da-tela-cartao\s*\{([^}]*)\}/.exec(foraDasMedias)?.[1] ?? ''
+	const daRegiao = /(?:^|\n)\.dwhub-lista-da-tela\s*\{([^}]*)\}/.exec(foraDasMedias)?.[1] ?? ''
+	const de1440 = regras(blocos('@media (min-width: 1440px) {').join('\n'))
+	const doTablet = regras(blocos('@media (min-width: 901px) and (max-width: 1439px) {').join('\n'))
+	const overflowsDe = (corpo: string) =>
+		[...corpo.matchAll(/overflow(?:-[xy])?:\s*([a-z-]+)/g)].map(m => m[1])
+
+	it('o thead das quatro listas prende no topo dentro da media de 1440 px, e em nenhum outro lugar', () => {
+		const preso = de1440.filter(r => /\.dwhub-lista-da-tela-cartao\s[^,{]*thead/.test(r.seletor))
+		expect(preso).toHaveLength(1)
+		expect(preso[0]?.corpo).toMatch(/position:\s*sticky/)
+		expect(preso[0]?.corpo).toMatch(/top:\s*0(?![\d.])/)
+		expect(semComentario.match(/position:\s*sticky/g)).toHaveLength(1)
+	})
+
+	it('nenhum ancestral do thead prende o sticky: a região e o cartão só têm overflow clip ou visible', () => {
+		expect(doCartao).not.toBe('')
+		expect(daRegiao).not.toBe('')
+		expect(overflowsDe(doCartao)).toEqual(['clip'])
+		expect(overflowsDe(daRegiao)).toEqual([])
+		for (const regra of de1440.filter(r => r.seletor.includes('.dwhub-lista-da-tela'))) {
+			for (const valor of overflowsDe(regra.corpo)) expect(['clip', 'visible']).toContain(valor)
+		}
+	})
+
+	it('entre 901 e 1439 px o cartão rola de lado e o thead não prende', () => {
+		const rola = doTablet.find(r => r.seletor === '.dwhub-lista-da-tela-cartao')
+		expect(rola?.corpo).toMatch(/overflow-x:\s*auto/)
+		expect(doTablet.filter(r => /thead/.test(r.seletor))).toEqual([])
+		// a regra da #101 era do painel e morreu com ele; o mínimo de 925 px segue só na tabela da B02
+		expect(semComentario).not.toContain(':has(> .dwhub-painel-corpo > .dwhub-fila-de-leads)')
+		const minimo = doTablet.find(r => r.seletor === '.dwhub-fila-de-leads > .dwhub-tabela')
+		expect(minimo?.corpo).toMatch(/min-width:\s*925px/)
+	})
+})

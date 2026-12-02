@@ -764,6 +764,14 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	font-size: var(--texto-4);
 }
 
+/* O atalho que o painel interno levava ("Follow-up mensal", "Interesses"), agora ao lado do filtro (125-D3, C-22) */
+.dwhub-cabecalho-atalho {
+	color: var(--green-dark);
+	font-size: var(--texto-3);
+	font-weight: 700;
+	text-decoration: none;
+}
+
 /* C · Indicador (swirV) */
 .dwhub-indicadores {
 	display: flex;
@@ -956,6 +964,50 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 
 .dwhub-painel-corpo > * + * {
 	border-top: 1px solid var(--border-soft);
+}
+
+/*
+ * A lista das quatro telas (A02, A03, B04, B02) sem o painel interno (125-D3, C-22, como no pen): a região
+ * (`.dwhub-lista-da-tela`, com o nome da página) leva a nota (o que era o subtítulo do painel) e, abaixo dela,
+ * o cartão da tabela, que mantém o fundo, o traço e o raio do `Painel`, sem o cabeçalho com o título repetido.
+ *
+ * O cartão é `overflow: clip`, e não `hidden` como no `.dwhub-painel`: recorta o canto da mesma forma, mas não
+ * vira contêiner de rolagem, e `position: sticky` não prende dentro de um ancestral que seja (D-14). O `thead`
+ * preso é da media de 1440 px logo abaixo; de 901 a 1439 px o cartão rola de lado (regra mais adiante) e o
+ * `thead` não prende.
+ */
+.dwhub-lista-da-tela {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-2);
+}
+
+.dwhub-lista-da-tela-nota {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-lista-da-tela-cartao {
+	display: flex;
+	flex-direction: column;
+	overflow: clip;
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-lista-da-tela-cartao > * + * {
+	border-top: 1px solid var(--border-soft);
+}
+
+@media (min-width: 1440px) {
+	.dwhub-lista-da-tela-cartao thead {
+		position: sticky;
+		top: 0;
+		/* acima das linhas; abaixo do menu ⋯ (`position: fixed`, z-index 8) */
+		z-index: 2;
+	}
 }
 
 /* Ícone em caixa tonal (38×38, raio 12) */
@@ -4805,6 +4857,7 @@ a.dwhub-link:hover,
 button.dwhub-link:not(:disabled):not([aria-busy="true"]):hover,
 a.dwhub-painel-acao:hover,
 button.dwhub-painel-acao:not(:disabled):hover,
+a.dwhub-cabecalho-atalho:hover,
 .dwhub-link-whatsapp:hover {
 	text-decoration: underline;
 	text-underline-offset: 3px;
@@ -5707,12 +5760,14 @@ html:has(.dwhub-fundo-escurecido) {
 	}
 
 	/* Task 101: a coluna AÇÕES da B02 foi a 230 px (o "Encerrar" ao lado do "Liberar") e a tabela passa do
-	   painel abaixo de ~960 px, cortando o "Encerrar" (45 px a 901). Rola o próprio painel, e não um wrapper
-	   como na #235: a região "Fila de leads" é a que precisa caber ou rolar (e2e/largura-da-b02). O Tab num
-	   botão fora da vista rola o painel até ele. A 1440 px fica o desenho do pen. O mínimo é a soma das
-	   colunas do pen (850) com os gaps e o padding da linha: sem ele, a faixa das colunas e as divisórias
-	   paravam na borda visível e o trecho rolado aparecia sem fundo. */
-	.dwhub-painel:has(> .dwhub-painel-corpo > .dwhub-fila-de-leads) {
+	   painel abaixo de ~960 px, cortando o "Encerrar" (45 px a 901). Rola o próprio cartão da lista, e não um
+	   wrapper como na #235: ele é o que precisa caber ou rolar (e2e/largura-da-b02). O Tab num botão fora da
+	   vista rola o cartão até ele. A 1440 px fica o desenho do pen. O mínimo é a soma das colunas do pen (850)
+	   com os gaps e o padding da linha: sem ele, a faixa das colunas e as divisórias paravam na borda visível e
+	   o trecho rolado aparecia sem fundo.
+	   125-D3: o painel saiu, e a regra passa ao cartão novo, nas quatro listas (D-14). Aqui o `thead` não
+	   prende: `overflow-x: auto` faz do cartão um contêiner de rolagem, e o `sticky` só vale a partir de 1440. */
+	.dwhub-lista-da-tela-cartao {
 		overflow-x: auto;
 	}
 
@@ -6204,6 +6259,7 @@ html:has(.dwhub-fundo-escurecido) {
 	button.dwhub-link,
 	a.dwhub-painel-acao,
 	button.dwhub-painel-acao,
+	a.dwhub-cabecalho-atalho,
 	.dwhub-visualizador-icone,
 	.dwhub-dialogo-fechar {
 		position: relative;
@@ -6213,6 +6269,7 @@ html:has(.dwhub-fundo-escurecido) {
 	button.dwhub-link::before,
 	a.dwhub-painel-acao::before,
 	button.dwhub-painel-acao::before,
+	a.dwhub-cabecalho-atalho::before,
 	.dwhub-visualizador-icone::before,
 	.dwhub-dialogo-fechar::before {
 		position: absolute;
