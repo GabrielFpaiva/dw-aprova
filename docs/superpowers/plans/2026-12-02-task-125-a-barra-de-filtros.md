@@ -60,7 +60,7 @@ padrão do papel (`ts-implementador`, `ts-testador-e2e`); só `opus` e `haiku` l
   partir do protótipo (com os 3 indicadores de hoje: eles só saem na 125-D, e o painel "Fila de leads" também); os nós `K18Emj`,
   `ZcQjY`, `C7IQs` (B02, com a aba "Recuperado" e sem o "Todos os status"), `nHnV7`, `n4Lt8X` (B04), `yr68K`, `BGJkG`,
   `pfG6f` (D04/A03), os nove da D03 (`Hznv4`, `xjBPH`, `MPaej`, `bMO7v`, `bQnOe`, `NqphL`, `ifutS`, `OdCdp`, `ywAkd`;
-  sem o "Filtrar por perfil"), **`JK41B` (A11 · Equipe, grupo `admin`, `fidelity.config.json:68`: a mesma `Equipe.tsx:98`,
+  sem o "Filtrar por perfil"), **`JK41B` (A11 · Equipe, grupo `admin`, `fidelity.config.json:64`: a mesma `Equipe.tsx:98`,
   também sem o "Filtrar por perfil")** e `s1u8HC` (A07) com a barra. O desenho do painel de filtros aberto sob o botão
   (D-17) entra num nó de apoio se o protótipo o tiver. Antes de exportar, comparar o PNG novo
   com o da `main` fora da caixa da barra (lista §8, deriva do antialias) e escrever a deriva na PR.
@@ -184,7 +184,7 @@ padrão do papel (`ts-implementador`, `ts-testador-e2e`); só `opus` e `haiku` l
 
 - **Agente:** ts-testador-e2e · **Modelo:** sonnet
 - **Depende de:** A3, A4, A-pen, A3c, A4c
-- **Antes do fluxo:** o Storybook estático construído na worktree (`bun x nx run site:build-storybook` ou o script que
+- **Antes do fluxo:** o Storybook estático construído na worktree (`cd packages/site && bun run storybook:build`, o script que
   o `celular.spec.ts` usa) para a régua e os prints; o `next dev` da frente na 3180 com a API de mentira do e2e
   (`page.route` das leituras `/hub/dono/leads`, `/hub/corretor/leads`, `/hub/admin/clientes`, `/hub/corretor/clientes`,
   `/equipe`, `/hub/admin/financiamentos`, com `pagina` e `contagem` coerentes: `pagina.total` ≤ `contagem[aba]`, e um

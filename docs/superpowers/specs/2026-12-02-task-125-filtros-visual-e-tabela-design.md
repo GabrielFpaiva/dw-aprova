@@ -12,7 +12,7 @@ em `2d0512db`). Linha 125 do `docs/BACKLOG.md`.
 2. **Telas:** A02 Leads para recuperar (`gerente/Leads.tsx`; **sem nó no pen hoje**), B02 Meus leads (`K18Emj`,
    `ZcQjY`, `C7IQs`; grupo `corretor`), D04/A03 Clientes (`yr68K`, `BGJkG` grupo `gerente`; `pfG6f` grupo `admin`),
    B04 Meus clientes (`nHnV7`, `n4Lt8X`; `corretor`), D03 Equipe (`Hznv4`, `xjBPH`, `MPaej`, `bMO7v`, `bQnOe`, `NqphL`,
-   `ifutS`, `OdCdp`, `ywAkd`; `gerente`) **e a A11 Equipe (`JK41B`; `admin`, `fidelity.config.json:68`): a D03 e a
+   `ifutS`, `OdCdp`, `ywAkd`; `gerente`) **e a A11 Equipe (`JK41B`; `admin`, `fidelity.config.json:64`): a D03 e a
    A11 são a mesma `Equipe.tsx:98` e a `Equipe.a11.stories.tsx:20` muda junto**, A07 Financiamentos (`s1u8HC`; `admin`).
 3. **Módulos:** só o site (`components/hub/`, `lib/hub/`, `catalogo.css`), mais um filtro novo na leitura da A02 na
    API (`hub/usecases/LeadsDoGerente.ts`, `hub/repositories/DrizzleLeiturasDoGerente.ts`) na 125-D. Nenhuma máquina
@@ -556,7 +556,7 @@ packages/site/app/dwhub/tokens.css` sem diferença.
 | `e2e/filtros-das-listas.spec.ts:80-284` | `listbox`/`option` dos seletores | A | sim |
 | `e2e/paginacao-das-listas.spec.ts:85-145` | "Mostrando …", "Anterior"/"Próxima", aba "Sem negociação" | A (a barra), D | sim |
 | `components/hub/gerente/Leads.test.tsx:41,177` | 2 selos "Vencendo o prazo"; `data-slot="envio-aguardando"` | B | sim |
-| `components/hub/corretor/Leads.test.tsx:287` | "Aguardando Rafael Lima" | B | sim |
+| `components/hub/gerente/Leads.test.tsx:178,287` | "Aguardando Rafael Lima" (a caixa `envio-aguardando` vira texto, T6) | B | sim |
 | `lib/hub/leadsDoGerente.test.ts:173,174,413` | "Vencendo o prazo" | B, D | sim |
 | `e2e/leads-do-gerente.spec.ts:122,125` | selo "Vencendo o prazo" | B | sim |
 | `components/hub/Tabela.test.tsx:5,130-198` | coluna CPF, `data-rotulo`, `data-titulo`, `data-acoes` | B, C | sim |
@@ -564,11 +564,11 @@ packages/site/app/dwhub/tokens.css` sem diferença.
 | `e2e/encerrar-lead.spec.ts:198`, `e2e/largura-da-b02.spec.ts:67` | região "Fila de leads" | D (o painel sai) | sim |
 | `e2e/largura-da-b02.spec.ts` inteiro (as 5 larguras 901, 920, 960, 1024, 1440) e `catalogo.css:5609-5621` (a regra da #101, seletor `:has(> .dwhub-painel-corpo > .dwhub-fila-de-leads)`, que morre com a C-22) | a tabela passa da tela a 901 px sem o `Painel`; o localizador da região | D (D-14) | sim |
 | `e2e/leads-do-gerente.spec.ts:124,125` | o subtítulo "Vencendo o prazo de 2 dias primeiro, depois o mais antigo" (vira a nota da região, C-22) | D | sim |
-| `components/hub/corretor/Leads.test.tsx:155-160` | `data-tom="danger"` no selo `CONTATO_PENDENTE` da B02 (L-3, D-15: passa a `warn`) | B | sim |
-| `e2e/leads-do-gerente.spec.ts:127-129`, `e2e/envio-do-lead.spec.ts:118`, `e2e/encerrar-lead.spec.ts:124,147,256` | ausência de botão provada **com o menu fechado** (passa sempre): abrir o ⋯ antes de afirmar | B | sim |
+| `components/hub/corretor/Leads.tsx:41` (nenhum teste fixava o tom; `corretor/Leads.test.tsx:155-160` é o link Encerrar, `danger`, e fica) | o selo `CONTATO_PENDENTE` da B02 passa de `danger` a `warn` (L-3, D-15); teste novo | B | sim |
+| `e2e/leads-do-gerente.spec.ts:127-129`, `e2e/envio-do-lead.spec.ts:118`, `e2e/encerrar-lead.spec.ts:124,147,256,282`, `e2e/novo-lead.spec.ts:463`, `e2e/vinculo-do-lead.spec.ts:117`, `e2e/triagem-do-lead.spec.ts:204` | ausência de botão provada **com o menu fechado** (passa sempre): abrir o ⋯ antes de afirmar | B | sim |
 | `e2e/envio-do-lead.spec.ts:100,143,174` e `e2e/filtros-da-fila-do-gerente.spec.ts:216,286` | "Enviar" na linha da A02 (principal ou ⋯, L-2) | B | sim |
 | `lib/hub/esqueleto.ts:94-99` (+ `esqueleto.test.ts`) | A02 `indicadores: 3`; a forma `lista` com painel | D | sim |
-| `components/hub/gerente/Equipe.a11.stories.tsx:20` (`JK41B`, grupo `admin`, `fidelity.config.json:68`) | A11 = a mesma `Equipe.tsx:98` | A | sim |
+| `components/hub/gerente/Equipe.a11.stories.tsx:20` (`JK41B`, grupo `admin`, `fidelity.config.json:64`) | A11 = a mesma `Equipe.tsx:98` | A | sim |
 | `e2e/storybook/celular.spec.ts` | 390/768 das stories | A, C | sim, menos a B16 (falha conhecida) |
 | os `getByRole` de "Encerrar", "Delegar", "Triar", "Liberar", "Retomar", "Enviar", "Registrar", "Vincular" nos 26 specs | botão na linha → no ⋯ | B | sim; o inventário linha a linha é a 1ª task da 125-B |
 
@@ -606,7 +606,7 @@ são `plans/2026-12-02-task-125-a-barra-de-filtros.md` (A), `…-bc-linha-e-cart
 | 1 | D-3, § Contratos (bloco da API e "Versão no ar"), L-6, C-21 e matriz (aba "Vencendo o prazo"): o `recorte` que existe ganha a chave `prazo`, o sinal é `'prazo' in recorte`, as 5 chaves ficam; plano D: D1 (o `recorte` de 6 chaves, vermelho do objeto inteiro), D2 (`LeadsConectada`, a "API de antes" com as 5 chaves), D-provas-1 |
 | 2 | **D-14** (Q1) e C-23; "Testes que fixam" (`largura-da-b02.spec.ts` inteiro e `catalogo.css:5609-5621`); plano D: D3 (CSS, e2e das cinco larguras, teste do `sticky`), D2c, D-provas-2 |
 | 3 | C-22 (cada subtítulo vira a nota da região, `data-slot="nota-da-lista"`) e "Testes que fixam" (`leads-do-gerente.spec.ts:124,125`); plano D: D3 (Files e critério), D-pen |
-| 4 | **D-15** (Q2) e D-10; C-16 (teste da B02); "Testes que fixam" (`corretor/Leads.test.tsx:155-160`); plano BC: B2 (Files, critério, portão), BC-prev, BC-pen, B4c |
+| 4 | **D-15** (Q2) e D-10; C-16 (teste da B02); "Testes que fixam" (`corretor/Leads.tsx:41`, teste novo); plano BC: B2 (Files, critério, portão), BC-prev, BC-pen, B4c |
 | 5 | C-17 (`RAxNU`, `d2fJ5Q`, `s9YuJ`) e D-10; plano BC: BC-pen, B-provas-b |
 | 6 | Escopo (linha das telas), C-5 e C-9 (A11 `JK41B`, `Equipe.a11.stories.tsx:20`) e "Testes que fixam"; plano A: A-pen, A4 (Files, C-5), A-provas-1/2 |
 | 7 | "Testes que fixam" (`FiltrosDasListas.test.tsx`); plano A: A4 (Files, Depende de A3, nota de corrida reescrita), A4c depois da A3c, mapa de levas refeito |

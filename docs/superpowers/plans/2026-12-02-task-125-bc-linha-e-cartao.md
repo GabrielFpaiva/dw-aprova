@@ -23,11 +23,11 @@ idênticos (D-8), e o teste de HTML da B1b prova isso por uma tabela sem papéis
 |---|---|---|---|
 | `encerrar-lead.spec.ts:94, 124, 147, 200, 256` | Encerrar (na linha; 124/147/256 contam 0) | B02 | passa pelo ⋯ da linha; **124, 147 e 256 afirmam ausência: abrir o ⋯ da linha antes de afirmar** (com o menu fechado a asserção passa sempre) |
 | `encerrar-lead.spec.ts:123` | Reabrir | B02 | ⋯ (SEM_POSSIBILIDADE não tem principal, L-3) |
-| `encerrar-lead.spec.ts:273, 282` | Liberar | B02 | principal se o lead da fixture está em CONTATO_REALIZADO/EM_AVALIACAO; senão ⋯ (o testador lê a fixture) |
+| `encerrar-lead.spec.ts:273, 282` | Liberar (282 conta 0, sem escopo de linha) | B02 | principal se o lead da fixture está em CONTATO_REALIZADO/EM_AVALIACAO; senão ⋯ (o testador lê a fixture); **282 afirma ausência: abrir o ⋯ da linha antes** |
 | `largura-da-b02.spec.ts:68` | Encerrar | B02 | ⋯ |
-| `novo-lead.spec.ts:387, 456, 463` | Liberar (sem escopo de linha) | B02 | idem 273 |
-| `triagem-do-lead.spec.ts:108, 161, 169, 178, 192, 204` | Triar, Delegar, Retomar | A02 | Delegar sempre no ⋯; Triar/Retomar pela L-2 com o estado da fixture |
-| `vinculo-do-lead.spec.ts:103, 117, 130, 161` | Vincular | A02 | ⋯ |
+| `novo-lead.spec.ts:387, 456, 463` | Liberar (sem escopo de linha; 463 conta 0) | B02 | idem 273; **463 afirma ausência: abrir o ⋯ da linha antes** |
+| `triagem-do-lead.spec.ts:108, 161, 169, 178, 192, 204` | Triar, Delegar, Retomar (204 conta 0 de `/^(Triar|Delegar)$/`) | A02 | Delegar sempre no ⋯; Triar/Retomar pela L-2 com o estado da fixture; **204 afirma ausência: abrir o ⋯ antes** |
+| `vinculo-do-lead.spec.ts:103, 117, 130, 161` | Vincular (117 conta 0 na 1ª linha) | A02 | ⋯; **117 afirma ausência: abrir o ⋯ da linha antes** |
 | `envio-do-lead.spec.ts:194` | Redistribuir | A02 | ⋯ |
 | `envio-do-lead.spec.ts:100, 143, 174` | Enviar (na linha da A02) | A02 | principal ou ⋯ pela L-2 com o estado da fixture (o implementador lê a fixture) |
 | `envio-do-lead.spec.ts:118` | ausência de botão | A02 | abrir o ⋯ antes de afirmar a ausência |
@@ -83,13 +83,13 @@ seu spec novo). `Modelo: sonnet` sem motivo escrito = o padrão do papel (`ts-im
 - **Files:** `packages/site/components/hub/etapas.ts` (`ETAPA_CLIENTE`: tons da D-10) e `etapas.test.ts` (`:21`, `:45-55`),
   `gerente/Leads.tsx` e `corretor/Leads.tsx` (só os mapas `ESTADO`; **`CONTATO_PENDENTE` do corretor sai de `danger` para
   `warn` — D-15, decidida pelo ts-consultor e contestável pelo P.O.**), os testes que fixam tons:
-  `components/hub/corretor/Leads.test.tsx:155-160` (`data-tom="danger"` no selo `CONTATO_PENDENTE`: passa a `warn`; L-3),
+  um teste novo em `components/hub/corretor/Leads.test.tsx` para o selo `CONTATO_PENDENTE` (nenhum fixava; `:155-160` é o link Encerrar e fica),
   `gerente/Clientes.test.tsx:19-20,40,62-63,84`, `gerente/Leads.test.tsx:43,229,244` e os demais que importam
   `ETAPA_CLIENTE`/`etapaDoCliente`; o comentário de `gerente/Leads.tsx:38-41` reescrito
 - **Interfaces:** D-10, D-15.
 - **Critérios:** C-16 (um teste que percorre `ETAPA_CLIENTE` e os `ESTADO` contra a tabela da D-10; vermelho: um tom
   fora dela; **teste "toda linha `CONTATO_PENDENTE` da B02 tem `data-tom="warn"` no selo"; vermelho: o selo de volta em
-  `danger`. (O botão cheio só nasce na B4: hoje as ações são todas `LinkDeAcao`, `corretor/Leads.tsx:320-343`.)**). A prévia da B02 (BC-prev) mostra a aba "Contato pendente" antes
+  `danger`. (O botão cheio só nasce na B4: hoje as ações são `LinkDeAcao` e um `<button class="dwhub-link">` cru no Liberar, `corretor/Leads.tsx:320-343`.)**). A prévia da B02 (BC-prev) mostra a aba "Contato pendente" antes
   e depois; **pendência no painel do P.O. com a opção "vencimento na leitura do corretor" (`vencendoOPrazo` em
   `/hub/corretor/leads`, outra task) como caminho alternativo ao vermelho**.
 - **Portão:** comum + `bun test ./components/hub/etapas.test.ts ./components/hub/gerente/Clientes.test.tsx ./components/hub/gerente/Cliente.test.tsx ./components/hub/gerente/NovoCliente.test.tsx ./components/hub/gerente/Leads.test.tsx ./components/hub/gerente/Financiamentos.test.tsx ./components/hub/corretor/Clientes.test.tsx ./components/hub/corretor/Leads.test.tsx ./lib/hub/buscaGlobal.test.ts ./lib/hub/negociacaoDoCliente.test.ts` (os testes dos arquivos da task e dos consumidores de `ETAPA_CLIENTE`/`etapas.ts`, não a suíte de `./components/hub ./lib/hub`: L-104)
