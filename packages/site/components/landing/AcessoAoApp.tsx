@@ -70,10 +70,10 @@ export function AcessoAoApp({ captura }: { captura: boolean }) {
 			<div className="lp-acesso-texto">
 				<Image
 					className="lp-acesso-marca"
-					src="/brand/monograma-cores.png"
-					alt="DW Imóveis"
-					width={79}
-					height={44}
+					src="/brand/dw-aprova-horizontal-cores.png"
+					alt="DW Aprova"
+					width={200}
+					height={52}
 				/>
 				<h2 id="acesso-titulo" className="lp-titulo">
 					{captura ? 'Libere seu acesso ao app' : 'Baixe o app'}

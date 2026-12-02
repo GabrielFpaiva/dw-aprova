@@ -68,18 +68,18 @@ export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 					{/* as duas marcas ficam montadas e o CSS mostra a do estado: trocar o `src` piscava */}
 					<Image
 						className="marca-clara"
-						src="/brand/monograma-cores.png"
+						src="/brand/dw-imoveis-horizontal-cores.png"
 						alt="DW Imóveis — Início"
-						width={79}
+						width={168}
 						height={44}
 						priority={tom === 'claro'}
 					/>
 					{tom === 'escuro' && (
 						<Image
 							className="marca-branca"
-							src="/brand/monograma-branco.png"
+							src="/brand/dw-imoveis-horizontal-branco.png"
 							alt="DW Imóveis — Início"
-							width={79}
+							width={168}
 							height={44}
 							priority
 						/>
