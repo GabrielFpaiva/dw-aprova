@@ -100,15 +100,30 @@ interface Contato {
 	corpo: unknown
 }
 
-async function abrirB02(page: Page, largura: number): Promise<Contato[]> {
+/** O que a leitura da fila devolve: os contatos já mandados e a aba pedida na query (`estado`), ou `null` em "Todos". */
+type LeituraDaFila = (contatos: readonly Contato[], aba: string | null) => unknown
+
+interface OpcoesDaB02 {
+	/** O caminho da tela, com a aba na URL; o padrão é "Todos". */
+	caminho?: string
+	/** O lead que a tela espera ver na lista antes de o teste começar. */
+	primeira?: string
+	/** A leitura da fila; o padrão é a `FILA` fixa, que o PATCH não muda. */
+	fila?: LeituraDaFila
+}
+
+async function abrirB02(page: Page, largura: number, opcoes: OpcoesDaB02 = {}): Promise<Contato[]> {
 	const contatos: Contato[] = []
+	const { caminho = '/dwhub/leads', primeira = 'Ana Paula Moreira', fila = () => FILA } = opcoes
 	await page.setViewportSize({ width: largura, height: 1000 })
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route(`${API}/equipe/me`, route =>
 		json(route, { id: 'e2e', nome: 'Marcos Silva', papel: 'CORRETOR' }),
 	)
 	await page.route(/\/hub\/corretor\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
-	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route => json(route, FILA))
+	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route =>
+		json(route, fila(contatos, new URL(route.request().url()).searchParams.get('estado'))),
+	)
 	await page.route(/\/leads\/[^/]+\/contato$/, route => {
 		contatos.push({
 			id: new URL(route.request().url()).pathname.split('/')[2] ?? '',
@@ -121,8 +136,8 @@ async function abrirB02(page: Page, largura: number): Promise<Contato[]> {
 	await page.getByLabel('Senha').fill('senha-correta-123')
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await expect(page).toHaveURL(/\/dwhub$/)
-	await page.goto('/dwhub/leads')
-	await expect(linha(page, 'Ana Paula Moreira')).toBeVisible()
+	await page.goto(caminho)
+	await expect(linha(page, primeira)).toBeVisible()
 	// a splash da entrada cobre a tela por um instante: o clique de mouse só vale depois dela
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
 	return contatos
@@ -417,4 +432,139 @@ test('a linha CONTATO_PENDENTE tem o selo âmbar e um só botão cheio, o do con
 
 	await clicarComOMouse(page, cheios)
 	await expect.poll(() => contatos).toEqual([{ id: 'l2', corpo: { estado: 'CONTATO_REALIZADO' } }])
+})
+
+/** O contato que cada estado leva a seguir (o `proximoContato` que a API manda). */
+const PROXIMO: Record<string, string | null> = {
+	NOVO: 'CONTATO_PENDENTE',
+	CONTATO_PENDENTE: 'CONTATO_REALIZADO',
+	CONTATO_REALIZADO: 'EM_AVALIACAO',
+	EM_AVALIACAO: null,
+	SEM_POSSIBILIDADE: 'NOVO',
+}
+
+/**
+ * A fila depois dos PATCH de contato: cada lead que recebeu um vai ao estado do corpo e ganha o contato seguinte, e a
+ * aba pedida na query recorta a lista como a API faria. O Bruno (CONTATO_PENDENTE) pode liberar: ao virar
+ * CONTATO_REALIZADO, o botão cheio dele passa de "Marcar contato realizado" a "Liberar".
+ */
+const filaQueMuda: LeituraDaFila = (contatos, aba) => {
+	const leads = LEADS.map(lead => {
+		const estado = contatos.findLast(c => c.id === lead.id)?.corpo as { estado: string } | undefined
+		const podeLiberar = lead.id === 'l2' ? true : lead.podeLiberar
+		return estado
+			? { ...lead, podeLiberar, estado: estado.estado, proximoContato: PROXIMO[estado.estado] ?? null }
+			: { ...lead, podeLiberar }
+	})
+	return { ...FILA, leads: aba ? leads.filter(lead => lead.estado === aba) : leads }
+}
+
+/** Só teclado: Tab até o controle ficar com o foco (o limite evita laço infinito se ele não for alcançável). */
+async function tabAte(page: Page, alvo: Locator) {
+	for (let i = 0; i < 20; i++) {
+		if (await alvo.evaluate(el => el === document.activeElement).catch(() => false)) return
+		await page.keyboard.press('Tab')
+	}
+	throw new Error('o Tab não chegou ao controle')
+}
+
+const regiaoDaFila = (page: Page) => page.locator('.dwhub-fila-de-leads')
+
+test('marcar contato realizado pelo teclado deixa o foco na região', async ({ page }) => {
+	const nome = 'Bruno Carvalho Lima'
+	const contatos = await abrirB02(page, 1440, { fila: filaQueMuda })
+	const dela = linha(page, nome)
+	const principal = dela.getByRole('button', { name: 'Marcar contato realizado', exact: true })
+
+	// do nome da linha, o Tab chega ao botão cheio: nenhum clique de mouse
+	await dela.getByRole('link', { name: nome }).focus()
+	await tabAte(page, principal)
+	await page.keyboard.press('Enter')
+
+	await expect.poll(() => contatos).toEqual([{ id: 'l2', corpo: { estado: 'CONTATO_REALIZADO' } }])
+	// a releitura trocou o botão cheio: o do contato saiu e o Liberar, outro elemento, tomou o lugar dele
+	await expect(dela.getByRole('button', { name: 'Liberar', exact: true })).toBeVisible()
+	await expect(principal).toHaveCount(0)
+	// o foco não cai no `body`: vai à região da lista, sem rolar a página
+	await expect(regiaoDaFila(page)).toBeFocused()
+})
+
+test('o contato principal numa aba filtrada que tira a linha leva o foco à região', async ({ page }) => {
+	const nome = 'Bruno Carvalho Lima'
+	const contatos = await abrirB02(page, 1440, {
+		caminho: '/dwhub/leads?estado=CONTATO_PENDENTE',
+		primeira: nome,
+		fila: filaQueMuda,
+	})
+	const dela = linha(page, nome)
+	const principal = dela.getByRole('button', { name: 'Marcar contato realizado', exact: true })
+
+	await dela.getByRole('link', { name: nome }).focus()
+	await tabAte(page, principal)
+	await page.keyboard.press('Enter')
+
+	await expect.poll(() => contatos).toEqual([{ id: 'l2', corpo: { estado: 'CONTATO_REALIZADO' } }])
+	// o lead deixou a aba "Contato pendente": a linha saiu da lista, com o botão que tinha o foco
+	await expect(dela).toHaveCount(0)
+	await expect(regiaoDaFila(page)).toBeFocused()
+})
+
+/**
+ * O ⋯ e os itens do menu têm 44 px de toque (L-3, spec :428) também a 1024 px: um tablet em paisagem mostra a B02 como
+ * tabela, e a media de 900 px não vale. A prova mede (`boundingBox`); o `catalogo.css` só diz o que deveria.
+ */
+test.describe('no toque a 1024 px', () => {
+	test.use({ hasTouch: true })
+
+	test('o ⋯ e os itens têm 44 px com toque a 1024', async ({ page }) => {
+		await abrirB02(page, 1024)
+		expect(
+			await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+			'o aparelho de toque é `pointer: coarse`',
+		).toBe(true)
+
+		const pequenos: string[] = []
+		const medir = async (rotulo: string, alvo: Locator) => {
+			const caixa = await alvo.boundingBox()
+			if (!caixa) return pequenos.push(`${rotulo}: sem caixa`)
+			if (caixa.width < 44 || caixa.height < 44)
+				pequenos.push(`${rotulo}: ${Math.round(caixa.width)}×${Math.round(caixa.height)}`)
+		}
+
+		// o ⋯ de cada linha que tem um
+		for (const lead of LEADS) {
+			await rolarOPainelAoFim(page)
+			await medir(`⋯ de ${lead.cliente}`, maisAcoes(page, lead.cliente))
+		}
+		// cada item do menu aberto: o da Diego tem os três (Enviar para avaliação, Informar CPF, Encerrar)
+		const menu = await abrirOMenu(page, 'Diego Ferreira Rocha')
+		const itens = menu.getByRole('menuitem')
+		await expect(itens).toHaveCount(3)
+		for (let i = 0; i < 3; i++) await medir(`item ${i} do menu`, itens.nth(i))
+
+		expect(pequenos).toEqual([])
+	})
+})
+
+test('o ⋯ aberto sob o mouse fica navy-soft', async ({ page }) => {
+	await abrirB02(page, 1440)
+	const nome = 'Bruno Carvalho Lima'
+	const gatilho = maisAcoes(page, nome)
+	await abrirOMenu(page, nome)
+	// o mouse que clicou o ⋯ continua em cima dele: o hover e o aberto valem juntos
+	await expect(gatilho).toHaveAttribute('aria-expanded', 'true')
+	expect(await gatilho.evaluate(el => el.matches(':hover')), 'o mouse está sobre o ⋯').toBe(true)
+
+	// o token lido do `:root` no próprio teste, resolvido para a cor que o navegador calcula
+	const esperada = await page.evaluate(() => {
+		const valor = getComputedStyle(document.documentElement).getPropertyValue('--navy-soft').trim()
+		const sonda = document.createElement('i')
+		sonda.style.backgroundColor = valor
+		document.body.append(sonda)
+		const cor = getComputedStyle(sonda).backgroundColor
+		sonda.remove()
+		return { valor, cor }
+	})
+	expect(esperada.valor, 'o token --navy-soft existe no :root').not.toBe('')
+	await expect(gatilho).toHaveCSS('background-color', esperada.cor)
 })

@@ -3,7 +3,7 @@
 import { Funnel, KeyRound, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
-import { Fragment, type ReactNode, useRef } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef } from 'react'
 import { type AcaoDoCorretor, acoesDoLeadDoCorretor } from '@/lib/hub/acaoDaLinha'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
@@ -15,6 +15,7 @@ import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from '../gerente/DialogoDeVinculo'
+import { devolverOFocoARegiao } from '../gerente/Leads'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { type ItemDoMenu, MenuDaLinha } from '../MenuDaLinha'
 import { Nota } from '../Nota'
@@ -268,6 +269,37 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 	const focoDeRetorno = () => focoDeRetornoDoLead(fila.current, props.leadDoDialogo)
 	/** O ⋯ que sai da página (a linha deixou a leitura) leva o foco à própria região, e não a outro ⋯. */
 	const regiaoDaLista = () => fila.current
+	/**
+	 * O foco que a linha perdeu sem diálogo nem menu (125-BC-fix3, o mesmo vigia da A02, C-14, #280): a ação principal
+	 * troca o botão que o tinha (o "Marcar contato realizado" vira "Liberar", outro elemento) ou a releitura tira a
+	 * linha da aba filtrada, e o navegador deixa o foco no `body`. A região da lista o recebe, sem rolar a página.
+	 */
+	const ultimoFoco = useRef<HTMLElement | null>(null)
+	useEffect(() => {
+		// o que tem o foco dentro da região; a própria região, ou o que está fora dela, não é "o que a linha perdeu"
+		const aoFocar = (evento: FocusEvent) => {
+			const alvo = evento.target instanceof HTMLElement ? evento.target : null
+			ultimoFoco.current = alvo && alvo !== fila.current && fila.current?.contains(alvo) ? alvo : null
+		}
+		document.addEventListener('focusin', aoFocar)
+		return () => document.removeEventListener('focusin', aoFocar)
+	}, [])
+	useEffect(() => {
+		const ultimo = ultimoFoco.current
+		if (
+			devolverOFocoARegiao({
+				ultimo,
+				ativo: document.activeElement,
+				corpo: document.body,
+				regiao: fila.current,
+			})
+		) {
+			ultimoFoco.current = null
+		} else if (ultimo?.isConnected && document.activeElement !== ultimo) {
+			// o foco foi para outro lugar com o elemento ainda na página: ele já não é o que a linha perdeu
+			ultimoFoco.current = null
+		}
+	})
 	const seletorDeStatus = (
 		<Seletor
 			icone={Funnel}

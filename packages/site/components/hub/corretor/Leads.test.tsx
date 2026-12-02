@@ -353,6 +353,17 @@ describe('hub · B02 meus leads · o foco do menu da linha', () => {
 		expect(menu).toBeDefined()
 		expect(menu?.props.focoDeRetorno).toBe(regiao)
 	})
+
+	/**
+	 * 125-BC-fix3: o vigia de foco da tela (o `focusin` e o efeito, os mesmos da A02) devolve o foco à região da lista
+	 * quando a ação principal troca o botão que o tinha. Ele precisa da região focável: sem o `tabindex="-1"`,
+	 * `focus()` não tem efeito e o foco cai no `body`. O vigia em si é DOM (efeito): a prova é a do e2e
+	 * (`menu-da-linha-da-b02.spec.ts`).
+	 */
+	it('a região da lista é focável por script, sem entrar na ordem do Tab', () => {
+		const html = renderToStaticMarkup(<Leads {...(Padrao.args as PropsDaB02)} />)
+		expect(html).toMatch(/<div class="dwhub-fila-de-leads"[^>]*tabindex="-1"/)
+	})
 })
 
 /** 125-B4 (C-12, D-7): a coluna CPF sai, e o CPF mascarado vai à 2ª linha do nome, com a origem e o WhatsApp. */
