@@ -41,7 +41,13 @@ export default function SeuApartamento() {
 	return (
 		<main className="campanha">
 			<header className="campanha-topo campanha-shell">
-				<Image src="/brand/dw-imoveis-horizontal-cores.png" alt="DW Imóveis" width={218} height={55} priority />
+				<Image
+					src="/brand/dw-imoveis-horizontal-cores.png"
+					alt="DW Imóveis"
+					width={218}
+					height={55}
+					priority
+				/>
 				<span>
 					<MapPin size={16} aria-hidden="true" /> João Pessoa e região
 				</span>
