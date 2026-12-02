@@ -7,7 +7,8 @@ Sem banco: o site testa com a API de mentira.
 
 **Portão comum** (toda task que muda código ou teste, rodado de dentro da worktree):
 `cd packages/site && bun x tsc --noEmit` · `bun x biome check --diagnostic-level=error <arquivos da task>` (da raiz;
-nunca `--write` em caminho amplo) · os testes da task e dos consumidores, por caminho com `./`. O repo não tem
+nunca `--write` em caminho amplo) · os testes da task e dos consumidores, por caminho com `./`. E `git diff --exit-code origin/main --
+packages/site/app/dwhub/tokens.css` (decisão 2 do P.O.; vale para as fatias B+C e D, que usam este portão). O repo não tem
 `pre-commit` nem `pre-push` (sem `.husky`, sem `lint-staged`): o CI roda `biome check --diagnostic-level=error .`, o
 `tsc` de todos os pacotes e os testes, e é esse o rigor do lint aqui. `CEGOS:` nenhum além da B16 do
 `e2e/storybook/celular.spec.ts` (falha conhecida).
@@ -19,7 +20,8 @@ camada (posição, z, overflow, transform, fixo/grudado, invólucro novo), inclu
 4ª — A3c, A4, A-prev; 5ª — A4c; 6ª — A-provas-1; 7ª — A-provas-2 (mesmo `next dev` da 3180). A4 vem **depois** da A3 (os dois editam
 `FiltrosDasListas.test.tsx`, `e2e/filtros-das-listas.spec.ts` e `e2e/paginacao-das-listas.spec.ts`); A4c depois da A3c (o
 mesmo `barra-de-filtros-nas-listas.spec.ts`). Task nenhuma passa de 4 critérios (C-n). Os e2e da mesma worktree vão em
-fila na 3180 (A3c e A4 na mesma leva: o Playwright de um espera o do outro).
+fila na 3180 (A3c e A4 na mesma leva: o Playwright de um espera o do outro). `Modelo: sonnet` sem motivo escrito = o
+padrão do papel (`ts-implementador`, `ts-testador-e2e`); só `opus` e `haiku` levam motivo próprio.
 
 ---
 
@@ -33,8 +35,8 @@ fila na 3180 (A3c e A4 na mesma leva: o Playwright de um espera o do outro).
   - `packages/site/components/hub/catalogo.css` (`.dwhub-seletor[data-ativo]`: borda, texto e ícone `--navy`, fundo `--navy-soft`; tokens de `app/dwhub/tokens.css`, sem valor arbitrário)
   - `packages/site/lib/hub/barraDeFiltros.ts` (novo: `filtrosLigados`, `textoDoTotal` de 3 parâmetros, `mudancasDeLimparTudo`, e `mostrarLimparTudo(n, busca)` se o executor quiser testá-la pura — opcional) e `barraDeFiltros.test.ts`
   - `packages/site/components/hub/Seletor.test.tsx` (novo)
-- **Interfaces:** spec § Contratos (`Seletor` `ativo`); L-1 e as respostas ao `ts-logico` de L-1 (as 9: `ativo` =
-  "a dimensão tem chip"; `total` indefinido enquanto relê; `total = 0`, `daAba = 5` dá "0 de 5 leads" sempre; id
+- **Interfaces:** spec § Contratos (`Seletor` `ativo`); L-1 e as respostas ao `ts-logico` de L-1 (as 9: dimensão
+  ligada = tem chip; o `ativo` do `Seletor` fora da barra = valor ≠ "todos" (D-5); `total` indefinido enquanto relê; `total = 0`, `daAba = 5` dá "0 de 5 leads" sempre; id
   duplicado, o primeiro vence; mesma chave em duas dimensões, dois chips e um campo no `mudancasDeLimparTudo`;
   `mudancasDeLimparTudo` só com as chaves das dimensões e `busca`; `ausente` só de espaços é presente; `±Infinity`
   indefinido, `-0` imprime "0").
@@ -58,7 +60,7 @@ fila na 3180 (A3c e A4 na mesma leva: o Playwright de um espera o do outro).
   partir do protótipo (com os 3 indicadores de hoje: eles só saem na 125-D, e o painel "Fila de leads" também); os nós `K18Emj`,
   `ZcQjY`, `C7IQs` (B02, com a aba "Recuperado" e sem o "Todos os status"), `nHnV7`, `n4Lt8X` (B04), `yr68K`, `BGJkG`,
   `pfG6f` (D04/A03), os nove da D03 (`Hznv4`, `xjBPH`, `MPaej`, `bMO7v`, `bQnOe`, `NqphL`, `ifutS`, `OdCdp`, `ywAkd`;
-  sem o "Filtrar por perfil"), **`JK41B` (A11 · Equipe, grupo `admin`, `fidelity.config.json:64`: a mesma `Equipe.tsx:98`,
+  sem o "Filtrar por perfil"), **`JK41B` (A11 · Equipe, grupo `admin`, `fidelity.config.json:68`: a mesma `Equipe.tsx:98`,
   também sem o "Filtrar por perfil")** e `s1u8HC` (A07) com a barra. O desenho do painel de filtros aberto sob o botão
   (D-17) entra num nó de apoio se o protótipo o tiver. Antes de exportar, comparar o PNG novo
   com o da `main` fora da caixa da barra (lista §8, deriva do antialias) e escrever a deriva na PR.

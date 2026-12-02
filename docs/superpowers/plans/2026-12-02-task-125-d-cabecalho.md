@@ -17,7 +17,8 @@ e a API nova com o site velho ignora o campo. A PR diz isso.
 
 **Mapa de levas** (refeito na pré-revisão de 02/12, achados 8 e 20): 1ª — D1, D3, D-pen; 2ª — D2 (depende da D3: o mesmo
 `gerente/Leads.tsx` e o mesmo `leads-do-gerente.spec.ts`); 3ª — D2c, D-prev; 4ª — D-provas-1; 5ª — D-provas-2 (o mesmo
-`next dev` da 3240). A D-provas tinha 5 critérios: dividida. Task nenhuma passa de 4 critérios (C-n).
+`next dev` da 3240). A D-provas tinha 5 critérios: dividida. Task nenhuma passa de 4 critérios (C-n). `Modelo: sonnet`
+sem motivo escrito = o padrão do papel (`ts-implementador`, `ts-testador-e2e`); só `opus` e `haiku` levam motivo próprio.
 
 ---
 
@@ -66,7 +67,7 @@ e a API nova com o site velho ignora o campo. A PR diz isso.
 - **Depende de:** nada nesta fatia (parte da B+C já mesclada na branch base)
 - **Files:**
   - `packages/site/components/hub/gerente/Leads.tsx`, `corretor/Leads.tsx`, `gerente/Clientes.tsx`, `corretor/Clientes.tsx` (sai o `Painel` "Fila de leads"/"Carteira" em volta da tabela, e entra um **invólucro** com a região da lista: `role="region"` com o `aria-label` do título da página — C-22; o "Follow-up mensal" e o "Interesses" vão ao `Cabecalho`; **os subtítulos do painel que sai viram a nota da região (`data-slot="nota-da-lista"`, texto de hoje copiado, C-22): A02 `subtituloDaFila`, B02 "Sua carteira · liberar a continuação não precisa de aprovação", D04 e B04 "Etapa comercial mais recente de cada cliente"**). A D2 também mexe em `gerente/Leads.tsx`: D3 e D2 vão em levas diferentes (D3 na 1ª, D2 na 2ª, que parte do commit da D3)
-  - `packages/site/components/hub/catalogo.css` (D-14: **`thead` preso só a partir de 1440 px**, com nenhum ancestral entre ele e o documento com `overflow` diferente de `visible`/`clip`; o `.dwhub-painel` tem `overflow: hidden` (`:913`) e o **invólucro novo não o repete a partir de 1440** (canto com `overflow: clip` ou raio no `thead` e na última linha); **a regra da #101 (`:5609-5621`: `overflow-x: auto` + `min-width: 925px`, seletor `:has(> .dwhub-painel-corpo > .dwhub-fila-de-leads)`, que morre com a C-22) vai para o invólucro novo, na mesma media query (901 a 1439 px)**, sem `thead` preso ali; só nas quatro listas (D-8), nunca na D03; baixar o limite de 1440 só se a D3 medir `scrollWidth <= clientWidth` a 901 e 920 px depois das colunas da 125-B; o `::before` do cartão de rótulo e valor sem `text-transform: uppercase`, só no bloco do celular — C-23)
+  - `packages/site/components/hub/catalogo.css` (D-14: **`thead` preso só a partir de 1440 px**, com nenhum ancestral entre ele e o documento com `overflow` diferente de `visible`/`clip`; o `.dwhub-painel` tem `overflow: hidden` (`:913`) e o **invólucro novo não o repete a partir de 1440** (canto com `overflow: clip` ou raio no `thead` e na última linha); **a regra da #101 (`:5609-5621`: `overflow-x: auto` + `min-width: 925px`, seletor `:has(> .dwhub-painel-corpo > .dwhub-fila-de-leads)`, que morre com a C-22) vai para o invólucro novo, na mesma media query (901 a 1439 px)** (o `overflow-x: auto` no invólucro das quatro listas; o `min-width: 925px` continua só na tabela da B02, como hoje), sem `thead` preso ali; só nas quatro listas (D-8), nunca na D03; baixar o limite de 1440 só se a D3 medir `scrollWidth <= clientWidth` a 901 e 920 px depois das colunas da 125-B; o `::before` do cartão de rótulo e valor sem `text-transform: uppercase`, só no bloco do celular — C-23)
   - `packages/site/lib/hub/esqueleto.ts` (`:94-99`: a forma `lista` desenha um painel em volta da tabela; sem o `Painel`, o esqueleto das quatro listas — A02, A03, B04, B02 — sem painel) e `esqueleto.test.ts`
   - stories das quatro telas; `packages/site/e2e/encerrar-lead.spec.ts:198` (a região "Fila de leads" passa a ser "Meus leads"/"Leads para recuperar"); **`packages/site/e2e/largura-da-b02.spec.ts` inteiro (`:67` e as cinco larguras 901, 920, 960, 1024 e 1440, com o localizador novo da região; a 1024 o "Encerrar"/⋯ da 1ª linha não fica cortado sem rolagem lateral)**; `e2e/leads-do-gerente.spec.ts:124,125` (o subtítulo vira a nota); `lib/hub/tabelaNoCelular.test.ts` (o rótulo sem caixa alta)
 - **Interfaces:** D-14.
@@ -102,7 +103,8 @@ e a API nova com o site velho ignora o campo. A PR diz isso.
 - **Files:** `.ferramentas/relatorios/livre-2-d/previa.html` na pasta principal (arquivo único, fora do repo) e cópia em
   `C:\Users\detup\Downloads\dw-hub-125-d-previa.html`
 - **O quê:** a A02 a 1440 e 390 com a linha de texto e a aba nova, e as quatro listas sem o painel interno e com a nota
-  da região no lugar do subtítulo; pendência no painel com `seguiu` (o protótipo foi aprovado).
+  da região no lugar do subtítulo, **e a D-3 (a API muda, contra o "sem API" da decisão 6), em destaque**; pendência no
+  painel com `seguiu` (o protótipo foi aprovado).
 - **Critérios:** — (prévia)
 - **Portão:** o arquivo abre no Chrome sem rede (imagens embutidas)
 

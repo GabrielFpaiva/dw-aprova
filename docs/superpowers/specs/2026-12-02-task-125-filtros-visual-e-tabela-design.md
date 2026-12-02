@@ -12,7 +12,7 @@ em `2d0512db`). Linha 125 do `docs/BACKLOG.md`.
 2. **Telas:** A02 Leads para recuperar (`gerente/Leads.tsx`; **sem nó no pen hoje**), B02 Meus leads (`K18Emj`,
    `ZcQjY`, `C7IQs`; grupo `corretor`), D04/A03 Clientes (`yr68K`, `BGJkG` grupo `gerente`; `pfG6f` grupo `admin`),
    B04 Meus clientes (`nHnV7`, `n4Lt8X`; `corretor`), D03 Equipe (`Hznv4`, `xjBPH`, `MPaej`, `bMO7v`, `bQnOe`, `NqphL`,
-   `ifutS`, `OdCdp`, `ywAkd`; `gerente`) **e a A11 Equipe (`JK41B`; `admin`, `fidelity.config.json:64`): a D03 e a
+   `ifutS`, `OdCdp`, `ywAkd`; `gerente`) **e a A11 Equipe (`JK41B`; `admin`, `fidelity.config.json:68`): a D03 e a
    A11 são a mesma `Equipe.tsx:98` e a `Equipe.a11.stories.tsx:20` muda junto**, A07 Financiamentos (`s1u8HC`; `admin`).
 3. **Módulos:** só o site (`components/hub/`, `lib/hub/`, `catalogo.css`), mais um filtro novo na leitura da A02 na
    API (`hub/usecases/LeadsDoGerente.ts`, `hub/repositories/DrizzleLeiturasDoGerente.ts`) na 125-D. Nenhuma máquina
@@ -39,7 +39,9 @@ em `2d0512db`). Linha 125 do `docs/BACKLOG.md`.
   (`corretor/Leads.tsx:52-64`). Tirar o seletor sem dar aba ao Recuperado esconde esses leads. A contagem da API já traz
   `RECUPERADO` (`LeadsDoCorretor.ts:25-28`, `ESTADOS_DA_FILA_DO_CORRETOR`). Consequência na D-6.
 - **O CPF mascarado mostra o grupo do meio**, não o fim: `•••.482.•••-••` (`api/src/hub/objects/mascaras.ts:5-9`). O
-  "···318" do protótipo não existe na API. Consequência na D-7.
+  "···318" do protótipo é o mesmo grupo do meio, escrito curto: a Ana Paula Moreira do protótipo é a das stories,
+  `•••.318.•••-••` (`gerente/Leads.stories.tsx:58`). O site poderia tirá-lo da máscara de hoje sem mudar a API, mas
+  "···318" se lê como o fim do CPF. Consequência na D-7.
 - **A 125 desfaz o layout da task 128** (#372, 10/11: "Filtros à direita dos indicadores e cards quadrados") e **mantém
   o da 127** (#376: "Selecionar" só ícone, na linha da busca, no celular).
 
@@ -50,7 +52,7 @@ em `2d0512db`). Linha 125 do `docs/BACKLOG.md`.
 | **125-A** barra de filtros | A02, B02, D04/A03, B04, D03, A07 | `BarraDeFiltros` nova; `Seletor` com `ativo` (para os que ficam fora da barra); `FolhaDeFiltros`: painel ancorado no desktop, folha de baixo no celular (D-17); sai o "Todos os status" da B02 (com a aba Recuperado) e o "Filtrar por perfil" da D03, que repete as abas dela; a ordem vai para a barra |
 | **125-B** linha com hierarquia | A02, B02, D04/A03, B04 | papéis de coluna novos na `Tabela` (opt-in); nome em duas linhas; uma ação visível + menu ⋯; urgência na linha (A02); CPF sai das colunas; "aguardando aceite" em texto; mapa de cores das listas |
 | **125-C** cartão do celular | as quatro da B | abaixo de 900 px, a tabela que declara os papéis monta o cartão de 3 linhas, sem rótulo por campo |
-| **125-D** cabeçalho e acabamento | A02 (indicadores, aba nova), as quatro da B (painel interno, `tabular-nums`, cabeçalho preso) | indicadores da A02 viram uma linha de texto; aba "Vencendo o prazo" com filtro novo na API; sai o título repetido do painel interno; caixa alta só no cabeçalho da tabela |
+| **125-D** cabeçalho e acabamento | A02 (indicadores, aba nova), as quatro da B (painel interno, `tabular-nums`, cabeçalho preso) | indicadores da A02 viram uma linha de texto; aba "Vencendo o prazo" com filtro novo na API (D-3, contestável); sai o título repetido do painel interno; caixa alta só no cabeçalho da tabela |
 
 **Fora, porque…** (cada sítio do inventário que não entra):
 - Notificações (G02), Interesses (B05), Imóveis (A09), C01 (empreendimento), B01 e A12 (período), Desempenho (mês): não
@@ -104,7 +106,14 @@ Cada uma com quem decidiu. `CONTESTÁVEL PELO P.O.` vai também ao painel ("Para
   velha não sabe recortar. As 5 chaves ficam: o `recorteNaTela` (`LeadsConectada.tsx:433`) as lê. Na URL do site a aba é
   `estado=VENCENDO` (a chave das abas da A02), traduzida para `prazo=VENCENDO` sem `estado` na chamada. Só na A02: a fila
   do corretor não traz o campo. *Decidido por:* advisor (a decisão 3 manda a aba; a 6 fala das contagens); o sinal pela
-  chave e as 5 chaves, *decidido por:* orquestradora, pré-revisão de 02/12 (achado 1).
+  chave e as 5 chaves, *decidido por:* orquestradora, pré-revisão de 02/12 (achado 1). **Decisão 6 do P.O. ("sem
+  mudança na API"):** ela vale para o "N de M" e as contagens (relatório aprovado: "Sem API e sem migration" está na
+  125-A; a pergunta das contagens fala de "sem mexer na API"). A aba "Vencendo o prazo" (decisão 3) não recorta a lista
+  sem a API: a leitura não aceita esse recorte (§ Fatos), e filtrar no navegador cortaria só a página de 10 (lista §2).
+  A mudança é só aditiva (parâmetro com `.catch` e uma chave nova), sem migration, e só na 125-D. `CONTESTÁVEL PELO
+  P.O.`: a outra opção é a 125-D sem a aba (os indicadores em linha com "4 vencendo o prazo" só como texto, e a ordem
+  por prazo, que já põe os vencendo no topo), sem tocar a API. A pendência vai ao painel com `seguiu` junto com a PR de
+  docs; se o P.O. escolher a outra opção antes da 125-D, a D1 sai e a D2 fica sem a aba.
 - **D-4 · A02 entra no pen.** A 125-A desenha o nó novo "A02 · Leads para recuperar" no `dw-hub.pen`, a story `Padrao`
   ganha `parameters.fidelity = { pen: usvJ9 }` (o nó que a A-pen criou, "A02 · Leads para recuperar"), e o nó entra no
   grupo `admin` do `fidelity.config.json` (o das telas A). Os componentes novos do pen são `Z3haB` (C · Barra de
@@ -117,8 +126,11 @@ Cada uma com quem decidiu. `CONTESTÁVEL PELO P.O.` vai também ao painel ("Para
   *Decidido por:* advisor.
 - **D-6 · B02 ganha a aba "Recuperado"** (entre "Em avaliação" e "Sem possibilidade"), no lugar do que só o seletor
   dava. *Decidido por:* advisor (sem ela, tirar o seletor esconde leads; a contagem já vem).
-- **D-7 · CPF na 2ª linha** com a máscara de hoje (`CPF •••.482.•••-••`), não "···318". Mostrar o fim é outra máscara
-  na API e decisão de LGPD. *Decidido por:* advisor. `CONTESTÁVEL PELO P.O.`
+- **D-7 · CPF na 2ª linha** com a máscara de hoje (`CPF •••.482.•••-••`), não "···318".
+  A forma curta não precisa de API (é o grupo do meio, extraído no site), mas induz a ler os dígitos como os últimos, e
+  quem conferir o CPF com o cliente pelo fim erra. *Decidido por:* advisor; a premissa foi corrigida na conferência
+  antes da PR (02/12). `CONTESTÁVEL PELO P.O.`: a forma curta "CPF ···318" é só troca de render no site (B3, B4, B5),
+  sem API e sem LGPD nova.
 - **D-8 · Tudo o que a `Tabela` ganha é opt-in** por papel de coluna; quem não declara fica idêntico. *Decidido por:*
   advisor.
 - **D-9 · A ação principal por estado** é a regra L-2/L-3 abaixo. Nas listas de lead, o ⋯ só lista ação cuja rota
@@ -304,12 +316,11 @@ com a tabela do lógico):
 
 - `total` ou `daAba` nulo, `NaN`, negativo ou não inteiro conta como indefinido. Números com separador de milhar do
   `pt-BR` ("1.234 leads").
-- `escolhido === ''` é "nenhum" (o `comTodos` usa o id vazio para o "todos"); `ausente === ''` é "sem ausente"; o
-  `ativo` do `Seletor` de uma dimensão é **"a dimensão tem chip"** (`filtrosLigados` a incluiu), não `escolhido !==
-  null`: `escolhido === ''` e um `escolhido` fora das opções, numa dimensão sem `ausente`, **não** ligam o `Seletor`
+- `escolhido === ''` é "nenhum" (o `comTodos` usa o id vazio para o "todos"); `ausente === ''` é "sem ausente"; a
+  dimensão ligada (o chip) é **"a dimensão tem chip"** (`filtrosLigados` a incluiu), não `escolhido !== null`:
+  `escolhido === ''` e um `escolhido` fora das opções, numa dimensão sem `ausente`, **não** ligam a dimensão
   (*decidido por:* orquestradora, pela recomendação do `ts-logico` de L-1, 02/12; com a D-17 a barra não tem `Seletor`
-  de dimensão, e esta regra fica como a de "dimensão ligada" de `filtrosLigados`: o que tem chip e o que o painel marca
-  como filtro ligado). Busca só de espaços é vazia
+  de dimensão: "ligada" é o que tem chip e o que o painel marca, e o `n` conta). Busca só de espaços é vazia
   (`lerTexto` apara). `contato === ''` é `null`.
 - "Limpar tudo" cancela a busca que ainda espera o atraso: o campo fica vazio na hora e a escrita atrasada não volta
   com o texto velho (C-8; na A02, `clearTimeout` do timer próprio e `setTexto('')`; nas telas com `useBuscaNaUrl`,
@@ -336,7 +347,8 @@ com a tabela do lógico):
 Decididas pela orquestradora pela recomendação do lógico (*decidido por:* orquestradora, pré-revisão de 02/12); cada
 uma já está escrita na regra de L-1 ou acima:
 
-1. `ativo` do `Seletor` = "a dimensão tem chip" (linha "`escolhido === ''`", acima).
+1. "Dimensão ligada" = a dimensão tem chip (`filtrosLigados` a incluiu): é o que o painel marca e o que o `n` conta. O
+   `ativo` do `Seletor`, que só existe fora da barra (D-17), é "o valor não é o 'todos'" (D-5).
 2. "Lista relendo": o chamador passa `total` indefinido; `textoDoTotal` tem 3 parâmetros (L-1).
 3. "0 de M" com ou sem busca: `total = 0`, `daAba = 5` dá "0 de 5 leads" sempre (L-1).
 4. "Limpar tudo" só com n ≥ 1 ou busca não vazia (aparada): regra do componente; `mostrarLimparTudo(n, busca)` exportado
@@ -418,7 +430,9 @@ Ações novas ou mudadas. "= hoje" quando a célula não muda.
 
 ## Critérios
 
-`C-n · sítio: regra · fonte`. O plano liga cada um a uma task e a um teste.
+`C-n · sítio: regra · fonte`. O plano liga cada um a uma task e a um teste. A decisão 2 do P.O. (sem trocar fonte nem
+paleta) vale para todas as fatias e se prova no portão comum: `git diff --exit-code origin/main --
+packages/site/app/dwhub/tokens.css` sem diferença.
 
 ### 125-A
 
@@ -458,8 +472,11 @@ Ações novas ou mudadas. "= hoje" quando a célula não muda.
 - **C-8** · A busca, os filtros e a página continuam na URL como hoje (`useFiltrosNaUrl`, `useBuscaNaUrl`); trocar
   filtro volta à página 1 (= hoje); a busca digitada durante a troca de um chip não se perde; **"Limpar tudo" também
   zera o campo e cancela a busca que ainda espera o atraso: digitar e limpar em menos de 300 ms não deixa o texto
-  voltar (A02: `clearTimeout`; telas com `useBuscaNaUrl`: `busca.aoMudar('')`)** · lista §3 "busca com espera que usa a
-  URL do render", "campo que escreve na URL e não a segue".
+  voltar (A02: `clearTimeout`; telas com `useBuscaNaUrl`: `busca.aoMudar('')`)**; **a busca por CPF continua (decisão 4
+  do P.O.): o placeholder de hoje passa sem mudança à prop `busca.placeholder` ("Buscar por nome ou CPF" em
+  `gerente/Leads.tsx:373`, `gerente/Clientes.tsx:129` e `corretor/Clientes.tsx:156`; "Buscar lead" em
+  `corretor/Leads.tsx:192`), e "Nenhum lead com esse nome ou CPF." (`leadsDoGerente.ts:278`) fica** · lista §3 "busca
+  com espera que usa a URL do render", "campo que escreve na URL e não a segue".
 - **C-9** · O pen: nó novo da A02 (`usvJ9`, D-4) e B02, D04/A03, B04, D03 (os 9 nós) **e A11 (`JK41B`, grupo `admin`)**, A07
   redesenhados com a barra; régua dos grupos `admin`, `corretor`, `gerente` em código 0 ou só com falhas de
   `falhas-conhecidas.md`.
@@ -551,7 +568,7 @@ Ações novas ou mudadas. "= hoje" quando a célula não muda.
 | `e2e/leads-do-gerente.spec.ts:127-129`, `e2e/envio-do-lead.spec.ts:118`, `e2e/encerrar-lead.spec.ts:124,147,256` | ausência de botão provada **com o menu fechado** (passa sempre): abrir o ⋯ antes de afirmar | B | sim |
 | `e2e/envio-do-lead.spec.ts:100,143,174` e `e2e/filtros-da-fila-do-gerente.spec.ts:216,286` | "Enviar" na linha da A02 (principal ou ⋯, L-2) | B | sim |
 | `lib/hub/esqueleto.ts:94-99` (+ `esqueleto.test.ts`) | A02 `indicadores: 3`; a forma `lista` com painel | D | sim |
-| `components/hub/gerente/Equipe.a11.stories.tsx:20` (`JK41B`, grupo `admin`, `fidelity.config.json:64`) | A11 = a mesma `Equipe.tsx:98` | A | sim |
+| `components/hub/gerente/Equipe.a11.stories.tsx:20` (`JK41B`, grupo `admin`, `fidelity.config.json:68`) | A11 = a mesma `Equipe.tsx:98` | A | sim |
 | `e2e/storybook/celular.spec.ts` | 390/768 das stories | A, C | sim, menos a B16 (falha conhecida) |
 | os `getByRole` de "Encerrar", "Delegar", "Triar", "Liberar", "Retomar", "Enviar", "Registrar", "Vincular" nos 26 specs | botão na linha → no ⋯ | B | sim; o inventário linha a linha é a 1ª task da 125-B |
 

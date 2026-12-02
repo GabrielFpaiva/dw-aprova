@@ -6,8 +6,9 @@
 `feat/task-125-a-barra-de-filtros` (D-13). Porta do e2e do site **3190** (celular 3192). Sem banco.
 
 **Portão comum:** o da 125-A. **Prova de clique repetida (L-374):** os scripts da A2c/A3c e os desta fatia rodam de
-novo em todo commit posterior que mexa em camada (o menu ⋯ é camada nova: posição, z, overflow do painel que rola entre
-901 e 1439 px).
+novo em todo commit posterior que mexa em camada (o menu ⋯ é camada nova: posição, z, o `overflow: hidden` do painel
+(`catalogo.css:913`) e a rolagem lateral entre 901 e 1439 px, que hoje é só da B02 (`:5615`; `.dwhub-fila-de-leads` só
+existe em `corretor/Leads.tsx:249`)).
 
 **Consumidores (grafo `dw-aprova-125-a@2d0512d`, ids completos, e `grep`):** a `Tabela` é importada por
 `AbasDeLeitura.tsx`, `correspondente/VisaoGeral.tsx`, `corretor/Clientes.tsx`, `corretor/Leads.tsx`,
@@ -40,7 +41,8 @@ Fora: `triagem-do-lead.spec.ts:255` (C01 do correspondente), interesses, follow-
 critérios): **B-provas-a** (C-10 a C-13) e **B-provas-b** (C-14 a C-17), as duas na porta **3190** (B-provas-b depois da
 a: o mesmo `next dev`), e **C-provas** (C-18, C-19), na porta **3192**. Task nenhuma passa de 4 critérios (C-n). Os
 e2e das tasks da mesma leva correm em fila na 3190 (B3, B4 e B5 mexem em specs disjuntos; B3c, B4c e C1c cada uma no
-seu spec novo).
+seu spec novo). `Modelo: sonnet` sem motivo escrito = o padrão do papel (`ts-implementador`, `ts-testador-e2e`); só
+`opus` e `haiku` levam motivo próprio.
 
 ---
 
@@ -86,8 +88,8 @@ seu spec novo).
   `ETAPA_CLIENTE`/`etapaDoCliente`; o comentário de `gerente/Leads.tsx:38-41` reescrito
 - **Interfaces:** D-10, D-15.
 - **Critérios:** C-16 (um teste que percorre `ETAPA_CLIENTE` e os `ESTADO` contra a tabela da D-10; vermelho: um tom
-  fora dela; **teste "toda linha `CONTATO_PENDENTE` da B02 tem `data-tom="warn"` no selo e exatamente um botão cheio (o
-  do contato)"; vermelho: o selo de volta em `danger`**). A prévia da B02 (BC-prev) mostra a aba "Contato pendente" antes
+  fora dela; **teste "toda linha `CONTATO_PENDENTE` da B02 tem `data-tom="warn"` no selo"; vermelho: o selo de volta em
+  `danger`. (O botão cheio só nasce na B4: hoje as ações são todas `LinkDeAcao`, `corretor/Leads.tsx:320-343`.)**). A prévia da B02 (BC-prev) mostra a aba "Contato pendente" antes
   e depois; **pendência no painel do P.O. com a opção "vencimento na leitura do corretor" (`vencendoOPrazo` em
   `/hub/corretor/leads`, outra task) como caminho alternativo ao vermelho**.
 - **Portão:** comum + `bun test ./components/hub/etapas.test.ts ./components/hub/gerente/Clientes.test.tsx ./components/hub/gerente/Cliente.test.tsx ./components/hub/gerente/NovoCliente.test.tsx ./components/hub/gerente/Leads.test.tsx ./components/hub/gerente/Financiamentos.test.tsx ./components/hub/corretor/Clientes.test.tsx ./components/hub/corretor/Leads.test.tsx ./lib/hub/buscaGlobal.test.ts ./lib/hub/negociacaoDoCliente.test.ts` (os testes dos arquivos da task e dos consumidores de `ETAPA_CLIENTE`/`etapas.ts`, não a suíte de `./components/hub ./lib/hub`: L-104)
@@ -113,7 +115,7 @@ seu spec novo).
   - `packages/site/components/hub/corretor/Leads.tsx` (sai a coluna CPF, vai à 2ª linha com a origem; "Informar CPF" vai ao ⋯; Lead / Motivo / Espera `numero` / Situação / ação pela L-3; "Encerrar" só no ⋯; o "Enviados pelo Gerente" fica como está), `corretor/conectadas/LeadsConectada.tsx` (o `focoDeRetorno` dos diálogos aponta o ⋯ quando ele continua na linha, senão a região da lista), `corretor/Leads.stories.tsx` (`K18Emj`, `ZcQjY`, `C7IQs`), `corretor/Leads.test.tsx` (:287 "Aguardando Rafael Lima" se for da B02)
   - `packages/site/e2e/encerrar-lead.spec.ts` (**:124, 147, 256: abrir o ⋯ antes de afirmar a ausência**), `largura-da-b02.spec.ts:68`, `novo-lead.spec.ts:387, 456, 463` (tabela acima)
 - **Interfaces:** L-3, D-15.
-- **Critérios:** C-12; C-14 sítio B02 (vermelho: "Encerrar" visível fora do ⋯; a ausência de "Encerrar" na linha provada com o ⋯ aberto: o menu aberto mostra o item, o fechado não mostra botão).
+- **Critérios:** C-12; C-14 sítio B02 (vermelho: "Encerrar" visível fora do ⋯; a ausência de "Encerrar" na linha provada com o ⋯ aberto: o menu aberto mostra o item, o fechado não mostra botão); C-16 sítio B02 (D-15): toda linha `CONTATO_PENDENTE` com o selo `warn` e exatamente um botão cheio, o do contato; vermelho: o contato de volta como link.
 - **Portão:** comum + `bun test ./components/hub/corretor/Leads.test.tsx ./components/hub/corretor/DialogoDeEncerrarLead.test.tsx ./lib/hub/acaoDaLinha.test.ts` + `cd packages/site && PLAYWRIGHT_PORT=3190 PLAYWRIGHT_CHANNEL=chrome bun x playwright test e2e/encerrar-lead.spec.ts e2e/largura-da-b02.spec.ts e2e/novo-lead.spec.ts --workers=1`
   (B3 e B4 correm juntas: arquivos disjuntos; os e2e da mesma worktree em fila)
 
@@ -160,7 +162,7 @@ seu spec novo).
 
 ### B3c · B4c · C1c · Provas de clique (três tasks, cada uma no seu spec: não há arquivo comum entre elas)
 
-**O quê, comum às três** (L-374): clique de mouse de verdade, a 1440, 1024 e 901 (onde a tabela rola no painel e o menu
+**O quê, comum às três** (L-374): clique de mouse de verdade, a 1440, 1024 e 901 (onde a tabela da B02 rola no painel e as outras três cortam pelo `overflow: hidden`, e o menu
 não pode ser cortado: o item mais baixo da última linha é clicável sem rolar), e a 390 no cartão; o encaixe (L-379);
 de novo os scripts da A (camada nova: o ⋯ é `position: fixed`).
 
