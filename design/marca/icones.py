@@ -97,8 +97,13 @@ if __name__ == '__main__':
 	salvar(reduzir(cheio, 180).convert('RGB'), APP / 'public/apple-touch-icon.png')
 	reduzir(quadro, 32).save(APP / 'public/favicon.ico', sizes=[(32, 32)])
 
-	# a imagem do link: só o quadro muda, no mesmo lugar
+	# a imagem do link: só o quadro muda, no mesmo lugar. O fundo dele é refeito a partir das bordas (112 e 468),
+	# senão a borda suave do quadro novo se somaria à do anterior a cada rodada
 	og = Image.open(APP / 'public/marca/og.png').convert('RGBA')
+	for y in range(137, 493):
+		esq, dir_ = og.getpixel((111, y)), og.getpixel((469, y))
+		for x in range(112, 469):
+			og.putpixel((x, y), tuple(round(a + (b - a) * (x - 111) / 358) for a, b in zip(esq, dir_)))
 	og.alpha_composite(reduzir(quadro, 344), (118, 143))
 	salvar(og.convert('RGB'), APP / 'public/marca/og.png')
 

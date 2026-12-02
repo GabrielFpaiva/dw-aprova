@@ -448,7 +448,7 @@ Pedido do Gabriel no dia 10/11. As tasks 120 a 129 estão no ClickUp, na `Sprint
 | 126 | [Hub · Tela de carregamento com anel girando](https://app.clickup.com/t/1dfutbf0hna) | Um anel ou arco girando em volta da logo, no desktop e no celular. | ✅ já na `main`: órbita e selo animados em `SplashDoHub.tsx` (#311, 21/10; a splash de entrada é da #108). Não é da #372 |
 | 127 | [Hub · Selecionar (lote) ao lado da busca no celular](https://app.clickup.com/t/1dfutbf0hnb) | Só o ícone, na mesma linha da busca, em Leads, Clientes e demais listas. Hoje é texto e fica em linha separada (`gerente/Leads.tsx`, o botão "Selecionar"). | ✅ #376 (10/11, mesclada) |
 | 128 | [Hub · Filtros à direita dos indicadores e cards quadrados (desktop)](https://app.clickup.com/t/1dfutbf0hnc) | Leads do gerente. | ✅ #372 (10/11, mesclada) · a conferir |
-| 129 | [Landing · Logos novas da DW (horizontal e vertical)](https://app.clickup.com/t/1dfutbf2c5u) | IMÓVEIS e APROVA, para fundo escuro e claro, no site, nos e-mails e na abertura do app. Os ícones e a tela de carregamento do app vieram numa segunda PR (`design/marca/icones.py`); nas lojas, aparecem na próxima versão. | ✅ #405 (02/12); ícones na PR `feat/aprova-app-icons` |
+| 129 | [Landing · Logos novas da DW (horizontal e vertical)](https://app.clickup.com/t/1dfutbf2c5u) | IMÓVEIS e APROVA, para fundo escuro e claro, no site, nos e-mails e na abertura do app. Os ícones e a tela de carregamento do app vieram numa segunda PR (`design/marca/icones.py`); nas lojas, aparecem na próxima versão. | ✅ #405 (02/12); ícones #407 |
 
 ## Abertas no ClickUp, sem número (02/12/2026)
 
