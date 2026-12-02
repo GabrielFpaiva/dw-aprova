@@ -204,8 +204,15 @@ const clienteDoGerente = (id: string, nome: string, extra: object = {}) => ({
 	...extra,
 })
 
+/**
+ * A unidade sem teto de tamanho (`alvoDescrito`): a parte livre da 2ª linha do nome, que tem de quebrar entre as
+ * palavras dentro da coluna (125-BC-fix5). A linha que a leva é a `NOME_DA_UNIDADE_LONGA`, a última da carteira.
+ */
+const UNIDADE_LONGA = 'Residencial Jardim das Acácias do Cabo Branco · Torre B · 1204'
+const NOME_DA_UNIDADE_LONGA = 'Helena Prado'
+
 const CARTEIRA_DO_GERENTE = {
-	contagem: { TODOS: 3, EM_NEGOCIACAO: 1, FINANCIAMENTO: 1, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 1 },
+	contagem: { TODOS: 4, EM_NEGOCIACAO: 1, FINANCIAMENTO: 2, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 1 },
 	corretores: [],
 	recorte: { credito: null },
 	clientes: [
@@ -218,6 +225,7 @@ const CARTEIRA_DO_GERENTE = {
 			atualizadoEm: horasAtras(30),
 		}),
 		clienteDoGerente('g3', 'Carla Menezes Souza', { etapa: 'SEM_NEGOCIACAO', atualizadoEm: horasAtras(80) }),
+		clienteDoGerente('g4', NOME_DA_UNIDADE_LONGA, { unidade: UNIDADE_LONGA, atualizadoEm: horasAtras(100) }),
 	],
 }
 
@@ -235,7 +243,7 @@ const clienteDoCorretor = (id: string, nome: string, extra: object = {}) => ({
 })
 
 const CARTEIRA_DO_CORRETOR = {
-	contagem: { TODOS: 3, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 3, SEM_NEGOCIACAO: 0 },
+	contagem: { TODOS: 4, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 4, SEM_NEGOCIACAO: 0 },
 	clientes: [
 		clienteDoCorretor('k1', 'Thiago Souza'),
 		clienteDoCorretor('k2', 'Marina Souza de Albuquerque Cavalcanti', {
@@ -245,6 +253,12 @@ const CARTEIRA_DO_CORRETOR = {
 			atualizadoEm: horasAtras(30),
 		}),
 		clienteDoCorretor('k3', 'Paulo Henrique Nogueira', { atualizadoEm: horasAtras(80) }),
+		// a unidade e o correspondente longos: as duas partes livres da 2ª linha
+		clienteDoCorretor('k4', NOME_DA_UNIDADE_LONGA, {
+			unidade: UNIDADE_LONGA,
+			correspondente: 'Rodrigo Caldas de Albuquerque Cavalcanti Montenegro Neto',
+			atualizadoEm: horasAtras(100),
+		}),
 	],
 }
 
@@ -288,7 +302,7 @@ const LISTAS: Lista[] = [
 		papel: 'GERENTE',
 		temContexto: true,
 		temAcao: false,
-		linhas: 3,
+		linhas: 4,
 		rota: /\/hub\/admin\/clientes(\?.*)?$/,
 		corpo: CARTEIRA_DO_GERENTE,
 		caminho: '/dwhub/clientes',
@@ -298,7 +312,7 @@ const LISTAS: Lista[] = [
 		papel: 'CORRETOR',
 		temContexto: false,
 		temAcao: false,
-		linhas: 3,
+		linhas: 4,
 		rota: /\/hub\/corretor\/clientes(\?.*)?$/,
 		corpo: CARTEIRA_DO_CORRETOR,
 		caminho: '/dwhub/clientes',
@@ -652,6 +666,182 @@ test.describe('cartao-do-celular', () => {
 			}
 		}
 		expect(falhas).toEqual([])
+	})
+
+	/**
+	 * 125-BC-fix5: o ⋯ vai à direita da célula de ação, com ou sem o botão cheio ao lado. A régua é a posição medida: o
+	 * teste de unidade só conferia que o ⋯ é irmão do botão, e continuava verde sem a regra de CSS que o empurra.
+	 */
+	test('o ⋯ fica à direita no cartão', async ({ browser }) => {
+		const falhas: string[] = []
+		for (const lista of COM_ACAO) {
+			const page = await abrirLista(browser, lista, LARGURAS[0])
+			const gatilhos = await page.evaluate(() =>
+				[
+					...document.querySelectorAll<HTMLElement>(
+						'tr.dwhub-tabela-linha > td[data-papel="acao"] [data-slot="menu-da-linha"]',
+					),
+				].map(gatilho => {
+					const celula = gatilho.closest('td') as HTMLElement
+					const direitaDaCelula = celula.getBoundingClientRect().right
+					return {
+						nome: gatilho.getAttribute('aria-label') ?? '',
+						soOGatilho: celula.querySelectorAll('button').length === 1,
+						direita: gatilho.getBoundingClientRect().right,
+						esperada: direitaDaCelula - Number.parseFloat(getComputedStyle(celula).paddingRight),
+					}
+				}),
+			)
+			// a prova só vale com o ⋯ medido, nas linhas com botão cheio ao lado e (B02) na que só tem o ⋯
+			expect(gatilhos.length, `${lista.codigo}: botões ⋯`).toBeGreaterThan(1)
+			expect(
+				gatilhos.some(g => !g.soOGatilho),
+				`${lista.codigo}: ⋯ com o botão cheio ao lado`,
+			).toBe(true)
+			if (lista.codigo === 'B02')
+				expect(
+					gatilhos.some(g => g.soOGatilho),
+					`${lista.codigo}: linha que só tem o ⋯`,
+				).toBe(true)
+			for (const g of gatilhos)
+				if (Math.abs(g.direita - g.esperada) > 1)
+					falhas.push(
+						`${lista.codigo} · ${g.nome}${g.soOGatilho ? ' (só o ⋯)' : ''}: o ⋯ termina em ${g.direita}, esperado ${g.esperada}`,
+					)
+		}
+		expect(falhas).toEqual([])
+	})
+
+	/**
+	 * 125-BC-fix5: a parte de texto livre da 2ª linha (a unidade, "corresp. <nome>") quebra entre as palavras dentro
+	 * da coluna; só o que é de tamanho fixo (CPF mascarado, WhatsApp, origem) fica numa linha. A unidade longa
+	 * passava 100 px por cima da coluna vizinha a 901 px, e a tabela rolava de lado a 390 px.
+	 */
+	async function medirAParteLonga(page: Page) {
+		return page.evaluate(nomeDaLinha => {
+			const linha = [...document.querySelectorAll<HTMLElement>('tr.dwhub-tabela-linha')].find(l =>
+				l.querySelector(':scope > td[data-papel="titulo"]')?.textContent?.trim().startsWith(nomeDaLinha),
+			)
+			if (!linha) return null
+			const titulo = linha.querySelector(':scope > td[data-papel="titulo"]') as HTMLElement
+			const estado = linha.querySelector(':scope > td[data-papel="estado"]') as HTMLElement
+			const tabela = linha.closest('table') as HTMLElement
+			const celula = titulo.getBoundingClientRect()
+			const vizinha = estado.getBoundingClientRect()
+			const partes = [
+				...titulo.querySelectorAll<HTMLElement>('[data-slot="segunda-linha"] > [data-parte]'),
+			].map(parte => {
+				const caixas = [...parte.getClientRects()]
+				// o "·" do fim e o último caractere antes dele, na mesma linha?
+				const textos: Text[] = []
+				const andador = document.createTreeWalker(parte, NodeFilter.SHOW_TEXT)
+				for (let no = andador.nextNode(); no; no = andador.nextNode())
+					if ((no as Text).data.length > 0) textos.push(no as Text)
+				const ultimo = textos[textos.length - 1] as Text
+				let pontoNoFim: { ponto: number; antes: number } | null = null
+				if (ultimo.data.endsWith('·')) {
+					// o meio da letra na vertical: o link do WhatsApp e o texto solto têm topos de caixa diferentes
+					const meioDe = (no: Text, i: number) => {
+						const faixa = document.createRange()
+						faixa.setStart(no, i)
+						faixa.setEnd(no, i + 1)
+						const r = faixa.getBoundingClientRect()
+						return r.top + r.height / 2
+					}
+					// o último caractere que não é espaço (o `\s` inclui o U+00A0), antes do "·" (que pode estar noutro nó)
+					let antes: number | null = null
+					for (let n = textos.length - 1; n >= 0 && antes === null; n--) {
+						const no = textos[n] as Text
+						const fimDoTexto = n === textos.length - 1 ? no.data.length - 1 : no.data.length
+						for (let i = fimDoTexto - 1; i >= 0; i--)
+							if (!/\s/.test(no.data[i] as string)) {
+								antes = meioDe(no, i)
+								break
+							}
+					}
+					pontoNoFim = { ponto: meioDe(ultimo, ultimo.data.length - 1), antes: antes ?? Number.NaN }
+				}
+				return {
+					marca: parte.getAttribute('data-parte'),
+					texto: (parte.textContent ?? '').trim(),
+					// as linhas que a parte ocupa: a mesma altura (y) é a mesma linha, ainda que o texto venha em dois nós
+					linhas: new Set(caixas.map(c => Math.round(c.y))).size,
+					caixas: caixas.map(c => [c.x, c.y, c.width, c.height]),
+					direita: Math.max(...caixas.map(c => c.right)),
+					pontoNoFim,
+				}
+			})
+			return {
+				celula: { x: celula.x, y: celula.y, w: celula.width, h: celula.height },
+				vizinha: { x: vizinha.x, y: vizinha.y },
+				direitaDoCartao: linha.getBoundingClientRect().right,
+				partes,
+				janela: document.documentElement.clientWidth,
+				rolagem: {
+					pagina: document.documentElement.scrollWidth,
+					cartao: linha.scrollWidth,
+					cartaoVisivel: linha.clientWidth,
+					tabela: tabela.scrollWidth,
+					tabelaVisivel: tabela.clientWidth,
+				},
+			}
+		}, NOME_DA_UNIDADE_LONGA)
+	}
+
+	const COM_UNIDADE = LISTAS.filter(l => l.codigo === 'D04' || l.codigo === 'B04')
+
+	async function provarAParteLonga(browser: Browser, largura: number, noCartao: boolean) {
+		const falhas: string[] = []
+		for (const lista of COM_UNIDADE) {
+			const page = await abrirLista(browser, lista, largura)
+			const medida = await medirAParteLonga(page)
+			expect(medida, `${lista.codigo} a ${largura}: a linha da unidade longa`).not.toBeNull()
+			if (!medida) continue
+			const onde = `${lista.codigo} a ${largura}`
+			// a unidade (e, na B04, o correspondente) são as partes livres; o CPF, o WhatsApp e a origem, inteiros
+			const livres = medida.partes.filter(p => p.marca === 'livre')
+			expect(livres.length, `${onde}: partes livres na 2ª linha`).toBeGreaterThan(
+				lista.codigo === 'B04' ? 1 : 0,
+			)
+			// o limite da parte: a borda direita da célula do título e, a 901, a coluna ao lado (o estado)
+			const limite = noCartao ? medida.celula.x + medida.celula.w : medida.vizinha.x
+			for (const parte of medida.partes) {
+				if (parte.direita > limite + 0.5)
+					falhas.push(`${onde}: "${parte.texto}" termina em ${parte.direita}, o limite é ${limite}`)
+				if (noCartao && parte.direita > medida.direitaDoCartao + 0.5)
+					falhas.push(`${onde}: "${parte.texto}" passa do cartão (${medida.direitaDoCartao})`)
+				// o "·" nunca abre uma linha: está na mesma linha que o caractere de antes
+				if (parte.pontoNoFim && !(Math.abs(parte.pontoNoFim.ponto - parte.pontoNoFim.antes) < 6))
+					falhas.push(`${onde}: o "·" de "${parte.texto}" abre uma linha ${JSON.stringify(parte.pontoNoFim)}`)
+			}
+			// o controle: o CPF mascarado continua numa linha só
+			const cpf = medida.partes.find(p => p.texto.startsWith('CPF'))
+			expect(cpf, `${onde}: a parte do CPF`).toBeDefined()
+			if (cpf && cpf.linhas !== 1)
+				falhas.push(`${onde}: o CPF ocupa ${cpf.linhas} linhas ${JSON.stringify(cpf.caixas)}`)
+			// e a tabela ou o cartão não rola de lado
+			if (noCartao) {
+				if (medida.rolagem.pagina > medida.janela)
+					falhas.push(`${onde}: a página tem ${medida.rolagem.pagina} px numa janela de ${medida.janela}`)
+				if (medida.rolagem.cartao > medida.rolagem.cartaoVisivel)
+					falhas.push(
+						`${onde}: o cartão tem ${medida.rolagem.cartao} px para ${medida.rolagem.cartaoVisivel}`,
+					)
+				if (medida.rolagem.tabela > medida.rolagem.tabelaVisivel)
+					falhas.push(
+						`${onde}: a tabela tem ${medida.rolagem.tabela} px para ${medida.rolagem.tabelaVisivel}`,
+					)
+			}
+		}
+		expect(falhas).toEqual([])
+	}
+
+	test('a parte longa da 2ª linha fica dentro do cartão a 390', async ({ browser }) => {
+		await provarAParteLonga(browser, 390, true)
+	})
+
+	test('a parte longa da 2ª linha fica dentro da coluna a 901', async ({ browser }) => {
+		await provarAParteLonga(browser, 901, false)
 	})
 
 	test('o menu do ⋯ do cartão tem itens de 44 px e cabe na janela', async ({ browser }) => {

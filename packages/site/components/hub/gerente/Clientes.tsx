@@ -181,8 +181,9 @@ export function Clientes(props: ClientesProps) {
 												comContato && linkDoWhatsApp(cliente.whatsapp) ? (
 													<BotaoWhatsApp forma="link" telefone={cliente.whatsapp ?? null} de={cliente.nome} />
 												) : null,
+											inteira: true,
 										},
-										{ id: 'cpf', no: `CPF ${cliente.cpf}` },
+										{ id: 'cpf', no: `CPF ${cliente.cpf}`, inteira: true },
 									]}
 								/>
 							</span>,
@@ -229,9 +230,14 @@ function SeletorDeCorretor(props: ClientesProps) {
 
 /**
  * A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por "·"; a que falta não deixa travessão.
- * Cada parte vai inteira (`partesDaSegundaLinha`, 125-BC-fix4).
+ * A de tamanho fixo (WhatsApp, CPF) vai inteira; a unidade, de texto livre, quebra entre as palavras
+ * (`partesDaSegundaLinha`, 125-BC-fix4 e fix5).
  */
-function SegundaLinhaDoNome({ partes }: { partes: { id: string; no: ReactNode | null }[] }) {
+function SegundaLinhaDoNome({
+	partes,
+}: {
+	partes: { id: string; no: ReactNode | null; inteira?: boolean }[]
+}) {
 	const presentes = partes.filter(({ no }) => no !== null && no !== '')
 	return <span data-slot="segunda-linha">{partesDaSegundaLinha(presentes)}</span>
 }

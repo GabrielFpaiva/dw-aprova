@@ -406,8 +406,9 @@ describe('hub · B02 meus leads · a segunda linha do nome', () => {
 
 	/**
 	 * 125-BC-fix4: a 2ª linha quebra entre as partes, nunca dentro de uma (o CPF partia no hífen a 901 px), e o "·" fica
-	 * no fim da parte de antes: nunca abre uma linha (a B04 a 390 px abria uma com "· corresp."). O `nowrap` é do CSS,
-	 * na parte (`[data-parte]`); aqui, o desenho do HTML que ele pede.
+	 * no fim da parte de antes: nunca abre uma linha (a B04 a 390 px abria uma com "· corresp."). 125-BC-fix5: o
+	 * espaço antes do "·" não separa (U+00A0), e a origem, o WhatsApp e o CPF levam `data-parte="inteira"`, que o
+	 * CSS deixa em `nowrap`; aqui, o desenho do HTML que ele pede.
 	 */
 	it('cada parte da 2ª linha vai inteira, e o "·" fica no fim da parte de antes', () => {
 		const html = renderToStaticMarkup(
@@ -415,13 +416,17 @@ describe('hub · B02 meus leads · a segunda linha do nome', () => {
 		).replace(/<!-- -->/g, '')
 		const [, segunda = ''] =
 			html.match(/<span data-slot="segunda-linha">(.*?)<\/span>(?=<\/span><\/td>)/) ?? []
-		const partes = [...segunda.matchAll(/<span data-parte="">(.*?)<\/span>(?= <span data-parte="">|$)/g)].map(
-			([, parte]) => parte as string,
-		)
+		const partes = [
+			...segunda.matchAll(/<span data-parte="inteira">(.*?)<\/span>(?= <span data-parte="inteira">|$)/g),
+		].map(([, parte]) => parte as string)
 		const texto = (parte: string) => parte.replace(/<[^>]*>/g, '')
-		expect(partes.map(texto)).toEqual(['Instagram ·', 'WhatsApp (83) 9 9999-8888 ·', 'CPF •••.318.•••-••'])
+		expect(partes.map(texto)).toEqual([
+			'Instagram\u{a0}·',
+			'WhatsApp (83) 9 9999-8888\u{a0}·',
+			'CPF •••.318.•••-••',
+		])
 		// nada fora das partes além do espaço entre elas: o "·" não fica solto, onde uma quebra de linha o abriria
-		expect(segunda).toBe(partes.map(parte => `<span data-parte="">${parte}</span>`).join(' '))
+		expect(segunda).toBe(partes.map(parte => `<span data-parte="inteira">${parte}</span>`).join(' '))
 	})
 })
 
@@ -465,7 +470,8 @@ describe('hub · B02 meus leads · a parte que a linha não tem', () => {
 		expect(vazia).toBe('')
 	})
 
-	it('o botão e o ⋯ são filhos diretos da célula de ação, como na A02: no cartão o ⋯ vai à direita', () => {
+	// que o ⋯ vá à direita no cartão é medido no navegador (`e2e/cartao-do-celular.spec.ts`, "o ⋯ fica à direita no cartão")
+	it('o botão e o ⋯ são filhos diretos da célula de ação, como na A02', () => {
 		const html = renderToStaticMarkup(<Leads {...base} leads={[primeiro]} />)
 		const [celula = ''] = celulasDe(html, 'acao')
 		expect(celula).toMatch(

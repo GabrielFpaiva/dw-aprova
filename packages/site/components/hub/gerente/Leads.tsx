@@ -618,37 +618,49 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
  */
 function SegundaLinhaDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 	const partes: ParteDaSegundaLinha[] = []
-	if (lead.origem) partes.push({ id: 'origem', no: <span data-slot="origem-do-lead">{lead.origem}</span> })
+	if (lead.origem)
+		partes.push({ id: 'origem', no: <span data-slot="origem-do-lead">{lead.origem}</span>, inteira: true })
 	if (!lead.href && lead.whatsapp)
 		partes.push({
 			id: 'whatsapp',
 			no: <BotaoWhatsApp telefone={lead.whatsapp} forma="link" de={lead.nome} />,
+			inteira: true,
 		})
 	if (lead.cpf && lead.cpf !== '—')
-		partes.push({ id: 'cpf', no: <span data-slot="cpf-do-lead">{`CPF ${lead.cpf}`}</span> })
+		partes.push({
+			id: 'cpf',
+			no: <span data-slot="cpf-do-lead">{`CPF ${lead.cpf}`}</span>,
+			inteira: true,
+		})
 	if (partes.length === 0) return null
 	return <span data-slot="segunda-linha">{partesDaSegundaLinha(partes)}</span>
 }
 
-/** Uma parte da 2ª linha do nome (D-7): a origem, o WhatsApp, o CPF mascarado, a unidade… */
+/**
+ * Uma parte da 2ª linha do nome (D-7): a origem, o WhatsApp, o CPF mascarado, a unidade… `inteira` marca a de
+ * tamanho fixo ou curto (o CPF mascarado, o telefone, a origem, que é rótulo de lista fechada): o CSS a deixa
+ * numa linha só. A de texto livre (a unidade, "corresp. <nome>") fica sem a marca e quebra entre as palavras.
+ */
 export interface ParteDaSegundaLinha {
 	id: string
 	no: ReactNode
+	inteira?: boolean
 }
 
 /**
- * As partes da 2ª linha do nome, uma a uma e inteiras (125-BC-fix4): cada uma num `[data-parte]`, que o CSS
- * deixa em `nowrap`, para a linha quebrar entre as partes e nunca dentro de uma (o CPF mascarado partia no
- * hífen a 901 px). O "·" vai no fim da parte de antes, dentro do `nowrap`: nunca abre uma linha. O espaço entre
- * as partes é o único ponto de quebra. É de todas as listas com nome e 2ª linha (A02, B02, A03/D04, B04).
+ * As partes da 2ª linha do nome (125-BC-fix4, 125-BC-fix5): cada uma num `[data-parte]`. A `inteira` vai em
+ * `data-parte="inteira"`, que o CSS deixa em `nowrap` (o CPF mascarado partia no hífen a 901 px); a livre vai em
+ * `data-parte="livre"` e quebra entre as palavras dentro da coluna (a unidade sem teto de tamanho vazava dela). O "·"
+ * vai no fim da parte de antes, com espaço não separável antes dele, nas duas: nunca abre uma linha. O espaço entre
+ * as partes é o ponto de quebra. É de todas as listas com nome e 2ª linha (A02, B02, A03/D04, B04).
  */
 export function partesDaSegundaLinha(partes: readonly ParteDaSegundaLinha[]): ReactNode {
-	return partes.map(({ id, no }, i) => (
+	return partes.map(({ id, no, inteira }, i) => (
 		<Fragment key={id}>
 			{i > 0 ? ' ' : null}
-			<span data-parte="">
+			<span data-parte={inteira ? 'inteira' : 'livre'}>
 				{no}
-				{i < partes.length - 1 ? ' ·' : null}
+				{i < partes.length - 1 ? '\u{a0}·' : null}
 			</span>
 		</Fragment>
 	))

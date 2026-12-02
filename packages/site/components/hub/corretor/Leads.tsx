@@ -428,7 +428,11 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							// captura não tem CPF ("—"): sem o que dizer, sem a 2ª linha.
 							const pedacos = [
 								lead.origem
-									? { id: 'origem', no: <span data-slot="origem-do-lead">{lead.origem}</span> }
+									? {
+											id: 'origem',
+											no: <span data-slot="origem-do-lead">{lead.origem}</span>,
+											inteira: true,
+										}
 									: null,
 								lead.whatsapp
 									? {
@@ -441,9 +445,10 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 													de={lead.nome}
 												/>
 											),
+											inteira: true,
 										}
 									: null,
-								lead.cpf && lead.cpf !== '—' ? { id: 'cpf', no: `CPF ${lead.cpf}` } : null,
+								lead.cpf && lead.cpf !== '—' ? { id: 'cpf', no: `CPF ${lead.cpf}`, inteira: true } : null,
 							].filter(pedaco => pedaco !== null)
 							return {
 								id: lead.id,

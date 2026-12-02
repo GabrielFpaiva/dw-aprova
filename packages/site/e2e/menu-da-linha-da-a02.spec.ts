@@ -688,7 +688,8 @@ test('o clique no contêiner do menu não navega', async ({ page }) => {
 	await expect(cpf).toBeVisible()
 	const inicio = Date.now()
 	await cpf.click()
-	await expect(page).toHaveURL(/\/dwhub\/clientes\/cliente-l1$/)
+	// a 1ª navegação compila a rota do cliente no next dev
+	await expect(page).toHaveURL(/\/dwhub\/clientes\/cliente-l1$/, { timeout: 20_000 })
 	const levou = Date.now() - inicio
 	await page.goBack()
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)

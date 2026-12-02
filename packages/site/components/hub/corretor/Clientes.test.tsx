@@ -15,7 +15,7 @@ const cabecalhosDaTabela = (html: string) => [...html.matchAll(/<th(?:\s[^>]*)?>
 const celulaDoNome = (linha: string) => /<td[^>]*data-papel="titulo"[^>]*>(.*?)<\/td>/.exec(linha)?.[1] ?? ''
 /**
  * A 2ª linha é a última coisa da célula do nome (`<span celula>…<span segunda-linha>…</span></span>`): acaba onde só
- * falta o `</span>` da célula. Cada parte vem num `<span data-parte="">` (125-BC-fix4).
+ * falta o `</span>` da célula. Cada parte vem num `<span data-parte="livre|inteira">` (125-BC-fix4 e fix5).
  */
 const segundaLinhaDe = (celula: string) =>
 	/<span data-slot="segunda-linha">(.*?)<\/span>(?=<\/span>$|$)/.exec(celula)?.[1] ?? ''
@@ -49,19 +49,20 @@ describe('hub · B04 · a linha com hierarquia', () => {
 		const segundaDe = (nome: string) =>
 			textoDe(segundaLinhaDe(celulaDoNome(linhas.find(l => textoDe(celulaDoNome(l)).startsWith(nome)) ?? '')))
 		expect(segundaDe('Ana Paula Santos')).toBe(
-			'Reserva do Vale · T2 · 704 · WhatsApp · CPF •••.482.•••-•• · corresp. Rodrigo Caldas',
+			'Reserva do Vale · T2 · 704\u{a0}· WhatsApp\u{a0}· CPF •••.482.•••-••\u{a0}· corresp. Rodrigo Caldas',
 		)
 		// sem telefone: nem "WhatsApp" nem travessão; sem unidade e sem correspondente: só o que a linha tem
 		expect(segundaDe('Vanessa Cordeiro')).toBe(
-			'Reserva do Vale · T3 · 802 · CPF •••.201.•••-•• · corresp. Luiz Tavares',
+			'Reserva do Vale · T3 · 802\u{a0}· CPF •••.201.•••-••\u{a0}· corresp. Luiz Tavares',
 		)
-		expect(segundaDe('Priscila Andrade')).toBe('WhatsApp · CPF •••.390.•••-••')
+		expect(segundaDe('Priscila Andrade')).toBe('WhatsApp\u{a0}· CPF •••.390.•••-••')
 	})
 })
 
 /**
- * 125-BC-fix4: a 2ª linha quebra entre as partes e o "·" fica no fim da parte de antes: a B04 a 390 px abria uma linha
- * com "· corresp. …". O `nowrap` da parte é do CSS (`[data-parte]`).
+ * 125-BC-fix4 e fix5: a 2ª linha quebra entre as partes e o "·" fica no fim da parte de antes, depois de um espaço que
+ * não separa (U+00A0): a B04 a 390 px abria uma linha com "· corresp. …". A unidade e o correspondente são partes
+ * livres (quebram entre as palavras); o WhatsApp e o CPF, inteiras, com o `nowrap` no CSS (`[data-parte="inteira"]`).
  */
 describe('hub · B04 · a 2ª linha do nome quebra entre as partes', () => {
 	const args = Padrao.args as ComponentProps<typeof ClientesDoCorretor>
@@ -70,17 +71,17 @@ describe('hub · B04 · a 2ª linha do nome quebra entre as partes', () => {
 		const linhas = linhasDaTabela(renderToStaticMarkup(<ClientesDoCorretor {...args} />))
 		const linha = linhas.find(l => textoDe(celulaDoNome(l)).startsWith('Ana Paula Santos')) ?? ''
 		const segunda = segundaLinhaDe(celulaDoNome(linha)).replace(/<!-- -->/g, '')
-		const partes = [...segunda.matchAll(/<span data-parte="">(.*?)<\/span>(?= <span data-parte="">|$)/g)].map(
-			([, parte]) => textoDe(parte as string),
-		)
+		const partes = [
+			...segunda.matchAll(/<span data-parte="(livre|inteira)">(.*?)<\/span>(?= <span data-parte=|$)/g),
+		].map(([, marca, parte]) => [marca, textoDe(parte as string)])
 		expect(partes).toEqual([
-			'Reserva do Vale · T2 · 704 ·',
-			'WhatsApp ·',
-			'CPF •••.482.•••-•• ·',
-			'corresp. Rodrigo Caldas',
+			['livre', 'Reserva do Vale · T2 · 704\u{a0}·'],
+			['inteira', 'WhatsApp\u{a0}·'],
+			['inteira', 'CPF •••.482.•••-••\u{a0}·'],
+			['livre', 'corresp. Rodrigo Caldas'],
 		])
 		// nada solto entre as partes além do espaço: o "·" não fica onde uma quebra de linha o abriria
-		expect(segunda.replace(/<span data-parte="">.*?<\/span>/g, '').replace(/ /g, '')).toBe('')
+		expect(segunda.replace(/<span data-parte="[a-z]+">.*?<\/span>/g, '').replace(/ /g, '')).toBe('')
 	})
 })
 

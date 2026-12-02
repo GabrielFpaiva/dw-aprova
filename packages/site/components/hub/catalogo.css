@@ -3109,12 +3109,16 @@ a.dwhub-linha-acao:hover {
 }
 
 /*
- * 125-BC-fix4: a 2ª linha do nome quebra entre as partes (origem, WhatsApp, CPF, unidade…), nunca dentro de uma: o
- * `nowrap` é de cada parte (`partesDaSegundaLinha`), e não do conjunto, que continua descendo de linha. O "·" vai no
- * fim da parte de antes, dentro do `nowrap`: a parte que não cabe ao lado da outra desce inteira, com o "·" de antes
- * ainda na linha de cima. A 901 px o CPF mascarado partia no hífen ("•••.318.•••-" e, embaixo, "••").
+ * 125-BC-fix4: a 2ª linha do nome quebra entre as partes (origem, WhatsApp, CPF, unidade…), e nunca dentro das de
+ * tamanho fixo ou curto: o `nowrap` é de cada parte `inteira` (`partesDaSegundaLinha`: o CPF mascarado, o telefone, a
+ * origem), e não do conjunto, que continua descendo de linha. O "·" vai no fim da parte de antes, com espaço não
+ * separável: a parte que não cabe ao lado da outra desce inteira, com o "·" de antes ainda na linha de cima. A 901 px
+ * o CPF mascarado partia no hífen ("•••.318.•••-" e, embaixo, "••").
+ * 125-BC-fix5: a parte `livre` (a unidade sem teto de tamanho, "corresp. <nome>") não leva `nowrap`: quebra entre as
+ * palavras dentro da coluna. Com o `nowrap` em toda parte, a unidade longa passava por cima da coluna vizinha a 901 px
+ * e a tabela rolava de lado a 390 px.
  */
-[data-slot="segunda-linha"] > [data-parte] {
+[data-slot="segunda-linha"] > [data-parte="inteira"] {
 	white-space: nowrap;
 }
 

@@ -20,7 +20,7 @@ const cabecalhosDaTabela = (html: string) => [...html.matchAll(/<th(?:\s[^>]*)?>
 const celulaDoPapel = (linha: string, papel: string) =>
 	new RegExp(`<td[^>]*data-papel="${papel}"[^>]*>(.*?)</td>`).exec(linha)?.[1] ?? ''
 /**
- * O HTML da 2ª linha da célula, ou null quando ela não tem. Cada parte vem num `<span data-parte="">` (125-BC-fix4):
+ * O HTML da 2ª linha da célula, ou null quando ela não tem. Cada parte vem num `<span data-parte="livre|inteira">` (125-BC-fix4 e fix5):
  * a 2ª linha é a última coisa da célula (`<span celula>…<span segunda-linha>…</span></span>`), e acaba onde só falta
  * o `</span>` da célula.
  */
@@ -77,20 +77,27 @@ describe('hub · A03 e D04 · a linha com hierarquia', () => {
 					),
 				) ?? '',
 			)
-		expect(segundaDe('Ana Paula Santos')).toBe('Reserva do Vale · T2 · 704 · CPF •••.482.•••-••')
+		expect(segundaDe('Ana Paula Santos')).toBe('Reserva do Vale · T2 · 704\u{a0}· CPF •••.482.•••-••')
 		expect(segundaDe('Priscila Andrade')).toBe('CPF •••.390.•••-••')
 	})
 
-	/** 125-BC-fix4: a 2ª linha quebra entre as partes e o "·" fica no fim da parte de antes; o `nowrap` da parte é do CSS. */
+	/**
+	 * 125-BC-fix4 e fix5: a 2ª linha quebra entre as partes e o "·" fica no fim da parte de antes, depois de um espaço
+	 * que não separa (U+00A0). A unidade é parte livre (quebra entre as palavras) e o CPF, inteira; o `nowrap` da
+	 * inteira é do CSS (`[data-parte="inteira"]`).
+	 */
 	it('cada parte da 2ª linha vai inteira, e o "·" fica no fim da parte de antes', () => {
 		const linhas = linhasDaTabela(renderToStaticMarkup(<Clientes {...base} />))
 		const segunda = (segundaLinhaDe(celulaDoPapel(linhas[0] ?? '', 'titulo')) ?? '').replace(/<!-- -->/g, '')
-		const partes = [...segunda.matchAll(/<span data-parte="">(.*?)<\/span>(?= <span data-parte="">|$)/g)].map(
-			([, parte]) => textoDe(parte as string),
-		)
-		expect(partes).toEqual(['Reserva do Vale · T2 · 704 ·', 'CPF •••.482.•••-••'])
+		const partes = [
+			...segunda.matchAll(/<span data-parte="(livre|inteira)">(.*?)<\/span>(?= <span data-parte=|$)/g),
+		].map(([, marca, parte]) => [marca, textoDe(parte as string)])
+		expect(partes).toEqual([
+			['livre', 'Reserva do Vale · T2 · 704\u{a0}·'],
+			['inteira', 'CPF •••.482.•••-••'],
+		])
 		// nada solto entre as partes além do espaço: o "·" não fica onde uma quebra de linha o abriria
-		expect(segunda.replace(/<span data-parte="">.*?<\/span>/g, '').replace(/ /g, '')).toBe('')
+		expect(segunda.replace(/<span data-parte="[a-z]+">.*?<\/span>/g, '').replace(/ /g, '')).toBe('')
 	})
 
 	it('a Equipe leva o corretor e, embaixo, o correspondente; sem correspondente, só o corretor', () => {
@@ -200,10 +207,10 @@ describe('hub · A03 WhatsApp do cliente', () => {
 			'href="https://wa.me/5583999124477"',
 		)
 		expect(textoDe(celulaDoPapel(linha1 ?? '', 'titulo'))).toBe(
-			'Ana Paula SantosReserva do Vale · T2 · 704 · WhatsApp · CPF •••.482.•••-••',
+			'Ana Paula SantosReserva do Vale · T2 · 704\u{a0}· WhatsApp\u{a0}· CPF •••.482.•••-••',
 		)
 		expect(textoDe(celulaDoPapel(linha2 ?? '', 'titulo'))).toBe(
-			'Carlos Henrique LimaVista Norte · T1 · 302 · CPF •••.927.•••-••',
+			'Carlos Henrique LimaVista Norte · T1 · 302\u{a0}· CPF •••.927.•••-••',
 		)
 		expect(html.split('wa.me')).toHaveLength(2)
 	})

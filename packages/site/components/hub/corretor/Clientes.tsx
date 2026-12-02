@@ -206,8 +206,9 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 											no: linkDoWhatsApp(cliente.telefone) ? (
 												<BotaoWhatsApp forma="link" telefone={cliente.telefone} de={cliente.nome} />
 											) : null,
+											inteira: true,
 										},
-										{ id: 'cpf', no: `CPF ${cliente.cpf}` },
+										{ id: 'cpf', no: `CPF ${cliente.cpf}`, inteira: true },
 										{
 											id: 'correspondente',
 											no: cliente.correspondente ? `corresp. ${cliente.correspondente}` : null,
@@ -228,9 +229,14 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 
 /**
  * A 2ª linha do nome (125-B, D-7): as partes que a linha tem, separadas por "·"; a que falta não deixa travessão.
- * Cada parte vai inteira (`partesDaSegundaLinha`, 125-BC-fix4).
+ * A de tamanho fixo (WhatsApp, CPF) vai inteira; a unidade e o correspondente, de texto livre, quebram entre as
+ * palavras (`partesDaSegundaLinha`, 125-BC-fix4 e fix5).
  */
-function SegundaLinhaDoNome({ partes }: { partes: { id: string; no: ReactNode | null }[] }) {
+function SegundaLinhaDoNome({
+	partes,
+}: {
+	partes: { id: string; no: ReactNode | null; inteira?: boolean }[]
+}) {
 	const presentes = partes.filter(({ no }) => no !== null && no !== '')
 	return <span data-slot="segunda-linha">{partesDaSegundaLinha(presentes)}</span>
 }
