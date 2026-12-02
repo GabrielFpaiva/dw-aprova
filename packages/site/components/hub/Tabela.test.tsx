@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'bun:test'
+import { Children, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { efeitoDoClique, Tabela } from './Tabela'
+import { registrarNavegador } from '@/lib/hub/navegacao'
+import { type Coluna, efeitoDoClique, type LinhaDaTabela, Tabela } from './Tabela'
 
-const colunas = [{ rotulo: 'NOME', destaque: true }, { rotulo: 'CPF' }, { rotulo: 'AÇÕES', acoes: true }]
+const colunas = [{ rotulo: 'NOME', destaque: true }, { rotulo: 'ETAPA' }, { rotulo: 'AÇÕES', acoes: true }]
 
 /** As três formas de célula que as dez telas usam: texto puro, `<a>` do nome e `<button>` de ação. */
 const celulas = [
 	<a key="nome" className="dwhub-celula-link" href="/dwhub/clientes/1">
 		Ana Lima
 	</a>,
-	'123.456.789-00',
+	'Em análise',
 	<button key="acao" type="button">
 		Bloquear
 	</button>,
@@ -127,7 +129,7 @@ describe('hub · Tabela em cartões no celular', () => {
 		)
 
 	it('cada célula leva o rótulo da coluna', () => {
-		expect(html()).toContain('data-rotulo="CPF"')
+		expect(html()).toContain('data-rotulo="ETAPA"')
 	})
 
 	it('a coluna em destaque é o título do cartão, e as ações são marcadas', () => {
@@ -196,5 +198,155 @@ describe('hub · Tabela em cartões no celular', () => {
 		expect(h).toMatch(/<th style="--coluna-largura:120px" data-largura="true" data-alinhar="right">VALOR</)
 		expect(h).toMatch(/<th>NOME</)
 		expect(h).not.toContain('width:120px')
+	})
+})
+
+/** Uma tabela com tudo o que as nove telas fora da 125-B usam: caixa, destaque, largura, alinhamento, ações, href e vazio. */
+const colunasSemPapel: Coluna[] = [
+	{ rotulo: '', largura: 40, selecao: true },
+	{ rotulo: 'NOME', destaque: true },
+	{ rotulo: 'ETAPA', largura: 150 },
+	{ rotulo: 'VALOR', largura: 120, alinhar: 'right' },
+	{ rotulo: 'AÇÕES', acoes: true },
+]
+const linhaSemPapel = (id: string, href?: string): LinhaDaTabela => ({
+	id,
+	href,
+	celulas: [
+		<input key="c" type="checkbox" />,
+		<a key="n" className="dwhub-celula-link" href={`/dwhub/clientes/${id}`}>
+			Ana Lima
+		</a>,
+		'Em análise',
+		'R$ 1.000,00',
+		<button key="b" type="button">
+			Bloquear
+		</button>,
+	],
+})
+
+describe('hub · Tabela · papéis de coluna (125-B, D-8)', () => {
+	/**
+	 * C-10: o que a `Tabela` ganha é opt-in. O HTML abaixo foi tirado da `Tabela` de antes da 125-B
+	 * (HEAD bbe6cc76); se ele mudar, mudou também nas nove telas que não declaram papel.
+	 */
+	it('uma tabela sem papéis renderiza o HTML de antes', () => {
+		const html = renderToStaticMarkup(
+			<>
+				<Tabela
+					respiro={12}
+					colunas={colunasSemPapel}
+					linhas={[linhaSemPapel('1', '/dwhub/clientes/1'), linhaSemPapel('2')]}
+					vazio="Nenhum cliente."
+				/>
+				<Tabela colunas={colunasSemPapel} linhas={[]} vazio="Nenhum cliente." />
+			</>,
+		)
+		const cabecalho =
+			'<thead><tr class="dwhub-tabela-colunas"><th style="--coluna-largura:40px" data-largura="true"></th>' +
+			'<th>NOME</th><th style="--coluna-largura:150px" data-largura="true">ETAPA</th>' +
+			'<th style="--coluna-largura:120px" data-largura="true" data-alinhar="right">VALOR</th><th>AÇÕES</th></tr></thead>'
+		const linha = (id: string, clicavel: boolean) =>
+			`<tr class="dwhub-tabela-linha"${clicavel ? ' data-clicavel=""' : ''}>` +
+			'<td style="--coluna-largura:40px" data-largura="true" data-marcador="true"><input type="checkbox"/></td>' +
+			'<td data-destaque="true" data-rotulo="NOME" data-titulo="true">' +
+			`<a class="dwhub-celula-link" href="/dwhub/clientes/${id}">Ana Lima</a></td>` +
+			'<td style="--coluna-largura:150px" data-largura="true" data-rotulo="ETAPA">Em análise</td>' +
+			'<td style="--coluna-largura:120px" data-largura="true" data-alinhar="right" data-rotulo="VALOR">R$ 1.000,00</td>' +
+			'<td data-rotulo="AÇÕES" data-acoes="true"><button type="button">Bloquear</button></td></tr>'
+		expect(html).toBe(
+			`<table class="dwhub-tabela" style="--tabela-respiro:var(--espaco-4)">${cabecalho}` +
+				`<tbody>${linha('1', true)}${linha('2', false)}</tbody></table>` +
+				`<table class="dwhub-tabela" style="--tabela-respiro:var(--espaco-5)">${cabecalho}` +
+				'<tbody><tr><td colSpan="5"><p class="dwhub-vazio">Nenhum cliente.</p></td></tr></tbody></table>',
+		)
+	})
+
+	it('a coluna com papel marca o cabeçalho e cada célula com data-papel; a sem papel, não', () => {
+		const h = renderToStaticMarkup(
+			<Tabela
+				colunas={[
+					{ rotulo: 'LEAD', papel: 'titulo' },
+					{ rotulo: 'SITUAÇÃO', papel: 'estado' },
+					{ rotulo: 'CORRETOR', papel: 'contexto' },
+					{ rotulo: 'ESPERA', papel: 'numero', largura: 90 },
+					{ rotulo: 'OBS' },
+					{ rotulo: '', papel: 'acao', largura: 160 },
+				]}
+				linhas={[{ id: '1', celulas: ['Ana Lima', 'Novo', 'Rafael', '3 d', 'nada', 'Enviar'] }]}
+			/>,
+		)
+		for (const papel of ['titulo', 'estado', 'contexto', 'numero', 'acao']) {
+			expect(h).toMatch(new RegExp(`<th[^>]*data-papel="${papel}"`))
+			expect(h).toMatch(new RegExp(`<td[^>]*data-papel="${papel}"`))
+		}
+		expect(h).toMatch(/<th>OBS<\/th>/)
+		expect(h).toMatch(/<td data-rotulo="OBS">nada<\/td>/)
+	})
+
+	it('a linha urgente leva data-urgente; a que não é, não', () => {
+		const h = renderToStaticMarkup(
+			<Tabela
+				colunas={[{ rotulo: 'LEAD', papel: 'titulo' }]}
+				linhas={[
+					{ id: '1', urgente: true, celulas: ['Ana Lima'] },
+					{ id: '2', urgente: false, celulas: ['Bruno Reis'] },
+					{ id: '3', celulas: ['Carla Dias'] },
+				]}
+			/>,
+		)
+		expect(h.match(/<tr[^>]*data-urgente=""[^>]*>/g)).toHaveLength(1)
+		expect(h).toMatch(/<tr class="dwhub-tabela-linha" data-urgente=""><td[^>]*>Ana Lima/)
+	})
+})
+
+/** O `tr` da primeira linha, pelo elemento que a `Tabela` devolve (sem DOM no teste: o clique é a prop dele). */
+function primeiraLinha(tabela: ReactElement<{ children?: ReactNode }>) {
+	const [, corpo] = Children.toArray(tabela.props.children) as ReactElement<{ children?: ReactNode }>[]
+	const [linha] = Children.toArray(corpo?.props.children) as ReactElement<{
+		onClick?: (evento: never) => void
+	}>[]
+	return linha
+}
+
+/**
+ * C-14 (125-B): o menu ⋯ da linha é um `div role="menu"` com botões dentro. O clique no respiro do
+ * contêiner, entre dois itens, chegava à linha clicável e abria o registro por baixo do menu.
+ */
+describe('hub · Tabela · o menu ⋯ dentro da linha clicável', () => {
+	const tabela = Tabela({
+		colunas: [{ rotulo: 'LEAD', papel: 'titulo' }],
+		linhas: [{ id: '1', href: '/dwhub/leads/1', celulas: ['Ana Lima'] }],
+	})
+	const cliqueEm = (dentroDe: string | null) => ({
+		target: {
+			closest: (seletor: string) => (dentroDe && seletor.split(', ').includes(dentroDe) ? {} : null),
+		},
+		defaultPrevented: false,
+		ctrlKey: false,
+		metaKey: false,
+		shiftKey: false,
+		button: 0,
+	})
+
+	function clicar(dentroDe: string | null): string[] {
+		const navegou: string[] = []
+		const desfazer = registrarNavegador({ push: h => navegou.push(h), replace: h => navegou.push(h) })
+		const global = globalThis as { window?: unknown }
+		const antes = global.window
+		global.window = { getSelection: () => null, open: () => null }
+		try {
+			primeiraLinha(tabela)?.props.onClick?.(cliqueEm(dentroDe) as never)
+		} finally {
+			global.window = antes
+			desfazer()
+		}
+		return navegou
+	}
+
+	it('clicar no contêiner do menu numa linha com href não navega', () => {
+		expect(clicar('[role="menu"]')).toEqual([])
+		// a mesma linha, no espaço vazio, navega: o teste não passa por a linha estar morta
+		expect(clicar(null)).toEqual(['/dwhub/leads/1'])
 	})
 })

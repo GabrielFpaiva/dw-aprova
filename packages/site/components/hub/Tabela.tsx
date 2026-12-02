@@ -13,6 +13,13 @@ export interface Coluna {
 	acoes?: boolean
 	/** A coluna da caixa de seleção em lote (A02): no celular ela vai para o canto do cartão. */
 	selecao?: boolean
+	/**
+	 * O que a coluna é na linha com hierarquia (125-B, D-8): `titulo` (o nome forte, com a 2ª linha num
+	 * `[data-slot="segunda-linha"]`), `estado` (o selo), `contexto` (o que situa: corretor, motivo),
+	 * `acao` (um botão e o ⋯ da `MenuDaLinha`) e `numero` (espera ou data, alinhada à direita). Vai em
+	 * `data-papel` no cabeçalho e nas células. Opt-in: sem ele, a coluna é a de antes, atributo por atributo.
+	 */
+	papel?: 'titulo' | 'estado' | 'contexto' | 'acao' | 'numero'
 }
 
 export interface LinhaDaTabela {
@@ -26,6 +33,8 @@ export interface LinhaDaTabela {
 	 * Tab, o Enter e o "abrir em nova aba". A linha não vira alvo de foco, para não duplicar o dele.
 	 */
 	href?: string
+	/** A linha pede atenção (o lead vencendo o prazo da A02, L-4): `data-urgente`, a faixa `--danger` na borda. */
+	urgente?: boolean
 }
 
 export interface TabelaProps {
@@ -41,8 +50,11 @@ export interface TabelaProps {
 	vazio?: string
 }
 
-/** O que já tem ação própria dentro da linha: o clique é dele, não da linha. */
-const CONTROLE = 'a, button, input, select, textarea, label, [role="button"]'
+/**
+ * O que já tem ação própria dentro da linha: o clique é dele, não da linha. O `[role="menu"]` é o
+ * contêiner do menu ⋯ (`MenuDaLinha`): o clique no respiro entre dois itens não é da linha (125-B, C-14).
+ */
+const CONTROLE = 'a, button, input, select, textarea, label, [role="button"], [role="menu"]'
 
 /** O que um clique na linha clicável faz. Separado do handler para o teste não precisar de DOM. */
 export function efeitoDoClique(
@@ -95,6 +107,7 @@ function atributosDaColuna(coluna: Coluna) {
 				: ({ '--coluna-largura': `${coluna.largura}px` } as CSSProperties),
 		'data-largura': coluna.largura === undefined ? undefined : true,
 		'data-alinhar': coluna.alinhar,
+		'data-papel': coluna.papel,
 	}
 }
 
@@ -140,6 +153,7 @@ export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 						key={linha.id}
 						className="dwhub-tabela-linha"
 						data-clicavel={linha.href ? '' : undefined}
+						data-urgente={linha.urgente ? '' : undefined}
 						onClick={linha.href ? aoClicarNaLinha(linha.href) : undefined}
 						onAuxClick={linha.href ? aoClicarNaLinha(linha.href) : undefined}
 					>

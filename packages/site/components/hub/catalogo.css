@@ -1215,6 +1215,51 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	font-weight: 700;
 }
 
+/*
+ * O ⋯ da linha (`MenuDaLinha`, 125-B). O menu reusa a caixa e os itens do menu do perfil, mas é
+ * `position: fixed`, com o `top`/`bottom` e o `right` calculados do ⋯ na abertura: o painel da A02 rola
+ * de lado entre 901 e 1439 px, e o `overflow` dele cortaria um menu absoluto. Por isso ele fecha ao
+ * rolar e ao redimensionar. Fica abaixo da gaveta (9) e do fundo do diálogo (10).
+ */
+.dwhub-menu-da-linha {
+	display: inline-flex;
+}
+
+.dwhub-menu-da-linha-gatilho {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--espaco-1);
+	background: transparent;
+	border: 0;
+	border-radius: var(--radius-ctrl);
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+.dwhub-menu-da-linha-gatilho:hover,
+.dwhub-menu-da-linha-gatilho[aria-expanded="true"] {
+	background: var(--bg);
+	color: var(--text-primary);
+}
+
+.dwhub-menu-da-linha-lista {
+	position: fixed;
+	top: auto;
+	right: auto;
+	z-index: 8;
+	margin: var(--espaco-1) 0;
+}
+
+.dwhub-menu-da-linha-lista [data-perigo] {
+	color: var(--danger);
+}
+
+.dwhub-menu-da-linha-lista [data-perigo]:hover,
+.dwhub-menu-da-linha-lista [data-perigo]:focus-visible {
+	background: var(--danger-soft);
+}
+
 .dwhub-painel[data-preencher] {
 	flex: 1;
 }
@@ -3054,6 +3099,46 @@ a.dwhub-linha-acao:hover {
 .dwhub-celula-em-duas-linhas [data-slot="segunda-linha"] .dwhub-selo {
 	max-width: 100%;
 	white-space: normal;
+}
+
+/*
+ * 125-B (D-8): os papéis de coluna da linha com hierarquia (`Coluna.papel` vira `data-papel`). Opt-in:
+ * nada daqui casa numa tabela sem papel. Só no desktop: o cartão do celular pelos papéis é da 125-C.
+ * Depois da `.dwhub-celula-em-duas-linhas`: a 2ª linha do título é o mesmo `data-slot`, mais específico.
+ */
+@media (min-width: 901px) {
+	/* o nome forte e, embaixo, a 2ª linha (origem, WhatsApp, CPF mascarado) em cinza */
+	.dwhub-tabela-linha > td[data-papel="titulo"] {
+		display: flex;
+		flex-direction: column;
+		gap: var(--espaco-1);
+		color: var(--text-primary);
+		font-weight: 700;
+	}
+
+	.dwhub-tabela-linha > td[data-papel="titulo"] [data-slot="segunda-linha"] {
+		color: var(--text-secondary);
+		font-size: var(--texto-1);
+		font-weight: 400;
+	}
+
+	.dwhub-tabela :is(th, td)[data-papel="numero"] {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+
+	/* a ação principal e o ⋯, encostados à direita */
+	.dwhub-tabela-linha > td[data-papel="acao"] {
+		display: flex;
+		gap: var(--espaco-2);
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	/* o lead vencendo o prazo (L-4): a faixa na borda esquerda, por sombra para não empurrar a linha */
+	.dwhub-tabela-linha[data-urgente] {
+		box-shadow: inset 3px 0 0 var(--danger);
+	}
 }
 
 /* o envio aguardando o aceite: tag retangular em tom pastel, com o relógio, o nome em negrito e o prazo embaixo */
