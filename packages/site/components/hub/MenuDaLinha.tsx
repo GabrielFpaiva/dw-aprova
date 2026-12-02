@@ -27,11 +27,12 @@ export interface MenuDaLinhaProps {
 	nome: string
 	itens: readonly ItemDoMenu[]
 	/**
-	 * Onde o foco cai quando o ⋯ sai da página com o menu aberto: a releitura de 30 s tirou a linha
-	 * (o lead foi enviado ou triado por outra pessoa), ou a tela parou de mostrar o ⋯ dela. É a região da
-	 * lista, com `tabIndex={-1}` (C-14, #280), como o `focoDeRetorno` do `Dialogo`. O menu desmonta com a
-	 * linha; sem isto o foco, que estava num item, cairia no `body`. Com o menu fechado não é usado: o
-	 * foco no ⋯ de uma linha que sai é o `focoDeRetorno` do diálogo ou da tela.
+	 * Onde o foco cai quando o ⋯ sai da página com o foco nele: a releitura de 30 s tirou a linha
+	 * (o lead foi enviado ou triado por outra pessoa), ou a tela parou de mostrar o ⋯ dela. O foco estava
+	 * num item do menu aberto ou no próprio ⋯ (rolar fecha o menu e devolve o foco ao ⋯). É a região da
+	 * lista, com `tabIndex={-1}` (C-14, #280), como o `focoDeRetorno` do `Dialogo`. O ⋯ desmonta com a
+	 * linha; sem isto o foco cairia no `body`. Com o foco noutro lugar (o diálogo aberto por um item, um
+	 * campo) não é usado: o foco de lá é do diálogo ou da tela.
 	 */
 	focoDeRetorno?: () => HTMLElement | null
 }
@@ -60,8 +61,9 @@ interface AlvoDeEventos {
 }
 
 /**
- * O menu é `position: fixed`, calculado do ⋯ na abertura: rolar (a página ou o painel que rola de
- * lado entre 901 e 1439 px) ou redimensionar o deixaria longe da linha. Fecha. A rolagem vai na
+ * O menu é `position: fixed`, calculado do ⋯ (na abertura e, aberto, a cada vez que o ⋯ anda:
+ * `acompanharOGatilho`): rolar (a página ou o painel que rola de lado entre 901 e 1439 px) ou
+ * redimensionar o deixaria longe da linha. Fecha. A rolagem vai na
  * captura, porque a de um painel não sobe até a janela. Devolve como parar de ouvir.
  */
 export function ouvirOQueFechaOMenu(janela: AlvoDeEventos, fechar: () => void): () => void {
@@ -88,9 +90,60 @@ export function fecharPelaJanela(fechamento: {
 	fechamento.gatilho?.focus({ preventScroll: true })
 }
 
-/** A linha saiu da leitura com o menu aberto: o foco vai ao `focoDeRetorno`, sem rolar a página. */
-export function focoAoSairDaLeitura(aberto: boolean, focoDeRetorno?: () => Focavel | null): void {
-	if (aberto) focoDeRetorno?.()?.focus({ preventScroll: true })
+/**
+ * A linha saiu da leitura com o foco nela: o menu estava aberto (o foco num item) ou já fechado com o foco
+ * de volta no ⋯ (rolar fecha o menu e devolve o foco ao ⋯). O ⋯ desmonta com a linha, então o foco vai ao
+ * `focoDeRetorno`, sem rolar a página. Com o foco noutro lugar (um diálogo, um campo) não mexe.
+ */
+export function focoAoSairDaLeitura(
+	{ aberto, gatilhoComFoco }: { aberto: boolean; gatilhoComFoco: boolean },
+	focoDeRetorno?: () => Focavel | null,
+): void {
+	if (aberto || gatilhoComFoco) focoDeRetorno?.()?.focus({ preventScroll: true })
+}
+
+export interface RetanguloDoGatilho {
+	top: number
+	bottom: number
+	right: number
+}
+
+/** O ⋯ andou? Só o que `posicaoDoMenu` usa: `top`, `bottom` e `right`. */
+export function gatilhoMudou(anterior: RetanguloDoGatilho, atual: RetanguloDoGatilho): boolean {
+	return anterior.top !== atual.top || anterior.bottom !== atual.bottom || anterior.right !== atual.right
+}
+
+/**
+ * O menu fixo acompanha o ⋯: a releitura da lista põe ou tira uma linha acima e o ⋯ anda sem `scroll` nem
+ * `resize`. Um laço de quadros (`requestAnimationFrame`) lê o retângulo do ⋯ e chama `recalcular` só quando
+ * ele mudou em relação ao último lido. Devolve como parar (o menu fechou ou o componente desmontou).
+ */
+export function acompanharOGatilho(
+	laco: {
+		ler: () => RetanguloDoGatilho | undefined
+		recalcular: (atual: RetanguloDoGatilho) => void
+		agendar: (passo: () => void) => number
+		cancelar: (id: number) => void
+	},
+	inicial: RetanguloDoGatilho,
+): () => void {
+	let anterior = inicial
+	let parado = false
+	let id = 0
+	const passo = () => {
+		if (parado) return
+		const atual = laco.ler()
+		if (atual && gatilhoMudou(anterior, atual)) {
+			anterior = atual
+			laco.recalcular(atual)
+		}
+		id = laco.agendar(passo)
+	}
+	id = laco.agendar(passo)
+	return () => {
+		parado = true
+		laco.cancelar(id)
+	}
 }
 
 export interface PosicaoDoMenu {
@@ -212,26 +265,45 @@ export function MenuDaLinha({ nome, itens, focoDeRetorno }: MenuDaLinhaProps) {
 		}
 	}, [aberto])
 
-	// a posição sai do ⋯ e da altura do menu antes da pintura
+	// a posição sai do ⋯ e da altura do menu antes da pintura; aberto, o menu acompanha o ⋯ se ele andar
 	useLayoutEffect(() => {
 		if (!aberto) return
 		const doGatilho = gatilho.current?.getBoundingClientRect()
 		const doMenu = lista.current?.getBoundingClientRect()
 		if (!doGatilho || !doMenu) return
-		const { clientWidth, clientHeight } = document.documentElement
-		setPosicao(posicaoDoMenu(doGatilho, doMenu.height, { largura: clientWidth, altura: clientHeight }))
+		const posicionar = (retangulo: RetanguloDoGatilho) => {
+			const { clientWidth, clientHeight } = document.documentElement
+			setPosicao(posicaoDoMenu(retangulo, doMenu.height, { largura: clientWidth, altura: clientHeight }))
+		}
+		posicionar(doGatilho)
+		return acompanharOGatilho(
+			{
+				ler: () => gatilho.current?.getBoundingClientRect(),
+				recalcular: posicionar,
+				agendar: passo => window.requestAnimationFrame(passo),
+				cancelar: id => window.cancelAnimationFrame(id),
+			},
+			doGatilho,
+		)
 	}, [aberto])
 
 	useEffect(() => {
 		if (aberto) referencias.current[0]?.focus({ preventScroll: true })
 	}, [aberto])
 
-	// o ⋯ desmonta (a linha saiu da leitura) com o menu aberto: o foco vai à região da lista
+	// o ⋯ desmonta (a linha saiu da leitura) com o foco nele ou no menu aberto: o foco vai à região da lista
 	const abertoAgora = useRef(aberto)
 	abertoAgora.current = aberto
 	const retorno = useRef(focoDeRetorno)
 	retorno.current = focoDeRetorno
-	useLayoutEffect(() => () => focoAoSairDaLeitura(abertoAgora.current, retorno.current), [])
+	useLayoutEffect(
+		() => () =>
+			focoAoSairDaLeitura(
+				{ aberto: abertoAgora.current, gatilhoComFoco: document.activeElement === gatilho.current },
+				retorno.current,
+			),
+		[],
+	)
 
 	const aoTeclar = (evento: KeyboardEvent<HTMLDivElement>) => {
 		const atual = referencias.current.indexOf(document.activeElement as HTMLButtonElement)

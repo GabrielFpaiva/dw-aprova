@@ -1237,10 +1237,16 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	cursor: pointer;
 }
 
-.dwhub-menu-da-linha-gatilho:hover,
-.dwhub-menu-da-linha-gatilho[aria-expanded="true"] {
-	background: var(--bg);
+/* a linha clicável em hover ou com o foco dentro já usa --bg: o ⋯ não pode usar o mesmo fundo */
+.dwhub-menu-da-linha-gatilho:hover {
+	background: var(--border-soft);
 	color: var(--text-primary);
+}
+
+/* aberto: o par do Seletor ligado (.dwhub-seletor[data-ativo]); vem depois do hover, que tem a mesma especificidade */
+.dwhub-menu-da-linha-gatilho[aria-expanded="true"] {
+	background: var(--navy-soft);
+	color: var(--navy);
 }
 
 .dwhub-menu-da-linha-lista {
