@@ -197,7 +197,7 @@ Cada uma com quem decidiu. `CONTESTÁVEL PELO P.O.` vai também ao painel ("Para
   contrato da `BarraDeFiltros`).** A barra do protótipo aprovado pelo P.O. (relatório da auditoria, linhas 284-291 e
   340-346) tem um botão "⚲ Filtrar (n)", chips, "Limpar tudo", "N de M" e a ordem, **sem `Seletor` das dimensões em
   linha**. A C-2 anterior (os `Seletor` das dimensões em linha, cada um com `ativo`, com o rótulo "<nome>: <valor>")
-  **divergia do protótipo**. Regra: no desktop (≥ 900 px) o "Filtrar (n)" abre o MESMO `FolhaDeFiltros` como painel
+  **divergia do protótipo**. Regra: no desktop (≥ 901 px) o "Filtrar (n)" abre o MESMO `FolhaDeFiltros` como painel
   ancorado sob o botão (diálogo com as dimensões e as opções à vista, a escolhida marcada, aplica na hora — D-12 —, Esc,
   toque fora e ✕ fecham e devolvem o foco ao botão, fundo `inert`); abaixo de 900 px é a folha de baixo, com o botão
   "Filtros (n)". Um componente só nas duas larguras: ao cruzar 900 px a folha aberta só muda de posição pelo CSS, sem
@@ -382,7 +382,7 @@ export interface BarraDeFiltrosProps {
 	extra?: ReactNode                 // o "Selecionar" do lote da A02 (#376)
 }
 // O "Filtrar (n)" é **um botão só** nas duas larguras (D-17): ele abre o MESMO `FolhaDeFiltros`, que no desktop
-// (≥ 900 px) é um painel ancorado sob o botão e abaixo de 900 px é a folha de baixo, com o rótulo "Filtros (n)". O
+// (≥ 901 px) é um painel ancorado sob o botão e abaixo de 900 px é a folha de baixo, com o rótulo "Filtros (n)". O
 // rótulo troca por CSS (ou por largura medida no clique), nunca por dois controles trocados por JS. O painel é um
 // diálogo: as dimensões e as opções à vista, a escolhida marcada, aplica na hora (D-12), Esc, toque fora e ✕ fecham e
 // devolvem o foco ao botão, fundo `inert`. Cruzar 900 px com ele aberto só muda a posição, pelo CSS: sem desmontar e
@@ -418,7 +418,7 @@ Ações novas ou mudadas. "= hoje" quando a célula não muda.
 
 | Ação | ao abrir | durante | sucesso | recusa / erro | sessão e rede | ida e volta do valor |
 |---|---|---|---|---|---|---|
-| Escolher no painel de filtros (desktop, ≥ 900 px) | clique em "Filtrar (n)": painel ancorado sob o botão com as dimensões e as opções à vista (a opção "todos" de cada dimensão e as opções), a escolhida marcada; foco no título do painel; fundo `inert` | aplica na hora (D-12): a lista relê com `manterAoTrocar` (= hoje); o rodapé mostra "Ver N <unidade>" (enquanto relê, "Ver <plural>" sem número); chips já mostram o novo | chip aparece, `Filtrar (n)` soma, "N de M" da leitura nova; o painel fica aberto até fechar (Esc, ✕, toque fora ou "Ver N"), e o foco volta ao botão "Filtrar" com `preventScroll` | leitura falha: o `EstadoDaTela` de erro de hoje, com os chips à vista para desfazer; no painel, o rodapé diz "Não foi possível contar" e o botão fecha | = hoje (401 → login) | o valor da URL volta ao chip pelo `lerFiltro`; valor fora das opções não vira chip (L-1) |
+| Escolher no painel de filtros (desktop, ≥ 901 px) | clique em "Filtrar (n)": painel ancorado sob o botão com as dimensões e as opções à vista (a opção "todos" de cada dimensão e as opções), a escolhida marcada; foco no título do painel; fundo `inert` | aplica na hora (D-12): a lista relê com `manterAoTrocar` (= hoje); o rodapé mostra "Ver N <unidade>" (enquanto relê, "Ver <plural>" sem número); chips já mostram o novo | chip aparece, `Filtrar (n)` soma, "N de M" da leitura nova; o painel fica aberto até fechar (Esc, ✕, toque fora ou "Ver N"), e o foco volta ao botão "Filtrar" com `preventScroll` | leitura falha: o `EstadoDaTela` de erro de hoje, com os chips à vista para desfazer; no painel, o rodapé diz "Não foi possível contar" e o botão fecha | = hoje (401 → login) | o valor da URL volta ao chip pelo `lerFiltro`; valor fora das opções não vira chip (L-1) |
 | Remover chip ✕ | — | relê como acima | chip some; o foco vai ao chip seguinte, ou ao "Filtrar" se era o último (o botão ✕ some com o chip); o foco programático usa `preventScroll` | = acima | = hoje | — |
 | Limpar tudo | só com chip ou busca | o campo da busca zera **na hora** e a busca que ainda esperava o atraso é cancelada (A02: `clearTimeout` + `setTexto('')`; `useBuscaNaUrl`: `busca.aoMudar('')`); relê | chips e busca somem, aba e ordem ficam; foco no campo de busca (`preventScroll`) | = acima | = hoje | a busca limpa sai também do campo, mesmo com a URL ainda sem busca (digitar e limpar em menos de 300 ms não deixa o texto velho voltar) |
 | Abrir a folha de filtros (< 900 px; o mesmo `FolhaDeFiltros` do painel do desktop) | folha de baixo com as dimensões e as opções à vista, a escolhida marcada; foco no título; fundo `inert` | **a janela cruza 900 px com ele aberto** (girar o aparelho, redimensionar): a folha vira painel (ou o contrário) **só pelo CSS, sem desmontar**: o foco, a escolha e a rolagem interna ficam; o `inert` do fundo acompanha o diálogo e sai quando ele fecha, em qualquer largura | — | — | voltar do Android: a página volta (D-11) | — |
@@ -459,7 +459,7 @@ packages/site/app/dwhub/tokens.css` sem diferença.
 - **C-6** · Celular (< 900 px): a barra vira uma linha "busca + Filtros (n) + Selecionar (só ícone, #376)", os chips
   numa linha que rola de lado **dentro dela** (sem rolagem da página a 390 px), e "N de M · Limpar" embaixo; a folha
   de baixo (`FolhaDeFiltros`) com as opções à vista, "Limpar tudo" no topo e "Ver N <unidade>" fixo no pé; matriz acima
-  (foco, Esc, `inert`, voltar do Android). **É o mesmo componente do painel do desktop (≥ 900 px, ancorado sob o
+  (foco, Esc, `inert`, voltar do Android). **É o mesmo componente do painel do desktop (≥ 901 px, ancorado sob o
   botão "Filtrar (n)", diálogo com Esc, toque fora e ✕ que fecham e devolvem o foco ao botão, fundo `inert`): ao cruzar
   900 px com ele aberto, a folha só muda de posição pelo CSS, sem desmontar e sem prender o `inert` (o `inert` sai
   quando fecha, em qualquer largura); o gatilho é o mesmo botão, com o rótulo por CSS ou por largura medida no clique,
