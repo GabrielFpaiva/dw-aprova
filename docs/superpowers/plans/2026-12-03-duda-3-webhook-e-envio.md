@@ -27,8 +27,9 @@ chama, sobre a porta `InstagramMessenger`, com `GraphInstagramMessenger` no `rea
 ## Review Focus
 
 - Assinatura de tamanho errado, ausente ou sem o `sha256=`: 401, sem exceção do `timingSafeEqual`, e nada gravado.
-- O eco da própria mensagem do bot chega **antes** de o envio gravar o `mid`: não pode virar `EQUIPE`, senão a primeira
-  resposta cala o bot.
+- O eco da própria mensagem do bot não pode virar `EQUIPE`, senão a primeira resposta cala o bot. Ele pode chegar antes de o
+  envio gravar o `message_id`, e o `message_id` da Send API pode não ser o `mid` do eco (Farol, 03/12: nenhum dos dois está
+  confirmado, e o `app_id` no eco também não).
 - Um lote com um evento que falha: responde 500, a Meta reenvia o lote, e o que já foi gravado não duplica (pelo `mid`).
 - Texto com acento e emoji perto de 1000 bytes: nenhuma parte passa de 1000 bytes, nenhum caractere é cortado ao meio, e as
   partes juntas dão o texto original.
@@ -48,6 +49,8 @@ nenhuma vazia.
 
 ### Task 2: evento do webhook e assinatura (`objects/eventosDoWebhook.ts`, `objects/assinaturaDaMeta.ts`)
 
+O `timestamp` de `messaging[]` vem em milissegundos (13 dígitos no exemplo da nota), e o teste usa o payload da nota.
+
 **Produces:**
 - `assinaturaValida(corpo: Uint8Array, cabecalho: string | undefined, segredo: string): boolean`: HMAC-SHA256 do corpo com
   o segredo; compara com `timingSafeEqual` só depois de conferir o prefixo `sha256=` e o tamanho.
@@ -65,9 +68,9 @@ nenhuma vazia.
 ### Task 3: `ReceberMensagem` e o que muda no domínio
 
 **Files:** `usecases/ReceberMensagem.ts` e `.test.ts`; `Conversa.veioDoAnuncio(id, titulo)` (grava só se a conversa ainda
-não tem anúncio; o `save` passa a atualizar o anúncio); `MensagemRepository.pendenteDoBot(conversaId, texto, tx)`,
-`confirmarEnvio(id, mid, tx?)` (só onde `id_externo` é nulo) e `ultimaDaPessoa(conversaId, tx?): Promise<Date | null>`,
-no mock e no Drizzle; `atendimento/ligado.ts` com `atendimentoLigado(): boolean` (`ATENDIMENTO_LIGADO === 'true'`); ação
+não tem anúncio; o `save` passa a atualizar o anúncio); no `MensagemRepository`, no mock e no Drizzle,
+`doBotDesde(conversaId, texto, desde: Date, tx?): Promise<boolean>`, `confirmarEnvio(id, mid, tx?)` (só onde `id_externo` é
+nulo), `apagar(ids: string[], tx?)` e `ultimaDaPessoa(conversaId, tx?): Promise<Date | null>`; `atendimento/ligado.ts` com `atendimentoLigado(): boolean` (`ATENDIMENTO_LIGADO === 'true'`); ação
 `receber_mensagem` em `acoes.ts` (`{ autor, nova, estado }`) e o título dela em `packages/site/lib/hub/leituraDaAuditoria.ts`.
 
 **Produces:** `ReceberMensagem` (`publico`, `registra`), com entrada = `EventoDoInstagram` e saída `{ conversaId: string;
@@ -75,14 +78,20 @@ responder: boolean }`. Uma transação por evento:
 1. Abre a conversa se ela não existe (`abrirSeAusente`) e a lê travada (`findByContatoForUpdate`).
 2. **Pessoa:** `registrar` a mensagem `PESSOA`. Se já existia, para (nada muda). Senão: `veioDoAnuncio`,
    `pessoaEscreveu(em)`, `save`.
-3. **Eco:** se o `mid` já está gravado, para. Se há mensagem `BOT` pendente (sem `mid`) com o mesmo texto, `confirmarEnvio` nela:
-   é o eco do bot que chegou antes do fim do envio. Senão, `registrar` como `EQUIPE`, `equipeEscreveu(em)` e `save`.
-4. Audita sempre (`nova: false` no repetido, como o `capturar_lead`).
+3. **Eco:** se o `mid` já está gravado, para. Se há mensagem `BOT` com o mesmo texto gravada nos últimos 5 minutos
+   (`JANELA_DO_ECO_DO_BOT`, contada do `em` do eco), é o eco do bot: não grava nada nem muda o estado. Isso vale com ou sem
+   o `message_id` gravado e com textos repetidos (o bot pode repetir "Me passa seu WhatsApp?"). Senão, `registrar` como
+   `EQUIPE`, `equipeEscreveu(em)` e `save`. O limite: a equipe que manda, em 5 minutos, o mesmo texto do bot não cala o
+   bot. É raro, e o dano é o bot seguir falando.
+4. Audita sempre (`nova: false` no repetido, como o `capturar_lead`). A entidade `conversa` fica fora das categorias
+   da trilha (`CATEGORIAS_DA_TRILHA`): aparece só em "Todas" na A12, porque a conversa não tem tela no Hub (não-meta da
+   spec). Se a A12 encher, a decisão volta.
 5. `responder = nova && autor PESSOA && conversa.botFala && atendimentoLigado()`. A entrega 4 liga a fila aqui.
 
 - [ ] Testes (integração, `duda_2`): a primeira mensagem abre a conversa com o anúncio; a mesma mensagem de novo dá `nova:
   false` e uma linha só; o eco desconhecido põe a conversa em `COM_PESSOA` com autor `EQUIPE`; o eco com o texto de uma
-  mensagem `BOT` pendente confirma o `mid` dela e não cala o bot; a pessoa que escreve 24 h depois do eco volta ao bot (D-20);
+  mensagem `BOT` de 1 minuto atrás (pendente ou com outro `message_id`) não grava e não cala o bot; o mesmo texto 6 minutos
+  depois vira `EQUIPE`; a pessoa que escreve 24 h depois do eco volta ao bot (D-20);
   `responder` é falso com a chave desligada e verdadeiro com ela ligada; o referral numa conversa que já tem anúncio não o
   troca.
 
@@ -97,18 +106,21 @@ inventado; pode ser posto para falhar); `usecases/EnviarMensagem.ts` e `.test.ts
 - `GraphInstagramMessenger.send`: `POST https://graph.instagram.com/v27.0/me/messages` com `Authorization: Bearer
   INSTAGRAM_TOKEN`, corpo `{ recipient: { id }, message: { text } }`, prazo de 10 s (`AbortSignal.timeout`). Recusa texto acima
   de 1000 bytes antes da rede. Erro vira `BaseError('FALHA_NO_ENVIO', { status })`, sem token e sem texto.
-- `EnviarMensagem` (`publico`, `registra`), entrada `{ conversaId, texto }`, saída `{ enviadas: number }`:
+- `EnviarMensagem` (`publico`, `registra`), entrada `{ conversaId, texto }`, saída `{ enviadas: number }`. `publico` só
+  porque quem chama é o processo da API, sem sessão. Ele manda DM como a DW, então **nunca entra em rota**: não há
+  `handlers` para ele, e um teste confere que nenhum arquivo de `handlers/` o importa.
   1. Recusa com `ATENDIMENTO_DESLIGADO` se a chave está desligada.
   2. Numa transação: lê a conversa travada, recusa `BOT_CALADO` se `!botFala` e `FORA_DA_JANELA` se a última mensagem da pessoa
      tem mais de 24 h. Grava cada parte como `BOT` sem `mid`, audita e faz o commit.
-  3. Fora da transação, envia parte a parte e `confirmarEnvio` com o `mid` devolvido. Se uma falha, para e lança
-     `FALHA_NO_ENVIO`: as partes seguintes não saem.
+  3. Fora da transação, envia parte a parte e `confirmarEnvio` com o `message_id` devolvido. Se uma falha, para, apaga as
+     partes seguintes (nunca saíram, e a IA leria o que a pessoa não recebeu) e lança `FALHA_NO_ENVIO`. A que falhou fica:
+     com o prazo estourado, ela pode ter saído.
 - `shortcut:` a janela de 7 dias de quem vem do anúncio não entra; o bot responde em segundos, e a de 24 h basta até a
   entrega 4 ter algo que espere mais.
 
 - [ ] Testes: com a chave desligada não grava nem envia; em `COM_PESSOA` recusa; fora da janela recusa; um texto de 2500 bytes
-  sai em 3 partes, na ordem, cada uma com o `mid` do mock; a falha na segunda parte deixa a primeira confirmada e a terceira
-  sem envio; o `Graph*` com `fetch` falso manda URL, cabeçalho e corpo certos e recusa texto de 1001 bytes sem chamar o `fetch`.
+  sai em 3 partes, na ordem, cada uma com o `mid` do mock; a falha na segunda parte deixa a primeira confirmada, a segunda
+  sem `mid` e a terceira apagada, sem envio; nenhum arquivo de `handlers/` importa `EnviarMensagem`; o `Graph*` com `fetch` falso manda URL, cabeçalho e corpo certos e recusa texto de 1001 bytes sem chamar o `fetch`.
 
 ### Task 5: a rota (`handlers/external.ts`)
 
@@ -118,13 +130,14 @@ Hono<HonoEnv>) => void)[]`, montadas antes do CORS e da autenticação); `src/in
 **Produces:** `webhookDoInstagram(app)`:
 - `GET /webhooks/instagram`: com `hub.mode=subscribe` e `hub.verify_token` igual a `INSTAGRAM_VERIFY_TOKEN` (comparação em tempo
   constante), 200 com o `hub.challenge` em texto puro; senão 403.
-- `POST /webhooks/instagram`: sem `INSTAGRAM_APP_SECRET`, 503. Lê `arrayBuffer()` e confere a assinatura antes de qualquer
+- `POST /webhooks/instagram`: sem `INSTAGRAM_APP_SECRET`, 503. `bodyLimit` de 1 MB (`hono/body-limit`), 413 acima: a rota é
+  anônima e lê o corpo na memória antes do HMAC. Lê `arrayBuffer()` e confere a assinatura antes de qualquer
   parse: errada é 401, sem gravar nada. JSON inválido com a assinatura certa é 400. Executa `ReceberMensagem` evento a
   evento. Tudo certo: 200 `EVENT_RECEIVED`. Um evento que lança: 500, e a Meta reenvia.
 - Log da falha só com o código e `erroParaOLog`, sem o corpo.
 
 - [ ] Testes HTTP (app de verdade, registry `integration`, `duda_2`): handshake certo e errado; POST assinado grava e responde
-  200; assinatura errada dá 401 e nenhuma linha em `mensagem`; o mesmo corpo duas vezes dá uma linha só; sem segredo dá 503.
+  200; assinatura errada dá 401 e nenhuma linha em `mensagem`; corpo acima de 1 MB dá 413; o mesmo corpo duas vezes dá uma linha só; sem segredo dá 503.
 
 ## Fora desta PR
 
