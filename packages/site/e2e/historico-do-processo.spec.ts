@@ -110,7 +110,7 @@ test('a aba Histórico da C02 lista os eventos do processo, do mais recente, pel
 	await page.getByRole('tab', { name: 'Histórico' }).click()
 	await expect(page.getByText('Documentação enviada ao banco')).toBeVisible()
 	await expect(page.getByText('Documento aprovado')).toBeVisible()
-	await expect(page.getByText('Bruno Sales').first()).toBeVisible()
+	await expect(page.getByText('Bruno Sales').filter({ visible: true }).first()).toBeVisible()
 	expect(pedidos).toHaveLength(1)
 
 	// trocar de aba não recarrega a página
