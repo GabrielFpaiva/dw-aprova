@@ -55,7 +55,8 @@ com token abstrato + `Mock*` (que copia na escrita e na leitura) + `Drizzle*`, e
   "83998765432", e "123" lança `QUALIFICACAO_INVALIDA`; renda 0 ou 1,5 lança.
 - [ ] **D-18:** `acimaDoTeto` é falso em 1_300_000 e verdadeiro em 1_300_001; `resumo()` acima do teto começa com
   "Renda acima do MCMV" e nunca diz "subsídio". Exemplo da spec, abaixo do teto: "Renda R$ 2.800, carteira assinada, tem FGTS, sem
-  restrição. Quer 2 quartos em Mangabeira." Resumo com interesse de 600 caracteres sai com 500.
+  restrição. Quer 2 quartos em Mangabeira." Com restrição, sem carteira e sem FGTS o resumo diz "com restrição no nome", "sem carteira
+  assinada" e "sem FGTS" (D-14: não barram, mas o corretor precisa ver). Resumo com interesse de 600 caracteres sai com 500.
 - [ ] Ver falhar, implementar, ver passar, commit `feat(api): qualification of an Instagram conversation`.
 
 ### Task 2: `Conversa` e os estados
@@ -77,6 +78,8 @@ com token abstrato + `Mock*` (que copia na escrita e na leitura) + `Drizzle*`, e
   - `barrada(motivo)`: `QUALIFICANDO → BARRADA`; `SEM_RESPOSTA_DA_QUALIFICACAO` exige 2 tentativas.
   - `querComprar()`: `BARRADA → QUALIFICANDO`.
   - `semInteresse()`: `QUALIFICANDO | ENTREGUE | BARRADA → ENCERRADA`.
+  - Relógio (Vigia): `equipeEscreveu` e `pessoaEscreveu` recebem o `em` da mensagem (hora da Meta); `chamouPessoa`, que não tem
+    mensagem, a hora do servidor.
   - `chamouPessoa(em: Date, leadId?: string)`: de qualquer estado menos `ENCERRADA` → `COM_PESSOA`; `comPessoaDesde = em`.
   - `equipeEscreveu(em: Date)`: de qualquer estado → `COM_PESSOA`; `comPessoaDesde = em` (eco do corretor; a última mensagem
     da equipe vale).
@@ -101,7 +104,8 @@ com token abstrato + `Mock*` (que copia na escrita e na leitura) + `Drizzle*`, e
 **Files:** `atendimento/enums/AutorMensagem.ts`; `atendimento/entities/Mensagem.ts` e `.test.ts`.
 
 **Produces:** `AutorMensagem { PESSOA, BOT, EQUIPE }`; `Mensagem.criar({ conversaId, autor, texto, idExterno?, em? })` e
-`Mensagem.restore(props)`, `readonly` `id`, `conversaId`, `autor`, `texto`, `idExterno: string | null`, `em: Date`. Texto aparado
+`Mensagem.restore(props)`, `readonly` `id`, `conversaId`, `autor`, `texto`, `idExterno: string | null`, `em: Date` (a hora da
+mensagem; o repositório grava este `em`, não o `now()` do banco). Texto aparado
 e não vazio (`MENSAGEM_INVALIDA`, novo em `DomainErrors`). Foto e áudio viram texto na entrega 3; aqui não há anexo.
 
 - [ ] Testes: texto em branco lança; `idExterno` vazio vira `null`. Ver falhar, implementar, passar, commit.
@@ -117,26 +121,27 @@ DrizzleConversaRepository,MensagemRepository,MockMensagemRepository,DrizzleMensa
 **Tabelas** (com `.enableRLS()`, como as outras):
 - `conversa`: `id uuid pk`, `canal varchar(16)`, `contato varchar(64)`, `UNIQUE (canal, contato)`, `estado varchar(16)`, `renda_centavos integer`,
   `fgts boolean`, `carteira_assinada boolean`, `restricao_no_nome boolean`, `nome varchar(120)`, `telefone varchar(11)`,
-  `interesse varchar(500)`, `tentativas_sem_resposta integer not null default 0`, `com_pessoa_desde timestamptz`,
-  `anuncio_id varchar(64)`, `anuncio_titulo varchar(255)`, `lead_id uuid references lead(id) on delete set null`, `created_at`,
-  `updated_at`. `CHECK` de `canal` e `estado` na lista dos enums.
-- `mensagem`: `id uuid pk`, `conversa_id uuid not null references conversa(id) on delete cascade`, `autor varchar(16)` com `CHECK`,
-  `texto text not null`, `id_externo varchar(255) unique` (anulável), `created_at timestamptz not null default now()`; índice
-  `(conversa_id, created_at)`.
+  `interesse varchar(1000)`, `tentativas_sem_resposta integer not null default 0`, `com_pessoa_desde timestamptz`,
+  `anuncio_id varchar(64)`, `anuncio_titulo varchar(255)`, `lead_id uuid references lead(id)` (sem `on delete`, como
+  `envio_de_lead`: apagar o lead sem repassar a conversa falha alto, em vez de deixar `ENTREGUE` sem lead), `created_at`, `updated_at`. `CHECK` de `canal` e `estado` na lista dos enums.
+- `mensagem`: `id uuid pk`, `ordem bigint generated always as identity` (o bot manda até 3 no mesmo milissegundo), `conversa_id uuid not null references conversa(id) on delete cascade`, `autor varchar(16)` com `CHECK`,
+  `texto text not null`, `id_externo varchar(255) unique` (anulável), `em timestamptz not null`; índice `(conversa_id, ordem)`.
 
 **Produces:**
 - `ConversaRepository`: `findById(id, tx?)`, `findByContato(canal, contato, tx?)`, `findByContatoForUpdate(canal, contato, tx)`
   (padrão chama `findByContato`; o Drizzle usa `.for('update')`), `save(conversa, tx?)`, `abrirSeAusente(conversa, tx): Promise<boolean>`
   (`onConflictDoNothing` em `(canal, contato)`).
 - `MensagemRepository`: `registrar(mensagem, tx?): Promise<boolean>` (`onConflictDoNothing` em `id_externo`; `false` = já tinha),
-  `recentes(conversaId, limite, tx?): Promise<Mensagem[]>` em ordem cronológica, as `limite` últimas, desempate pelo `id` só depois
-  da hora.
+  `recentes(conversaId, limite, tx?): Promise<Mensagem[]>`, as `limite` últimas pela `ordem`, devolvidas da mais antiga para a
+  mais nova.
+- **Fusão de leads** (Vigia): `DrizzleLeadRepository.fundir` passa `conversa.lead_id` do descartado ao mantido antes de apagá-lo.
 - `registry.ts`: `mock` com os `Mock*`, `integration` e `real` com os `Drizzle*`. Registrado em `src/index.ts`.
 
 - [ ] Testes de integração: salva e lê a conversa com qualificação, anúncio, lead e `comPessoaDesde`; `abrirSeAusente` duas vezes no mesmo
   contato dá `true` e depois `false`; mesmo contato em `WHATSAPP` abre outra; `registrar` com o mesmo `idExterno` duas vezes dá `true`,
   `false` e uma linha; duas sem `idExterno` gravam as duas; `recentes(c, 2)` de três mensagens devolve as duas últimas, da mais antiga
-  para a mais nova. Mock: não enxerga mutação sem `save()` (como o `MockJornadaRepository.test.ts`).
+  para a mais nova, mesmo com o mesmo `em`; `VincularLeadAoCliente` que funde um lead com conversa deixa a conversa no lead que ficou
+  (teste no `VincularLeadAoCliente`, integração). Mock: não enxerga mutação sem `save()` (como o `MockJornadaRepository.test.ts`).
 - [ ] Teste do `CHECK`: `INSERT` cru com `estado = 'X'` é recusado (padrão `lead.check.test.ts`).
 - [ ] Migrar o `duda_2`, ver falhar, implementar, ver passar; conferir que o SQL gerado é só `CREATE TABLE`/`CREATE INDEX`/`ALTER
   TABLE ... ADD CONSTRAINT` nas tabelas novas e `ENABLE ROW LEVEL SECURITY`. Commit `feat(api): conversation and message tables`.
@@ -145,4 +150,5 @@ DrizzleConversaRepository,MensagemRepository,MockMensagemRepository,DrizzleMensa
 
 - Em `BARRADA` o bot não fala (spec: só `QUALIFICANDO` e `ENTREGUE`), mas alguém precisa ler a mensagem para saber se a pessoa
   "quer comprar". A entrega 4 decide quem lê (a IA sem responder, ou uma resposta curta).
+- `equipeEscreveu` numa `ENCERRADA` leva a `COM_PESSOA`, e o bot volta 24 h depois (D-20); a spec não fala disso.
 - `ENCERRADA` não volta: a spec só prevê a volta de `BARRADA`. Se a pessoa reaparecer, é pergunta para o Gabriel.
