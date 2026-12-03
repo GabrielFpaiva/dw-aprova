@@ -130,9 +130,10 @@ const CONTAGEM_DO_GERENTE = {
 /**
  * Responde a A02 como a API: `estado`, `triagem` e `busca` recortam a lista, e `pagina.total` é o do recorte. O
  * `recorte` devolve o que a API aplicou, com origem, crédito e ordem: sem eles a tela não oferece essas dimensões.
- * Devolve a consulta de cada pedido, na ordem.
+ * Devolve a consulta de cada pedido, na ordem. `totais` troca o "N de M" que a lista dá (o do recorte e o da aba
+ * aberta) por números de 3 dígitos, para a barra mais larga que a prova precisa.
  */
-async function filaDoGerente(page: Page) {
+async function filaDoGerente(page: Page, totais?: { total: number; daAba: number }) {
 	const pedidos: string[] = []
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
 		const url = new URL(route.request().url())
@@ -157,8 +158,12 @@ async function filaDoGerente(page: Page) {
 				recuperadosSobreContatados: 0,
 			},
 			prazoDeContatoDias: 2,
-			contagem: CONTAGEM_DO_GERENTE,
-			pagina: { atual: Number(parametro('pagina') ?? 1), porPagina: 20, total: leads.length },
+			contagem: totais ? { ...CONTAGEM_DO_GERENTE, [estado ?? 'TODOS']: totais.daAba } : CONTAGEM_DO_GERENTE,
+			pagina: {
+				atual: Number(parametro('pagina') ?? 1),
+				porPagina: 20,
+				total: totais?.total ?? leads.length,
+			},
 			corretores: [],
 			correspondentes: [],
 			paraEnviar: [],
@@ -794,6 +799,197 @@ for (const [largura, altura] of LARGURAS) {
 		if (pasta) writeFileSync(join(pasta, `medidas-a02-${largura}.json`), JSON.stringify(medidas, null, 2))
 	})
 }
+
+// --- A6-fix · os controles numa linha, os chips e o "Limpar tudo" na de baixo (a partir de 901 px) ----------------
+
+interface Caixa {
+	x: number
+	y: number
+	w: number
+	h: number
+	base: number
+	centro: number
+}
+
+/** A caixa de um elemento da barra, com o centro vertical: o texto do total é mais baixo que os botões de 48 px. */
+async function caixaDe(alvo: Locator): Promise<Caixa> {
+	await expect(alvo.first()).toBeVisible()
+	const c = await alvo.first().boundingBox()
+	if (!c) throw new Error('o controle não tem caixa')
+	return { x: c.x, y: c.y, w: c.width, h: c.height, base: c.y + c.height, centro: c.y + c.height / 2 }
+}
+
+/**
+ * Os cinco controles da 1ª linha da barra da A02, na ordem do desktop: a busca, o "Filtrar (n)", o "N de M", a ordem
+ * e o "Selecionar". Mesma linha é o mesmo centro vertical (1 px de tolerância); os chips e o "Limpar tudo" é que
+ * descem para a de baixo.
+ */
+async function medirAsLinhasDaBarra(page: Page) {
+	const dentro = (seletor: string) => barra(page).locator(seletor)
+	const controles = {
+		busca: await caixaDe(dentro('[data-slot="busca"]')),
+		filtrar: await caixaDe(dentro('[data-slot="filtrar"]')),
+		total: await caixaDe(dentro('.dwhub-barra-de-filtros-total')),
+		ordem: await caixaDe(dentro('[data-slot="ordem-da-lista"]')),
+		selecionar: await caixaDe(dentro('[data-slot="acoes-em-lote"]')),
+	}
+	const abaixo = {
+		chips: await Promise.all(
+			(await dentro('[data-slot="tirar-filtro"]').all()).map(botao => caixaDe(botao.locator('..'))),
+		),
+		limpar: (await dentro('[data-slot="limpar-tudo"]').count())
+			? await caixaDe(dentro('[data-slot="limpar-tudo"]'))
+			: null,
+	}
+	const raiz = await page.evaluate(() => ({
+		rola: document.documentElement.scrollWidth,
+		cabe: document.documentElement.clientWidth,
+	}))
+	return { controles, abaixo, raiz }
+}
+
+function conferirALinhaDosControles(
+	m: Awaited<ReturnType<typeof medirAsLinhasDaBarra>>,
+	etapa: string,
+	chips: number,
+	comLimpar: boolean,
+) {
+	const { controles, abaixo, raiz } = m
+	const centro = controles.busca.centro
+	for (const [nome, caixa] of Object.entries(controles)) {
+		expect(
+			Math.abs(caixa.centro - centro),
+			`${etapa}: o "${nome}" fica a ${Math.round(caixa.centro - centro)} px do centro da busca (mesma linha: até 1)`,
+		).toBeLessThanOrEqual(1)
+	}
+	const fimDaLinha = Math.max(...Object.values(controles).map(c => c.base))
+	expect(abaixo.chips.length, `${etapa}: chips na barra`).toBe(chips)
+	abaixo.chips.forEach((chip, i) => {
+		expect(chip.y, `${etapa}: o chip ${i} desce para a linha de baixo`).toBeGreaterThanOrEqual(
+			fimDaLinha - 0.5,
+		)
+	})
+	if (comLimpar) {
+		expect(abaixo.limpar, `${etapa}: o "Limpar tudo" está na barra`).not.toBeNull()
+		expect(
+			abaixo.limpar?.y ?? 0,
+			`${etapa}: o "Limpar tudo" desce para a linha de baixo`,
+		).toBeGreaterThanOrEqual(fimDaLinha - 0.5)
+	} else {
+		expect(abaixo.limpar, `${etapa}: sem chip nem busca não há "Limpar tudo"`).toBeNull()
+	}
+	expect(raiz.rola, `${etapa}: o documento rola de lado`).toBeLessThanOrEqual(raiz.cabe)
+}
+
+const URL_COM_4_CHIPS =
+	'/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&origem=INSTAGRAM&credito=RECUSADO&busca=Ana'
+
+test('A02 os controles da barra ficam numa linha e os chips abaixo', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await entrarComoGerente(page)
+	await filaDoGerente(page, { total: 128, daAba: 312 })
+
+	for (const largura of [1024, 1280, 1440]) {
+		await page.setViewportSize({ width: largura, height: 900 })
+		const em = (estado: string) => `${estado} a ${largura} px`
+
+		await page.goto('/dwhub/leads?estado=NOVO')
+		await expect(chips(page)).toHaveCount(0)
+		await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
+		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), em('0 chips'), 0, false)
+
+		await page.goto('/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&busca=Ana')
+		await expect(chips(page)).toHaveCount(2)
+		await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
+		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), em('2 chips e busca'), 2, true)
+
+		await page.goto(URL_COM_4_CHIPS)
+		await expect(chips(page)).toHaveCount(4)
+		await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
+		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), em('4 chips e busca'), 4, true)
+	}
+
+	// o corte de 900 px: a 901 a 1ª linha cabe inteira com a caixa da busca cedendo, e a barra não rola de lado
+	await page.setViewportSize({ width: 901, height: 800 })
+	await page.goto('/dwhub/leads?estado=NOVO')
+	await expect(chips(page)).toHaveCount(0)
+	await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
+	conferirALinhaDosControles(await medirAsLinhasDaBarra(page), '0 chips a 901 px', 0, false)
+})
+
+test('A02 só com busca o Limpar tudo fica sozinho na 2ª linha', async ({ page }) => {
+	await entrarComoGerente(page)
+	await filaDoGerente(page)
+
+	for (const largura of [1024, 1440]) {
+		await page.setViewportSize({ width: largura, height: 900 })
+		await page.goto('/dwhub/leads?estado=NOVO&busca=Ana')
+		await expect(chips(page)).toHaveCount(0)
+		await expect(limparTudo(page)).toBeVisible()
+		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), `só a busca a ${largura} px`, 0, true)
+	}
+})
+
+/**
+ * A ordem do Tab na barra, do campo da busca até sair dela: cada parada com o centro da caixa e um nome para o
+ * achado. O foco sai da barra quando o elemento ativo deixa de estar dentro dela.
+ */
+async function percorrerABarraComTab(page: Page) {
+	const paradas: { nome: string; x: number; y: number }[] = []
+	const ler = () =>
+		page.evaluate(() => {
+			const ativo = document.activeElement as HTMLElement | null
+			const barra = document.querySelector('[data-slot="barra-de-filtros"]')
+			if (!ativo || !barra?.contains(ativo)) return null
+			const r = ativo.getBoundingClientRect()
+			const nome =
+				ativo
+					.closest('[data-slot="ordem-da-lista"], [data-slot="acoes-em-lote"]')
+					?.getAttribute('data-slot') ??
+				ativo.getAttribute('data-slot') ??
+				ativo.getAttribute('aria-label') ??
+				ativo.tagName
+			return { nome, x: r.x + r.width / 2, y: r.y + r.height / 2 }
+		})
+	await barra(page).locator('[data-slot="busca"] input').focus()
+	for (let i = 0; i < 20; i++) {
+		const parada = await ler()
+		if (!parada) break
+		paradas.push(parada)
+		await page.keyboard.press('Tab')
+	}
+	return paradas
+}
+
+test('a 390 a ordem do Tab na barra segue a ordem visual', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await entrarComoGerente(page)
+	await filaDoGerente(page)
+	await page.goto('/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&busca=Ana')
+	await expect(chips(page)).toHaveCount(2)
+	await expect(limparTudo(page)).toBeVisible()
+	await expect(barra(page).locator('[data-slot="ordem-da-lista"]')).toBeVisible()
+	await expect(barra(page).locator('[data-slot="acoes-em-lote"]')).toBeVisible()
+
+	const paradas = await percorrerABarraComTab(page)
+	const nomes = paradas.map(p => p.nome).join(' → ')
+	// busca, Filtros, Selecionar, os 2 chips, "Limpar tudo" e a ordem: o que a prova percorre, e não um laço vazio
+	expect(paradas.length, `o Tab passou por: ${nomes}`).toBe(7)
+	paradas.forEach((parada, i) => {
+		const antes = paradas[i - 1]
+		if (!antes) return
+		expect(
+			parada.y,
+			`"${parada.nome}" (y ${Math.round(parada.y)}) vem depois de "${antes.nome}" (y ${Math.round(antes.y)}) e está mais acima; o Tab passou por: ${nomes}`,
+		).toBeGreaterThanOrEqual(antes.y - 1)
+		if (Math.abs(parada.y - antes.y) <= 1) {
+			expect(
+				parada.x,
+				`"${parada.nome}" está na linha de "${antes.nome}" e à esquerda dele; o Tab passou por: ${nomes}`,
+			).toBeGreaterThan(antes.x)
+		}
+	})
+})
 
 // --- A4c · D04/A03 (clientes do Gerente), B04 (clientes do corretor), D03/A11 (equipe) e A07 (financiamentos) --------
 

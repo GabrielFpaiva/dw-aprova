@@ -62,7 +62,11 @@ function partesDoChip(rotulo: string): [string, string] {
 
 /**
  * A barra de filtros das listas do Hub (125-A, C-2; C · Barra de filtros, Z3haB): as abas na 1ª linha e, na de
- * baixo, a busca, o botão "Filtrar (n)", os chips removíveis, o "Limpar tudo", o "N de M", a ordem e o extra.
+ * baixo, a busca, o botão "Filtrar (n)", o "N de M", a ordem e o extra, sempre numa linha só a partir de 901 px
+ * (a caixa da busca encolhe antes de qualquer controle descer). Os chips removíveis e o "Limpar tudo" têm a linha
+ * deles, abaixo, que só existe com chip ou busca; a ordem do DOM (e a do Tab) é a da tela: os controles, depois os
+ * chips e o "Limpar tudo". No celular são três faixas na mesma ordem, sem `order`: busca e Filtros; "N de M", ordem
+ * e extra; chips e "Limpar tudo".
  *
  * O filtro é UM botão (D-17): ele abre o `FolhaDeFiltros`, que é painel ancorado sob ele no desktop e folha de baixo
  * no celular, pelo CSS. O rótulo também troca pelo CSS ("Filtrar (n)" e "Filtros (n)" no mesmo botão): nada aqui lê
@@ -167,30 +171,43 @@ export function BarraDeFiltros({
 						</AnimatePresence>
 					</div>
 				) : null}
-				{n > 0 ? (
-					<div className="dwhub-barra-de-filtros-chips">
-						{chips.map((chip, i) => {
-							const [nome, valor] = partesDoChip(chip.rotulo)
-							return (
-								<span key={`${chip.chave}|${chip.rotulo}`} className="dwhub-chip-de-filtro">
-									<span className="dwhub-chip-de-filtro-nome">{nome}</span>{' '}
-									<span className="dwhub-chip-de-filtro-valor">{valor}</span>
-									<button
-										type="button"
-										className="dwhub-chip-de-filtro-tirar"
-										data-slot="tirar-filtro"
-										aria-label={`Tirar o filtro ${chip.rotulo}`}
-										onClick={evento => tirar(i, evento)}
-									>
-										<X size={14} aria-hidden />
-									</button>
-								</span>
-							)
-						})}
+				{texto || ordem || extra ? (
+					<div className="dwhub-barra-de-filtros-resumo">
+						<span className="dwhub-barra-de-filtros-espaco" />
+						{texto ? (
+							<p className="dwhub-barra-de-filtros-total">
+								<strong className="dwhub-barra-de-filtros-numero">{texto.slice(0, fimDoNumero)}</strong>
+								{texto.slice(fimDoNumero)}
+							</p>
+						) : null}
+						{ordem ? <BotaoDeOrdem {...ordem} /> : null}
+						{extra ? <div className="dwhub-barra-de-filtros-extra">{extra}</div> : null}
 					</div>
 				) : null}
-				{comLimpar || texto || ordem ? (
-					<div className="dwhub-barra-de-filtros-resumo">
+				{n > 0 || comLimpar ? (
+					<div className="dwhub-barra-de-filtros-segunda">
+						{n > 0 ? (
+							<div className="dwhub-barra-de-filtros-chips">
+								{chips.map((chip, i) => {
+									const [nome, valor] = partesDoChip(chip.rotulo)
+									return (
+										<span key={`${chip.chave}|${chip.rotulo}`} className="dwhub-chip-de-filtro">
+											<span className="dwhub-chip-de-filtro-nome">{nome}</span>{' '}
+											<span className="dwhub-chip-de-filtro-valor">{valor}</span>
+											<button
+												type="button"
+												className="dwhub-chip-de-filtro-tirar"
+												data-slot="tirar-filtro"
+												aria-label={`Tirar o filtro ${chip.rotulo}`}
+												onClick={evento => tirar(i, evento)}
+											>
+												<X size={14} aria-hidden />
+											</button>
+										</span>
+									)
+								})}
+							</div>
+						) : null}
 						{comLimpar ? (
 							<button
 								type="button"
@@ -201,17 +218,8 @@ export function BarraDeFiltros({
 								Limpar tudo
 							</button>
 						) : null}
-						<span className="dwhub-barra-de-filtros-espaco" />
-						{texto ? (
-							<p className="dwhub-barra-de-filtros-total">
-								<strong className="dwhub-barra-de-filtros-numero">{texto.slice(0, fimDoNumero)}</strong>
-								{texto.slice(fimDoNumero)}
-							</p>
-						) : null}
-						{ordem ? <BotaoDeOrdem {...ordem} /> : null}
 					</div>
 				) : null}
-				{extra ? <div className="dwhub-barra-de-filtros-extra">{extra}</div> : null}
 			</div>
 		</div>
 	)
