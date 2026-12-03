@@ -1161,6 +1161,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   cliente`; a saída real (`CarteiraDoCorretor.transferir`) muda negociação, interesse, visita e lead, e o teste
   exigia um resultado exato que era um estado impossível (negociação aberta em nome do corretor antigo). Chame a
   escrita real. *#349 (task 118), `IniciarNegociacao.corrida`.*
+- **Módulo que decide pelo ambiente ao ser importado.** O `react-dom/client` olha se há `document` uma vez só: importado
+  no topo de um teste, antes do happy-dom, ele para de ouvir o `input` em todo arquivo que roda depois. A ordem dos
+  arquivos no `bun test` é a do disco, então passava no Mac e caía no CI às vezes. Import desses vai no `preload`, e se
+  prova rodando as duas ordens e com `--randomize --seed`. *#408, `packages/app/tests/setup.ts`.*
 - **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
   `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
   exato de cada lado. *#349 (task 118), corridas da gerente.*

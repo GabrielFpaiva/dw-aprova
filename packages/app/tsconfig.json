@@ -12,5 +12,5 @@
 		"resolveJsonModule": true,
 		"types": ["vite/client", "bun"]
 	},
-	"include": ["src", "e2e", ".storybook", "vite.config.ts", "playwright.config.ts", "capacitor.config.ts"]
+	"include": ["src", "e2e", "tests", ".storybook", "vite.config.ts", "playwright.config.ts", "capacitor.config.ts"]
 }
