@@ -32,7 +32,9 @@ test.describe('home', () => {
 		['Ver todas as dúvidas', '/duvidas'],
 	] as const) {
 		test(`"${nome}" leva a ${destino}`, async ({ page }) => {
-			await page.goto('/')
+			// sem movimento: o link sobe 56 px ao entrar na tela, e na máquina lenta do CI ele saía de baixo do
+			// ponteiro entre apertar e soltar (#408)
+			await page.goto('/?motion=0')
 			await page.getByRole('link', { name: new RegExp(nome) }).click()
 			await expect(page).toHaveURL(destino)
 		})
