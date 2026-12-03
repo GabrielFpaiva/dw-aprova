@@ -470,6 +470,14 @@ describe('regressões da revisão de estoque', () => {
 			expect(await ler()).toMatchObject(vazios)
 		})
 
+		it('publicar e ocultar mantêm os quatro campos', async () => {
+			const { repo, id, ler } = await montar()
+			await repo.updatePublicacao(id, true)
+			expect(await ler()).toMatchObject(informados)
+			await repo.updatePublicacao(id, false)
+			expect(await ler()).toMatchObject(informados)
+		})
+
 		it('recusa parcela zero, parcela que não cabe na coluna e texto acima do limite', () => {
 			const aceita = (extra: object) =>
 				CriarEmpreendimentoInputSchema.safeParse({ ...dadosEmpreendimento, ...extra }).success

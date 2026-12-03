@@ -89,6 +89,7 @@ export class MockEmpreendimentoRepository extends EmpreendimentoRepository {
 				galeria: atual.galeria,
 				publicado,
 				valor: atual.valor,
+				...atual.informacoes,
 			}),
 		)
 	}
