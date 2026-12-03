@@ -69,7 +69,7 @@ O `timestamp` de `messaging[]` vem em milissegundos (13 dígitos no exemplo da n
 
 **Files:** `usecases/ReceberMensagem.ts` e `.test.ts`; `Conversa.veioDoAnuncio(id, titulo)` (grava só se a conversa ainda
 não tem anúncio; o `save` passa a atualizar o anúncio); no `MensagemRepository`, no mock e no Drizzle,
-`doBotDesde(conversaId, texto, desde: Date, tx?): Promise<boolean>`, `confirmarEnvio(id, mid, tx?)` (só onde `id_externo` é
+`doBotEntre(conversaId, texto, de: Date, ate: Date, tx?): Promise<boolean>`, `confirmarEnvio(id, mid, tx?)` (só onde `id_externo` é
 nulo), `apagar(ids: string[], tx?)` e `ultimaDaPessoa(conversaId, tx?): Promise<Date | null>`; `atendimento/ligado.ts` com `atendimentoLigado(): boolean` (`ATENDIMENTO_LIGADO === 'true'`); ação
 `receber_mensagem` em `acoes.ts` (`{ autor, nova, estado }`) e o título dela em `packages/site/lib/hub/leituraDaAuditoria.ts`.
 
@@ -78,8 +78,10 @@ responder: boolean }`. Uma transação por evento:
 1. Abre a conversa se ela não existe (`abrirSeAusente`) e a lê travada (`findByContatoForUpdate`).
 2. **Pessoa:** `registrar` a mensagem `PESSOA`. Se já existia, para (nada muda). Senão: `veioDoAnuncio`,
    `pessoaEscreveu(em)`, `save`.
-3. **Eco:** se o `mid` já está gravado, para. Se há mensagem `BOT` com o mesmo texto gravada nos últimos 5 minutos
-   (`JANELA_DO_ECO_DO_BOT`, contada do `em` do eco), é o eco do bot: não grava nada nem muda o estado. Isso vale com ou sem
+3. **Eco:** se o `mid` já está gravado, para. Se há mensagem `BOT` com o mesmo texto e `em` entre `eco.em − 5 min` e `eco.em + 1 min`
+   (contado sempre pelo `em` do eco, a hora da Meta, nunca por `Date.now()`: a Meta reentrega o lote horas depois de um 500, e
+   a janela fechada dos dois lados impede o eco atrasado da equipe de casar com uma mensagem do bot gravada depois dele), é o
+   eco do bot: não grava nada nem muda o estado. Isso vale com ou sem
    o `message_id` gravado e com textos repetidos (o bot pode repetir "Me passa seu WhatsApp?"). Senão, `registrar` como
    `EQUIPE`, `equipeEscreveu(em)` e `save`. O limite: a equipe que manda, em 5 minutos, o mesmo texto do bot não cala o
    bot. É raro, e o dano é o bot seguir falando.
@@ -91,7 +93,8 @@ responder: boolean }`. Uma transação por evento:
 - [ ] Testes (integração, `duda_2`): a primeira mensagem abre a conversa com o anúncio; a mesma mensagem de novo dá `nova:
   false` e uma linha só; o eco desconhecido põe a conversa em `COM_PESSOA` com autor `EQUIPE`; o eco com o texto de uma
   mensagem `BOT` de 1 minuto atrás (pendente ou com outro `message_id`) não grava e não cala o bot; o mesmo texto 6 minutos
-  depois vira `EQUIPE`; a pessoa que escreve 24 h depois do eco volta ao bot (D-20);
+  depois vira `EQUIPE`; o mesmo payload de eco reentregue horas depois (o relógio adiantado) continua sendo do bot; o eco da
+  equipe cujo `em` é 2 minutos anterior a uma mensagem do bot com o mesmo texto vira `EQUIPE`; a pessoa que escreve 24 h depois do eco volta ao bot (D-20);
   `responder` é falso com a chave desligada e verdadeiro com ela ligada; o referral numa conversa que já tem anúncio não o
   troca.
 
