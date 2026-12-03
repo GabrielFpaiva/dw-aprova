@@ -132,7 +132,9 @@ describe('webhook do Instagram', () => {
 		})
 
 		it('um evento que falha responde 500, para a Meta reentregar, e o log não leva o texto', async () => {
-			const falho = { execute: () => Promise.reject(new Error('banco fora: oi')) } as unknown as ReceberMensagem
+			const falho = {
+				execute: () => Promise.reject(new Error('banco fora: oi')),
+			} as unknown as ReceberMensagem
 			const comFalha = createApp([], { rotasCruas: [webhookDoInstagram(() => falho)] })
 			const logs: string[] = []
 			const original = console.error
