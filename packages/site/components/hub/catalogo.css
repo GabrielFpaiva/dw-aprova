@@ -3122,10 +3122,23 @@ a.dwhub-linha-acao:hover {
 	white-space: nowrap;
 }
 
-/* o WhatsApp da 2ª linha é do tamanho e da cor dela: o 14 verde do link da B04 (GEpDd) o deixava maior que o CPF ao lado */
+/*
+ * O WhatsApp da 2ª linha é do tamanho e da cor dela: o 14 verde do link da B04 (GEpDd) o deixava maior que o CPF ao lado.
+ * 125-BC-fix6: e ele corre na linha de base do texto dela, sem crescer a linha. O `inline-flex` do link punha a linha
+ * de base do conjunto na do ícone de 17 px: o texto "WhatsApp" subia ~4 px e a linha da tabela saía com 70 px contra
+ * 66 no pen. Aqui o link é texto em linha e o ícone (17 px, como o pen o desenha) é centrado no corpo do texto, dentro
+ * da altura de linha dela. Fora da 2ª linha o link segue como era.
+ */
 [data-slot="segunda-linha"] .dwhub-link-whatsapp {
+	display: inline;
 	color: inherit;
 	font-size: inherit;
+}
+
+[data-slot="segunda-linha"] .dwhub-link-whatsapp svg {
+	display: inline-block;
+	margin-inline-end: var(--espaco-1);
+	vertical-align: middle;
 }
 
 /*
