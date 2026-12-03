@@ -216,6 +216,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		titulo: 'Alertas por e-mail alterados',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
 	},
+	receber_mensagem: { titulo: 'Mensagem recebida no Instagram', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_mensagem: { titulo: 'Duda respondeu no Instagram', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	registrar_dispositivo: { titulo: 'Celular registrado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	remover_dispositivo: { titulo: 'Celular removido do app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	enviar_lembrete_de_visita: { titulo: 'Lembrete da visita enviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
