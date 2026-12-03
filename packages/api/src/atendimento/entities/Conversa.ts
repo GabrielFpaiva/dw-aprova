@@ -201,11 +201,20 @@ export class Conversa extends AggregateRoot {
 		this.comPessoa(em)
 	}
 
-	/** D-20: com 24 h desde a equipe (ou o chamado), a mensagem da pessoa devolve a conversa ao bot. */
+	/**
+	 * A mensagem da pessoa devolve a conversa ao bot: a encerrada, sempre (decisão do Gabriel em 03/12: quem disse que
+	 * não tinha interesse e volta a escrever é atendido de novo); a que está com uma pessoa, 24 h depois da equipe ou do
+	 * chamado (D-20).
+	 */
 	pessoaEscreveu(em: Date): void {
-		if (this.estadoAtual !== EstadoConversa.COM_PESSOA || !this.desde) return
-		if (em.getTime() - this.desde.getTime() < VOLTA_DO_BOT_EM_MS) return
+		const encerrada = this.estadoAtual === EstadoConversa.ENCERRADA
+		const prazoDaEquipe =
+			this.estadoAtual === EstadoConversa.COM_PESSOA &&
+			this.desde !== null &&
+			em.getTime() - this.desde.getTime() >= VOLTA_DO_BOT_EM_MS
+		if (!encerrada && !prazoDaEquipe) return
 		this.desde = null
+		this.tentativas = 0
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
 	}
 

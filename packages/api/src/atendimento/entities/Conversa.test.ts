@@ -200,6 +200,22 @@ describe('Conversa', () => {
 			expect(conversa.estado).toBe(EstadoConversa.ENTREGUE)
 		})
 
+		it('a encerrada que escreve de novo volta ao bot (decisão do Gabriel, 03/12)', () => {
+			const conversa = nova()
+			conversa.semInteresse()
+			conversa.pessoaEscreveu(depois(72 * HORA))
+			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
+			expect(conversa.botFala).toBe(true)
+		})
+
+		it('a encerrada com lead volta a ENTREGUE', () => {
+			const conversa = qualificada()
+			conversa.entregue(LEAD_ID)
+			conversa.semInteresse()
+			conversa.pessoaEscreveu(T)
+			expect(conversa.estado).toBe(EstadoConversa.ENTREGUE)
+		})
+
 		it('fora de COM_PESSOA, a mensagem da pessoa não muda o estado', () => {
 			const conversa = nova()
 			conversa.barrada(MotivoDaBarra.SO_OLHANDO)

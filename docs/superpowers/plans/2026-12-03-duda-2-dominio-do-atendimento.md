@@ -151,4 +151,4 @@ DrizzleConversaRepository,MensagemRepository,MockMensagemRepository,DrizzleMensa
 - Em `BARRADA` o bot não fala (spec: só `QUALIFICANDO` e `ENTREGUE`), mas alguém precisa ler a mensagem para saber se a pessoa
   "quer comprar". A entrega 4 decide quem lê (a IA sem responder, ou uma resposta curta).
 - `equipeEscreveu` numa `ENCERRADA` leva a `COM_PESSOA`, e o bot volta 24 h depois (D-20); a spec não fala disso.
-- `ENCERRADA` não volta: a spec só prevê a volta de `BARRADA`. Se a pessoa reaparecer, é pergunta para o Gabriel.
+- `ENCERRADA` volta ao bot quando a pessoa escreve de novo (decisão do Gabriel, 03/12): `pessoaEscreveu` a devolve a `QUALIFICANDO`, ou a `ENTREGUE` com lead.

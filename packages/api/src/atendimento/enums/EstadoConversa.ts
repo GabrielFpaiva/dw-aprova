@@ -7,6 +7,6 @@ export enum EstadoConversa {
 	BARRADA = 'BARRADA',
 	/** Alguém da DW entrou, ou a pessoa pediu. O bot volta pelo D-20. */
 	COM_PESSOA = 'COM_PESSOA',
-	/** Sem interesse. */
+	/** Sem interesse. Volta ao bot quando a pessoa escreve de novo (Gabriel, 03/12). */
 	ENCERRADA = 'ENCERRADA',
 }
