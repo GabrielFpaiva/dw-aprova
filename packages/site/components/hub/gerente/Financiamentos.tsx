@@ -1,8 +1,9 @@
 import { BadgeCheck, FolderOpen, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
+import { BarraDeFiltros } from '../BarraDeFiltros'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria, etapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
@@ -75,6 +76,10 @@ export interface FinanciamentosProps {
 	 */
 	busca?: string
 	aoBuscar?: (texto: string) => void
+	/** A `trocar` da barra: sem dimensões, só o "Limpar tudo" a chama, com `busca: null` (a URL perde a busca na hora). */
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	/** O `pagina.total` da leitura, para o "N de M" (M é a contagem da aba ativa); indefinido enquanto a lista relê. */
+	total?: number
 }
 
 /** A07 · Admin — financiamentos (s1u8HC). */
@@ -116,19 +121,31 @@ export function Financiamentos(props: FinanciamentosProps) {
 					detalhe={props.aprovadosNoMes.detalhe}
 				/>
 			</div>
-			<Abas
-				gap={16}
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaFinanciamentos)}
-				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
-				<Busca
-					placeholder="Buscar cliente ou protocolo"
-					largura={250}
-					valor={props.busca}
-					aoMudar={texto => props.aoBuscar?.(texto)}
-				/>
-			</Abas>
+			{/*
+			  A barra de filtros (125-A, C-2) sem dimensões: o recorte da A07 são as abas; ficam a busca e o "N de M".
+			*/}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						gap={16}
+						ativa={props.abaAtiva}
+						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaFinanciamentos)}
+						abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+					/>
+				}
+				dimensoes={[]}
+				aoTrocar={props.aoTrocarFiltros ?? (() => {})}
+				busca={{
+					placeholder: 'Buscar cliente ou protocolo',
+					valor: props.busca ?? '',
+					aoMudar: props.aoBuscar ?? (() => {}),
+				}}
+				total={{
+					total: props.total,
+					daAba: props.contagem[props.abaAtiva],
+					unidade: ['processo', 'processos'],
+				}}
+			/>
 			<Painel titulo="Processos" subtitulo="Situação bancária de cada cliente">
 				<Tabela
 					respiro={12}

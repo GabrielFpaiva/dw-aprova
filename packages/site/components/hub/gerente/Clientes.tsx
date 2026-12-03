@@ -1,23 +1,24 @@
 import { BadgeDollarSign, Users } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import {
 	CREDITOS_NA_CARTEIRA,
 	type CreditoNaCarteira,
 	seloNaCarteira,
 	vazioDoCredito,
 } from '@/lib/hub/creditoNaCarteira'
-import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { linkDoWhatsApp } from '@/lib/hub/whatsapp'
 import { Abas } from '../Abas'
+import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import type { EstadoDaTela } from '../EstadoDaTela'
+import { CarregandoDoMiolo, FalhaDaLeitura } from '../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -67,7 +68,7 @@ export interface ClientesProps {
 	escopo?: string
 	contagem: Record<AbaClientes, number>
 	abaAtiva: AbaClientes
-	/** As opções do seletor "Todos os corretores" (task 20): os corretores da carteira que quem lê vê. */
+	/** As opções do filtro de corretor (task 20): os corretores da carteira que quem lê vê. */
 	corretores?: readonly { id: string; rotulo: string }[]
 	/** O corretor escolhido; null é todos. */
 	corretorId?: string | null
@@ -80,20 +81,140 @@ export interface ClientesProps {
 	 */
 	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'perfilRotulo' | 'acao'>>
 	aoTrocarAba?: (aba: AbaClientes) => void
-	aoFiltrarCorretor?: (id: string | null) => void
 	aoBuscar?: (texto: string) => void
 	/**
+	 * A `trocar` da barra (o ✕ do chip, o painel, o "Limpar tudo"): recebe `corretor`, `credito` e `busca`, `null`
+	 * tirando o filtro.
+	 */
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	/** O `pagina.total` da leitura, para o "N de M" (M é a contagem da aba ativa); indefinido enquanto a lista relê. */
+	total?: number
+	/**
 	 * Task 72: o filtro do crédito — a fila de quem espera a análise de crédito do Gerente. Fora do pen, só
-	 * com a API que o aplica: sem ele, o cabeçalho é o do pen.
+	 * com a API que o aplica: sem ele, a barra tem só o corretor.
 	 */
 	filtroDeCredito?: {
 		escolhido: CreditoNaCarteira | null
-		aoFiltrar?: (credito: CreditoNaCarteira | null) => void
 	}
 }
 
-/** A03 · Admin — clientes (pfG6f). */
-export function Clientes(props: ClientesProps) {
+const semTroca = () => {}
+
+/** As opções do filtro do crédito (a de "todo crédito" é a primeira da folha, `todos`). */
+const CREDITOS = CREDITOS_NA_CARTEIRA.map(c => ({ id: c.id, rotulo: c.rotulo }))
+
+/**
+ * As dimensões da barra da A03, na ordem do filtro de antes: o corretor e, com a API que o aplica, o crédito (125-A).
+ * `ausenteDoCorretor` é o que o chip diz do corretor que a URL escolheu e as opções não têm.
+ */
+export function dimensoesDaCarteira(
+	filtros: Pick<ClientesProps, 'corretores' | 'corretorId' | 'filtroDeCredito'>,
+	ausenteDoCorretor = 'Corretor sem cliente',
+): DimensaoDoFiltro[] {
+	return [
+		{
+			chave: 'corretor',
+			nome: 'Corretor',
+			icone: Users,
+			todos: 'Todos os corretores',
+			opcoes: filtros.corretores ?? [],
+			escolhido: filtros.corretorId ?? null,
+			ausente: ausenteDoCorretor,
+		},
+		...(filtros.filtroDeCredito
+			? [
+					{
+						chave: 'credito',
+						nome: 'Crédito',
+						icone: BadgeDollarSign,
+						todos: 'Todo crédito',
+						opcoes: CREDITOS,
+						escolhido: filtros.filtroDeCredito.escolhido,
+					},
+				]
+			: []),
+	]
+}
+
+/** As abas da barra: "Todos" e uma por etapa. Sem `contagem` (a leitura falhou), só os rótulos. */
+const abasDaCarteira = (contagem?: Record<AbaClientes, number>) =>
+	ABAS.map(aba => ({ ...aba, ...(contagem ? { contagem: contagem[aba.id] } : {}) }))
+
+/**
+ * A A03 com a leitura da lista falhada (matriz de estados da 125-A): a mesma tela, com a barra de filtros no lugar de
+ * sempre e a falha da leitura no lugar da carteira. Os chips do que a URL escolheu ficam à vista, para desfazer o filtro
+ * que causou a falha. Sem a leitura não há lista de corretores (o chip diz "Corretor escolhido") nem contagem: as abas
+ * ficam só com o rótulo, e o rodapé do painel diz "Não foi possível contar".
+ *
+ * É o mesmo componente da carteira (`Clientes`, com `erro`), e não outro: a barra tem de seguir montada na troca entre a
+ * carteira e a falha, ou o painel aberto some e o foco do ✕ e da busca cai no `body`.
+ */
+export interface LeituraFalhaDaCarteiraProps
+	extends Pick<
+		ClientesProps,
+		| 'escopo'
+		| 'abaAtiva'
+		| 'busca'
+		| 'corretorId'
+		| 'filtroDeCredito'
+		| 'aoTrocarAba'
+		| 'aoBuscar'
+		| 'aoTrocarFiltros'
+	> {
+	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
+	/** A falha da leitura; `null` é a leitura que corre depois de a barra ter aparecido (o `carregando` entre a falha e a lista). */
+	erro: Error | null
+}
+
+/**
+ * A tela da leitura falhada, para o `Clientes` com `erro`. Os filhos do `TelaHub` seguem as posições da carteira
+ * (cabeçalho, barra, miolo): só o miolo troca, e a barra é o 2º nos dois.
+ */
+function telaDaLeituraFalhada({ navbar, erro, escopo, ...barra }: LeituraFalhaDaCarteiraProps) {
+	// como o carregando e o erro de sempre (`EstadoDaTela`): a ação da navbar aparece, mas desenhada desabilitada
+	const acao = navbar.acao
+		? {
+				rotulo: navbar.acao.rotulo,
+				icone: navbar.acao.icone,
+				iconeNoCelular: navbar.acao.iconeNoCelular,
+				desabilitado: true as const,
+			}
+		: undefined
+	return (
+		<TelaHub navbar={{ ...navbar, acao }}>
+			<Cabecalho titulo="Clientes" subtitulo={escopo ?? 'carteira de todos os corretores'} />
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={barra.abaAtiva}
+						aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaClientes)}
+						abas={abasDaCarteira()}
+					/>
+				}
+				dimensoes={dimensoesDaCarteira(barra, 'Corretor escolhido')}
+				aoTrocar={barra.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: barra.busca ?? '',
+					aoMudar: barra.aoBuscar ?? semTroca,
+				}}
+				total={{ erro: erro !== null, unidade: ['cliente', 'clientes'] }}
+			/>
+			{erro ? <FalhaDaLeitura erro={erro} /> : <CarregandoDoMiolo />}
+		</TelaHub>
+	)
+}
+
+/**
+ * A03 · Admin — clientes (pfG6f). Com `erro` (a leitura da lista falhou), a mesma tela com a falha no lugar da carteira:
+ * os filhos do `TelaHub` ficam nas mesmas posições, e é isso que mantém a `BarraDeFiltros` montada na troca.
+ */
+export function Clientes(props: LeituraFalhaDaCarteiraProps): ReactElement
+export function Clientes(props: ClientesProps): ReactElement
+export function Clientes(entrada: ClientesProps | LeituraFalhaDaCarteiraProps) {
+	// chamada, e não montada como componente: um elemento a mais no caminho remontaria a barra
+	if ('erro' in entrada) return telaDaLeituraFalhada(entrada)
+	const props = entrada
 	// a API da task 92 manda o campo em toda linha (nulo sem telefone); a de antes, em nenhuma
 	const comContato = props.clientes.some(cliente => cliente.whatsapp !== undefined)
 	return (
@@ -107,34 +228,32 @@ export function Clientes(props: ClientesProps) {
 			<Cabecalho
 				titulo="Clientes"
 				subtitulo={`${props.contagem.TODOS} clientes · ${props.escopo ?? 'carteira de todos os corretores'}`}
-			>
-				{props.filtroDeCredito ? (
-					<div className="dwhub-filtros" data-slot="filtro-do-credito">
-						<Seletor
-							icone={BadgeDollarSign}
-							nome="Filtrar pelo crédito"
-							rotulo={rotuloDoFiltro(CREDITOS, props.filtroDeCredito.escolhido, 'Todo crédito')}
-							opcoes={CREDITOS}
-							aoEscolher={id => props.filtroDeCredito?.aoFiltrar?.((id || null) as CreditoNaCarteira | null)}
-						/>
-						<SeletorDeCorretor {...props} />
-					</div>
-				) : (
-					<SeletorDeCorretor {...props} />
-				)}
-			</Cabecalho>
-			<Abas
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaClientes)}
-				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
-				<Busca
-					placeholder="Buscar por nome ou CPF"
-					largura={300}
-					valor={props.busca}
-					aoMudar={texto => props.aoBuscar?.(texto)}
-				/>
-			</Abas>
+			/>
+			{/*
+			  A barra de filtros (125-A, C-2): as abas na 1ª linha; a busca, o "Filtrar (n)" com o corretor e o crédito, os
+			  chips e o "N de M" na de baixo. O corretor e o crédito saíram do cabeçalho.
+			*/}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={props.abaAtiva}
+						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaClientes)}
+						abas={abasDaCarteira(props.contagem)}
+					/>
+				}
+				dimensoes={dimensoesDaCarteira(props)}
+				aoTrocar={props.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: props.busca ?? '',
+					aoMudar: props.aoBuscar ?? semTroca,
+				}}
+				total={{
+					total: props.total,
+					daAba: props.contagem[props.abaAtiva],
+					unidade: ['cliente', 'clientes'],
+				}}
+			/>
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}
@@ -201,30 +320,6 @@ export function Clientes(props: ClientesProps) {
 				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 		</TelaHub>
-	)
-}
-
-/** As opções do filtro do crédito, com a de "todo" no topo. */
-const CREDITOS = comTodos(
-	'Todo crédito',
-	CREDITOS_NA_CARTEIRA.map(c => ({ id: c.id, rotulo: c.rotulo })),
-)
-
-function SeletorDeCorretor(props: ClientesProps) {
-	const corretores = comTodos('Todos os corretores', props.corretores ?? [])
-	return (
-		<Seletor
-			icone={Users}
-			nome="Filtrar por corretor"
-			rotulo={rotuloDoFiltro(
-				corretores,
-				props.corretorId ?? null,
-				'Todos os corretores',
-				'Corretor sem cliente',
-			)}
-			opcoes={corretores}
-			aoEscolher={id => props.aoFiltrarCorretor?.(id || null)}
-		/>
 	)
 }
 

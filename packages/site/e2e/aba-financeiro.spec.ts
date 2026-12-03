@@ -93,26 +93,25 @@ test.describe('Aba Financeiro da Equipe', () => {
 		await expect(page.getByText('Flavia Nunes')).toBeVisible()
 		await expect(page.getByText('Convite pendente')).toBeVisible()
 		expect(pedidos.some(u => u.includes('aba=FINANCEIRO'))).toBe(true)
+		await expect(page).toHaveURL(/\/dwhub\/equipe\?aba=FINANCEIRO$/)
+		await expect(page.getByRole('tab', { name: /Financeiro/ })).toHaveAttribute('aria-selected', 'true')
 
-		// o seletor "Filtrar por perfil" também tem a opção
-		await page.getByRole('button', { name: /Filtrar por perfil/ }).click()
-		await expect(page.getByRole('option', { name: 'Financeiro' })).toBeVisible()
+		// o perfil é a aba (125-A, C-5): a barra não tem o "Filtrar por perfil", que repetia as abas
+		await expect(page.getByRole('button', { name: /Filtrar por perfil/ })).toHaveCount(0)
 	})
 
-	test('sem a chave (API de antes), a aba e a opção do seletor não aparecem e nada pede a aba', async ({
-		page,
-	}) => {
+	test('aba-financeiro sem a chave a aba Financeiro não aparece', async ({ page }) => {
 		await entrarComoGerente(page)
 		const pedidos = await montarEquipe(page, false)
 
 		await page.goto('/dwhub/equipe')
+		// o controle positivo: a lista e as outras cinco abas estão à vista, e só a do Financeiro falta
 		await expect(page.getByText('Carla Dias')).toBeVisible()
+		await expect(page.getByRole('tab')).toHaveCount(5)
 		await expect(page.getByRole('tab', { name: /Gerentes/ })).toBeVisible()
+		await expect(page.getByRole('tab', { name: /Desativados/ })).toBeVisible()
 		await expect(page.getByRole('tab', { name: /Financeiro/ })).toHaveCount(0)
-
-		await page.getByRole('button', { name: /Filtrar por perfil/ }).click()
-		await expect(page.getByRole('option', { name: 'Gerentes' })).toBeVisible()
-		await expect(page.getByRole('option', { name: 'Financeiro' })).toHaveCount(0)
+		await expect(page.getByRole('button', { name: /Filtrar por perfil/ })).toHaveCount(0)
 		expect(pedidos.filter(u => u.includes('aba=FINANCEIRO'))).toEqual([])
 	})
 

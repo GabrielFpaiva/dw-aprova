@@ -30,7 +30,7 @@ import {
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
-import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
 	ATRIBUICOES_DA_FILA,
@@ -86,7 +86,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
-import { LeadsParaRecuperar } from '../Leads'
+import { type FiltrosDaFila, LeadsParaRecuperar } from '../Leads'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/gerente/leads` devolve (LeadsDoGerenteOutputSchema, na API). */
@@ -191,16 +191,136 @@ const ESPERA_DA_BUSCA_MS = 300
 const regiaoDaLista = () => document.querySelector<HTMLElement>('[data-slot="regiao-da-lista"]')
 
 /**
- * A02 do Gerente ligada à API (task 53). Aba, corretor, busca, triagem e atribuição (task 72) moram na URL; a troca mantém a tela e
- * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
+ * A busca da A02 com espera: o campo responde a cada letra (`escrever`) e a URL, e com ela a API, só recebe o texto
+ * (`aplicar`) depois de `ESPERA_DA_BUSCA_MS` sem digitar. Cada `buscar` cancela o timer do anterior: o "Limpar tudo"
+ * da barra chama `buscar('')` (`BarraDeFiltros`), e digitar e limpar em menos de 300 ms não deixa o texto velho
+ * chegar à URL (125-A, C-8).
+ */
+export function criarBuscaDaFila({
+	escrever,
+	aplicar,
+	ms = ESPERA_DA_BUSCA_MS,
+}: {
+	escrever: (texto: string) => void
+	aplicar: (texto: string) => void
+	ms?: number
+}) {
+	let espera: ReturnType<typeof setTimeout> | undefined
+	return {
+		buscar(novo: string) {
+			escrever(novo)
+			clearTimeout(espera)
+			espera = setTimeout(() => {
+				espera = undefined
+				aplicar(novo)
+			}, ms)
+		},
+		/** Há texto digitado esperando a URL: o "voltar" do navegador não o apaga. */
+		digitando: () => espera !== undefined,
+		/**
+		 * O "Limpar tudo": o campo zera na hora e a espera que o `buscar('')` da barra acabou de agendar morre, sem
+		 * agendar outra. A URL a troca a `mudancasDeLimparTudo`, numa chamada só com as dimensões: um `trocar({ busca: '' })`
+		 * 300 ms depois sobrescreveria o filtro que a pessoa escolheu nesse intervalo.
+		 */
+		limpar() {
+			clearTimeout(espera)
+			espera = undefined
+			escrever('')
+		},
+		cancelar() {
+			clearTimeout(espera)
+			espera = undefined
+		},
+	}
+}
+
+/**
+ * A `aoTrocar` da barra da A02: o "Limpar tudo" manda `busca` junto das dimensões, e então a espera da busca morre
+ * (`limpar`) e a URL troca numa chamada só. O ✕ do chip e o painel mandam só a chave da dimensão.
+ */
+export function trocaDaBarraDaFila(
+	fila: Pick<ReturnType<typeof criarBuscaDaFila>, 'limpar'>,
+	trocar: (mudanca: Partial<FiltrosDosLeads>) => void,
+) {
+	return (mudancas: MudancaDeFiltros) => {
+		if ('busca' in mudancas) fila.limpar()
+		trocar(mudancaDaBarra(mudancas))
+	}
+}
+
+/** As dimensões da barra da A02 com o que a tela mostra escolhido e as opções de cada uma. */
+function filtrosDaBarra(
+	aplicado: Pick<
+		NonNullable<ReturnType<typeof recorteNaTela>>,
+		'triagem' | 'atribuicao' | 'origem' | 'credito' | 'comOrigemECredito'
+	>,
+): FiltrosDaFila {
+	return {
+		triagem: { escolhido: aplicado.triagem, opcoes: TRIAGENS_DA_FILA },
+		// o estado completo do envio só com a API da 76 (review da #197)
+		atribuicao: { escolhido: aplicado.atribuicao, opcoes: atribuicoesDaFila(aplicado.comOrigemECredito) },
+		// task 76: só com a API que os aplica (o `recorte` traz os dois campos)
+		...(aplicado.comOrigemECredito
+			? {
+					origem: { escolhido: aplicado.origem, opcoes: ORIGENS_DA_FILA },
+					credito: { escolhido: aplicado.credito, opcoes: CREDITOS_DA_FILA },
+				}
+			: {}),
+	}
+}
+
+/**
+ * As dimensões da barra com a leitura falhada. Sem `recorte` para dizer o que a leitura aplicou, o chip é o que a URL
+ * escolheu, e a barra tem de poder desfazê-lo: a atribuição do estado do envio (task 76) que a URL traz entra nas
+ * opções mesmo sem a origem nem o crédito na URL, que é o que diz "API da 76" numa leitura pronta. Sem isso, o
+ * `?atribuicao=EXPIRADO` não virava chip, e a pessoa ficava presa a um filtro que a tela não mostra.
+ */
+export function filtrosDaLeituraFalhada(
+	filtros: Pick<FiltrosDosLeads, 'triagem' | 'atribuicao' | 'origem' | 'credito'>,
+): FiltrosDaFila {
+	const comOrigemECredito = !!(filtros.origem || filtros.credito)
+	const daFila = atribuicoesDaFila(comOrigemECredito)
+	const da76DaUrl = ATRIBUICOES_DA_FILA.filter(o => o.id === filtros.atribuicao)
+	const barra = filtrosDaBarra({
+		triagem: filtros.triagem ?? null,
+		atribuicao: filtros.atribuicao ?? null,
+		origem: filtros.origem ?? null,
+		credito: filtros.credito ?? null,
+		comOrigemECredito,
+	})
+	return {
+		...barra,
+		atribuicao: {
+			escolhido: barra.atribuicao.escolhido,
+			opcoes: ATRIBUICOES_DA_FILA.filter(o => daFila.includes(o) || da76DaUrl.includes(o)),
+		},
+	}
+}
+
+/**
+ * As trocas da barra (`aoTrocar`) no vocabulário da A02: só as chaves das dimensões e a busca passam. O `corretor` não
+ * passa nunca, e a aba tem o handler dela: o `?corretor=` de um link antigo não chega à chamada (D-16).
+ */
+export function mudancaDaBarra(mudancas: MudancaDeFiltros): Partial<FiltrosDosLeads> {
+	const mudanca: Partial<FiltrosDosLeads> = {}
+	if ('triagem' in mudancas) mudanca.triagem = (mudancas.triagem || null) as TriagemNaFila | null
+	if ('atribuicao' in mudancas) mudanca.atribuicao = (mudancas.atribuicao || null) as AtribuicaoNaFila | null
+	if ('origem' in mudancas) mudanca.origem = (mudancas.origem || null) as OrigemNaFila | null
+	if ('credito' in mudancas) mudanca.credito = (mudancas.credito || null) as CreditoNaFila | null
+	if ('busca' in mudancas) mudanca.busca = mudancas.busca ?? ''
+	return mudanca
+}
+
+/**
+ * A02 do Gerente ligada à API (task 53). Aba, busca, triagem, atribuição (task 72), origem e crédito (task 76) moram
+ * na URL; a troca mantém a tela e a barra do topo avisa (`manterAoTrocar`), como nas outras listas. O corretor não
+ * é lido da URL (D-16).
  */
 export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const router = useRouter()
 	const consulta = useSearchParams()
 	const filtros = lerFiltrosDosLeads(consulta)
 	const [texto, setTexto] = useState(filtros.busca)
-	const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
-	useEffect(() => () => clearTimeout(espera.current), [])
 
 	/**
 	 * Os filtros da URL de agora, e não os do render em que a busca foi agendada: a aba trocada nos
@@ -212,25 +332,31 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const trocar = (mudanca: Partial<FiltrosDosLeads>) =>
 		// sem rolar para o topo: quem troca a aba está olhando a lista
 		router.replace(rotaDosLeads({ ...atuais.current, ...mudanca }), { scroll: false })
+	const trocarAgora = useRef(trocar)
+	trocarAgora.current = trocar
 
-	const buscar = (novo: string) => {
-		setTexto(novo)
-		clearTimeout(espera.current)
-		espera.current = setTimeout(() => {
-			espera.current = undefined
-			trocar({ busca: novo })
-		}, ESPERA_DA_BUSCA_MS)
-	}
+	const [fila] = useState(() =>
+		criarBuscaDaFila({
+			escrever: setTexto,
+			aplicar: busca => trocarAgora.current({ busca }),
+		}),
+	)
+	useEffect(() => fila.cancelar, [fila])
 
 	// O "voltar" do navegador troca a busca da URL: o campo acompanha, se ninguém está digitando.
 	useEffect(() => {
-		if (espera.current === undefined) setTexto(atual => textoDoCampoDeBusca(atual, filtros.busca))
-	}, [filtros.busca])
+		if (!fila.digitando()) setTexto(atual => textoDoCampoDeBusca(atual, filtros.busca))
+	}, [filtros.busca, fila])
 
 	const pagina = lerPagina(consulta)
 	const caminho = caminhoDosLeadsDoGerente(filtros)
 	const caminhoComPagina = `${caminho}${caminho.includes('?') ? '&' : '?'}pagina=${pagina}`
 	const leitura = useLeitura<LeadsLidos>(caminhoComPagina, { manterAoTrocar: true })
+	// se a barra já apareceu nesta montagem (a falha ou a fila): o `carregando` de depois usa a mesma raiz e não a remonta
+	const barraJaApareceu = useRef(false)
+	useEffect(() => {
+		if (leitura.estado !== 'carregando') barraJaApareceu.current = true
+	}, [leitura.estado])
 	const irParaPagina = (n: number) => {
 		const rota = rotaDosLeads(filtros)
 		router.push(`${rota}${rota.includes('?') ? '&' : '?'}pagina=${n}`, { scroll: false })
@@ -412,14 +538,32 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		if (recusa !== undefined && linhaVelha(recusa)) await leitura.recarregar()
 	}
 
+	if (leitura.estado === 'erro' || (leitura.estado === 'carregando' && barraJaApareceu.current))
+		// a leitura falhou, ou corre depois de a barra já ter aparecido (o ✕ do chip na tela de erro, o erro em cache
+		// relido): a mesma tela da fila (`LeadsParaRecuperar` com `erro`) sob a mesma raiz, com a barra e os chips à vista
+		// para desfazer o filtro (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando, `erro` nulo); a
+		// barra não remonta, e o painel aberto e o foco ficam. Os filhos seguem as posições da fila: o 2º (os diálogos da
+		// triagem) e o 3º (o novo lead).
+		return (
+			<EsmaeceAoRecarregar recarregando={false}>
+				<LeadsParaRecuperar
+					navbar={navbar}
+					erro={leitura.estado === 'erro' ? leitura.erro : null}
+					abaAtiva={filtros.estado ?? 'TODOS'}
+					aoTrocarAba={aba => trocar({ estado: aba === 'TODOS' ? null : aba })}
+					busca={texto}
+					aoBuscar={fila.buscar}
+					aoTrocarFiltros={trocaDaBarraDaFila(fila, trocar)}
+					filtros={filtrosDaLeituraFalhada(filtros)}
+				/>
+				{null}
+				{novoLead.dialogo}
+			</EsmaeceAoRecarregar>
+		)
 	if (leitura.estado !== 'pronta')
 		return (
 			<>
-				<EstadoDaTela
-					forma={ESQUELETO_DA_TELA.A02}
-					navbar={navbar}
-					erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-				/>
+				<EstadoDaTela forma={ESQUELETO_DA_TELA.A02} navbar={navbar} />
 				{novoLead.dialogo}
 			</>
 		)
@@ -647,7 +791,10 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				}
 				aoFiltrarCorretor={id => trocar({ corretor: id || null })}
 				busca={texto}
-				aoBuscar={buscar}
+				aoBuscar={fila.buscar}
+				aoTrocarFiltros={trocaDaBarraDaFila(fila, trocar)}
+				// o `pagina.total` é o do recorte (aba, filtros e busca); enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : leitura.dados.pagina?.total}
 				subtituloDaFila={subtituloDaFila(prazoDeContatoDias, aplicado?.ordem ?? null)}
 				prazoDeContatoDias={prazoDeContatoDias}
 				vazio={vazioDaFila({
@@ -657,40 +804,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					origem: aplicado?.origem ?? null,
 					credito: aplicado?.credito ?? null,
 				})}
-				filtros={
-					aplicado
-						? {
-								triagem: {
-									rotulo: rotuloDoFiltro(TRIAGENS_DA_FILA, aplicado.triagem, 'Todas as triagens'),
-									opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
-								},
-								atribuicao: {
-									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, aplicado.atribuicao, 'Toda atribuição'),
-									// o estado completo do envio só com a API da 76 (review da #197)
-									opcoes: comTodos('Toda atribuição', atribuicoesDaFila(aplicado.comOrigemECredito)),
-								},
-								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),
-								aoFiltrarAtribuicao: id => trocar({ atribuicao: (id || null) as AtribuicaoNaFila | null }),
-								// task 76: só com a API que os aplica (o `recorte` traz os dois campos)
-								...(aplicado.comOrigemECredito
-									? {
-											origem: {
-												rotulo: rotuloDoFiltro(ORIGENS_DA_FILA, aplicado.origem, 'Toda origem'),
-												opcoes: comTodos('Toda origem', ORIGENS_DA_FILA),
-											},
-											credito: {
-												rotulo: rotuloDoFiltro(CREDITOS_DA_FILA, aplicado.credito, 'Todo crédito'),
-												opcoes: comTodos('Todo crédito', CREDITOS_DA_FILA),
-											},
-											aoFiltrarOrigem: (id: string) =>
-												trocar({ origem: (id || null) as OrigemNaFila | null }),
-											aoFiltrarCredito: (id: string) =>
-												trocar({ credito: (id || null) as CreditoNaFila | null }),
-										}
-									: {}),
-							}
-						: undefined
-				}
+				// o escolhido é o que a leitura diz ter aplicado (`recorteNaTela`), e só ele (review da #192)
+				filtros={aplicado ? filtrosDaBarra(aplicado) : undefined}
 				// task 95 e o botão de 17/11: só com a API que ordena (o `recorte` traz o campo `ordem`)
 				ordem={
 					aplicado?.comOrdem

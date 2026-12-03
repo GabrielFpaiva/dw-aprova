@@ -56,6 +56,26 @@ export const CarteiraComCredito: StoryObj<typeof Clientes> = {
 }
 
 /**
+ * 125-A: o corretor e o crédito ligados e a busca: dois chips, "Filtrar (2)", o "Limpar tudo" e o "1 de 342 clientes".
+ * Fora do pen e da régua.
+ */
+export const FiltradaPorCorretorECredito: StoryObj<typeof Clientes> = {
+	render: args => <Clientes {...args} />,
+	args: {
+		...(CarteiraComCredito.args as ClientesProps),
+		corretores: [
+			{ id: 'c1', rotulo: 'Marina Souza' },
+			{ id: 'c2', rotulo: 'Diego Barros' },
+		],
+		corretorId: 'c1',
+		filtroDeCredito: { escolhido: 'AGUARDANDO_ANALISE' },
+		busca: 'ana',
+		total: 1,
+		clientes: (CarteiraComCredito.args as ClientesProps).clientes.slice(0, 1),
+	},
+}
+
+/**
  * Task 41: a aba "Contrato assinado" com um assinado e um entregue, cada um com o seu selo. Fora do pen:
  * as telas A03, B04 e B16 do pen não têm cliente entregue (a task 36 pode acrescentar).
  */

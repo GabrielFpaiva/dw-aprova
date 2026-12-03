@@ -138,6 +138,9 @@ export function FinanciamentosConectada({
 				aoTrocarAba={nova => trocar({ etapa: nova === 'TODOS' ? null : nova })}
 				busca={busca.texto}
 				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
+				// o `pagina.total` é o do recorte (aba e busca); enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : leitura.dados.pagina?.total}
 				processos={processos.map(p => ({
 					id: p.id,
 					cliente: p.cliente,

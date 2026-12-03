@@ -106,6 +106,8 @@ export function Auditoria(props: AuditoriaProps) {
 					icone={List}
 					nome="Filtrar por evento"
 					rotulo={rotuloDoFiltro(CATEGORIAS, filtros.categoria, 'Todos os eventos')}
+					// o estado ativo (125-A, D-5): o evento, a pessoa e o perfil têm "todos"; o período, não
+					ativo={!!filtros.categoria}
 					opcoes={CATEGORIAS}
 					aoEscolher={id => props.aoFiltrar?.({ categoria: (id || null) as CategoriaDaA12 | null })}
 				/>
@@ -115,6 +117,7 @@ export function Auditoria(props: AuditoriaProps) {
 					nome="Filtrar por pessoa"
 					// a pessoa escolhida pode não ter agido no período novo: as opções são só quem agiu nele
 					rotulo={rotuloDoFiltro(pessoas, filtros.pessoa, 'Todas as pessoas', 'Pessoa sem evento no período')}
+					ativo={!!filtros.pessoa}
 					opcoes={pessoas}
 					aoEscolher={id => props.aoFiltrar?.({ pessoa: id || null })}
 				/>
@@ -123,6 +126,7 @@ export function Auditoria(props: AuditoriaProps) {
 					icone={Shield}
 					nome="Filtrar por perfil"
 					rotulo={rotuloDoFiltro(PERFIS, filtros.perfil, 'Todos os perfis')}
+					ativo={!!filtros.perfil}
 					opcoes={PERFIS}
 					aoEscolher={id => props.aoFiltrar?.({ perfil: (id || null) as PerfilDaA12 | null })}
 				/>

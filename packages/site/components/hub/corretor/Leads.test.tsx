@@ -5,8 +5,9 @@ import { mockarNavegacao } from '@/lib/testes/navegacao'
 import { type ItemDoMenu, ItensDoMenu, MenuDaLinha } from '../MenuDaLinha'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
-const { ComOrdem, Padrao } = await import('./Leads.stories')
+const { Padrao } = await import('./Leads.stories')
 const { LeadsDoCorretor: Leads, Liberacao, AcoesDaLinhaDoLead, itensDoMenuDoLead } = await import('./Leads')
+const { abaDoCorretor } = await import('./conectadas/LeadsConectada')
 
 type PropsDaB02 = ComponentProps<typeof Leads>
 
@@ -492,24 +493,84 @@ describe('hub · B02 meus leads · a parte que a linha não tem', () => {
 
 /** Pedido de 17/11: o lead cadastrado por último ficava na última página. Um clique inverte a lista. */
 describe('hub · B02 meus leads · o botão "Mais recentes / Mais antigos"', () => {
-	it('aparece só com a ordem (a API que ordena), no cabeçalho, ao lado do filtro de status', () => {
-		expect(renderToStaticMarkup(<Leads {...(Padrao.args as PropsDaB02)} />)).not.toContain(
+	it('aparece só com a ordem (a API que ordena), no fim da barra, depois do "N leads"', () => {
+		const padrao = Padrao.args as PropsDaB02
+		expect(renderToStaticMarkup(<Leads {...padrao} ordem={undefined} />)).not.toContain(
 			'data-slot="ordem-da-lista"',
 		)
-		const html = renderToStaticMarkup(<Leads {...(ComOrdem.args as PropsDaB02)} />)
+		const html = renderToStaticMarkup(<Leads {...padrao} />)
 		expect(html).toMatch(/data-slot="ordem-da-lista" data-ordem="RECENTES">[\s\S]*?Mais recentes<\/button>/)
 		expect(html).toContain('title="Mostrar os mais antigos primeiro"')
-		// no cabeçalho, junto do filtro de status: a linha das abas fica como era, com a busca ao lado
+		// na barra, e não mais no cabeçalho ao lado do seletor de status (que saiu)
 		expect(html).toMatch(
-			/<header class="dwhub-cabecalho">[\s\S]*?Filtrar por status[\s\S]*?data-slot="ordem-da-lista"[\s\S]*?<\/header>/,
+			/data-slot="barra-de-filtros"[\s\S]*?dwhub-barra-de-filtros-total[\s\S]*?data-slot="ordem-da-lista"[\s\S]*?Fila de leads/,
+		)
+		expect(html.match(/<header class="dwhub-cabecalho">[\s\S]*?<\/header>/)?.[0]).not.toContain(
+			'data-slot="ordem-da-lista"',
 		)
 	})
 
 	it('diz a ordem em que a lista está e oferece a outra', () => {
 		const html = renderToStaticMarkup(
-			<Leads {...(ComOrdem.args as PropsDaB02)} ordem={{ ordem: 'ANTIGOS', aoTrocar: () => {} }} />,
+			<Leads {...(Padrao.args as PropsDaB02)} ordem={{ ordem: 'ANTIGOS', aoTrocar: () => {} }} />,
 		)
 		expect(html).toMatch(/data-ordem="ANTIGOS">[\s\S]*?Mais antigos<\/button>/)
 		expect(html).toContain('title="Mostrar os mais recentes primeiro"')
+	})
+})
+
+/**
+ * 125-A (D-6, C-4): o seletor "Todos os status" saiu (ele só dava o "Recuperado", que não tinha aba), e a B02 não tem
+ * dimensões: a barra é as abas, a busca, o "N leads" e a ordem, sem o botão "Filtrar".
+ */
+describe('hub · B02 meus leads · a barra de filtros e a aba Recuperado', () => {
+	const base = Padrao.args as PropsDaB02
+
+	it('a aba Recuperado abre com ?estado=RECUPERADO', () => {
+		const aba = abaDoCorretor(new URLSearchParams('estado=RECUPERADO'))
+		expect(aba).toBe('RECUPERADO')
+		const html = renderToStaticMarkup(<Leads {...base} abaAtiva={aba} />)
+		expect(html).toMatch(/aria-selected="true"[^>]*data-aba="RECUPERADO"[^>]*>Recuperado/)
+		// entre "Em avaliação" e "Sem possibilidade"
+		expect(html).toMatch(
+			/data-aba="EM_AVALIACAO"[\s\S]*data-aba="RECUPERADO"[\s\S]*data-aba="SEM_POSSIBILIDADE"/,
+		)
+		// e a fila vazia diz de qual aba
+		expect(renderToStaticMarkup(<Leads {...base} abaAtiva={aba} leads={[]} />)).toContain(
+			'Nenhum lead em &quot;Recuperado&quot;.',
+		)
+	})
+
+	it('o estado que a fila não conhece cai em Todos', () => {
+		expect(abaDoCorretor(new URLSearchParams('estado=INVENTADO'))).toBe('TODOS')
+		expect(abaDoCorretor(new URLSearchParams(''))).toBe('TODOS')
+	})
+
+	it('sem o "Todos os status" e sem o "Filtrar": a barra é as abas, a busca, o total e a ordem', () => {
+		const html = renderToStaticMarkup(<Leads {...base} />)
+		expect(html).not.toContain('Todos os status')
+		expect(html).not.toContain('Filtrar por status')
+		expect(html).not.toContain('data-slot="seletor"')
+		expect(html).not.toContain('data-slot="filtrar"')
+		expect(html).not.toContain('data-slot="filtros-da-fila"')
+		const posicao = (trecho: string) => html.indexOf(trecho)
+		expect(posicao('data-slot="barra-de-filtros"')).toBeLessThan(posicao('role="tablist"'))
+		expect(posicao('role="tablist"')).toBeLessThan(posicao('placeholder="Buscar lead"'))
+		expect(posicao('placeholder="Buscar lead"')).toBeLessThan(posicao('Fila de leads'))
+	})
+
+	it('o "N de M leads": N é o total do recorte, M a contagem da aba; relendo, sem número', () => {
+		const total = (extra: Partial<PropsDaB02>) =>
+			renderToStaticMarkup(<Leads {...base} {...extra} />).match(
+				/<p class="dwhub-barra-de-filtros-total">(.*?)<\/p>/,
+			)?.[1]
+		expect(total({})).toBe('<strong class="dwhub-barra-de-filtros-numero">8</strong> leads')
+		expect(total({ abaAtiva: 'NOVO', total: 1 })).toBe(
+			'<strong class="dwhub-barra-de-filtros-numero">1</strong> de 2 leads',
+		)
+		expect(total({ abaAtiva: 'NOVO', total: 2 })).toBe(
+			'<strong class="dwhub-barra-de-filtros-numero">2</strong> leads',
+		)
+		expect(total({ total: undefined })).toBeUndefined()
 	})
 })
