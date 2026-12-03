@@ -218,7 +218,7 @@ const CARTEIRA_DO_GERENTE = {
 	clientes: [
 		clienteDoGerente('g1', 'Ana Paula Moreira'),
 		clienteDoGerente('g2', 'Bruno Carvalho Lima de Albuquerque Cavalcanti', {
-			etapa: 'EM_NEGOCIACAO',
+			etapa: 'NEGOCIACAO_INICIADA',
 			correspondente: null,
 			unidade: null,
 			whatsapp: null,

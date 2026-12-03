@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
+import type { ComponentProps } from 'react'
 import { ErroDaApi } from '@/lib/hub/api'
+import { useBuscaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { clicar, esperar, montarSemDom, porSlot, propsDoTipo } from '@/lib/testes/semDom'
+import { BarraDeFiltros } from '../../BarraDeFiltros'
+import { Busca } from '../../Busca'
+import { LeadsDoCorretor } from '../Leads'
+import { Padrao } from '../Leads.stories'
 import { confirmarLiberacao, rotuloDoContato } from './LeadsConectada'
 
 /** Os passos da B03, gravando a ordem em que a tela os chama. */
@@ -83,5 +90,38 @@ describe('hub · B02 rótulo do botão de contato', () => {
 		expect(rotuloDoContato('CONTATO_REALIZADO', 'EM_AVALIACAO')).toBe('Enviar para avaliação')
 		expect(rotuloDoContato('SEM_POSSIBILIDADE', 'CONTATO_PENDENTE')).toBe('Reabrir')
 		expect(rotuloDoContato('EM_AVALIACAO', null)).toBeNull()
+	})
+})
+
+describe('corretor/conectadas/LeadsConectada · a busca da barra (125-A, C-8)', () => {
+	/**
+	 * A B02 não tem dimensões: o "Limpar tudo" só zera a busca. O campo é o do `useBuscaNaUrl`, que manda o texto à URL
+	 * 300 ms depois de parar de digitar: sem o `aoMudar('')` da barra, o campo ficava com o texto e a URL o ganhava.
+	 */
+	it('digitar e limpar em menos de 300 ms não traz a busca velha', async () => {
+		const trocar = mock((_mudancas: Record<string, string | null | undefined>) => {})
+		// a tela conectada: o hook da busca na URL, a B02 com as props que a conectada dá, e a barra que ela monta
+		const tela = montarSemDom(() => {
+			const busca = useBuscaNaUrl(new URLSearchParams(), trocar)
+			const b02 = LeadsDoCorretor({
+				...(Padrao.args as ComponentProps<typeof LeadsDoCorretor>),
+				busca: busca.texto,
+				aoBuscar: busca.aoMudar,
+				aoTrocarFiltros: trocar,
+			})
+			const barra = propsDoTipo(b02, BarraDeFiltros)
+			if (!barra) throw new Error('a B02 não montou a BarraDeFiltros')
+			return BarraDeFiltros(barra)
+		}, {})
+		const campo = () => propsDoTipo(tela.arvore, Busca)
+
+		campo()?.aoMudar?.('ana')
+		expect(campo()?.valor).toBe('ana')
+		clicar(porSlot(tela.arvore, 'limpar-tudo')[0])
+		await esperar(450)
+
+		expect(campo()?.valor).toBe('')
+		expect(trocar.mock.calls.filter(([mudancas]) => mudancas.busca)).toEqual([])
+		tela.desmontar()
 	})
 })

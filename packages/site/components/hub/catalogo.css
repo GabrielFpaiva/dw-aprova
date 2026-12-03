@@ -5083,6 +5083,279 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 }
 
 /*
+ * C · Barra de filtros (Z3haB, 125-A): as abas na 1ª linha e, na de baixo, a busca, o "Filtrar (n)", os chips, o
+ * "Limpar tudo", o "N de M", a ordem e o extra. O que muda abaixo de 900 px fica no bloco do celular, no fim.
+ */
+.dwhub-barra-de-filtros {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+}
+
+.dwhub-barra-de-filtros-linha {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+	align-items: center;
+	padding: 0 4px;
+}
+
+/* No desktop o resumo não é caixa: o "Limpar tudo", o espaço, o total e a ordem são itens da linha. */
+.dwhub-barra-de-filtros-resumo {
+	display: contents;
+}
+
+.dwhub-barra-de-filtros-espaco {
+	flex: 1 1 0;
+}
+
+.dwhub-barra-de-filtros-total {
+	flex-shrink: 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	white-space: nowrap;
+}
+
+.dwhub-barra-de-filtros-numero {
+	color: var(--text-primary);
+	font-weight: 700;
+}
+
+.dwhub-barra-de-filtros-limpar {
+	flex-shrink: 0;
+}
+
+.dwhub-barra-de-filtros-extra {
+	display: flex;
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+/* C · Filtro (qZ4Xk) é o gatilho do `.dwhub-seletor`; C · Filtro ativo (z1YHm) leva também o negrito e a seta navy. */
+.dwhub-filtrar-raiz {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.dwhub-filtrar[data-ativo] {
+	font-weight: 700;
+}
+
+.dwhub-filtrar[data-ativo] .dwhub-seletor-seta {
+	color: var(--navy);
+}
+
+/* O mesmo botão nas duas larguras: "Filtrar (n)" no desktop, "Filtros (n)" no celular, só pelo CSS. */
+.dwhub-filtrar-estreito {
+	display: none;
+}
+
+/* C · Chip de filtro (clYXf) */
+.dwhub-barra-de-filtros-chips {
+	display: flex;
+	gap: var(--espaco-2);
+	align-items: center;
+}
+
+.dwhub-chip-de-filtro {
+	display: inline-flex;
+	flex-shrink: 0;
+	gap: var(--espaco-1);
+	align-items: center;
+	height: 36px;
+	padding: 0 var(--espaco-1) 0 var(--espaco-8);
+	background: var(--navy-soft);
+	border-radius: 999px;
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	font-size: var(--texto-3);
+	white-space: nowrap;
+}
+
+.dwhub-chip-de-filtro-nome {
+	color: var(--text-secondary);
+	font-weight: 600;
+}
+
+.dwhub-chip-de-filtro-valor {
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-chip-de-filtro-tirar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	background: var(--surface);
+	border: 0;
+	border-radius: 999px;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+/*
+ * O `FolhaDeFiltros` (D-17): no desktop, painel ancorado sob o "Filtrar (n)"; o bloco do celular o põe no pé da
+ * janela. O fundo cobre a tela (o toque fora fecha, e o `html:has(.dwhub-fundo-escurecido)` trava a rolagem), mas no
+ * desktop não escurece: o painel é do tamanho de um menu.
+ */
+.dwhub-folha-de-filtros-raiz {
+	display: contents;
+}
+
+.dwhub-fundo-escurecido.dwhub-folha-de-filtros-fundo {
+	padding: 0;
+	background: transparent;
+}
+
+.dwhub-folha-de-filtros {
+	position: absolute;
+	top: calc(100% + var(--espaco-2));
+	left: 0;
+	z-index: 11;
+	display: flex;
+	flex-direction: column;
+	width: 440px;
+	/* `--folha-max`: o que sobra até o pé da janela, medido ao abrir (o botão pode estar no meio da tela) */
+	max-height: min(560px, var(--folha-max, 70vh));
+	overflow: hidden;
+	background: var(--surface);
+	border-radius: var(--radius-card);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	box-shadow: 0 24px 60px -8px #12284c59;
+}
+
+/*
+ * No desktop o painel pode abrir para cima (`data-lado`, que o `FolhaDeFiltros` mede): com o botão perto do pé da
+ * janela e a página travada, embaixo não caberia. `--folha-recuo`: o quanto ele invade o botão quando nem o maior
+ * dos lados tem o piso. A folha do celular é fixa no pé e não lê nenhum dos dois.
+ */
+@media (min-width: 901px) {
+	.dwhub-folha-de-filtros {
+		margin-top: calc(-1 * var(--folha-recuo, 0px));
+	}
+
+	.dwhub-folha-de-filtros[data-lado="cima"] {
+		top: auto;
+		bottom: calc(100% + var(--espaco-2));
+		margin-top: 0;
+		margin-bottom: calc(-1 * var(--folha-recuo, 0px));
+	}
+}
+
+.dwhub-folha-de-filtros-cabecalho {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding: var(--espaco-8) var(--espaco-10);
+	border-bottom: 1px solid var(--border-soft);
+}
+
+.dwhub-folha-de-filtros-cabecalho h2 {
+	flex: 1;
+	color: var(--text-primary);
+	font-size: var(--texto-7);
+	font-weight: 700;
+}
+
+/* O título recebe o foco ao abrir (`useFocoDoDialogo`): sem anel, como o cartão do `Dialogo`. */
+.dwhub-folha-de-filtros-cabecalho h2:focus-visible {
+	outline: none;
+}
+
+.dwhub-folha-de-filtros-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+	min-height: 0;
+	padding: var(--espaco-10);
+	overflow-y: auto;
+}
+
+.dwhub-folha-de-filtros-grupo {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.dwhub-folha-de-filtros-grupo legend {
+	display: flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	padding: 0 0 var(--espaco-4);
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	font-weight: 700;
+}
+
+/* A dimensão com filtro ligado (a que tem chip, L-1) */
+.dwhub-folha-de-filtros-grupo[data-ligada] legend {
+	color: var(--navy);
+}
+
+.dwhub-folha-de-filtros-opcoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+}
+
+.dwhub-opcao-de-filtro {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	height: 40px;
+	padding: 0 var(--espaco-8);
+	background: var(--surface);
+	border-radius: 999px;
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.dwhub-opcao-de-filtro input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.dwhub-opcao-de-filtro:has(input:checked) {
+	background: var(--navy-soft);
+	outline-color: var(--navy);
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-opcao-de-filtro:has(input:focus-visible) {
+	outline: 2px solid var(--navy);
+	outline-offset: 2px;
+}
+
+.dwhub-folha-de-filtros-rodape {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding: var(--espaco-8) var(--espaco-10);
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-folha-de-filtros-aviso {
+	flex: 1;
+	min-width: 0;
+	color: var(--danger);
+	font-size: var(--texto-3);
+	font-weight: 600;
+}
+
+/*
  * ==========================================================================================
  * Celular e telas estreitas (frente N2 da supertask de 29/09; anexo B, itens 10–14 e 65–69)
  * ==========================================================================================
@@ -6261,7 +6534,8 @@ html:has(.dwhub-fundo-escurecido) {
 	button.dwhub-painel-acao,
 	a.dwhub-cabecalho-atalho,
 	.dwhub-visualizador-icone,
-	.dwhub-dialogo-fechar {
+	.dwhub-dialogo-fechar,
+	.dwhub-chip-de-filtro-tirar {
 		position: relative;
 	}
 
@@ -6271,7 +6545,8 @@ html:has(.dwhub-fundo-escurecido) {
 	button.dwhub-painel-acao::before,
 	a.dwhub-cabecalho-atalho::before,
 	.dwhub-visualizador-icone::before,
-	.dwhub-dialogo-fechar::before {
+	.dwhub-dialogo-fechar::before,
+	.dwhub-chip-de-filtro-tirar::before {
 		position: absolute;
 		top: 50%;
 		left: 50%;
@@ -6578,4 +6853,160 @@ html:has(.dwhub-fundo-escurecido) {
 	padding: var(--espaco-9) var(--espaco-12);
 	color: var(--text-muted);
 	font-size: var(--texto-3);
+}
+
+/*
+ * A barra de filtros no celular (125-A, C-6): uma linha "busca + Filtros (n) + extra", os chips numa linha que rola de
+ * lado dentro dela (a página não rola), e o "N de M", o "Limpar tudo" e a ordem embaixo. O `FolhaDeFiltros` vira a
+ * folha de baixo: o mesmo componente do painel do desktop, só a posição muda (D-17). As abas rolam de lado com a
+ * borda esmaecida do lado que corta (`Abas.tsx` marca `data-corta-antes` e `data-corta-depois`; C-7).
+ */
+@media (max-width: 900px) {
+	/* a caixa da busca cede o que o "Filtros (n)" e o extra precisam; o campo (300 inline) cresce ou encolhe com ela */
+	.dwhub-barra-de-filtros-busca {
+		display: flex;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-busca > .dwhub-busca {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-extra {
+		margin-left: 0;
+	}
+
+	.dwhub-barra-de-filtros-chips {
+		order: 1;
+		flex-basis: 100%;
+		/*
+		 * O `overflow-x: auto` faz o `overflow-y` computado virar `auto`: a faixa cortava o `::before` de 44 px do ✕
+		 * (o chip tem 36) na altura dela e rolava 4 px na vertical. A folga de cima e de baixo, devolvida pela margem
+		 * negativa, dá lugar ao `::before` sem mudar o tamanho da faixa na linha.
+		 */
+		padding-block: var(--espaco-1);
+		margin-block: calc(-1 * var(--espaco-1));
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	/* a ordem não espreme o rótulo em duas linhas: o que não cabe desce, e ela fica à direita */
+	.dwhub-barra-de-filtros-resumo {
+		display: flex;
+		flex-wrap: wrap;
+		order: 2;
+		flex-basis: 100%;
+		gap: var(--espaco-2) var(--espaco-4);
+		align-items: center;
+	}
+
+	.dwhub-barra-de-filtros-total {
+		order: 0;
+	}
+
+	.dwhub-barra-de-filtros-limpar {
+		order: 1;
+	}
+
+	.dwhub-barra-de-filtros-espaco {
+		order: 2;
+	}
+
+	.dwhub-barra-de-filtros-resumo > [data-slot="ordem-da-lista"] {
+		flex-shrink: 0;
+		order: 3;
+		margin-left: auto;
+	}
+
+	.dwhub-filtrar-largo {
+		display: none;
+	}
+
+	.dwhub-filtrar-estreito {
+		display: inline;
+	}
+
+	/* a folha escurece a tela, com o tom do `.dwhub-fundo-escurecido` */
+	.dwhub-fundo-escurecido.dwhub-folha-de-filtros-fundo {
+		background: #12284ca6;
+	}
+
+	.dwhub-folha-de-filtros {
+		position: fixed;
+		top: auto;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: auto;
+		max-height: 85dvh;
+		border-radius: var(--radius-card) var(--radius-card) 0 0;
+		outline: 0;
+	}
+
+	/* o "Ver N" ocupa o pé; o aviso de erro, quando há, fica ao lado dele */
+	.dwhub-folha-de-filtros-aviso:empty {
+		flex: none;
+	}
+
+	.dwhub-folha-de-filtros-rodape > .dwhub-botao {
+		flex: 1 1 auto;
+	}
+
+	.dwhub-abas-lista[data-corta-depois] {
+		mask-image: linear-gradient(to right, #000 calc(100% - var(--espaco-16)), transparent);
+	}
+
+	.dwhub-abas-lista[data-corta-antes] {
+		mask-image: linear-gradient(to left, #000 calc(100% - var(--espaco-16)), transparent);
+	}
+
+	.dwhub-abas-lista[data-corta-antes][data-corta-depois] {
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			#000 var(--espaco-16),
+			#000 calc(100% - var(--espaco-16)),
+			transparent
+		);
+	}
+}
+
+/*
+ * Abas que rolam de lado dentro da lista em qualquer largura (`Abas` com `rolaSempre`, 125-A): a B02 tem sete e passam de
+ * 1024 px, onde a página rolaria de lado. O resto das telas só rola a 390 px (o bloco do celular acima), porque a lista
+ * que rola corta o anel de foco das abas. Aqui o anel cabe: o respiro de 6 px em cima, embaixo e dos lados (o anel tem 2 px
+ * de traço e 2 de afastamento, e a lista que rola o cortaria na borda de "Todos" e da última aba) sai da conta com a
+ * margem negativa, e a lista segue com a altura e a posição de sempre. O `max-width` deixa a folga da esquerda sair da
+ * caixa e guarda a da direita dentro dela: com a dos dois lados a lista passaria da borda da barra e a barra rolaria de
+ * lado. O `scroll-padding-inline` é a mesma folga para a rolagem que o navegador faz sozinho (o foco, o `scrollIntoView`).
+ */
+.dwhub-abas-lista[data-rola-sempre] {
+	max-width: calc(100% + var(--espaco-1));
+	padding-block: var(--espaco-1);
+	padding-inline: var(--espaco-1);
+	margin-block: calc(var(--espaco-1) * -1);
+	margin-inline: calc(var(--espaco-1) * -1);
+	scroll-padding-inline: var(--espaco-1);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-depois] {
+	mask-image: linear-gradient(to right, #000 calc(100% - var(--espaco-16)), transparent);
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-antes] {
+	mask-image: linear-gradient(to left, #000 calc(100% - var(--espaco-16)), transparent);
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-antes][data-corta-depois] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		#000 var(--espaco-16),
+		#000 calc(100% - var(--espaco-16)),
+		transparent
+	);
 }

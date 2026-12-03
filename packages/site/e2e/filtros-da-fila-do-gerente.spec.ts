@@ -90,6 +90,18 @@ async function fila(page: Page, comRecorte: boolean) {
 
 const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
 
+/** O botão "Filtrar (n)" da barra (125-A3): um só para todas as dimensões, que abre o painel "Filtros". */
+const filtrar = (page: Page) => page.locator('[data-slot="filtrar"]')
+
+/** Abre o painel, escolhe a opção (vale na hora, D-12) e fecha o painel. */
+async function escolherNoPainel(page: Page, opcao: string) {
+	await filtrar(page).click()
+	const painel = page.getByRole('dialog', { name: 'Filtros' })
+	await painel.getByText(opcao, { exact: true }).click()
+	await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+	await expect(painel).toHaveCount(0)
+}
+
 test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarregar mantém', async ({
 	page,
 }) => {
@@ -98,30 +110,31 @@ test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarr
 	await page.goto('/dwhub/leads')
 	await expect(linhas(page)).toHaveCount(2)
 
-	await page.getByRole('button', { name: 'Filtrar por triagem' }).click()
-	await page.getByRole('option', { name: 'Não triado' }).click()
+	await escolherNoPainel(page, 'Não triado')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?triagem=NAO_TRIADO&ordem=RECENTES&pagina=1')
 	await expect(linhas(page)).toHaveCount(1)
 	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')
+	await expect(filtrar(page)).toContainText('Filtrar (1)')
+	await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
 
-	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
-	await page.getByRole('option', { name: 'Aguardando aceite' }).click()
+	await escolherNoPainel(page, 'Aguardando aceite')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE$/)
 	await expect
 		.poll(() => pedidos.at(-1))
 		.toBe('/hub/dono/leads?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE&ordem=RECENTES&pagina=1')
 
 	await page.reload()
-	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toContainText('Não triado')
-	await expect(page.getByRole('button', { name: 'Filtrar por atribuição' })).toContainText(
-		'Aguardando aceite',
-	)
+	await expect(filtrar(page)).toContainText('Filtrar (2)')
+	await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'Tirar o filtro Atribuição: Aguardando aceite' }),
+	).toBeVisible()
 
-	// "Todas as triagens" tira o filtro da URL e da API
-	await page.getByRole('button', { name: 'Filtrar por triagem' }).click()
-	await page.getByRole('option', { name: 'Todas as triagens' }).click()
+	// o ✕ do chip tira o filtro da URL e da API
+	await page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' }).click()
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=AGUARDANDO_ACEITE$/)
+	await expect(filtrar(page)).toContainText('Filtrar (1)')
 })
 
 /**
@@ -174,7 +187,7 @@ test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', asyn
 	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
 	await expect(linhas(page)).toHaveCount(1)
 
-	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toHaveCount(0)
+	await expect(filtrar(page)).toHaveCount(0)
 	await expect(page.locator('[data-slot="ordem-da-lista"]')).toHaveCount(0)
 })
 
@@ -304,6 +317,133 @@ test('o lead que ganhou corretor com o "Enviar lead" aberto: a API recusa e o di
 	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado' })).toHaveCount(0)
 })
 
+/**
+ * Matriz de estados da 125-A: a leitura que falha traz o erro de sempre com a barra acima dele. O chip do filtro
+ * que a URL escolheu fica à vista para desfazer, o painel diz que não deu para contar, e o esqueleto de antes (a
+ * primeira leitura) segue sem a barra.
+ */
+test('a leitura que falha mantém a barra e o chip para desfazer o filtro', async ({ page }) => {
+	await entrarComoGerente(page)
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => route.fulfill({ status: 502, body: 'Bad Gateway' }))
+	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+
+	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+	await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
+	await expect(filtrar(page)).toContainText('Filtrar (1)')
+	await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
+
+	await filtrar(page).click()
+	const painel = page.getByRole('dialog', { name: 'Filtros' })
+	await expect(painel).toContainText('Não foi possível contar')
+	await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+	await expect(painel).toHaveCount(0)
+
+	// desfazer o filtro pelo chip: a URL volta à fila inteira, mesmo com a leitura ainda falhando
+	await page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page.getByRole('button', { name: /^Tirar o filtro/ })).toHaveCount(0)
+})
+
+/**
+ * A fila que lê bem e, com a triagem escolhida, falha: o filtro que a pessoa acabou de pôr derruba a leitura. A barra
+ * é a mesma nos dois estados (a fila e a falha), então o que estava aberto e o foco ficam.
+ */
+async function filaQueFalhaComATriagem(page: Page) {
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		const url = new URL(route.request().url())
+		if (url.searchParams.get('triagem')) return route.fulfill({ status: 502, body: 'Bad Gateway' })
+		return json(route, { ...FILA, recorte: { triagem: null, atribuicao: null } })
+	})
+}
+
+test('a leitura que falha com o painel aberto mantém o painel e diz Não foi possível contar', async ({
+	page,
+}) => {
+	await entrarComoGerente(page)
+	await filaQueFalhaComATriagem(page)
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(2)
+
+	await filtrar(page).click()
+	const painel = page.getByRole('dialog', { name: 'Filtros' })
+	await expect(painel).toBeVisible()
+	// o nó do painel de agora: se a barra remontar, o painel que sobra é outro (ou nenhum)
+	await painel.evaluate(el => {
+		el.dataset.marca = 'o-mesmo'
+	})
+	await painel.getByText('Não triado', { exact: true }).click()
+
+	// a leitura do recorte novo falha com o painel aberto: o erro aparece sob a barra, e o painel fica
+	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+	await expect(painel).toBeVisible()
+	await expect(painel).toHaveAttribute('data-marca', 'o-mesmo')
+	await expect(painel).toContainText('Não foi possível contar')
+	await expect(painel.getByRole('radio', { name: 'Não triado' })).toBeChecked()
+	await expect(painel.getByRole('radio', { name: 'Não triado' })).toBeFocused()
+	await expect(filtrar(page)).toHaveAttribute('aria-expanded', 'true')
+	await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
+
+	// e o painel segue funcionando: desfazer a escolha por ele traz a fila de volta, ainda com o painel aberto
+	await painel.getByText('Todas as triagens', { exact: true }).click()
+	await expect(linhas(page)).toHaveCount(2)
+	await expect(painel).toHaveAttribute('data-marca', 'o-mesmo')
+	await expect(painel).not.toContainText('Não foi possível contar')
+	await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+	await expect(painel).toHaveCount(0)
+	await expect(filtrar(page)).toBeFocused()
+})
+
+test('o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page }) => {
+	await entrarComoGerente(page)
+	await filaQueFalhaComATriagem(page)
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(2)
+
+	await escolherNoPainel(page, 'Não triado')
+	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+	const chip = page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })
+	await expect(chip).toBeVisible()
+
+	// o ✕ do único chip leva o foco ao "Filtrar", e a fila que volta (a leitura sem filtro está no cache) não o tira de lá
+	await chip.click()
+	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(linhas(page)).toHaveCount(2)
+	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
+	await expect(filtrar(page)).toBeFocused()
+})
+
+/**
+ * A primeira leitura da tela já traz o filtro da URL e falha: não há fila antes, e o ✕ do chip leva a leitura sem
+ * filtro por um `carregando` (ela não está no cache) antes da fila. O `carregando` que vem depois de a barra ter
+ * aparecido usa a mesma raiz da falha e da fila, ou a barra remontaria e o foco cairia no `body`.
+ */
+test('A02 o ✕ do chip quando a primeira leitura falha deixa o foco no Filtrar', async ({ page }) => {
+	await entrarComoGerente(page)
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, async route => {
+		if (new URL(route.request().url()).searchParams.get('triagem'))
+			return route.fulfill({ status: 502, body: 'Bad Gateway' })
+		// devagar o bastante para o `carregando` ficar à vista
+		await new Promise(resolve => setTimeout(resolve, 600))
+		return json(route, { ...FILA, recorte: { triagem: null, atribuicao: null } })
+	})
+	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+	const chip = page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })
+	await expect(chip).toBeVisible()
+	// o nó do "Filtrar" de agora: se a barra remontar, o que sobra é outro
+	await filtrar(page).evaluate(el => {
+		el.dataset.marca = 'o-mesmo'
+	})
+
+	await chip.click()
+	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(filtrar(page)).toBeFocused()
+	await expect(linhas(page)).toHaveCount(2)
+	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
+	await expect(filtrar(page)).toBeFocused()
+	await expect(filtrar(page)).toHaveAttribute('data-marca', 'o-mesmo')
+})
+
 /** Review da #192: o filtro da URL só aparece escolhido se a leitura diz que o aplicou. */
 test('a triagem da URL que a leitura não aplicou não aparece escolhida', async ({ page }) => {
 	await entrarComoGerente(page)
@@ -312,7 +452,9 @@ test('a triagem da URL que a leitura não aplicou não aparece escolhida', async
 	)
 	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
 	await expect(linhas(page)).toHaveCount(2)
-	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toContainText('Todas as triagens')
+	await expect(filtrar(page)).toContainText('Filtrar')
+	await expect(filtrar(page)).not.toContainText('(')
+	await expect(page.getByRole('button', { name: /^Tirar o filtro/ })).toHaveCount(0)
 })
 
 const cliente = (id: string, nome: string, credito: string | null) => ({
@@ -361,9 +503,12 @@ test('a carteira diz o crédito na etapa e filtra a fila de quem espera a análi
 	await expect(linhas(page).filter({ hasText: 'Bruno Recusado' })).toContainText('Crédito não aprovado')
 	await expect(linhas(page).filter({ hasText: 'Carla na Caixa' })).toContainText('Financiamento')
 
-	await page.getByRole('button', { name: 'Filtrar pelo crédito' }).click()
-	await page.getByRole('option', { name: 'Aguardando análise de crédito' }).click()
+	// o crédito é uma dimensão da barra (125-A4): o painel do "Filtrar" e o chip, não mais um seletor no cabeçalho
+	await escolherNoPainel(page, 'Aguardando análise de crédito')
 	await expect(page).toHaveURL(/\/dwhub\/clientes\?credito=AGUARDANDO_ANALISE$/)
+	await expect(
+		page.getByRole('button', { name: 'Tirar o filtro Crédito: Aguardando análise de crédito' }),
+	).toBeVisible()
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/admin/clientes?credito=AGUARDANDO_ANALISE')
 	await expect(linhas(page)).toHaveCount(1)
 	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')

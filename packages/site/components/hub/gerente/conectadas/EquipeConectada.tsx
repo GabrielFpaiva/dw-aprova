@@ -215,6 +215,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 
 	const { indicadores: i, contagem, pessoas } = leitura.dados
 	const agora = new Date()
+	// a busca é local: a equipe vem inteira (sem limite de linhas) e é curta
+	const visiveis = pessoas.filter(p => casaComTexto([p.nome, p.email], busca.texto))
 	const leituraDosCorretores: LeituraDosCorretores =
 		corretoresLidos.estado === 'pronta'
 			? { estado: 'pronta', pessoas: corretoresLidos.dados.pessoas }
@@ -498,34 +500,34 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
 				busca={busca.texto}
 				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
+				// as linhas que sobram da busca local; enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : visiveis.length}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
 				aoConvidar={abrirConvite}
-				// a busca é local: a equipe vem inteira (sem limite de linhas) e é curta
-				pessoas={pessoas
-					.filter(p => casaComTexto([p.nome, p.email], busca.texto))
-					.map(p => ({
-						id: p.id,
-						nome: p.nome,
-						iniciais: p.nome
-							.split(/\s+/)
-							.filter(Boolean)
-							.map(parte => parte[0])
-							.slice(0, 2)
-							.join('')
-							.toUpperCase(),
-						email: p.email,
-						perfil: papelLegivel(p.papel),
-						carga: carga(p.papel, p.carga),
-						ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
-						whatsapp: p.whatsapp,
-						situacao: SITUACAO[p.situacao],
-						acoes: p.acoes.map(acao => ({
-							id: acao,
-							rotulo: ROTULO_DA_ACAO[acao],
-							perigosa: acao === 'DESATIVAR',
-						})),
-					}))}
+				pessoas={visiveis.map(p => ({
+					id: p.id,
+					nome: p.nome,
+					iniciais: p.nome
+						.split(/\s+/)
+						.filter(Boolean)
+						.map(parte => parte[0])
+						.slice(0, 2)
+						.join('')
+						.toUpperCase(),
+					email: p.email,
+					perfil: papelLegivel(p.papel),
+					carga: carga(p.papel, p.carga),
+					ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
+					whatsapp: p.whatsapp,
+					situacao: SITUACAO[p.situacao],
+					acoes: p.acoes.map(acao => ({
+						id: acao,
+						rotulo: ROTULO_DA_ACAO[acao],
+						perigosa: acao === 'DESATIVAR',
+					})),
+				}))}
 				sobreposicao={
 					<AnimatePresence>
 						{desativando ? (

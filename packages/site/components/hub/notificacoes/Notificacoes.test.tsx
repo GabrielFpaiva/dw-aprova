@@ -88,9 +88,10 @@ describe('hub · G02 a central de notificações', () => {
 
 	it('cada seletor diz o que está escolhido', () => {
 		const tela = html(filtrada)
-		expect(tela).toContain('aria-label="Filtrar por assunto: Documentos"')
+		// escolhido ganha o ", filtro ligado" (125-A, D-5); o "todos" fica sem ele
+		expect(tela).toContain('aria-label="Filtrar por assunto: Documentos, filtro ligado"')
 		expect(tela).toContain('aria-label="Filtrar por tipo: Todos os tipos"')
-		expect(tela).toContain('aria-label="Filtrar por quem age: Correspondente"')
+		expect(tela).toContain('aria-label="Filtrar por quem age: Correspondente, filtro ligado"')
 	})
 
 	it('com filtro, o botão marca só o que o filtro mostra, e desliga sem não lida nele', () => {

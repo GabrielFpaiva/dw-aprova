@@ -16,6 +16,9 @@ const FILA: LeadsDoCorretorProps = {
 	subtitulo: '7 pessoas bloqueadas na simulação que ainda podem virar cliente',
 	abaAtiva: 'TODOS',
 	busca: '',
+	// o desenho do pen (K18Emj): "8 leads" e o botão "Mais recentes" na linha da busca
+	total: 8,
+	ordem: { ordem: 'RECENTES', aoTrocar: () => {} },
 	contagem: {
 		TODOS: 8,
 		NOVO: 2,
@@ -99,12 +102,9 @@ export const Padrao: StoryObj<typeof LeadsDoCorretor> = {
 	args: FILA,
 }
 
-/**
- * O botão "Mais recentes / Mais antigos" ao lado do filtro de status (pedido de 17/11), como na tela conectada. Fora do pen:
- * o `Padrao` segue a régua sem ele.
- */
-export const ComOrdem: StoryObj<typeof LeadsDoCorretor> = {
-	args: { ...FILA, ordem: { ordem: 'RECENTES', aoTrocar: () => {} } },
+/** A aba "Recuperado" aberta, como `?estado=RECUPERADO` a abre (125-A, D-6): sem lead nela, "0 leads" e a frase da tabela. Fora da régua. */
+export const NaAbaRecuperado: StoryObj<typeof LeadsDoCorretor> = {
+	args: { ...FILA, abaAtiva: 'RECUPERADO', total: 0, leads: [] },
 }
 
 /**

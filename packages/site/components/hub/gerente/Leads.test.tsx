@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { corretoresDoEnvio } from '@/lib/hub/envioDoLead'
 import { espaco } from '@/lib/hub/escala'
@@ -8,14 +8,27 @@ import { mockarNavegacao } from '@/lib/testes/navegacao'
 mockarNavegacao({ pathname: '/dwhub/leads' })
 const {
 	Padrao,
+	FiltradoPorCorretor,
 	FiltradoPorTriagem,
 	FiltradoPorEnvioOrigemECredito,
 	OrdenadoPorRecentes,
 	OrdenadoPorAntigos,
 } = await import('./Leads.stories')
-const { LeadsParaRecuperar, leadsDoLote, acoesDaLinhaDoLead, devolverOFocoARegiao, tempoDoEnvio } =
-	await import('./Leads')
+const {
+	acoesDaLinhaDoLead,
+	devolverOFocoARegiao,
+	dimensoesDaFila,
+	LeadsParaRecuperar,
+	leadsDoLote,
+	tempoDoEnvio,
+} = await import('./Leads')
+const { filtrosDaLeituraFalhada } = await import('./conectadas/LeadsConectada')
+const { NAVBAR_DO_GERENTE } = await import('./navbar')
+const { BarraDeFiltros } = await import('../BarraDeFiltros')
+const { chamar, elementos, montarSemDom, propsDoTipo } = await import('@/lib/testes/semDom')
 type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
+type LeituraFalhaDaFilaProps = import('./Leads').LeituraFalhaDaFilaProps
+type AtribuicaoNaFila = import('@/lib/hub/leadsDoGerente').AtribuicaoNaFila
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
 const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
@@ -108,20 +121,199 @@ describe('hub · A02 leads do Gerente', () => {
 	})
 
 	/**
-	 * Task 72: os filtros da triagem e da atribuição, fora do pen, só com `filtros` (a API que os aplica):
-	 * sem eles o cabeçalho é o da task 53, com o seletor de corretor sozinho.
+	 * Task 72 e 125-A (C-2): a triagem, a atribuição, a origem e o crédito saíram do cabeçalho e viraram o botão
+	 * "Filtrar (n)" da barra, que abre o painel (D-17). A barra fica entre os indicadores e a fila, com as abas.
 	 */
-	it('os filtros da triagem e da atribuição ficam junto do corretor, e sem eles o cabeçalho é o de antes', () => {
+	it('os filtros viram o "Filtrar (n)" da barra, acima da fila; o cabeçalho fica sem eles', () => {
+		const cabecalho = html.match(/<header class="dwhub-cabecalho">([\s\S]*?)<\/header>/)?.[1] ?? ''
+		expect(cabecalho).toContain('Leads para recuperar')
+		expect(cabecalho).not.toContain('dwhub-filtros')
+		expect(cabecalho).not.toContain('data-slot="seletor"')
 		expect(html).not.toContain('data-slot="filtros-da-fila"')
 		expect(html).not.toContain('Filtrar por triagem')
+		expect(html).toContain('<span class="dwhub-filtrar-largo">Filtrar</span>')
+		const posicao = (trecho: string) => html.indexOf(trecho)
+		expect(posicao('RECUPERADOS NO MÊS')).toBeLessThan(posicao('data-slot="barra-de-filtros"'))
+		expect(posicao('data-slot="barra-de-filtros"')).toBeLessThan(posicao('role="tablist"'))
+		expect(posicao('role="tablist"')).toBeLessThan(posicao('data-slot="busca"'))
+		// a fila é a região da lista da 125-D3 (o painel "Fila de leads" saiu)
+		expect(posicao('data-slot="busca"')).toBeLessThan(posicao('<section class="dwhub-lista-da-tela"'))
+	})
+
+	it('com filtro ligado, o chip, o "Filtrar (n)" e o "Limpar tudo"; sem `filtros` (a API de antes), sem o botão', () => {
 		const comFiltros = renderToStaticMarkup(
 			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
 		)
-		expect(comFiltros).toContain('data-slot="filtros-da-fila"')
-		expect(comFiltros).toContain('Não triado')
-		expect(comFiltros).toContain('Toda atribuição')
-		// o seletor de corretor saiu da A02 (alterações de 01/10)
-		expect(comFiltros).not.toContain('Todos os corretores')
+		expect(comFiltros).toContain('<span class="dwhub-filtrar-largo">Filtrar (1)</span>')
+		expect(comFiltros).toContain('aria-label="Tirar o filtro Triagem: Não triado"')
+		expect(comFiltros).toContain('data-slot="limpar-tudo"')
+		expect(comFiltros).not.toContain('data-slot="seletor"')
+
+		const semFiltros = renderToStaticMarkup(<LeadsParaRecuperar {...props} filtros={undefined} />)
+		expect(semFiltros).not.toContain('data-slot="filtrar"')
+		expect(semFiltros).toContain('data-slot="busca"')
+	})
+
+	it('as dimensões da barra são a triagem e a atribuição, e com a API da 76 a origem e o crédito', () => {
+		const chaves = (filtros: ComponentProps<typeof LeadsParaRecuperar>['filtros']) =>
+			dimensoesDaFila(filtros).map(d => d.chave)
+		expect(chaves(props.filtros)).toEqual(['triagem', 'atribuicao', 'origem', 'credito'])
+		expect(chaves((FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>).filtros)).toEqual([
+			'triagem',
+			'atribuicao',
+		])
+		expect(chaves(undefined)).toEqual([])
+	})
+
+	/**
+	 * D-16: `lerFiltrosDosLeads` devolve `corretor: null` sempre (review da #201), e a leitura de um link com
+	 * `?corretor=` não filtra. A tela ainda recebe `corretores` e `corretorEscolhido`, mas a barra não os usa: um chip
+	 * "Corretor: …" que a URL não sustenta prenderia a fila sem controle para soltar.
+	 */
+	it('o corretor não entra na barra', () => {
+		const comCorretor = FiltradoPorCorretor.args as ComponentProps<typeof LeadsParaRecuperar>
+		expect(comCorretor.corretorEscolhido).toBe('Camila Rocha')
+		const naBarra = renderToStaticMarkup(<LeadsParaRecuperar {...comCorretor} />)
+		expect(naBarra).toContain('<span class="dwhub-filtrar-largo">Filtrar</span>')
+		expect(naBarra).not.toContain('data-slot="tirar-filtro"')
+		expect(naBarra).not.toContain('Tirar o filtro Corretor')
+		expect(naBarra).not.toContain('Todos os corretores')
+		expect(dimensoesDaFila(comCorretor.filtros).map(d => d.chave)).not.toContain('corretor')
+		// e o que a tela entrega à barra: as dimensões do painel não têm o corretor, com ou sem chip à vista
+		const tela = montarSemDom(LeadsParaRecuperar, comCorretor)
+		const dimensoes = propsDoTipo(tela.arvore, BarraDeFiltros)?.dimensoes.map(d => d.chave)
+		expect(dimensoes).toEqual(['triagem', 'atribuicao', 'origem', 'credito'])
+		tela.desmontar()
+	})
+
+	/**
+	 * Matriz de estados da 125-A: a leitura da lista falha, e a tela é o erro de sempre com a barra acima dele, os
+	 * chips à vista para desfazer o filtro que causou a falha, e o rodapé do painel dizendo que não deu para contar.
+	 */
+	it('a leitura que falha mantém os chips à vista', () => {
+		const filtradas = FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>
+		const falha = {
+			navbar: { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' },
+			erro: new Error('falhou'),
+			abaAtiva: 'NOVO' as const,
+			busca: '',
+			filtros: filtradas.filtros,
+		}
+		const tela = renderToStaticMarkup(<LeadsParaRecuperar {...falha} />)
+		expect(tela).toContain('role="alert"')
+		expect(tela).not.toContain('Carregando…')
+		expect(tela).toContain('<span class="dwhub-filtrar-largo">Filtrar (1)</span>')
+		expect(tela).toContain('aria-label="Tirar o filtro Triagem: Não triado"')
+		expect(tela).toContain('data-slot="limpar-tudo"')
+		// a barra vem antes do erro, e a aba da URL segue ativa
+		expect(tela.indexOf('data-slot="barra-de-filtros"')).toBeLessThan(tela.indexOf('role="alert"'))
+		expect(tela).toMatch(/aria-selected="true"[^>]*data-aba="NOVO"/)
+		// sem leitura não há contagem: nem número, nem "N de M"
+		expect(tela).not.toContain('dwhub-barra-de-filtros-numero')
+		const montada = montarSemDom<LeituraFalhaDaFilaProps>(LeadsParaRecuperar, falha)
+		expect(propsDoTipo(montada.arvore, BarraDeFiltros)?.total?.erro).toBe(true)
+		montada.desmontar()
+	})
+
+	/**
+	 * A leitura da lista falhou e a URL traz a atribuição do estado do envio (task 76): sem `recorte` para dizer que a API
+	 * é a da 76, as opções eram as da 72, o `?atribuicao=EXPIRADO` não virava chip, e a pessoa ficava presa a um filtro que
+	 * a tela não mostra. As opções do erro incluem o valor da URL quando ele é da fila; o que a fila não conhece segue sem chip.
+	 */
+	it('a leitura que falha com atribuição da 76 mostra o chip', () => {
+		const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }
+		const comAtribuicao = (atribuicao: string | null) => {
+			const filtros = filtrosDaLeituraFalhada({
+				triagem: null,
+				atribuicao: atribuicao as AtribuicaoNaFila | null,
+				origem: null,
+				credito: null,
+			})
+			return renderToStaticMarkup(
+				<LeadsParaRecuperar
+					navbar={navbar}
+					erro={new Error('falhou')}
+					abaAtiva="TODOS"
+					busca=""
+					filtros={filtros}
+				/>,
+			)
+		}
+		for (const [atribuicao, rotulo] of [
+			['EXPIRADO', 'Envio expirado'],
+			['ACEITO', 'Envio aceito'],
+			['RECUSADO', 'Envio recusado'],
+			// as da 72 seguem como antes
+			['AGUARDANDO_ACEITE', 'Aguardando aceite'],
+		] as const) {
+			const tela = comAtribuicao(atribuicao)
+			expect(tela).toContain(`aria-label="Tirar o filtro Atribuição: ${rotulo}"`)
+			expect(tela).toContain('<span class="dwhub-filtrar-largo">Filtrar (1)</span>')
+		}
+		// o valor que a fila não conhece, e a URL sem atribuição: nenhum chip
+		expect(comAtribuicao('QUALQUER_COISA')).not.toContain('data-slot="tirar-filtro"')
+		expect(comAtribuicao(null)).not.toContain('data-slot="tirar-filtro"')
+		// só o valor da URL entra: as outras da 76 não aparecem como opção na leitura falhada, sem a origem nem o crédito
+		const opcoes = filtrosDaLeituraFalhada({
+			triagem: null,
+			atribuicao: 'EXPIRADO',
+			origem: null,
+			credito: null,
+		}).atribuicao.opcoes.map(o => o.id)
+		expect(opcoes).toEqual(['SEM_CORRETOR', 'AGUARDANDO_ACEITE', 'EXPIRADO'])
+	})
+
+	/**
+	 * Fila e falha são o mesmo componente com os filhos do `TelaHub` nas mesmas posições: é o que mantém a barra montada
+	 * na troca (o painel aberto e o foco do ✕ não somem). O e2e prova no navegador; aqui, a posição e o tipo.
+	 */
+	it('a barra está no mesmo lugar da árvore na fila e na falha', () => {
+		const filtradas = FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>
+		const falha = {
+			navbar: { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' },
+			erro: new Error('falhou'),
+			abaAtiva: 'NOVO' as const,
+			busca: '',
+			filtros: filtradas.filtros,
+		}
+		const naFila = montarSemDom(LeadsParaRecuperar, filtradas)
+		const naFalha = montarSemDom<LeituraFalhaDaFilaProps>(LeadsParaRecuperar, falha)
+		const posicaoDaBarra = (arvore: ReactNode) => {
+			const tela = arvore as ReactElement<{ children: ReactNode[]; navbar: unknown }>
+			const filhos = Array.isArray(tela.props.children) ? tela.props.children : [tela.props.children]
+			return {
+				tipo: tela.type,
+				indice: filhos.findIndex(f => (f as ReactElement | null)?.type === BarraDeFiltros),
+			}
+		}
+		const [fila, falhou] = [posicaoDaBarra(naFila.arvore), posicaoDaBarra(naFalha.arvore)]
+		expect(fila.indice).toBeGreaterThan(-1)
+		expect(falhou).toEqual(fila)
+		naFila.desmontar()
+		naFalha.desmontar()
+	})
+
+	/** D-2: N é o `pagina.total`; M, a contagem da aba ativa (inclusive "Todos"); relendo, sem número. */
+	describe('o "N de M leads" da barra', () => {
+		const total = (extra: Partial<ComponentProps<typeof LeadsParaRecuperar>>) =>
+			renderToStaticMarkup(<LeadsParaRecuperar {...props} {...extra} />).match(
+				/<p class="dwhub-barra-de-filtros-total">(.*?)<\/p>/,
+			)?.[1]
+
+		it('N = M diz só "N leads"; N < M, "N de M leads"; M é a contagem da aba, não a da fila', () => {
+			expect(total({})).toBe('<strong class="dwhub-barra-de-filtros-numero">34</strong> leads')
+			expect(total({ total: 5 })).toBe('<strong class="dwhub-barra-de-filtros-numero">5</strong> de 34 leads')
+			expect(total({ abaAtiva: 'NOVO', total: 5 })).toBe(
+				'<strong class="dwhub-barra-de-filtros-numero">5</strong> de 8 leads',
+			)
+			expect(total({ abaAtiva: 'NOVO', total: 8 })).toBe(
+				'<strong class="dwhub-barra-de-filtros-numero">8</strong> leads',
+			)
+		})
+
+		it('enquanto a lista relê (total indefinido), a barra não mostra o número', () => {
+			expect(total({ total: undefined })).toBeUndefined()
+		})
 	})
 
 	describe('seleção em lote', () => {
@@ -132,6 +324,33 @@ describe('hub · A02 leads do Gerente', () => {
 			)
 			expect(comLote).toContain('data-slot="acoes-em-lote"')
 			expect(comLote).toContain('Selecionar')
+		})
+
+		/**
+		 * 125-A: o "Selecionar" é o `extra` da barra, na linha da busca. Com a seleção ligada ele sai, e as ações do lote
+		 * (Delegar, Enviar, Cancelar) ficam onde estavam, à direita das abas.
+		 */
+		it('o "Selecionar" é o extra da barra; ligada a seleção, as ações do lote ficam nas abas', () => {
+			const comLote = { ...props, aoDelegarEmLote: () => {}, aoEnviarEmLote: () => {} }
+			const noExtra = renderToStaticMarkup(<LeadsParaRecuperar {...comLote} />)
+			expect(noExtra).toMatch(
+				/class="dwhub-barra-de-filtros-extra"><div class="dwhub-filtros" data-slot="acoes-em-lote">[\s\S]*?Selecionar/,
+			)
+			const tela = montarSemDom(LeadsParaRecuperar, comLote)
+			const barra = () => {
+				const props = propsDoTipo(tela.arvore, BarraDeFiltros)
+				if (!props) throw new Error('a A02 não montou a BarraDeFiltros')
+				return props
+			}
+			const doLote = (no: unknown) =>
+				elementos(no as never).filter(el => el.props['data-slot'] === 'acoes-em-lote')
+			expect(doLote(barra().abas)).toHaveLength(0)
+			const selecionar = doLote(barra().extra)[0]
+			expect(selecionar).toBeDefined()
+			chamar(elementos(selecionar?.props.children as never)[0]?.props.aoClicar)
+			expect(barra().extra).toBeUndefined()
+			expect(doLote(barra().abas)).toHaveLength(1)
+			tela.desmontar()
 		})
 
 		const lead = (id: string, extra: Partial<LeadNaFilaDoGerente> = {}): LeadNaFilaDoGerente => ({
@@ -200,18 +419,24 @@ describe('hub · A02 leads do Gerente', () => {
 	})
 
 	/**
-	 * Task 95 e o botão de 17/11: a ordem é um botão próprio, ao lado da busca, só com a API que ordena; o
-	 * subtítulo diz a ordem. O seletor "Ordenar a fila" saiu dos filtros.
+	 * Task 95 e o botão de 17/11: a ordem é um botão próprio, só com a API que ordena; o subtítulo diz a ordem. Desde a
+	 * 125-A ele fecha a linha de baixo da barra de filtros (o pen, usvJ9); o seletor "Ordenar a fila" saiu dos filtros.
 	 */
-	it('o botão "Mais recentes / Mais antigos" aparece só com a ordem, e o seletor antigo saiu', () => {
-		expect(html).not.toContain('data-slot="ordem-da-lista"')
+	it('o botão "Mais recentes / Mais antigos" aparece só com a ordem, na barra, e o seletor antigo saiu', () => {
+		expect(renderToStaticMarkup(<LeadsParaRecuperar {...props} ordem={undefined} />)).not.toContain(
+			'data-slot="ordem-da-lista"',
+		)
+		expect(html).toContain('data-slot="ordem-da-lista"')
 		const recentes = renderToStaticMarkup(
 			<LeadsParaRecuperar {...(OrdenadoPorRecentes.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
 		)
 		expect(recentes).not.toContain('Ordenar a fila')
-		// no fim dos filtros do cabeçalho, onde ficava o seletor: a linha das abas fica como era
+		// no fim da linha da barra, depois do "N leads"; o cabeçalho não o tem
 		expect(recentes).toMatch(
-			/<header class="dwhub-cabecalho">[\s\S]*?Filtrar por crédito[\s\S]*?data-slot="ordem-da-lista"[\s\S]*?<\/header>/,
+			/data-slot="barra-de-filtros"[\s\S]*?dwhub-barra-de-filtros-total[\s\S]*?data-slot="ordem-da-lista"[\s\S]*?<section class="dwhub-lista-da-tela"/,
+		)
+		expect(recentes.match(/<header class="dwhub-cabecalho">[\s\S]*?<\/header>/)?.[0]).not.toContain(
+			'data-slot="ordem-da-lista"',
 		)
 		expect(recentes).toMatch(
 			/data-slot="ordem-da-lista" data-ordem="RECENTES">[\s\S]*?Mais recentes<\/button>/,
@@ -225,18 +450,20 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(antigos).toContain('Mais antigos primeiro')
 	})
 
-	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira texto âmbar na 2ª linha do corretor (T6). */
-	it('os filtros de origem e de crédito aparecem só com os dados, e o envio vivo é um texto', () => {
-		expect(html).not.toContain('Filtrar por origem')
-		expect(html).not.toContain('Filtrar por crédito')
+	/**
+	 * Task 76: origem e crédito só quando a API os aplica (o chip os mostra); o envio vivo vira texto âmbar na 2ª linha
+	 * do corretor (T6).
+	 */
+	it('os chips de origem e de atribuição saem dos filtros ligados, e o envio vivo é um texto', () => {
+		expect(html).not.toContain('data-slot="tirar-filtro"')
 		const comTudo = renderToStaticMarkup(
 			<LeadsParaRecuperar
 				{...(FiltradoPorEnvioOrigemECredito.args as ComponentProps<typeof LeadsParaRecuperar>)}
 			/>,
 		)
-		expect(comTudo).toContain('Filtrar por origem')
-		expect(comTudo).toContain('Filtrar por crédito')
-		expect(comTudo).toContain('Envio expirado')
+		expect(comTudo).toContain('<span class="dwhub-filtrar-largo">Filtrar (2)</span>')
+		expect(comTudo).toContain('aria-label="Tirar o filtro Atribuição: Envio expirado"')
+		expect(comTudo).toContain('aria-label="Tirar o filtro Origem: Instagram"')
 		// texto na 2ª linha da célula do corretor, sem a caixa de antes (T6)
 		// o texto da spec (C-11, T6): "Aguardando <nome> · <tempo>", e a cor é de classe, não de estilo inline
 		expect(comTudo).toContain(
@@ -244,11 +471,12 @@ describe('hub · A02 leads do Gerente', () => {
 		)
 		expect(comTudo).not.toContain('Não alterar notificação')
 		expect(comTudo).not.toContain('<strong>Aguardando Rafael Lima</strong>')
-		// com o filtro da 72 só, o cabeçalho é o de antes (sem os dois novos)
+		// com o filtro da 72 só (sem origem nem crédito na API), os dois não existem na barra
 		const daSetentaEDois = renderToStaticMarkup(
 			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
 		)
-		expect(daSetentaEDois).not.toContain('Filtrar por origem')
+		expect(daSetentaEDois).not.toContain('Origem')
+		expect(daSetentaEDois).not.toContain('Crédito')
 	})
 
 	it('o menu do Gerente tem Leads, em destaque nesta tela', () => {

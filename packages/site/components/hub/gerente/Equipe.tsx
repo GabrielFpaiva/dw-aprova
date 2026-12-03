@@ -1,15 +1,14 @@
-import { BriefcaseBusiness, Landmark, Mail, Plus, UserPlus, Users } from 'lucide-react'
+import { BriefcaseBusiness, Landmark, Mail, Plus, UserPlus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
+import { BarraDeFiltros } from '../BarraDeFiltros'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -25,7 +24,7 @@ export type AbaEquipe =
 
 /**
  * A contagem que a API manda. `FINANCEIRO` é opcional: a API de antes não o conta (e responde 400 a
- * `?aba=FINANCEIRO`), e sem a chave a aba e a opção do seletor não aparecem.
+ * `?aba=FINANCEIRO`), e sem a chave a aba não aparece.
  */
 export type ContagemDaEquipe = Record<Exclude<AbaEquipe, 'FINANCEIRO'>, number> & { FINANCEIRO?: number }
 
@@ -74,10 +73,16 @@ export interface EquipeProps {
 	busca?: string
 	aoBuscar?: (texto: string) => void
 	/**
-	 * A aba e o seletor "Todos os perfis" (task 20) são o mesmo recorte: escolher um perfil marca a
-	 * aba dele, e voltar a "Todos os perfis" volta a "Todos".
+	 * A aba é o recorte por perfil (o seletor "Todos os perfis" da task 20 repetia as abas e saiu, 125-A, C-5).
 	 */
 	aoTrocarAba?: (aba: AbaEquipe) => void
+	/** A `trocar` da barra: sem dimensões, só o "Limpar tudo" a chama, com `busca: null` (a URL perde a busca na hora). */
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	/**
+	 * As pessoas que a lista mostra depois da busca local, para o "N de M" (M é a contagem da aba ativa); indefinido
+	 * enquanto a lista relê.
+	 */
+	total?: number
 	aoAgir?: (pessoaId: string, acaoId: string) => void
 	/** A ação em andamento (`"<pessoa>:<acao>"`): o link dela gira. */
 	ocupada?: string | null
@@ -103,16 +108,6 @@ export function Equipe(props: EquipeProps) {
 	const abas = ABAS.filter(aba => aba.id !== 'FINANCEIRO' || 'FINANCEIRO' in props.contagem)
 	const rotuloDaAba = (aba: { id: AbaEquipe; rotulo: string }) =>
 		props.doGerente && aba.id === 'ADMINISTRADORES' ? 'Gerentes' : aba.rotulo
-	// "Desativados" é a situação do acesso, não um perfil: fica só na aba
-	const perfis = comTodos(
-		'Todos os perfis',
-		abas
-			.filter(aba => aba.id !== 'TODOS' && aba.id !== 'DESATIVADOS')
-			.map(aba => ({
-				id: aba.id,
-				rotulo: rotuloDaAba(aba),
-			})),
-	)
 	return (
 		// O pen do admin destaca "Visão geral" nesta tela, que não é item do menu dele — achado contra
 		// o pen, espelhado até o desenho decidir. No menu do Gerente, Equipe é item.
@@ -132,15 +127,7 @@ export function Equipe(props: EquipeProps) {
 			<Cabecalho
 				titulo="Equipe"
 				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra quando o corretor sinaliza a documentação anexada`}
-			>
-				<Seletor
-					icone={Users}
-					nome="Filtrar por perfil"
-					rotulo={rotuloDoFiltro(perfis, props.abaAtiva, 'Todos os perfis')}
-					opcoes={perfis}
-					aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaEquipe)}
-				/>
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
 				<Indicador
 					rotulo="CORRETORES ATIVOS"
@@ -164,22 +151,31 @@ export function Equipe(props: EquipeProps) {
 					detalhe={props.convites.detalhe}
 				/>
 			</div>
-			<Abas
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaEquipe)}
-				abas={abas.map(aba => ({
-					...aba,
-					rotulo: rotuloDaAba(aba),
-					contagem: props.contagem[aba.id] ?? 0,
-				}))}
-			>
-				<Busca
-					placeholder="Buscar pessoa"
-					largura={300}
-					valor={props.busca}
-					aoMudar={texto => props.aoBuscar?.(texto)}
-				/>
-			</Abas>
+			{/*
+			  A barra de filtros (125-A, C-2) sem dimensões: o "Filtrar por perfil" saiu (C-5, repetia as abas); ficam as
+			  abas, a busca local e o "N de M" (a busca é local, e o "N" são as linhas que sobram dela).
+			*/}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={props.abaAtiva}
+						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaEquipe)}
+						abas={abas.map(aba => ({
+							...aba,
+							rotulo: rotuloDaAba(aba),
+							contagem: props.contagem[aba.id] ?? 0,
+						}))}
+					/>
+				}
+				dimensoes={[]}
+				aoTrocar={props.aoTrocarFiltros ?? (() => {})}
+				busca={{
+					placeholder: 'Buscar pessoa',
+					valor: props.busca ?? '',
+					aoMudar: props.aoBuscar ?? (() => {}),
+				}}
+				total={{ total: props.total, daAba: props.contagem[props.abaAtiva], unidade: ['pessoa', 'pessoas'] }}
+			/>
 			<Painel
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"

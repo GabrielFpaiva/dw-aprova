@@ -85,6 +85,8 @@ export function Imoveis(props: ImoveisProps) {
 					nome="Filtrar por situação"
 					rotulo={rotuloDoFiltro(SITUACOES, props.situacao ?? null, 'Todas as situações')}
 					opcoes={SITUACOES}
+					// ligado com a situação escolhida (125-A, D-5)
+					ativo={!!props.situacao}
 					aoEscolher={id => props.aoFiltrarSituacao?.((id || null) as SituacaoEmpreendimento | null)}
 				/>
 			</Cabecalho>
