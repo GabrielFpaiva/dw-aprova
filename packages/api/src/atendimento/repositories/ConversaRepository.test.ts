@@ -88,12 +88,14 @@ describe('ConversaRepository', () => {
 		const conversa = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: '1784' })
 		await repository.save(conversa)
 		conversa.qualificar({ fgts: true })
+		conversa.veioDoAnuncio('120210', 'Mangabeira')
 		conversa.semInteresse()
 		await repository.save(conversa)
 
 		const lida = await repository.findById(conversa.id.value)
 		expect(lida?.estado).toBe(EstadoConversa.ENCERRADA)
 		expect(lida?.qualificacao.fgts).toBe(true)
+		expect(lida?.anuncioId).toBe('120210')
 	})
 
 	it('abre uma conversa só por pessoa no canal', async () => {

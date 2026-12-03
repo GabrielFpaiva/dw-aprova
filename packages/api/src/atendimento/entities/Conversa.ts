@@ -49,8 +49,8 @@ export class Conversa extends AggregateRoot {
 		private dados: Qualificacao,
 		private tentativas: number,
 		private desde: Date | null,
-		readonly anuncioId: string | null,
-		readonly anuncioTitulo: string | null,
+		private idDoAnuncio: string | null,
+		private tituloDoAnuncio: string | null,
 		private lead: string | null,
 	) {
 		super(id)
@@ -132,6 +132,21 @@ export class Conversa extends AggregateRoot {
 
 	get comPessoaDesde(): Date | null {
 		return this.desde
+	}
+
+	get anuncioId(): string | null {
+		return this.idDoAnuncio
+	}
+
+	get anuncioTitulo(): string | null {
+		return this.tituloDoAnuncio
+	}
+
+	/** A primeira mensagem de quem clicou num anúncio traz o `referral`; o anúncio que já está na conversa não muda. */
+	veioDoAnuncio(id: string, titulo: string | null): void {
+		if (this.idDoAnuncio) return
+		this.idDoAnuncio = cortado(id, TAMANHO_DO_ANUNCIO_ID)
+		this.tituloDoAnuncio = this.idDoAnuncio ? cortado(titulo, TAMANHO_DO_ANUNCIO_TITULO) : null
 	}
 
 	get leadId(): string | null {

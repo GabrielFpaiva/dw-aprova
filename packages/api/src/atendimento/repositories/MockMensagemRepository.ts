@@ -1,11 +1,12 @@
 import { Mensagem } from '@atendimento/entities'
+import { AutorMensagem } from '@atendimento/enums'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
 @injectable()
 export class MockMensagemRepository extends MensagemRepository {
 	/** Na ordem de gravação, como a coluna `ordem`. */
-	private readonly registros: Mensagem[] = []
+	private registros: Mensagem[] = []
 
 	async registrar(mensagem: Mensagem): Promise<boolean> {
 		const { idExterno } = mensagem
@@ -19,5 +20,33 @@ export class MockMensagemRepository extends MensagemRepository {
 			.filter(m => m.conversaId === conversaId)
 			.slice(limite > 0 ? -limite : this.registros.length)
 			.map(m => Mensagem.restore(m.props()))
+	}
+
+	async doBotEntre(conversaId: string, texto: string, de: Date, ate: Date): Promise<boolean> {
+		return this.registros.some(
+			m =>
+				m.conversaId === conversaId &&
+				m.autor === AutorMensagem.BOT &&
+				m.texto === texto &&
+				m.em >= de &&
+				m.em <= ate,
+		)
+	}
+
+	async confirmarEnvio(id: string, mid: string): Promise<void> {
+		this.registros = this.registros.map(m =>
+			m.id === id && m.idExterno === null ? Mensagem.restore({ ...m.props(), idExterno: mid }) : m,
+		)
+	}
+
+	async apagar(ids: string[]): Promise<void> {
+		this.registros = this.registros.filter(m => !ids.includes(m.id))
+	}
+
+	async ultimaDaPessoa(conversaId: string): Promise<Date | null> {
+		const daPessoa = this.registros.filter(
+			m => m.conversaId === conversaId && m.autor === AutorMensagem.PESSOA,
+		)
+		return daPessoa.reduce<Date | null>((ultima, m) => (ultima && ultima >= m.em ? ultima : m.em), null)
 	}
 }

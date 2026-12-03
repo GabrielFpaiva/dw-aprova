@@ -40,6 +40,19 @@ describe('Conversa', () => {
 		expect(conversa.leadId).toBeNull()
 	})
 
+	it('grava o anúncio da primeira mensagem que o traz, e não o troca depois', () => {
+		const conversa = nova()
+		conversa.veioDoAnuncio('120210', 'Mangabeira')
+		conversa.veioDoAnuncio('999', 'Outro')
+		expect([conversa.anuncioId, conversa.anuncioTitulo]).toEqual(['120210', 'Mangabeira'])
+	})
+
+	it('anúncio em branco não conta', () => {
+		const conversa = nova()
+		conversa.veioDoAnuncio(' ', 'Título')
+		expect([conversa.anuncioId, conversa.anuncioTitulo]).toEqual([null, null])
+	})
+
 	it('recusa contato em branco', () => {
 		expect(() => Conversa.abrir({ canal: Canal.INSTAGRAM, contato: ' ' })).toThrow('CONTATO_INVALIDO')
 	})

@@ -1,9 +1,9 @@
 import { Mensagem } from '@atendimento/entities'
-import type { AutorMensagem } from '@atendimento/enums'
+import { AutorMensagem } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
 import { mensagem as mensagemTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { desc, eq } from 'drizzle-orm'
+import { and, between, desc, eq, inArray, isNull, max } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -26,5 +26,47 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 			.orderBy(desc(mensagemTable.ordem))
 			.limit(limite)
 		return rows.reverse().map(row => Mensagem.restore({ ...row, autor: row.autor as AutorMensagem }))
+	}
+
+	async doBotEntre(
+		conversaId: string,
+		texto: string,
+		de: Date,
+		ate: Date,
+		tx?: Transaction,
+	): Promise<boolean> {
+		const [linha] = await (tx ?? db)
+			.select({ id: mensagemTable.id })
+			.from(mensagemTable)
+			.where(
+				and(
+					eq(mensagemTable.conversaId, conversaId),
+					eq(mensagemTable.autor, AutorMensagem.BOT),
+					eq(mensagemTable.texto, texto),
+					between(mensagemTable.em, de, ate),
+				),
+			)
+			.limit(1)
+		return linha !== undefined
+	}
+
+	async confirmarEnvio(id: string, mid: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(mensagemTable)
+			.set({ idExterno: mid })
+			.where(and(eq(mensagemTable.id, id), isNull(mensagemTable.idExterno)))
+	}
+
+	async apagar(ids: string[], tx?: Transaction): Promise<void> {
+		if (ids.length === 0) return
+		await (tx ?? db).delete(mensagemTable).where(inArray(mensagemTable.id, ids))
+	}
+
+	async ultimaDaPessoa(conversaId: string, tx?: Transaction): Promise<Date | null> {
+		const [linha] = await (tx ?? db)
+			.select({ em: max(mensagemTable.em) })
+			.from(mensagemTable)
+			.where(and(eq(mensagemTable.conversaId, conversaId), eq(mensagemTable.autor, AutorMensagem.PESSOA)))
+		return linha?.em ?? null
 	}
 }

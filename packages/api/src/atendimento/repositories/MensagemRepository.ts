@@ -7,4 +7,22 @@ export abstract class MensagemRepository {
 
 	/** As `limite` últimas da conversa, na ordem em que foram gravadas, da mais antiga para a mais nova. */
 	abstract recentes(conversaId: string, limite: number, tx?: Transaction): Promise<Mensagem[]>
+
+	/** Se o bot gravou este texto na conversa com `em` entre `de` e `ate`: é como o eco do bot se reconhece. */
+	abstract doBotEntre(
+		conversaId: string,
+		texto: string,
+		de: Date,
+		ate: Date,
+		tx?: Transaction,
+	): Promise<boolean>
+
+	/** Põe o `message_id` da Send API na mensagem do bot, só se ela ainda não tem um. */
+	abstract confirmarEnvio(id: string, mid: string, tx?: Transaction): Promise<void>
+
+	/** Apaga as partes que nunca saíram, depois de uma falha no envio. */
+	abstract apagar(ids: string[], tx?: Transaction): Promise<void>
+
+	/** A hora da última mensagem da pessoa, que abre a janela de 24 h da Meta. */
+	abstract ultimaDaPessoa(conversaId: string, tx?: Transaction): Promise<Date | null>
 }
