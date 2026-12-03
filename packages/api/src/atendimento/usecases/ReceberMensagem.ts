@@ -1,12 +1,8 @@
 import { Conversa, Mensagem } from '@atendimento/entities'
 import { AutorMensagem, Canal } from '@atendimento/enums'
 import { atendimentoLigado } from '@atendimento/ligado'
-import type {
-	// biome-ignore lint/style/useImportType: o tsyringe-neo injeta pelo tipo do construtor (emitDecoratorMetadata)
-	ConversaRepository,
-	// biome-ignore lint/style/useImportType: o tsyringe-neo injeta pelo tipo do construtor (emitDecoratorMetadata)
-	MensagemRepository,
-} from '@atendimento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConversaRepository, MensagemRepository } from '@atendimento/repositories'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'

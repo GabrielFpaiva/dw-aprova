@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { erroDe } from '@test/support/erro'
+import { GraphInstagramMessenger } from './GraphInstagramMessenger'
+
+describe('GraphInstagramMessenger', () => {
+	let fetchFalso: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>
+
+	beforeEach(() => {
+		process.env.INSTAGRAM_TOKEN = 'token-de-teste'
+		fetchFalso = spyOn(globalThis, 'fetch').mockResolvedValue(
+			Response.json({ recipient_id: '1784', message_id: 'mid.enviado' }),
+		)
+	})
+
+	afterEach(() => {
+		fetchFalso.mockRestore()
+		delete process.env.INSTAGRAM_TOKEN
+	})
+
+	it('manda pela Send API v27.0 e devolve o message_id', async () => {
+		expect(await new GraphInstagramMessenger().send('1784', 'Olá!')).toBe('mid.enviado')
+
+		const [url, pedido] = fetchFalso.mock.calls[0] ?? []
+		expect(url).toBe('https://graph.instagram.com/v27.0/me/messages')
+		expect(pedido?.method).toBe('POST')
+		expect(new Headers(pedido?.headers).get('authorization')).toBe('Bearer token-de-teste')
+		expect(JSON.parse(String(pedido?.body))).toEqual({ recipient: { id: '1784' }, message: { text: 'Olá!' } })
+		expect(pedido?.signal).toBeInstanceOf(AbortSignal)
+	})
+
+	it('recusa mais de 1000 bytes sem ir à rede', async () => {
+		const erro = await erroDe(new GraphInstagramMessenger().send('1784', 'é'.repeat(501)))
+		expect(erro.code).toBe('FALHA_NO_ENVIO')
+		expect(fetchFalso).not.toHaveBeenCalled()
+	})
+
+	it('sem token, falha na hora de enviar, e não ao subir', async () => {
+		delete process.env.INSTAGRAM_TOKEN
+		const messenger = new GraphInstagramMessenger()
+		expect((await erroDe(messenger.send('1784', 'oi'))).code).toBe('FALHA_NO_ENVIO')
+		expect(fetchFalso).not.toHaveBeenCalled()
+	})
+
+	it('a recusa da Meta vira FALHA_NO_ENVIO, sem o token e sem o texto', async () => {
+		fetchFalso.mockResolvedValue(Response.json({ error: { message: 'x' } }, { status: 400 }))
+		const erro = await erroDe(new GraphInstagramMessenger().send('1784', 'texto secreto'))
+		expect(erro.code).toBe('FALHA_NO_ENVIO')
+		expect(JSON.stringify(erro)).not.toContain('token-de-teste')
+		expect(JSON.stringify(erro)).not.toContain('texto secreto')
+	})
+
+	it('a resposta sem message_id é falha', async () => {
+		fetchFalso.mockResolvedValue(Response.json({ recipient_id: '1784' }))
+		expect((await erroDe(new GraphInstagramMessenger().send('1784', 'oi'))).code).toBe('FALHA_NO_ENVIO')
+	})
+})
