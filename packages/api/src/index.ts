@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
+import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
@@ -83,6 +84,7 @@ registerAll(container, META_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, ANOTACAO_REGISTRY.real)
+registerAll(container, ATENDIMENTO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
 registerAll(container, CONDUCAO_REGISTRY.real)
 registerAll(container, TITULAR_REGISTRY.real)

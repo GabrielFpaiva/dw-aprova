@@ -3,7 +3,7 @@ import { Lead } from '@lead/entities'
 import type { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
 import { db } from '@shared/db/drizzle'
-import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
+import { cliente as clienteTable, conversa, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -253,6 +253,8 @@ export class DrizzleLeadRepository extends LeadRepository {
 					: {}),
 			})
 			.where(eq(leadTable.id, mantido.id.value))
+		// a conversa do atendimento segue a pessoa: sem isto, a FK recusaria apagar o descartado
+		await conn.update(conversa).set({ leadId: mantido.id.value }).where(eq(conversa.leadId, descartadoId))
 		await conn.delete(leadTable).where(eq(leadTable.id, descartadoId))
 	}
 

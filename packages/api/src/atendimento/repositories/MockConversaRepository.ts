@@ -1,0 +1,34 @@
+import { Conversa } from '@atendimento/entities'
+import type { Canal } from '@atendimento/enums'
+import { injectable } from 'tsyringe-neo'
+import { ConversaRepository } from './ConversaRepository'
+
+/** Copia na escrita e na leitura, como o `MockJornadaRepository`: mutação sem `save()` não aparece. */
+const copiar = (conversa: Conversa): Conversa => Conversa.restore(conversa.props())
+
+@injectable()
+export class MockConversaRepository extends ConversaRepository {
+	private readonly registros = new Map<string, Conversa>()
+
+	async findById(id: string): Promise<Conversa | null> {
+		const guardada = this.registros.get(id)
+		return guardada ? copiar(guardada) : null
+	}
+
+	async findByContato(canal: Canal, contato: string): Promise<Conversa | null> {
+		for (const conversa of this.registros.values()) {
+			if (conversa.canal === canal && conversa.contato === contato) return copiar(conversa)
+		}
+		return null
+	}
+
+	async save(conversa: Conversa): Promise<void> {
+		this.registros.set(conversa.id.value, copiar(conversa))
+	}
+
+	async abrirSeAusente(conversa: Conversa): Promise<boolean> {
+		if (await this.findByContato(conversa.canal, conversa.contato)) return false
+		await this.save(conversa)
+		return true
+	}
+}
