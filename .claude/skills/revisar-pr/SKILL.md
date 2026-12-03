@@ -1165,6 +1165,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   no topo de um teste, antes do happy-dom, ele para de ouvir o `input` em todo arquivo que roda depois. A ordem dos
   arquivos no `bun test` é a do disco, então passava no Mac e caía no CI às vezes. Import desses vai no `preload`, e se
   prova rodando as duas ordens e com `--randomize --seed`. *#408, `packages/app/tests/setup.ts`.*
+- **Um teste que estraga o servidor para os seguintes.** No `next dev`, o pedido cancelado enquanto o otimizador gera a
+  imagem prende aquela imagem até reiniciar. O teste que acabava no meio do `aquecerCapas` passava, e 11 outros, em 390 px,
+  estouravam os 30 s. Quando muitos testes caem juntos no `goto`, procure o que o anterior deixou no servidor, e não no
+  teste que caiu. *#408, `packages/site/e2e/prepararImagens.ts`.*
 - **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
   `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
   exato de cada lado. *#349 (task 118), corridas da gerente.*

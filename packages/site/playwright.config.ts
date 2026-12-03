@@ -56,6 +56,8 @@ const COM_2FA = process.env.NEXT_PUBLIC_EXIGIR_2FA === 'true'
 
 export default defineConfig({
 	testDir: './e2e',
+	// as páginas públicas não entram nos `@2fa`
+	globalSetup: COM_2FA ? undefined : './e2e/prepararImagens.ts',
 	// só os specs: o `portas.test.ts` é do `bun test`
 	testMatch: '**/*.spec.ts',
 	// as stories no celular têm config própria (`playwright.celular.config.ts`), sem o `next dev`;
