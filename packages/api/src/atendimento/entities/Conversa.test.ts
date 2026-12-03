@@ -151,10 +151,12 @@ describe('Conversa', () => {
 
 		it('com 24 h o bot volta a qualificar', () => {
 			const conversa = nova()
+			conversa.qualificacaoPerguntada()
 			conversa.equipeEscreveu(T)
 			conversa.pessoaEscreveu(depois(24 * HORA))
 			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
 			expect(conversa.comPessoaDesde).toBeNull()
+			expect(conversa.tentativasSemResposta).toBe(0)
 			expect(conversa.botFala).toBe(true)
 		})
 
@@ -202,9 +204,11 @@ describe('Conversa', () => {
 
 		it('a encerrada que escreve de novo volta ao bot (decisão do Gabriel, 03/12)', () => {
 			const conversa = nova()
+			conversa.qualificacaoPerguntada()
 			conversa.semInteresse()
 			conversa.pessoaEscreveu(depois(72 * HORA))
 			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
+			expect(conversa.tentativasSemResposta).toBe(0)
 			expect(conversa.botFala).toBe(true)
 		})
 
