@@ -155,7 +155,7 @@ describe('Conversa', () => {
 			conversa.equipeEscreveu(T)
 			conversa.pessoaEscreveu(depois(24 * HORA))
 			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
-			expect(conversa.comPessoaDesde).toBeNull()
+			expect(conversa.comPessoaDesde).toEqual(T)
 			expect(conversa.tentativasSemResposta).toBe(0)
 			expect(conversa.botFala).toBe(true)
 		})
@@ -183,6 +183,26 @@ describe('Conversa', () => {
 			conversa.equipeEscreveu(depois(10 * HORA))
 			conversa.equipeEscreveu(T)
 			expect(conversa.comPessoaDesde).toEqual(depois(10 * HORA))
+		})
+
+		it('o eco atrasado de antes da volta não cala o bot de novo (Codex na #411)', () => {
+			const conversa = nova()
+			conversa.equipeEscreveu(depois(10 * HORA))
+			conversa.pessoaEscreveu(depois(34 * HORA))
+			expect(conversa.botFala).toBe(true)
+			conversa.equipeEscreveu(T)
+			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
+			conversa.equipeEscreveu(depois(10 * HORA))
+			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
+		})
+
+		it('o eco atrasado mais novo que a última da equipe cala o bot: ela escreveu dentro das 24 h', () => {
+			const conversa = nova()
+			conversa.equipeEscreveu(T)
+			conversa.pessoaEscreveu(depois(24 * HORA))
+			conversa.equipeEscreveu(depois(24 * HORA - MINUTO))
+			expect(conversa.estado).toBe(EstadoConversa.COM_PESSOA)
+			expect(conversa.comPessoaDesde).toEqual(depois(24 * HORA - MINUTO))
 		})
 
 		it('vale para quem pediu uma pessoa, mesmo sem a equipe responder', () => {

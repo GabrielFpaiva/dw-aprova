@@ -23,7 +23,10 @@ export interface ConversaProps {
 	estado: EstadoConversa
 	qualificacao: QualificacaoProps
 	tentativasSemResposta: number
-	/** Desde quando a conversa está com uma pessoa: o chamado, ou a última mensagem da equipe. Só em `COM_PESSOA`. */
+	/**
+	 * A última entrada de uma pessoa: o chamado, ou a última mensagem da equipe. Obrigatória em `COM_PESSOA`, e fica
+	 * depois da volta ao bot para reconhecer o eco atrasado de antes dela.
+	 */
 	comPessoaDesde: Date | null
 	anuncioId: string | null
 	anuncioTitulo: string | null
@@ -198,6 +201,8 @@ export class Conversa extends AggregateRoot {
 
 	/** Eco de mensagem que o bot não mandou: alguém da DW entrou, e o bot para. `em` é a hora da mensagem. */
 	equipeEscreveu(em: Date): void {
+		// eco atrasado de antes da volta ao bot (Codex na #411): a equipe já tinha sido contada
+		if (this.estadoAtual !== EstadoConversa.COM_PESSOA && this.desde && em <= this.desde) return
 		this.comPessoa(em)
 	}
 
@@ -213,7 +218,6 @@ export class Conversa extends AggregateRoot {
 			this.desde !== null &&
 			em.getTime() - this.desde.getTime() >= VOLTA_DO_BOT_EM_MS
 		if (!encerrada && !prazoDaEquipe) return
-		this.desde = null
 		this.tentativas = 0
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
 	}
