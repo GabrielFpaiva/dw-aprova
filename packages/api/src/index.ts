@@ -1,7 +1,9 @@
 import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
+import { webhookDoInstagram } from '@atendimento/handlers'
 import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
+import { ReceberMensagem } from '@atendimento/usecases'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
@@ -138,7 +140,11 @@ const app = createApp(
 		rotinaInterno,
 		preAnaliseInterno,
 	],
-	{ origens, versao: () => lerVersao(pool) },
+	{
+		origens,
+		versao: () => lerVersao(pool),
+		rotasCruas: [webhookDoInstagram(() => container.resolve(ReceberMensagem))],
+	},
 )
 const port = Number(process.env.PORT ?? 3333)
 
