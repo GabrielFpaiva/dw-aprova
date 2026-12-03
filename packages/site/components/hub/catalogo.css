@@ -4941,10 +4941,14 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 }
 
 /*
- * C · Barra de filtros (Z3haB, 125-A): as abas na 1ª linha e, na de baixo, a busca, o "Filtrar (n)", os chips, o
- * "Limpar tudo", o "N de M", a ordem e o extra. O que muda abaixo de 900 px fica no bloco do celular, no fim.
+ * C · Barra de filtros (Z3haB, 125-A): as abas na 1ª linha e, na de baixo, a busca, o "Filtrar (n)", o "N de M", a
+ * ordem e o extra, sempre numa linha só; os chips e o "Limpar tudo" têm a linha deles, abaixo, que só existe com chip
+ * ou busca (o `segunda`). O que muda abaixo de 900 px fica no bloco do celular, no fim.
  */
 .dwhub-barra-de-filtros {
+	/* o `tokens.css` não tem escala de largura; 240 é o menor que ainda cabe o placeholder "Buscar por nome ou CPF" (188 px + 12 + 18 + 8 + 12 medidos, 238) */
+	--barra-busca-minimo: 240px;
+
 	display: flex;
 	flex-direction: column;
 	gap: var(--espaco-10);
@@ -4987,6 +4991,51 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	display: flex;
 	flex-shrink: 0;
 	margin-left: auto;
+}
+
+/*
+ * Do desktop (901 px em diante): a 1ª linha é a busca, o "Filtrar (n)", o "N de M", a ordem e o extra, e os chips com o
+ * "Limpar tudo" vão para a linha de baixo, sozinha (`flex-basis: 100%`). A caixa da busca é quem cede: ela entra na
+ * conta da quebra pelo mínimo (`flex-basis`) e só cresce até os 300 px do pen (o `Busca` os leva inline), então nenhum
+ * controle desce antes de ela encolher. O espaço é uma margem `auto`, e não um item que cresce: se crescesse, dividiria
+ * a folga com a caixa da busca, e ela ficaria menor que 300 px com a linha sobrando.
+ */
+@media (min-width: 901px) {
+	.dwhub-barra-de-filtros-busca {
+		display: flex;
+		flex: 1 1 var(--barra-busca-minimo);
+		min-width: var(--barra-busca-minimo);
+		max-width: 300px;
+	}
+
+	.dwhub-barra-de-filtros-busca > .dwhub-busca {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-espaco {
+		flex: 0 0 0;
+		margin-left: auto;
+	}
+
+	/* o espaço do resumo já empurra o resto para a direita: o extra vem logo depois da ordem */
+	.dwhub-barra-de-filtros-resumo > .dwhub-barra-de-filtros-extra {
+		margin-left: 0;
+	}
+
+	.dwhub-barra-de-filtros-segunda {
+		display: flex;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+		gap: var(--espaco-2);
+		align-items: center;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-chips {
+		flex-wrap: wrap;
+		min-width: 0;
+	}
 }
 
 /* C · Filtro (qZ4Xk) é o gatilho do `.dwhub-seletor`; C · Filtro ativo (z1YHm) leva também o negrito e a seta navy. */
@@ -6588,8 +6637,9 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 /*
- * A barra de filtros no celular (125-A, C-6): uma linha "busca + Filtros (n) + extra", os chips numa linha que rola de
- * lado dentro dela (a página não rola), e o "N de M", o "Limpar tudo" e a ordem embaixo. O `FolhaDeFiltros` vira a
+ * A barra de filtros no celular (125-A, C-6): uma linha "busca + Filtros (n)", "N de M", a ordem e o extra (o
+ * "Selecionar") embaixo, e os chips numa faixa que rola de lado dentro dela (a página não rola), com o "Limpar tudo"
+ * ao lado. O `FolhaDeFiltros` vira a
  * folha de baixo: o mesmo componente do painel do desktop, só a posição muda (D-17). As abas rolam de lado com a
  * borda esmaecida do lado que corta (`Abas.tsx` marca `data-corta-antes` e `data-corta-depois`; C-7).
  */
@@ -6610,9 +6660,39 @@ html:has(.dwhub-fundo-escurecido) {
 		margin-left: 0;
 	}
 
+	/*
+	 * Três faixas, na ordem do DOM (e do Tab) em todo navegador, sem `order`: busca e Filtros; o `resumo` ("N de M", a
+	 * ordem e o extra, onde o "Selecionar" fica no fim); e o `segunda`, os chips que rolam de lado com o "Limpar tudo"
+	 * ao lado. A ordem não espreme o rótulo em duas linhas: o que não cabe do `resumo` desce, e ela fica à direita.
+	 */
+	.dwhub-barra-de-filtros-resumo {
+		display: flex;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+		gap: var(--espaco-2);
+		align-items: center;
+	}
+
+	/* o "N de M" fica à esquerda e a ordem, com o extra, à direita: quem empurra é a margem da ordem, e não o espaço */
+	.dwhub-barra-de-filtros-espaco {
+		display: none;
+	}
+
+	.dwhub-barra-de-filtros-resumo > [data-slot="ordem-da-lista"] {
+		flex-shrink: 0;
+		margin-left: auto;
+	}
+
+	.dwhub-barra-de-filtros-segunda {
+		display: flex;
+		flex: 1 0 100%;
+		gap: var(--espaco-2);
+		align-items: center;
+		min-width: 0;
+	}
+
 	.dwhub-barra-de-filtros-chips {
-		order: 1;
-		flex-basis: 100%;
+		flex: 1 1 0;
 		/*
 		 * O `overflow-x: auto` faz o `overflow-y` computado virar `auto`: a faixa cortava o `::before` de 44 px do ✕
 		 * (o chip tem 36) na altura dela e rolava 4 px na vertical. A folga de cima e de baixo, devolvida pela margem
@@ -6622,34 +6702,6 @@ html:has(.dwhub-fundo-escurecido) {
 		margin-block: calc(-1 * var(--espaco-1));
 		overflow-x: auto;
 		scrollbar-width: none;
-	}
-
-	/* a ordem não espreme o rótulo em duas linhas: o que não cabe desce, e ela fica à direita */
-	.dwhub-barra-de-filtros-resumo {
-		display: flex;
-		flex-wrap: wrap;
-		order: 2;
-		flex-basis: 100%;
-		gap: var(--espaco-2) var(--espaco-4);
-		align-items: center;
-	}
-
-	.dwhub-barra-de-filtros-total {
-		order: 0;
-	}
-
-	.dwhub-barra-de-filtros-limpar {
-		order: 1;
-	}
-
-	.dwhub-barra-de-filtros-espaco {
-		order: 2;
-	}
-
-	.dwhub-barra-de-filtros-resumo > [data-slot="ordem-da-lista"] {
-		flex-shrink: 0;
-		order: 3;
-		margin-left: auto;
 	}
 
 	.dwhub-filtrar-largo {

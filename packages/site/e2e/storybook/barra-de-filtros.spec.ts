@@ -343,7 +343,8 @@ test('a 390 a faixa dos chips rola de lado dentro dela, sem rolar a página', as
 	expect(faixa.moveu).toBe(true)
 	expect(faixa.paginaRola, 'a página não rola de lado').toBe(false)
 	expect(faixa.largDepois).toBe(faixa.largAntes)
-	expect(faixa.ultimoDir).toBeLessThanOrEqual(faixa.faixaDir + 0.5)
+	// 1 px de tolerância: com o "Limpar tudo" ao lado a faixa tem largura fracionária, e a rolagem até o fim arredonda
+	expect(faixa.ultimoDir).toBeLessThanOrEqual(faixa.faixaDir + 1)
 	// o ✕ do último chip, rolado até o fim, recebe o clique
 	await clicar(chips(page).last())
 	await expect(chips(page)).toHaveCount(3)

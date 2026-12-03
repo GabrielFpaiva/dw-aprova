@@ -192,7 +192,7 @@ describe('hub · BarraDeFiltros (125-A, C-2)', () => {
 		expect(html).not.toContain('Filtrar')
 	})
 
-	it('as abas na 1ª linha; a busca, o Filtrar, os chips, o total, a ordem e o extra na linha de baixo, nessa ordem', () => {
+	it('as abas na 1ª linha; a busca, o Filtrar, o total, a ordem e o extra na linha de baixo, e depois os chips e o Limpar tudo, na ordem do Tab que é a da tela', () => {
 		const html = renderToStaticMarkup(
 			<BarraDeFiltros
 				{...props({
@@ -207,17 +207,49 @@ describe('hub · BarraDeFiltros (125-A, C-2)', () => {
 			'class="dwhub-barra-de-filtros-linha"',
 			'data-slot="busca"',
 			'data-slot="filtrar"',
-			'data-slot="tirar-filtro"',
-			'data-slot="limpar-tudo"',
 			'class="dwhub-barra-de-filtros-total"',
 			'data-slot="ordem-da-lista"',
 			'data-slot="selecionar"',
+			'class="dwhub-barra-de-filtros-segunda"',
+			'data-slot="tirar-filtro"',
+			'data-slot="limpar-tudo"',
 		].map(trecho => html.indexOf(trecho))
 		expect(ordem.every(i => i >= 0)).toBe(true)
 		expect(ordem).toEqual([...ordem].sort((a, b) => a - b))
 		expect(html).toContain(
 			'<p class="dwhub-barra-de-filtros-total"><strong class="dwhub-barra-de-filtros-numero">12</strong> de 34 leads</p>',
 		)
+	})
+
+	it('a linha dos chips e do Limpar tudo só existe com chip ou busca', () => {
+		const semNada = renderToStaticMarkup(
+			<BarraDeFiltros
+				{...props({
+					dimensoes: [
+						{ ...TRIAGEM, escolhido: null },
+						{ ...ORIGEM, escolhido: null },
+					],
+					busca: { placeholder: 'Buscar', valor: '', aoMudar: () => {} },
+				})}
+			/>,
+		)
+		expect(semNada).not.toContain('dwhub-barra-de-filtros-segunda')
+
+		// o par de controle: o mesmo cenário, só com busca, ganha a linha, com o Limpar tudo e sem chip
+		const soBusca = renderToStaticMarkup(
+			<BarraDeFiltros
+				{...props({
+					dimensoes: [
+						{ ...TRIAGEM, escolhido: null },
+						{ ...ORIGEM, escolhido: null },
+					],
+					busca: { placeholder: 'Buscar', valor: 'Ana', aoMudar: () => {} },
+				})}
+			/>,
+		)
+		expect(soBusca).toContain('dwhub-barra-de-filtros-segunda')
+		expect(soBusca).toContain('data-slot="limpar-tudo"')
+		expect(soBusca).not.toContain('data-slot="tirar-filtro"')
 	})
 
 	it('cada chip tem o ✕ com o nome "Tirar o filtro <nome>: <valor>"', () => {
