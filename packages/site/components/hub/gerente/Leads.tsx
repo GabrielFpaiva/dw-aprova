@@ -397,6 +397,8 @@ function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProp
 						ativa={barra.abaAtiva}
 						aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDosLeads)}
 						abas={abasDaFila(undefined, barra.comAbaVencendo ? {} : undefined)}
+						// sete abas com a "Vencendo o prazo": a lista rola por dentro (como na B02) e a página não rola de lado
+						rolaSempre={barra.comAbaVencendo}
 					/>
 				}
 				dimensoes={dimensoesDaFila(barra.filtros)}
@@ -534,6 +536,8 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 							contagem,
 							props.comAbaVencendo ? { contagem: props.indicadores.vencendoOPrazo } : undefined,
 						)}
+						// sete abas com a "Vencendo o prazo": a lista rola por dentro (como na B02) e a página não rola de lado
+						rolaSempre={props.comAbaVencendo}
 					>
 						{comLote && selecionando ? (
 							<div className="dwhub-filtros" data-slot="acoes-em-lote">

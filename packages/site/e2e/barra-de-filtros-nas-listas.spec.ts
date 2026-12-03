@@ -1605,3 +1605,406 @@ test('A07 a 901 px: o documento e a barra não rolam de lado (da base: 957 e 939
 		if (String(erro instanceof Error ? erro.message : erro).includes('rola de lado')) throw erro
 	}
 })
+
+// --- 125-D2c · A aba "Vencendo o prazo", o "Follow-up mensal" do cabeçalho e o cabeçalho preso -----------------------
+
+const CAMILA_D = '44444444-4444-4444-8444-444444444444'
+const nomeD = (i: number) => `Lead D${String(i).padStart(2, '0')} Souza`
+
+/**
+ * Dez leads da A02 sem corretor, com o ⋯ de três itens (Triar, Delegar, Vincular) e o botão cheio "Enviar ao corretor".
+ * Os de número 3, 6 e 9 vencem o prazo.
+ */
+const LEADS_D = Array.from({ length: 10 }, (_, k) =>
+	lead(`d${k + 1}`, nomeD(k + 1), 'CONTATO_PENDENTE', {
+		podeVincular: true,
+		mesmoWhatsApp: null,
+		vencendoOPrazo: [3, 6, 9].includes(k + 1),
+	}),
+)
+
+/**
+ * A A02 que sabe recortar por prazo (a chave `prazo` no `recorte`, D-3): `prazo=VENCENDO` devolve só os que vencem.
+ * Devolve a consulta de cada pedido, na ordem.
+ */
+async function lerAGerenteComPrazo(page: Page, leads: typeof LEADS_D) {
+	const pedidos: URLSearchParams[] = []
+	await page.route(/\/hub\/(dono|gerente)\/leads(\?.*)?$/, route => {
+		const url = new URL(route.request().url())
+		pedidos.push(url.searchParams)
+		const vencendo = url.searchParams.get('prazo') === 'VENCENDO'
+		const estado = url.searchParams.get('estado')
+		const lista = leads.filter(l => (!vencendo || l.vencendoOPrazo) && (!estado || l.estado === estado))
+		return json(route, {
+			indicadores: {
+				naFila: leads.length,
+				novosNaSemana: 0,
+				contatoPendente: leads.length,
+				vencendoOPrazo: leads.filter(l => l.vencendoOPrazo).length,
+				recuperadosNoMes: 0,
+				recuperadosSobreContatados: 0,
+			},
+			prazoDeContatoDias: 2,
+			contagem: {
+				TODOS: leads.length,
+				NOVO: 0,
+				CONTATO_PENDENTE: leads.length,
+				CONTATO_REALIZADO: 0,
+				EM_AVALIACAO: 0,
+				RECUPERADO: 0,
+			},
+			pagina: { atual: 1, porPagina: 20, total: lista.length },
+			corretores: [{ id: CAMILA_D, nome: 'Camila Rocha' }],
+			correspondentes: [],
+			paraEnviar: [{ id: CAMILA_D, nome: 'Camila Rocha', email: 'camila@dwimoveisjp.com.br' }],
+			leads: lista,
+			agora: new Date().toISOString(),
+			recorte: {
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+				prazo: vencendo ? 'VENCENDO' : null,
+				ordem: 'RECENTES',
+			},
+		})
+	})
+	return pedidos
+}
+
+/** Dez leads da B02, todos CONTATO_REALIZADO sem cliente: principal "Liberar" (abre um diálogo) e o ⋯. */
+const LEADS_D_CORRETOR = Array.from({ length: 10 }, (_, k) => ({
+	...leadDoCorretor(`e${k + 1}`, nomeD(k + 1), 'CONTATO_REALIZADO'),
+	podeLiberar: true,
+}))
+
+async function lerOCorretorD(page: Page) {
+	await page.route(new RegExp(`^${API}/hub/corretor/leads(\\?.*)?$`), route =>
+		json(route, {
+			contagem: { ...CONTAGEM_DO_CORRETOR, TODOS: 10, CONTATO_REALIZADO: 10 },
+			pagina: { atual: 1, porPagina: 20, total: 10 },
+			ordem: 'RECENTES',
+			leads: LEADS_D_CORRETOR,
+			agora: new Date().toISOString(),
+			enviados: [],
+		}),
+	)
+}
+
+/** Entra, lê a lista e espera as 10 linhas e o fim da abertura (a splash cobre a tela por um instante). */
+async function abrirListaD(page: Page, papel: 'A02' | 'B02', largura: number, altura: number) {
+	await page.setViewportSize({ width: largura, height: altura })
+	let pedidos: URLSearchParams[] = []
+	if (papel === 'A02') {
+		await entrarComoGerente(page)
+		pedidos = await lerAGerenteComPrazo(page, LEADS_D)
+	} else {
+		await entrarComoCorretor(page)
+		await lerOCorretorD(page)
+	}
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(10)
+	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+	return pedidos
+}
+
+const gatilhoD = (page: Page, i: number) =>
+	linhas(page)
+		.filter({ hasText: nomeD(i) })
+		.getByRole('button', { name: `Mais ações para ${nomeD(i)}` })
+
+test('a aba Vencendo o prazo, clicada, chama a API com prazo', async ({ page }) => {
+	const pedidos = await abrirListaD(page, 'A02', 1440, 900)
+	const aba = page.getByRole('tab', { name: /^Vencendo o prazo/ })
+	await expect(aba).toHaveAttribute('aria-selected', 'false')
+	// a aba é a 2ª, logo depois de "Todos"
+	await expect(page.getByRole('tab').nth(1)).toHaveText(/^Vencendo o prazo/)
+
+	await clicar(aba)
+	await expect(aba).toHaveAttribute('aria-selected', 'true')
+	await expect.poll(() => new URL(page.url()).searchParams.get('estado')).toBe('VENCENDO')
+	// a lista mudou: só os três que vencem o prazo
+	await expect(linhas(page)).toHaveCount(3)
+	for (const i of [3, 6, 9]) await expect(linhas(page).filter({ hasText: nomeD(i) })).toHaveCount(1)
+	// a chamada leva `prazo=VENCENDO` e nenhum `estado`
+	const ultimo = pedidos.at(-1)
+	expect(ultimo?.get('prazo'), 'o prazo da última chamada').toBe('VENCENDO')
+	expect(ultimo?.has('estado'), 'a chamada leva estado').toBe(false)
+
+	// e "Todos" desfaz: a lista inteira, sem o `prazo` na chamada
+	await clicar(page.getByRole('tab', { name: /^Todos/ }))
+	await expect(linhas(page)).toHaveCount(10)
+	await expect.poll(() => new URL(page.url()).searchParams.get('estado')).toBeNull()
+	await expect.poll(() => pedidos.at(-1)?.has('prazo'), 'a chamada de Todos leva prazo').toBe(false)
+})
+
+test('a aba Vencendo o prazo vazia diz "Nenhum lead vencendo o prazo."', async ({ page }) => {
+	await entrarComoGerente(page)
+	await lerAGerenteComPrazo(
+		page,
+		LEADS_D.map(l => ({ ...l, vencendoOPrazo: false })),
+	)
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(10)
+	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+	const aba = page.getByRole('tab', { name: /^Vencendo o prazo/ })
+	await clicar(aba)
+	await expect(aba).toHaveAttribute('aria-selected', 'true')
+	await expect(linhas(page)).toHaveCount(0)
+	await expect(page.getByText('Nenhum lead vencendo o prazo.', { exact: true })).toBeVisible()
+})
+
+for (const papel of ['A02', 'B02'] as const) {
+	test(`${papel}: o "Follow-up mensal" do cabeçalho vai ao follow-up sem recarregar a página`, async ({
+		page,
+	}) => {
+		await page.route(`${API}/follow-ups`, route =>
+			json(route, { itens: [], contagem: { total: 0, hoje: 0, atrasados: 0 } }),
+		)
+		await abrirListaD(page, papel, 1440, 900)
+		const link = page.getByRole('link', { name: 'Follow-up mensal', exact: true })
+		await expect(link).toHaveAttribute('href', '/dwhub/follow-ups')
+		// o cabeçalho da página, e não a lista
+		await expect(
+			page.locator('.dwhub-lista-da-tela').getByRole('link', { name: 'Follow-up mensal' }),
+		).toHaveCount(0)
+		// a marca some se o documento carregar de novo
+		await page.evaluate(() => {
+			;(window as unknown as { __marcaD2c: number }).__marcaD2c = 1
+		})
+		await clicar(link)
+		await expect(page).toHaveURL(/\/dwhub\/follow-ups$/)
+		await expect(page.getByText('Nenhum cliente em follow-up agora.')).toBeVisible()
+		expect(
+			await page.evaluate(() => (window as unknown as { __marcaD2c?: number }).__marcaD2c),
+			'a página recarregou',
+		).toBe(1)
+	})
+}
+
+test('a 1440 o cabeçalho preso fica em y=0 ao rolar e não cobre a primeira linha visível', async ({
+	page,
+}) => {
+	await abrirListaD(page, 'A02', 1440, 600)
+	const thead = page.locator('.dwhub-lista-da-tela-cartao thead')
+	const caixa = async (alvo: Locator) => {
+		const c = await alvo.boundingBox()
+		if (!c) throw new Error('sem caixa')
+		return c
+	}
+	/** Quem está no centro de cada linha tem de ser a própria linha: o `thead` por cima seria o achado. */
+	const linhasNoCentro = () =>
+		linhas(page).evaluateAll(els =>
+			els.map(el => {
+				const r = el.getBoundingClientRect()
+				const topo = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+				return {
+					y: r.y,
+					doThead: !!topo?.closest('thead'),
+					propria: !!topo && el.contains(topo),
+					naJanela: r.y + r.height / 2 >= 0 && r.y + r.height / 2 <= window.innerHeight,
+				}
+			}),
+		)
+
+	// no topo da página o `thead` fica no lugar dele, acima da primeira linha
+	const antes = await linhasNoCentro()
+	const theadNoTopo = await caixa(thead)
+	expect(antes[0]?.y, 'a 1ª linha começa abaixo do thead').toBeGreaterThanOrEqual(
+		theadNoTopo.y + theadNoTopo.height - 1,
+	)
+
+	// rola a página até o início do cartão passar do topo: o `thead` prende
+	const cartaoY = (await caixa(page.locator('.dwhub-lista-da-tela-cartao'))).y
+	await page.evaluate(d => window.scrollBy(0, d), cartaoY + 120)
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+	await expect.poll(async () => (await caixa(thead)).y).toBeCloseTo(0, 0)
+	const preso = await caixa(thead)
+	const depois = await linhasNoCentro()
+	const primeiraVisivel = depois.find(l => l.naJanela && l.y >= preso.y + preso.height - 1)
+	expect(primeiraVisivel, 'há uma linha visível abaixo do thead').toBeDefined()
+	expect(primeiraVisivel?.propria, 'o centro da 1ª linha visível é a própria linha').toBe(true)
+	expect(primeiraVisivel?.doThead, 'o thead cobre a 1ª linha visível').toBe(false)
+	// o que passa por baixo do `thead` fica escondido por ele: há uma linha cortada pelo topo da janela
+	expect(depois.some(l => l.y < preso.y + preso.height - 1 && l.y + 20 > 0)).toBe(true)
+})
+
+test('a 1440 o cabeçalho preso não cobre o menu ⋯ aberto', async ({ page }) => {
+	// a janela baixa faz o menu abrir para cima, e ele passa pelo lugar do `thead` preso
+	await abrirListaD(page, 'A02', 1440, 260)
+	const thead = page.locator('.dwhub-lista-da-tela-cartao thead')
+	const gatilho = gatilhoD(page, 6)
+	await gatilho.scrollIntoViewIfNeeded()
+
+	// a altura do menu, medida aberto
+	await gatilho.click()
+	const menu = page.getByRole('menu', { name: `Mais ações para ${nomeD(6)}` })
+	await expect(menu).toBeVisible()
+	const altura = (await menu.boundingBox())?.height ?? 0
+	expect(altura, 'o menu tem altura').toBeGreaterThan(60)
+	await page.keyboard.press('Escape')
+	await expect(menu).toHaveCount(0)
+
+	// põe o ⋯ a `altura + 12` px do topo: o menu cabe para cima, e a borda de cima dele fica sob o `thead`
+	const y = (await gatilho.boundingBox())?.y ?? 0
+	await page.evaluate(d => window.scrollBy(0, d), y - (altura + 12))
+	await expect
+		.poll(async () => Math.abs(((await gatilho.boundingBox())?.y ?? 0) - (altura + 12)))
+		.toBeLessThan(1)
+	await clicar(gatilho)
+	await expect(menu).toBeVisible()
+
+	const caixaDoThead = await thead.boundingBox()
+	const caixaDoMenu = await menu.boundingBox()
+	if (!caixaDoThead || !caixaDoMenu) throw new Error('o thead e o menu têm de estar na página')
+	expect(caixaDoThead.y, 'o thead preso fica em y=0').toBeCloseTo(0, 0)
+	expect(caixaDoMenu.y, 'o menu passa pelo lugar do thead (sem isso a prova é vazia)').toBeLessThan(
+		caixaDoThead.y + caixaDoThead.height - 4,
+	)
+
+	// o centro de cada item é o próprio item, e não o thead por cima
+	const itens = menu.getByRole('menuitem')
+	await expect(itens).toHaveCount(3)
+	const quem = await itens.evaluateAll(els =>
+		els.map(el => {
+			const r = el.getBoundingClientRect()
+			const topo = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+			return topo && el.contains(topo) ? 'ele' : `outro: ${topo?.tagName} ${topo?.className}`
+		}),
+	)
+	expect(quem, 'o elemento no centro de cada item do menu').toEqual(['ele', 'ele', 'ele'])
+
+	// o clique no item que fica sob o `thead` chega nele: o menu fecha e o diálogo da ação abre
+	await expect(itens.first()).toHaveText('Triar')
+	await itens.first().click()
+	await expect(menu).toHaveCount(0)
+	// a janela de 260 px é baixa demais para o diálogo aparecer inteiro: aqui basta que o diálogo da ação exista
+	await expect(page.getByRole('dialog', { name: 'Triar lead' })).toHaveCount(1)
+})
+
+for (const largura of [901, 920, 960, 1024]) {
+	for (const papel of ['A02', 'B02'] as const) {
+		test(`${papel} a ${largura} px a tabela rola de lado no cartão, o thead não prende e a ação e o ⋯ da 1ª linha chegam à vista`, async ({
+			page,
+		}) => {
+			await abrirListaD(page, papel, largura, 500)
+			const cartao = page.locator('.dwhub-lista-da-tela-cartao')
+			const thead = cartao.locator('thead')
+
+			// o cartão é quem rola de lado (a página não); a B02 tem a tabela de 925 px, que passa do cartão até 960 px.
+			// A A02 não tem largura mínima: a tabela encolhe, e `rola`/`cabe` ficam na anotação do teste (achado).
+			const medida = await cartao.evaluate(el => ({
+				rola: el.scrollWidth,
+				cabe: el.clientWidth,
+				overflowX: getComputedStyle(el).overflowX,
+			}))
+			test.info().annotations.push({
+				type: 'medida',
+				description: `${papel} a ${largura} px: o cartão tem ${medida.cabe} px e a tabela ${medida.rola} px`,
+			})
+			expect(medida.overflowX).toBe('auto')
+			if (papel === 'B02' && largura <= 960) {
+				expect(medida.rola, `o cartão rola de lado a ${largura} px`).toBeGreaterThan(medida.cabe)
+			}
+			const documento = await page.evaluate(() => ({
+				rola: document.documentElement.scrollWidth,
+				cabe: document.documentElement.clientWidth,
+				// quem passa da borda da janela e não está dentro de um contêiner que recorta ou rola
+				passam: [...document.body.querySelectorAll('*')]
+					.filter(el => {
+						const r = el.getBoundingClientRect()
+						if (r.width === 0 || r.right <= document.documentElement.clientWidth + 1) return false
+						for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+							const o = getComputedStyle(p)
+							if (/(auto|scroll|hidden|clip)/.test(o.overflowX)) return false
+						}
+						return true
+					})
+					.slice(0, 4)
+					.map(
+						el =>
+							`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} →${Math.round(el.getBoundingClientRect().right)}`,
+					),
+			}))
+			// `soft`: se a página rola (as sete abas da A02 com a aba nova), o resto da prova ainda roda
+			expect
+				.soft(documento.rola, `a página rola de lado (passam da borda: ${documento.passam.join(' | ')})`)
+				.toBeLessThanOrEqual(documento.cabe)
+
+			// o `thead` não prende (D-14): posição comum, e ele sobe com a página
+			expect(await thead.evaluate(el => getComputedStyle(el).position)).not.toBe('sticky')
+			const topoDoThead = (await thead.boundingBox())?.y ?? 0
+			await page.evaluate(d => window.scrollBy(0, d), topoDoThead + 80)
+			await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60)
+			const rolou = await page.evaluate(() => window.scrollY)
+			// preso, o thead ficaria em y=0; solto, ele sobe exatamente o quanto a página rolou
+			await expect
+				.poll(async () => Math.abs(((await thead.boundingBox())?.y ?? 0) - (topoDoThead - rolou)))
+				.toBeLessThan(1)
+			expect(rolou, 'a página rolou além do thead (preso, ele ficaria em y=0)').toBeGreaterThanOrEqual(
+				topoDoThead + 40,
+			)
+			await page.evaluate(() => window.scrollTo(0, 0))
+			// a janela alta: o botão flutuante do canto não cobre a 1ª linha (a prova de clique é do controle, e não dele)
+			await page.setViewportSize({ width: largura, height: 1000 })
+
+			// rola o cartão até o fim: o botão da ação e o ⋯ da 1ª linha ficam dentro dele, e recebem o clique
+			await cartao.evaluate(el => {
+				el.scrollLeft = el.scrollWidth
+			})
+			const primeira = linhas(page).first()
+			const cheio = primeira.locator('button[data-destaque="true"]')
+			const gatilho = primeira.getByRole('button', { name: /^Mais ações para / })
+			const caixaDoCartao = await cartao.boundingBox()
+			if (!caixaDoCartao) throw new Error('o cartão tem de estar na página')
+			for (const [nome, alvo] of [
+				['o botão da ação', cheio],
+				['o ⋯', gatilho],
+			] as const) {
+				await expect(alvo).toBeVisible()
+				const c = await alvo.boundingBox()
+				if (!c) throw new Error(`${nome} sem caixa`)
+				expect(c.x, `${nome} cortado à esquerda`).toBeGreaterThanOrEqual(caixaDoCartao.x - 0.5)
+				expect(c.x + c.width, `${nome} cortado à direita`).toBeLessThanOrEqual(
+					caixaDoCartao.x + caixaDoCartao.width + 0.5,
+				)
+			}
+			await clicar(gatilho)
+			await expect(gatilho).toHaveAttribute('aria-expanded', 'true')
+			await expect(page.getByRole('menu')).toBeVisible()
+			await page.keyboard.press('Escape')
+			await expect(page.getByRole('menu')).toHaveCount(0)
+			await clicar(cheio)
+			await expect(page.getByRole('dialog')).toBeVisible()
+		})
+	}
+}
+
+// A tela de falha da A02 é outra `<Abas>` (`gerente/Leads.tsx`, a de `erro`): sem leitura não há `recorte`, e a aba "Vencendo o
+// prazo" fica à vista só porque a URL escolheu `estado=VENCENDO`. São as sete abas, agora sem as contagens.
+for (const largura of [901, 920, 960, 1024]) {
+	test(`A02 a ${largura} na falha da leitura as abas não fazem a página rolar de lado`, async ({ page }) => {
+		await page.setViewportSize({ width: largura, height: 700 })
+		await entrarComoGerente(page)
+		await page.route(/\/hub\/(dono|gerente)\/leads(\?.*)?$/, route =>
+			route.fulfill({ status: 500, body: '' }),
+		)
+		await page.goto('/dwhub/leads?estado=VENCENDO')
+		await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+		await expect(barra(page)).toBeVisible()
+		// sem as sete abas a prova seria vazia
+		await expect(barra(page).getByRole('tab')).toHaveCount(7)
+		const medida = await page.evaluate(() => {
+			const lista = document.querySelector('.dwhub-abas-lista')
+			return {
+				rola: document.documentElement.scrollWidth,
+				cabe: document.documentElement.clientWidth,
+				lista: lista ? `${lista.scrollWidth} px de abas em ${lista.clientWidth} px` : 'sem lista',
+			}
+		})
+		test
+			.info()
+			.annotations.push({ type: 'medida', description: `A02 a ${largura} px na falha: ${medida.lista}` })
+		expect(medida.rola, `a página rola de lado (a lista: ${medida.lista})`).toBeLessThanOrEqual(medida.cabe)
+	})
+}
