@@ -778,6 +778,33 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	gap: var(--espaco-8);
 }
 
+/*
+ * A linha de indicadores da A02 (125-D, C-20; pen LrjjM): no lugar dos três cartões, logo abaixo do cabeçalho. O número em
+ * negrito, o rótulo ao lado, o "·" entre os trechos; só o "vencendo o prazo" com lead leva o número em vermelho.
+ */
+.dwhub-indicadores-em-linha {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+	align-items: center;
+	padding: 0 4px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-indicadores-em-linha-numero {
+	color: var(--text-primary);
+	font-weight: 700;
+}
+
+.dwhub-indicadores-em-linha-numero[data-urgente] {
+	color: var(--danger);
+}
+
+.dwhub-indicadores-em-linha-separador {
+	color: var(--text-muted);
+}
+
 /* Cards de resumo das telas principais: retangulares e ocupando toda a largura. */
 .dwhub-indicadores-retangulares {
 	display: grid;

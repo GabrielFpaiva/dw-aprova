@@ -33,20 +33,22 @@ import { mensagemDaAcao } from '@/lib/hub/falhas'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
+	ABA_VENCENDO,
 	ATRIBUICOES_DA_FILA,
 	type AtribuicaoNaFila,
+	abaDaUrl,
 	aListaEAFila,
 	atribuicoesDaFila,
 	CREDITOS_DA_FILA,
 	type CreditoNaFila,
 	caminhoDosLeadsDoGerente,
-	detalhesDosIndicadores,
 	type EstadoNaFilaDoGerente,
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
 	ORIGENS_DA_FILA,
 	type OrigemNaFila,
+	recortaPorPrazo,
 	recorteNaTela,
 	responsavelDeTodos,
 	rotaDosLeads,
@@ -151,6 +153,11 @@ interface LeadsLidos {
 		credito?: string | null
 		/** Task 95: a ordem aplicada; a API de antes da 95 não manda, e a tela não oferece a ordem. */
 		ordem?: string | null
+		/**
+		 * 125-D (D-3): `'VENCENDO'` ou nulo. O sinal de que a API recorta por prazo é a **chave** (`recortaPorPrazo`): a
+		 * API de antes manda o `recorte` com as chaves acima e sem esta, e a aba "Vencendo o prazo" não aparece.
+		 */
+		prazo?: 'VENCENDO' | null
 	}
 }
 
@@ -550,6 +557,9 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					navbar={navbar}
 					erro={leitura.estado === 'erro' ? leitura.erro : null}
 					abaAtiva={filtros.estado ?? 'TODOS'}
+					// sem leitura não há `recorte` para dizer se a API recorta por prazo: a aba que a URL escolheu fica à vista
+					// (sem contagem), para a pessoa ver o que está ligado e trocar
+					comAbaVencendo={filtros.estado === ABA_VENCENDO}
 					aoTrocarAba={aba => trocar({ estado: aba === 'TODOS' ? null : aba })}
 					busca={texto}
 					aoBuscar={fila.buscar}
@@ -587,7 +597,12 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	 * releitura de depois de uma ação não conta: ela acontece com a ação em andamento, que já trava as outras.
 	 */
 	const trocando = leitura.recarregando && !retomar.ocupada && !delegar.ocupada
-	const detalhes = detalhesDosIndicadores(indicadores)
+	/**
+	 * A aba "Vencendo o prazo" (125-D, D-3): só com a API que recorta por prazo (a **chave** `prazo` no `recorte`). A
+	 * URL com `estado=VENCENDO` e a API de antes cai em "Todos": a leitura veio sem recorte e a lista é a fila inteira.
+	 */
+	const comAbaVencendo = recortaPorPrazo(leitura.dados.recorte)
+	const estadoDaAba = abaDaUrl(filtros.estado, leitura.dados.recorte)
 	const escolhido = corretores.find(c => c.id === filtros.corretor)
 	const abrirEnvio = (leadId: string) => {
 		const linha = porId(leadId)
@@ -776,11 +791,10 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				iniciais={iniciais}
 				aoNovoLead={novoLead.abrir}
 				enviosParaVoce={paraVoce && { ...paraVoce, aoAtender: () => trocarDeModo(true, '/dwhub/leads') }}
-				naFila={{ valor: indicadores.naFila, detalhe: detalhes.naFila }}
-				contatoPendente={{ valor: indicadores.contatoPendente, detalhe: detalhes.contatoPendente }}
-				recuperadosNoMes={{ valor: indicadores.recuperadosNoMes, detalhe: detalhes.recuperadosNoMes }}
+				indicadores={indicadores}
 				contagem={contagem}
-				abaAtiva={filtros.estado ?? 'TODOS'}
+				abaAtiva={estadoDaAba ?? 'TODOS'}
+				comAbaVencendo={comAbaVencendo}
 				aoTrocarAba={aba => trocar({ estado: aba === 'TODOS' ? null : aba })}
 				corretores={[
 					{ id: '', rotulo: 'Todos os corretores' },
@@ -799,6 +813,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				prazoDeContatoDias={prazoDeContatoDias}
 				vazio={vazioDaFila({
 					...filtros,
+					estado: estadoDaAba,
 					triagem: aplicado?.triagem ?? null,
 					atribuicao: aplicado?.atribuicao ?? null,
 					origem: aplicado?.origem ?? null,

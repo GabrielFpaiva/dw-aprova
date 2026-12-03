@@ -122,7 +122,7 @@ describe('hub · A02 leads do Gerente', () => {
 
 	/**
 	 * Task 72 e 125-A (C-2): a triagem, a atribuição, a origem e o crédito saíram do cabeçalho e viraram o botão
-	 * "Filtrar (n)" da barra, que abre o painel (D-17). A barra fica entre os indicadores e a fila, com as abas.
+	 * "Filtrar (n)" da barra, que abre o painel (D-17). A barra fica entre a linha de indicadores (125-D) e a fila, com as abas.
 	 */
 	it('os filtros viram o "Filtrar (n)" da barra, acima da fila; o cabeçalho fica sem eles', () => {
 		const cabecalho = html.match(/<header class="dwhub-cabecalho">([\s\S]*?)<\/header>/)?.[1] ?? ''
@@ -133,7 +133,8 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html).not.toContain('Filtrar por triagem')
 		expect(html).toContain('<span class="dwhub-filtrar-largo">Filtrar</span>')
 		const posicao = (trecho: string) => html.indexOf(trecho)
-		expect(posicao('RECUPERADOS NO MÊS')).toBeLessThan(posicao('data-slot="barra-de-filtros"'))
+		expect(posicao('data-slot="indicadores-em-linha"')).toBeGreaterThan(-1)
+		expect(posicao('data-slot="indicadores-em-linha"')).toBeLessThan(posicao('data-slot="barra-de-filtros"'))
 		expect(posicao('data-slot="barra-de-filtros"')).toBeLessThan(posicao('role="tablist"'))
 		expect(posicao('role="tablist"')).toBeLessThan(posicao('data-slot="busca"'))
 		// a fila é a região da lista da 125-D3 (o painel "Fila de leads" saiu)
@@ -905,7 +906,7 @@ describe('hub · A02 · layout e ações', () => {
 
 /** Task 118 (C-6): o lead que outra gerente enviou a ela; o aceite é na B02, no modo corretor. */
 describe('A02 · o aviso dos envios para a gerente', () => {
-	it('com o aviso, um botão "Atender como corretor" acima dos indicadores; sem ele, nada', () => {
+	it('com o aviso, um botão "Atender como corretor" sob a linha de indicadores; sem ele, nada', () => {
 		const comAviso = renderToStaticMarkup(
 			<LeadsParaRecuperar
 				{...props}
@@ -916,8 +917,9 @@ describe('A02 · o aviso dos envios para a gerente', () => {
 				}}
 			/>,
 		)
+		// a linha de indicadores é a que vem logo abaixo do cabeçalho (125-D, C-20); o aviso fica depois dela, antes da barra
 		expect(comAviso).toMatch(
-			/<button type="button" class="dwhub-cartao-pre-aprovacoes" data-slot="envios-para-voce">.*Um lead foi enviado a você.*Atender como corretor.*<\/button>.*dwhub-indicadores/,
+			/data-slot="indicadores-em-linha".*<button type="button" class="dwhub-cartao-pre-aprovacoes" data-slot="envios-para-voce">.*Um lead foi enviado a você.*Atender como corretor.*<\/button>.*data-slot="barra-de-filtros"/,
 		)
 		expect(html).not.toContain('envios-para-voce')
 	})
@@ -947,5 +949,111 @@ describe('A02 · a lista sem o painel interno (125-D3, C-22)', () => {
 		expect(cabecalho).toContain('href="/dwhub/follow-ups"')
 		expect(cabecalho).toContain('Follow-up mensal')
 		expect(regiao).not.toContain('Follow-up mensal')
+	})
+})
+
+/**
+ * 125-D (C-20, C-21): a linha de indicadores no lugar dos três cartões, e a aba "Vencendo o prazo" na posição 1, com a
+ * contagem dos indicadores, só com a API que recorta por prazo (`comAbaVencendo`).
+ */
+describe('A02 · a linha de indicadores e a aba Vencendo o prazo (125-D)', () => {
+	const linha = (markup: string) =>
+		markup.match(/<p class="dwhub-indicadores-em-linha"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ''
+	const textoDe = (trecho: string) =>
+		trecho
+			.replace(/<[^>]+>/g, '')
+			.replace(/\s+/g, ' ')
+			.trim()
+	const abas = (markup: string) =>
+		[...markup.matchAll(/data-aba="([A-Z_]+)">([^<]*)</g)].map(m => [
+			m[1],
+			(m[2] ?? '').replace(/\s+/g, ' ').trim(),
+		])
+	const totalDaBarra = (markup: string) =>
+		textoDe(markup.match(/<p class="dwhub-barra-de-filtros-total">[\s\S]*?<\/p>/)?.[0] ?? '')
+
+	it('a linha de indicadores vem logo abaixo do cabeçalho com os números da leitura, e os três cartões saíram', () => {
+		expect(textoDe(linha(html))).toBe(
+			'34 na fila · 8 novos esta semana · 4 vencendo o prazo · 19 recuperados no mês (56%)',
+		)
+		// logo abaixo do cabeçalho, acima da barra
+		expect(html.indexOf('</header>')).toBeLessThan(html.indexOf('data-slot="indicadores-em-linha"'))
+		expect(html.indexOf('data-slot="indicadores-em-linha"')).toBeLessThan(
+			html.indexOf('data-slot="barra-de-filtros"'),
+		)
+		// os três cartões e os rótulos deles saíram
+		expect(html).not.toContain('dwhub-indicadores"')
+		expect(html).not.toContain('dwhub-indicador"')
+		expect(html).not.toContain('LEADS NA FILA')
+		expect(html).not.toContain('CONTATO PENDENTE')
+		// o número de "vencendo" é o vermelho, e só ele; o separador é decoração
+		expect(html).toContain(
+			'<strong class="dwhub-indicadores-em-linha-numero" data-urgente="">4</strong> vencendo o prazo',
+		)
+		expect(linha(html).match(/data-urgente/g)).toHaveLength(1)
+		expect(html.match(/class="dwhub-indicadores-em-linha-separador" aria-hidden="true"/g)).toHaveLength(3)
+		// sem lead vencendo, nada é vermelho
+		const zerada = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} indicadores={{ ...props.indicadores, vencendoOPrazo: 0 }} />,
+		)
+		expect(linha(zerada)).not.toContain('data-urgente')
+	})
+
+	it('a aba Vencendo o prazo é a 2ª, logo depois de Todos, com a contagem dos indicadores', () => {
+		expect(abas(html).slice(0, 3)).toEqual([
+			['TODOS', 'Todos 34'],
+			['VENCENDO', 'Vencendo o prazo 4'],
+			['NOVO', 'Novo 8'],
+		])
+		// estilo de aba comum: sem tom de urgência na aba nem na contagem
+		const aba = html.match(/<button[^>]*data-aba="VENCENDO"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? ''
+		expect(aba).not.toContain('data-urgente')
+		expect(aba).not.toContain('data-tom')
+		expect(aba).not.toContain('style=')
+	})
+
+	it('sem a chave `prazo` na API (comAbaVencendo falso), a aba não existe', () => {
+		const deAntes = renderToStaticMarkup(<LeadsParaRecuperar {...props} comAbaVencendo={false} />)
+		expect(deAntes).not.toContain('data-aba="VENCENDO"')
+		// a linha de indicadores segue: ela é dos números, não da aba
+		expect(linha(deAntes)).toContain('4</strong> vencendo o prazo')
+		expect(abas(deAntes).map(([id]) => id)).toEqual([
+			'TODOS',
+			'NOVO',
+			'CONTATO_PENDENTE',
+			'CONTATO_REALIZADO',
+			'EM_AVALIACAO',
+			'RECUPERADO',
+		])
+	})
+
+	it('na aba Vencendo o prazo, o N do "N de M" é o `pagina.total` e o M é a contagem da aba, a dos indicadores', () => {
+		const vencendo = renderToStaticMarkup(<LeadsParaRecuperar {...props} abaAtiva="VENCENDO" total={2} />)
+		expect(vencendo).toMatch(/aria-selected="true"[^>]*data-aba="VENCENDO"/)
+		expect(totalDaBarra(vencendo)).toBe('2 de 4 leads')
+		// a mesma tela em "Todos": o total é o da aba
+		expect(totalDaBarra(html)).toBe('34 leads')
+	})
+
+	it('a leitura que falha não tem a linha de indicadores, e a aba da URL fica à vista só se for a Vencendo o prazo', () => {
+		const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }
+		const falhou = (aba: 'TODOS' | 'VENCENDO', comAbaVencendo: boolean) =>
+			renderToStaticMarkup(
+				<LeadsParaRecuperar
+					navbar={navbar}
+					erro={new Error('falhou')}
+					abaAtiva={aba}
+					comAbaVencendo={comAbaVencendo}
+					busca=""
+				/>,
+			)
+		const naAba = falhou('VENCENDO', true)
+		expect(naAba).not.toContain('indicadores-em-linha')
+		expect(abas(naAba).slice(0, 2)).toEqual([
+			['TODOS', 'Todos'],
+			['VENCENDO', 'Vencendo o prazo'],
+		])
+		expect(naAba).toMatch(/aria-selected="true"[^>]*data-aba="VENCENDO"/)
+		expect(abas(falhou('TODOS', false)).map(([id]) => id)).not.toContain('VENCENDO')
 	})
 })

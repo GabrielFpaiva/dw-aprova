@@ -96,7 +96,8 @@ export const ESQUELETO_DA_TELA = {
 	B01: com('visao-geral', { linhas: 6 }),
 	C01: com('visao-geral', { principal: 'tabela', linhas: 8 }),
 	// listas
-	A02: com('lista', { indicadores: 3, semPainel: true }),
+	// 125-D (C-20): os três indicadores viraram uma linha de texto, e a linha não tem esqueleto de cartão
+	A02: com('lista', { semPainel: true }),
 	A03: com('lista', { semPainel: true }),
 	B04: com('lista', { semPainel: true }),
 	B02: com('lista', { semPainel: true }),

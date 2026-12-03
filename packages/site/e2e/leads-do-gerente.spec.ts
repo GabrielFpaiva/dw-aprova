@@ -127,7 +127,28 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	await expect(primeira).not.toContainText('Vencendo o prazo')
 	await expect(linhas(page).nth(1)).not.toHaveAttribute('data-urgente', '')
 	await expect(linhas(page).nth(1)).toContainText('Diego Barros')
-	await expect(page.getByText('1 vencendo o prazo')).toBeVisible()
+	// 125-D (C-20): os três cartões viraram a linha de texto, logo abaixo do cabeçalho e acima da barra
+	const indicadores = page.locator('[data-slot="indicadores-em-linha"]')
+	await expect(indicadores).toHaveText(
+		'3 na fila · 1 novo esta semana · 1 vencendo o prazo · 4 recuperados no mês (50%)',
+	)
+	await expect(page.locator('.dwhub-indicador')).toHaveCount(0)
+	const [cabecalho, linhaDeIndicadores, barra] = await Promise.all([
+		page.locator('.dwhub-cabecalho').boundingBox(),
+		indicadores.boundingBox(),
+		page.locator('[data-slot="barra-de-filtros"]').boundingBox(),
+	])
+	expect(linhaDeIndicadores?.y).toBeGreaterThanOrEqual((cabecalho?.y ?? 0) + (cabecalho?.height ?? 0))
+	expect((linhaDeIndicadores?.y ?? 0) + (linhaDeIndicadores?.height ?? 0)).toBeLessThanOrEqual(barra?.y ?? 0)
+	// o número de "vencendo" é o `--danger`, e os outros o `--text-primary`
+	const cor = (n: number) =>
+		indicadores
+			.locator('strong')
+			.nth(n)
+			.evaluate(el => getComputedStyle(el).color)
+	expect(await cor(2)).not.toBe(await cor(0))
+	// sem `recorte` (a API de antes de tudo), a aba "Vencendo o prazo" não existe
+	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveCount(0)
 	// o subtítulo do painel que saiu é a nota da região da lista, que tem o nome da página (125-D3, C-22)
 	await expect(
 		page.getByRole('region', { name: 'Leads para recuperar' }).locator('[data-slot="nota-da-lista"]'),
@@ -158,6 +179,89 @@ test('a aba e a busca vão à URL e à API', async ({ page }) => {
 	// recarregar mantém o recorte
 	await page.reload()
 	await expect(page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })).toHaveValue('Roberto')
+})
+
+/**
+ * 125-D (D-3, L-6): o `recorte` como a API de antes o devolve (as cinco chaves de hoje, sem `prazo`) e como a API nova
+ * o devolve (a chave `prazo` ganha). O site decide pela **chave**, não pela existência do `recorte`.
+ */
+const RECORTE_DE_ANTES = { triagem: null, atribuicao: null, origem: null, credito: null, ordem: 'RECENTES' }
+const PAGINA = (total: number) => ({ atual: 1, porPagina: 10, total })
+
+test('a API de antes, com o recorte de 5 chaves, não mostra a aba Vencendo o prazo', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	const pedidos = await fila(page, () => ({ ...FILA, recorte: RECORTE_DE_ANTES, pagina: PAGINA(3) }))
+
+	// o recorte existe, mas sem a chave `prazo`: a API não sabe recortar por prazo
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(3)
+	await expect(page.getByRole('tab', { name: /^Todos/ })).toBeVisible()
+	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveCount(0)
+
+	// a URL com a aba cai em "Todos": a API devolveu a fila inteira, e a aba mostraria 3 leads como se vencessem
+	await page.goto('/dwhub/leads?estado=VENCENDO')
+	await expect(linhas(page)).toHaveCount(3)
+	await expect(page.getByRole('tab', { name: /^Todos/ })).toHaveAttribute('aria-selected', 'true')
+	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveCount(0)
+	// o site manda o `prazo` assim mesmo: a API de antes o ignora e devolve a fila inteira
+	expect(pedidos.at(-1)).toBe('/hub/dono/leads?prazo=VENCENDO&ordem=RECENTES&pagina=1')
+})
+
+test('a aba Vencendo o prazo chama a API com prazo=VENCENDO e sem estado', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	const vencendo = FILA.leads.filter(l => l.vencendoOPrazo)
+	const pedidos = await fila(page, url =>
+		url.searchParams.get('prazo') === 'VENCENDO'
+			? {
+					...FILA,
+					recorte: { ...RECORTE_DE_ANTES, prazo: 'VENCENDO' },
+					leads: vencendo,
+					pagina: PAGINA(vencendo.length),
+				}
+			: { ...FILA, recorte: { ...RECORTE_DE_ANTES, prazo: null }, pagina: PAGINA(3) },
+	)
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(3)
+
+	// a aba é a 2ª, logo depois de "Todos", com a contagem dos indicadores (1 vencendo)
+	await expect(page.getByRole('tab').nth(0)).toHaveText(/^Todos\s+3$/)
+	await expect(page.getByRole('tab').nth(1)).toHaveText(/^Vencendo o prazo\s+1$/)
+
+	await page.getByRole('tab', { name: /Vencendo o prazo/ }).click()
+
+	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=VENCENDO$/)
+	// o prazo vai à API, e o `estado` não vai (D-3): filtrar no navegador cortaria só a página de 10
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?prazo=VENCENDO&ordem=RECENTES&pagina=1')
+	expect(pedidos.at(-1)).not.toContain('estado=')
+	await expect(linhas(page)).toHaveCount(1)
+	await expect(linhas(page).first()).toContainText('Ana Paula Moreira')
+	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveAttribute('aria-selected', 'true')
+	// o total da barra é o `pagina.total` da leitura
+	await expect(page.locator('.dwhub-barra-de-filtros-total')).toHaveText('1 lead')
+
+	// recarregar mantém a aba
+	await page.reload()
+	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveAttribute('aria-selected', 'true')
+	await expect(linhas(page)).toHaveCount(1)
+
+	// outra aba volta a mandar o `estado`, sem o `prazo`
+	await page.getByRole('tab', { name: /^Novo/ }).click()
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES&pagina=1')
+})
+
+test('a aba Vencendo o prazo vazia diz Nenhum lead vencendo o prazo.', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	await fila(page, url => ({
+		...VAZIA,
+		recorte: { ...RECORTE_DE_ANTES, prazo: url.searchParams.get('prazo') },
+		pagina: PAGINA(0),
+	}))
+
+	await page.goto('/dwhub/leads?estado=VENCENDO')
+
+	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveAttribute('aria-selected', 'true')
+	await expect(page.getByText('Nenhum lead vencendo o prazo.')).toBeVisible()
+	await expect(page.getByText('Nenhum lead na fila.')).toHaveCount(0)
 })
 
 /** Review da #201: o seletor de corretor saiu, e o `?corretor=` de um link antigo não pode prender a fila. */

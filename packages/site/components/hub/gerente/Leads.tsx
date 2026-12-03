@@ -5,10 +5,8 @@ import {
 	Landmark,
 	ListChecks,
 	Megaphone,
-	PhoneCall,
 	Send,
 	UserRoundCheck,
-	UsersRound,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
@@ -28,7 +26,12 @@ import {
 	urgenciaDoLead,
 } from '@/lib/hub/acaoDaLinha'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
-import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
+import {
+	ABA_VENCENDO,
+	type EstadoNaFilaDoGerente,
+	type IndicadoresDosLeads,
+	indicadoresEmLinha,
+} from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
 import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { Botao } from '../Botao'
@@ -37,7 +40,6 @@ import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import type { EstadoDaTela } from '../EstadoDaTela'
 import { CarregandoDoMiolo, FalhaDaLeitura } from '../EstadoDaTela'
-import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { type ItemDoMenu, MenuDaLinha } from '../MenuDaLinha'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
@@ -48,7 +50,7 @@ import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 
-export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
+export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente | typeof ABA_VENCENDO
 
 /**
  * O selo de cada estado, como no pen (lQNyh), pelo mapa de cores da D-10: o vermelho não entra aqui. Ele é só
@@ -170,9 +172,24 @@ const semTroca = () => {}
 const TITULO_DA_FILA = 'Leads para recuperar'
 const SUBTITULO_DA_FILA = 'Quem foi bloqueado na simulação e ainda pode virar cliente'
 
-/** As abas da barra: "Todos" e uma por estado. Sem `contagem` (a leitura falhou), só os rótulos. */
-const abasDaFila = (contagem?: Record<AbaDosLeads, number>) => [
+/**
+ * As abas da barra: "Todos", a "Vencendo o prazo" na posição 1, só com a API que recorta por prazo (125-D, D-3), e uma
+ * por estado. Sem `contagem` (a leitura falhou), só os rótulos. A da aba nova é a dos indicadores (`vencendoOPrazo`).
+ */
+const abasDaFila = (
+	contagem?: Record<'TODOS' | EstadoNaFilaDoGerente, number>,
+	vencendo?: { contagem?: number },
+) => [
 	{ id: 'TODOS', rotulo: 'Todos', ...(contagem ? { contagem: contagem.TODOS } : {}) },
+	...(vencendo
+		? [
+				{
+					id: ABA_VENCENDO,
+					rotulo: 'Vencendo o prazo',
+					...(vencendo.contagem !== undefined ? { contagem: vencendo.contagem } : {}),
+				},
+			]
+		: []),
 	...ABAS.map(estado => ({
 		id: estado,
 		rotulo: ESTADO[estado].rotulo,
@@ -195,11 +212,18 @@ export interface LeadsParaRecuperarProps {
 	aoNovoLead?: () => void
 	/** Task 118: o lead que outra gerente enviou a ela, que aceita no modo corretor (`avisoDosEnviosParaVoce`). */
 	enviosParaVoce?: { titulo: string; detalhe: string; aoAtender: () => void } | null
-	naFila: { valor: number; detalhe: string }
-	contatoPendente: { valor: number; detalhe: string }
-	recuperadosNoMes: { valor: number; detalhe: string }
-	contagem: Record<AbaDosLeads, number>
+	/** Os números da linha de indicadores sob o cabeçalho (125-D, C-20); `vencendoOPrazo` é também a contagem da aba "Vencendo o prazo". */
+	indicadores: Pick<
+		IndicadoresDosLeads,
+		'naFila' | 'novosNaSemana' | 'vencendoOPrazo' | 'recuperadosNoMes' | 'recuperadosSobreContatados'
+	>
+	contagem: Record<'TODOS' | EstadoNaFilaDoGerente, number>
 	abaAtiva: AbaDosLeads
+	/**
+	 * A aba "Vencendo o prazo" (125-D, D-3): só com a API que recorta por prazo (a chave `prazo` no `recorte`). A API de
+	 * antes devolveria a fila inteira nela.
+	 */
+	comAbaVencendo?: boolean
 	/**
 	 * O seletor de corretor saiu da A02 (alterações de 01/10) e a barra não o tem (D-16: `lerFiltrosDosLeads` devolve
 	 * `corretor: null` sempre). Os três campos ficam no contrato, mas nada na tela os lê.
@@ -284,7 +308,14 @@ const oferece = (acoes: AcoesDoGerente, acao: AcaoDoGerente) =>
 export interface LeituraFalhaDaFilaProps
 	extends Pick<
 		LeadsParaRecuperarProps,
-		'abaAtiva' | 'busca' | 'filtros' | 'ordem' | 'aoTrocarAba' | 'aoTrocarFiltros' | 'aoBuscar'
+		| 'abaAtiva'
+		| 'comAbaVencendo'
+		| 'busca'
+		| 'filtros'
+		| 'ordem'
+		| 'aoTrocarAba'
+		| 'aoTrocarFiltros'
+		| 'aoBuscar'
 	> {
 	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
 	/** A falha da leitura; `null` é a leitura que corre depois de a barra ter aparecido (o `carregando` entre a falha e a fila). */
@@ -340,9 +371,10 @@ export function tempoDoEnvio(apoio: string): string {
 
 /**
  * A tela da leitura falhada, para o `LeadsParaRecuperar` com `erro`. Os filhos do `TelaHub` seguem as posições da fila
- * (cabeçalho, envios para você, indicadores, barra, miolo, diálogos), com `null` onde a fila tem o que não há sem
- * leitura: a barra é o 4º, nos dois, e só o miolo troca. Sem hook aqui: quem chama é o `LeadsParaRecuperar`, que
- * guarda a seleção do lote e o vigia do foco, antes de chamar esta.
+ * (cabeçalho, indicadores em linha, envios para você, barra, miolo, diálogos), com `null` onde a fila tem o que não há
+ * sem leitura: a barra é o 4º, nos dois, e só o miolo troca. Sem leitura não há número: a linha de indicadores não
+ * aparece na falha. Sem hook aqui: quem chama é o `LeadsParaRecuperar`, que guarda a seleção do lote e o vigia do foco,
+ * antes de chamar esta.
  */
 function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProps) {
 	// como o carregando e o erro de sempre (`EstadoDaTela`): a ação da navbar aparece, mas desenhada desabilitada
@@ -364,7 +396,7 @@ function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProp
 					<Abas
 						ativa={barra.abaAtiva}
 						aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDosLeads)}
-						abas={abasDaFila()}
+						abas={abasDaFila(undefined, barra.comAbaVencendo ? {} : undefined)}
 					/>
 				}
 				dimensoes={dimensoesDaFila(barra.filtros)}
@@ -485,30 +517,9 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 					Follow-up mensal
 				</Link>
 			</Cabecalho>
+			{/* 125-D (C-20): os três cartões viraram uma linha de texto, logo abaixo do cabeçalho (pen LrjjM) */}
+			<IndicadoresEmLinha indicadores={props.indicadores} />
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
-			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
-				<Indicador
-					rotulo="LEADS NA FILA"
-					tom="info"
-					icone={UsersRound}
-					valor={String(props.naFila.valor)}
-					detalhe={props.naFila.detalhe}
-				/>
-				<Indicador
-					rotulo="CONTATO PENDENTE"
-					tom="warn"
-					icone={PhoneCall}
-					valor={String(props.contatoPendente.valor)}
-					detalhe={props.contatoPendente.detalhe}
-				/>
-				<Indicador
-					rotulo="RECUPERADOS NO MÊS"
-					tom="green"
-					icone={UserRoundCheck}
-					valor={String(props.recuperadosNoMes.valor)}
-					detalhe={props.recuperadosNoMes.detalhe}
-				/>
-			</div>
 			{/*
 			  A barra de filtros (125-A, C-2): as abas na 1ª linha; a busca, o "Filtrar (n)", os chips, o "N de M" e a
 			  ordem na de baixo. O "Selecionar" do lote é o `extra`; com a seleção ligada, as ações do lote (Delegar,
@@ -519,7 +530,10 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 					<Abas
 						ativa={props.abaAtiva}
 						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDosLeads)}
-						abas={abasDaFila(contagem)}
+						abas={abasDaFila(
+							contagem,
+							props.comAbaVencendo ? { contagem: props.indicadores.vencendoOPrazo } : undefined,
+						)}
 					>
 						{comLote && selecionando ? (
 							<div className="dwhub-filtros" data-slot="acoes-em-lote">
@@ -559,7 +573,13 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 					valor: props.busca,
 					aoMudar: props.aoBuscar ?? semTroca,
 				}}
-				total={{ total: props.total, daAba: contagem[props.abaAtiva], unidade: ['lead', 'leads'] }}
+				total={{
+					total: props.total,
+					// o "de M" é a contagem da aba: na "Vencendo o prazo", a dos indicadores (a aba não tem contagem na leitura)
+					daAba:
+						props.abaAtiva === ABA_VENCENDO ? props.indicadores.vencendoOPrazo : contagem[props.abaAtiva],
+					unidade: ['lead', 'leads'],
+				}}
 				ordem={props.ordem}
 				extra={
 					comLote && !selecionando ? (
@@ -847,6 +867,40 @@ function itensDoMenu(
 		VINCULAR: () => props.aoVincular?.(lead.id),
 	}
 	return menu.map(acao => ({ id: acao, rotulo: ROTULO_DA_ACAO[acao], aoEscolher: executar[acao] }))
+}
+
+/**
+ * Os indicadores da fila numa linha de texto (125-D, C-20; pen LrjjM): "34 na fila · 8 novos esta semana · 4 vencendo o
+ * prazo · 19 recuperados no mês (56%)". O número em negrito, o rótulo ao lado, o "·" entre os trechos; só o "vencendo o
+ * prazo" com lead leva o número em vermelho. O "·" é decoração (`aria-hidden`): o leitor de tela lê os quatro trechos.
+ */
+function IndicadoresEmLinha({ indicadores }: Pick<LeadsParaRecuperarProps, 'indicadores'>) {
+	return (
+		<p className="dwhub-indicadores-em-linha" data-slot="indicadores-em-linha">
+			{indicadoresEmLinha(indicadores).map((trecho, i) => (
+				<Fragment key={trecho.rotulo}>
+					{/* os espaços não aparecem (item de flex), mas o texto copiado sai "34 na fila · 8 novos…" */}
+					{i > 0 ? (
+						<>
+							{' '}
+							<span className="dwhub-indicadores-em-linha-separador" aria-hidden="true">
+								·
+							</span>{' '}
+						</>
+					) : null}
+					<span>
+						<strong
+							className="dwhub-indicadores-em-linha-numero"
+							data-urgente={trecho.urgente ? '' : undefined}
+						>
+							{trecho.numero}
+						</strong>{' '}
+						{trecho.rotulo}
+					</span>
+				</Fragment>
+			))}
+		</p>
+	)
 }
 
 /**

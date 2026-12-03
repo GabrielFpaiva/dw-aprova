@@ -44,9 +44,16 @@ function filtrosDaFila(
 
 const padrao: LeadsParaRecuperarProps = {
 	iniciais: 'GP',
-	naFila: { valor: 34, detalhe: '8 novos esta semana' },
-	contatoPendente: { valor: 12, detalhe: '4 vencendo o prazo' },
-	recuperadosNoMes: { valor: 19, detalhe: '56% dos contatados' },
+	// a linha de indicadores do pen (LrjjM): "34 na fila · 8 novos esta semana · 4 vencendo o prazo · 19 recuperados no mês (56%)"
+	indicadores: {
+		naFila: 34,
+		novosNaSemana: 8,
+		vencendoOPrazo: 4,
+		recuperadosNoMes: 19,
+		recuperadosSobreContatados: 56,
+	},
+	// a aba "Vencendo o prazo" na posição 1, com a contagem dos indicadores (a API com a chave `prazo` no `recorte`)
+	comAbaVencendo: true,
 	contagem: {
 		TODOS: 34,
 		NOVO: 8,
@@ -162,9 +169,13 @@ export const FiltradoPorCorretor: StoryObj<typeof LeadsParaRecuperar> = {
 		...Padrao.args,
 		corretorEscolhido: 'Camila Rocha',
 		total: 2,
-		naFila: { valor: 2, detalhe: '1 novo esta semana' },
-		contatoPendente: { valor: 1, detalhe: '1 vencendo o prazo' },
-		recuperadosNoMes: { valor: 0, detalhe: '0% dos contatados' },
+		indicadores: {
+			naFila: 2,
+			novosNaSemana: 1,
+			vencendoOPrazo: 1,
+			recuperadosNoMes: 0,
+			recuperadosSobreContatados: 0,
+		},
 		contagem: {
 			TODOS: 2,
 			NOVO: 1,
@@ -174,6 +185,19 @@ export const FiltradoPorCorretor: StoryObj<typeof LeadsParaRecuperar> = {
 			RECUPERADO: 0,
 		},
 		leads: padrao.leads.filter(l => l.corretor === 'Camila Rocha'),
+	},
+}
+
+/**
+ * A aba "Vencendo o prazo" ligada (125-D, D-3): só os leads que vencem o prazo. O total da barra é o `pagina.total` da
+ * leitura (as duas linhas), e o "de M" é a contagem da aba, a dos indicadores (4): "2 de 4 leads". Fora da régua.
+ */
+export const VencendoOPrazo: StoryObj<typeof LeadsParaRecuperar> = {
+	args: {
+		...Padrao.args,
+		abaAtiva: 'VENCENDO',
+		total: 2,
+		leads: padrao.leads.filter(l => l.vencendoOPrazo),
 	},
 }
 
@@ -299,9 +323,13 @@ export const Vazia: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
 		...padrao,
 		total: 0,
-		naFila: { valor: 0, detalhe: '0 novos esta semana' },
-		contatoPendente: { valor: 0, detalhe: '0 vencendo o prazo' },
-		recuperadosNoMes: { valor: 0, detalhe: '0% dos contatados' },
+		indicadores: {
+			naFila: 0,
+			novosNaSemana: 0,
+			vencendoOPrazo: 0,
+			recuperadosNoMes: 0,
+			recuperadosSobreContatados: 0,
+		},
 		contagem: {
 			TODOS: 0,
 			NOVO: 0,

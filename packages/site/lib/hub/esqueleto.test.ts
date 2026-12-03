@@ -83,8 +83,16 @@ describe('hub · a forma do esqueleto de cada tela', () => {
 	})
 
 	it('as listas do Gerente com indicadores têm os 3 da tela', () => {
-		for (const tela of ['A02', 'A07', 'A09', 'A11', 'A15'] as const)
+		for (const tela of ['A07', 'A09', 'A11', 'A15'] as const)
 			expect(ESQUELETO_DA_TELA[tela].indicadores).toBe(3)
+	})
+
+	/** 125-D (C-20): a A02 trocou os três cartões por uma linha de texto, e o esqueleto não desenha cartão. */
+	it('a A02 não desenha os 3 indicadores no esqueleto: eles viraram uma linha de texto', () => {
+		expect(ESQUELETO_DA_TELA.A02.indicadores).toBe(0)
+		expect(renderToStaticMarkup(createElement(Esqueleto, { forma: ESQUELETO_DA_TELA.A02 }))).not.toContain(
+			'dwhub-indicadores',
+		)
 	})
 })
 
