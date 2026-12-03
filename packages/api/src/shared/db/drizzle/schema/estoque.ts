@@ -42,6 +42,11 @@ export const empreendimento = pgTable('empreendimento', {
 	 * cadastra unidade. Anulável: o empreendimento de antes não tem, e sem ele a venda não assina.
 	 */
 	valor: numeric('valor', { precision: 12, scale: 2 }),
+	/** O que o atendimento do Instagram informa (spec da Duda, D-17): a parcela, nunca o `valor`. */
+	parcelaAPartirDe: numeric('parcela_a_partir_de', { precision: 10, scale: 2 }),
+	quartos: varchar('quartos', { length: 40 }),
+	metragem: varchar('metragem', { length: 40 }),
+	entrega: varchar('entrega', { length: 60 }),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS()

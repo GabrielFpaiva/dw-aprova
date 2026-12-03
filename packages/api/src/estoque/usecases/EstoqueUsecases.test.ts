@@ -436,6 +436,71 @@ describe('regressões da revisão de estoque', () => {
 		).toBe(true)
 	})
 
+	/** Spec da Duda (D-17): a gerente preenche, o atendimento do Instagram informa. */
+	describe('o que o atendimento informa', () => {
+		const informados = {
+			parcelaAPartirDe: '850.00',
+			quartos: '2 ou 3 quartos',
+			metragem: '45 a 52 m²',
+			entrega: 'Pronto para morar',
+		}
+		const vazios = { parcelaAPartirDe: null, quartos: null, metragem: null, entrega: null }
+		async function montar() {
+			const repo = new MockEmpreendimentoRepository()
+			const { id } = await new CriarEmpreendimento(repo).execute(
+				{ ...dadosEmpreendimento, ...informados },
+				admin,
+			)
+			const obter = new ObterEmpreendimento(new MockDocumentoStorage(), new MockFotoStorage(), repo)
+			const ler = async () => (await obter.execute({ id }, admin)).empreendimento
+			return { repo, id, ler, editar: new EditarEmpreendimento(repo) }
+		}
+
+		it('cria e lê os quatro campos', async () => {
+			const { ler } = await montar()
+			expect(await ler()).toMatchObject(informados)
+		})
+
+		it('a edição sem os campos (o site de antes) mantém o que estava; null apaga', async () => {
+			const { id, ler, editar } = await montar()
+			const { empreendimento } = await editar.execute({ id, ...dadosEmpreendimento }, admin)
+			expect(empreendimento).toMatchObject(informados)
+			expect(await ler()).toMatchObject(informados)
+			await editar.execute({ id, ...dadosEmpreendimento, ...vazios }, admin)
+			expect(await ler()).toMatchObject(vazios)
+		})
+
+		it('recusa parcela zero, parcela que não cabe na coluna e texto acima do limite', () => {
+			const aceita = (extra: object) =>
+				CriarEmpreendimentoInputSchema.safeParse({ ...dadosEmpreendimento, ...extra }).success
+			expect(
+				aceita({ parcelaAPartirDe: '99999999.99', quartos: 'a'.repeat(40), entrega: 'a'.repeat(60) }),
+			).toBe(true)
+			for (const errado of [
+				{ parcelaAPartirDe: '0' },
+				{ parcelaAPartirDe: '100000000' },
+				{ parcelaAPartirDe: '850,00' },
+				{ quartos: 'a'.repeat(41) },
+				{ metragem: 'a'.repeat(41) },
+				{ entrega: 'a'.repeat(61) },
+			])
+				expect(aceita(errado)).toBe(false)
+		})
+
+		it('a vitrine da landing não ganha os campos', async () => {
+			const { repo, id } = await montar()
+			await repo.updatePublicacao(id, true)
+			const { empreendimentos } = await new VitrineDeEmpreendimentos(
+				new MockFotoStorage(),
+				repo,
+				new MockUnidadeRepository(),
+			).execute({}, {})
+			expect(empreendimentos).toHaveLength(1)
+			expect(JSON.stringify(empreendimentos)).not.toContain('850')
+			expect(empreendimentos[0]).toMatchObject({ quartos: null, metragem: null })
+		})
+	})
+
 	/**
 	 * A vitrine é a leitura da landing (task 74): anônima, porque a landing não tem token nenhum. Por
 	 * isso só o publicado, para qualquer um que chame — até a equipe, que no catálogo vê tudo —, e só a
