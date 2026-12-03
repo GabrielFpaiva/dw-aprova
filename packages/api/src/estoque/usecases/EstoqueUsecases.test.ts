@@ -504,7 +504,8 @@ describe('regressões da revisão de estoque', () => {
 				new MockUnidadeRepository(),
 			).execute({}, {})
 			expect(empreendimentos).toHaveLength(1)
-			expect(JSON.stringify(empreendimentos)).not.toContain('850')
+			// '850.00', e não '850': o id é aleatório e pode conter '850'.
+			expect(JSON.stringify(empreendimentos)).not.toContain('850.00')
 			expect(empreendimentos[0]).toMatchObject({ quartos: null, metragem: null })
 		})
 	})
