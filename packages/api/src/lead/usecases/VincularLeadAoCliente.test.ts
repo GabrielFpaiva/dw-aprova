@@ -354,15 +354,13 @@ describe('VincularLeadAoCliente (task 75)', () => {
 			const capturado = await criarLeadDaCaptura()
 			const doCliente = await criarLead({ clienteId: existente.id })
 			const conversaId = crypto.randomUUID()
-			await db
-				.insert(conversa)
-				.values({
-					id: conversaId,
-					canal: 'INSTAGRAM',
-					contato: '1784',
-					estado: 'ENTREGUE',
-					leadId: capturado.id,
-				})
+			await db.insert(conversa).values({
+				id: conversaId,
+				canal: 'INSTAGRAM',
+				contato: '1784',
+				estado: 'ENTREGUE',
+				leadId: capturado.id,
+			})
 
 			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
 
