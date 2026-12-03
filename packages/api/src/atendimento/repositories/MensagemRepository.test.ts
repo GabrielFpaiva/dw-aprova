@@ -33,6 +33,15 @@ const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository;
 			expect(await repo.recentes(conversaId, 10)).toHaveLength(2)
 		})
 
+		it('o mid longo da Meta cabe', async () => {
+			expect(await repo.registrar(mensagem('oi', 'aWdfZAG1faXRlbToxOklHTWVzc2FnZA'.repeat(12)))).toBe(true)
+		})
+
+		it('limite zero não devolve nada', async () => {
+			await repo.registrar(mensagem('um'))
+			expect(await repo.recentes(conversaId, 0)).toEqual([])
+		})
+
 		it('as últimas, da mais antiga para a mais nova, mesmo na mesma hora', async () => {
 			for (const texto of ['um', 'dois', 'três']) await repo.registrar(mensagem(texto))
 			const recentes = await repo.recentes(conversaId, 2)

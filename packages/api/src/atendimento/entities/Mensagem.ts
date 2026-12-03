@@ -3,8 +3,6 @@ import type { DomainErrors } from '@atendimento/errors'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
-const TAMANHO_DO_ID_EXTERNO = 255
-
 export interface MensagemProps {
 	id: string
 	conversaId: string
@@ -40,11 +38,7 @@ export class Mensagem {
 	static restore(props: MensagemProps): Mensagem {
 		const texto = props.texto.trim()
 		const idExterno = props.idExterno?.trim() || null
-		if (
-			!texto ||
-			!Object.values(AutorMensagem).includes(props.autor) ||
-			(idExterno?.length ?? 0) > TAMANHO_DO_ID_EXTERNO
-		) {
+		if (!texto || !Object.values(AutorMensagem).includes(props.autor)) {
 			throw new BaseError<DomainErrors>('MENSAGEM_INVALIDA', { autor: props.autor })
 		}
 		return new Mensagem({

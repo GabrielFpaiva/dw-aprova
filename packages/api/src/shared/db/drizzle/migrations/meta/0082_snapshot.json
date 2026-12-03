@@ -1,5 +1,5 @@
 {
-  "id": "ed9c40ae-840d-44ac-a5f8-e62a4cfa6423",
+  "id": "b811d165-b649-4f29-8a6a-3e0f60d40c88",
   "prevId": "5f9be050-f278-46e3-ae4e-9aee9dc66998",
   "version": "7",
   "dialect": "postgresql",
@@ -391,7 +391,7 @@
         },
         "id_externo": {
           "name": "id_externo",
-          "type": "varchar(255)",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

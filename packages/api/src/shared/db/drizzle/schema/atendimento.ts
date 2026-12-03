@@ -69,8 +69,8 @@ export const mensagem = pgTable(
 			.references(() => conversa.id, { onDelete: 'cascade' }),
 		autor: varchar('autor', { length: 16 }).notNull(),
 		texto: text('texto').notNull(),
-		// o `mid` da Meta: a reentrega do webhook grava uma vez só
-		idExterno: varchar('id_externo', { length: 255 }).unique('mensagem_id_externo_unq'),
+		// o `mid` da Meta (base64 longo, sem tamanho documentado): a reentrega do webhook grava uma vez só
+		idExterno: text('id_externo').unique('mensagem_id_externo_unq'),
 		em: timestamp('em', { withTimezone: true }).notNull(),
 	},
 	table => [

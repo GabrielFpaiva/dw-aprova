@@ -29,7 +29,7 @@ CREATE TABLE "mensagem" (
 	"conversa_id" uuid NOT NULL,
 	"autor" varchar(16) NOT NULL,
 	"texto" text NOT NULL,
-	"id_externo" varchar(255),
+	"id_externo" text,
 	"em" timestamp with time zone NOT NULL,
 	CONSTRAINT "mensagem_id_externo_unq" UNIQUE("id_externo"),
 	CONSTRAINT "mensagem_autor_valido" CHECK ("mensagem"."autor" in ('PESSOA', 'BOT', 'EQUIPE'))

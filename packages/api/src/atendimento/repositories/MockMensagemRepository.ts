@@ -17,7 +17,7 @@ export class MockMensagemRepository extends MensagemRepository {
 	async recentes(conversaId: string, limite: number): Promise<Mensagem[]> {
 		return this.registros
 			.filter(m => m.conversaId === conversaId)
-			.slice(-limite)
+			.slice(limite > 0 ? -limite : this.registros.length)
 			.map(m => Mensagem.restore(m.props()))
 	}
 }
