@@ -221,8 +221,10 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 	private async pensar(rodada: Rodada, copia: Conversa, historico: Mensagem[], agora: Date): Promise<void> {
 		const turnos = paraOLlm(historico)
 		const sistema = promptDaDuda(copia, agora)
-		// tudo o que a IA escreveu na rodada vai à pessoa: a volta com ferramenta é devolvida inteira, e ela acha que já disse
-		const textos: string[] = []
+		// só a fala final vai à pessoa: o texto de uma volta com ferramenta é rascunho, que o modelo reescreve depois do
+		// resultado (visto no roteiro de 04/12, como na Larissa). O rascunho só sai se a fala final vier vazia
+		let rascunho = ''
+		let final = ''
 
 		for (let volta = 1; volta <= MAXIMO_DE_VOLTAS + 1; volta++) {
 			const resposta = await this.llm.turno({
@@ -233,18 +235,21 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				semFerramenta: volta > MAXIMO_DE_VOLTAS,
 			})
 			const texto = resposta.content.flatMap(bloco => (bloco.type === 'text' ? [bloco.text] : [])).join('')
-			if (texto.trim()) textos.push(texto.trim())
 			const usos = resposta.content.filter(
 				(bloco): bloco is Anthropic.Beta.BetaToolUseBlock => bloco.type === 'tool_use',
 			)
-			if (usos.length === 0) break
+			if (usos.length === 0) {
+				final = texto.trim()
+				break
+			}
+			if (texto.trim()) rascunho = texto.trim()
 
 			const resultados: Anthropic.Beta.BetaToolResultBlockParam[] = []
 			for (const uso of usos) resultados.push(await this.executar(uso, copia, rodada, agora))
 			// a resposta volta como veio, com os blocos de thinking: o modelo os exige sem mudança na volta seguinte
 			turnos.push({ role: 'assistant', content: resposta.content }, { role: 'user', content: resultados })
 		}
-		rodada.texto = textos.join('\n\n')
+		rodada.texto = final || rascunho
 	}
 
 	private async executar(

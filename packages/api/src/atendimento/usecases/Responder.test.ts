@@ -178,8 +178,28 @@ describe('Responder', () => {
 		const assistente = historico.at(-2)
 		expect(assistente?.role).toBe('assistant')
 		expect(((assistente?.content ?? []) as { type: string }[]).map(b => b.type)).toEqual(['text', 'tool_use'])
-		// o que a IA disse nas voltas vai junto: ela acha que já disse
-		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Um instante.', 'Pronto.'])
+		// só a fala final vai à pessoa: o modelo reescreve depois da ferramenta o que disse antes dela
+		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Pronto.'])
+	})
+
+	it('a pergunta escrita antes da ferramenta e repetida depois sai uma vez só (roteiro de 04/12)', async () => {
+		const conversaId = await pessoaEscreve('quero sair do aluguel')
+		const pergunta = 'Qual é a renda familiar bruta por mês?'
+		llm.roteiro(
+			{ texto: pergunta, ferramentas: [{ nome: 'listar_imoveis', entrada: {} }] },
+			{ texto: pergunta },
+		)
+		await usecase.execute({ conversaId })
+
+		expect(messenger.enviadas.map(e => e.texto)).toEqual([pergunta])
+	})
+
+	it('sem fala final, vai o que a IA escreveu antes da ferramenta', async () => {
+		const conversaId = await pessoaEscreve('não quero mais')
+		llm.roteiro({ texto: 'Tudo bem, até mais!', ferramentas: [{ nome: 'sem_interesse', entrada: {} }] }, {})
+		await usecase.execute({ conversaId })
+
+		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Tudo bem, até mais!'])
 	})
 
 	it('resposta sem dado novo, com a qualificação incompleta, conta uma tentativa (D-14)', async () => {
