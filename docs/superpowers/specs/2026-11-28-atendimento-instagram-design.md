@@ -222,10 +222,15 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   nome, nome, WhatsApp e o id do Instagram. O lead no Hub continua. A conversa que recebe mensagem nova durante a rotina não é
   apagada.
 - **D-33 · A conversa com a Duda entra no PDF da cópia dos dados do titular**, em PR separada, depois da entrega 6 e antes de ligar
-  a Duda.
-  A mesma PR troca a frase da página `/privacidade` que diz que as mensagens ainda não entram na cópia.
-
-Seguem em aberto com o Gabriel: quem é o encarregado de dados (e o contato) e a revisão jurídica do texto da página.
+  a Duda. A mesma PR troca a frase da página `/privacidade` que diz que as mensagens ainda não entram na cópia.
+- **D-34 (decisão do Gabriel, 04/12, como a D-35 e a D-36) · A `/privacidade` sai sem nome de encarregado, só com o canal
+  `suporte@dwimoveisjp.com.br`**, pela dispensa de pequeno porte (Resolução CD/ANPD 2/2022, art. 11). Ressalva: nenhum advogado
+  conferiu se a DW se encaixa. A página não diz que a DW é dispensada nem chama o e-mail de encarregado: é o contato para
+  assuntos de privacidade.
+- **D-35 · O lead que não virou cliente é apagado depois de 12 meses sem contato, e também quando um pedido de eliminação é
+  aceito.** Em PR separada, depois da entrega 6 e antes de ligar a Duda. O texto da página só muda nessa PR. A rotina tem um modo
+  que só conta, para o Gabriel ver o número de produção antes de ela apagar.
+- **D-36 · Quem lê o texto da página antes do merge é o Gabriel.**
 
 Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
 

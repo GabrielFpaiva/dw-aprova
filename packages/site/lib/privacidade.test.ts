@@ -29,7 +29,9 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 			`Se você tem cadastro com a equipe, ela responde em até ${prazo} dias os pedidos de cópia, correção, exclusão`,
 		)
 		// o Hub só registra pedido de cliente ou lead: sem cadastro, não há prazo contado
-		expect(texto).toContain('os de quem conversou e não tem cadastro, uma pessoa da equipe trata na conversa')
+		expect(texto).toContain(
+			'os de quem conversou e não tem cadastro, uma pessoa da equipe responde por onde você pediu',
+		)
 	})
 
 	it('nomeia quem recebe os dados fora da DW, com a Anthropic fora do Brasil (spec, "Dados")', () => {
@@ -68,6 +70,12 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 			'ANPD',
 		])
 			expect(direitos).toContain(direito)
+	})
+
+	it('tem o contato de privacidade, sem nome e sem chamar o e-mail de encarregado (D-34)', () => {
+		expect(html).toContain('href="mailto:suporte@dwimoveisjp.com.br"')
+		expect(texto).toContain('Contato para assuntos de privacidade: suporte@dwimoveisjp.com.br')
+		expect(texto).not.toMatch(/encarregad|dispensa|DPO/i)
 	})
 
 	it('não promete as mensagens na cópia enquanto o PDF não as traz (a PR da D-33 muda esta frase)', () => {

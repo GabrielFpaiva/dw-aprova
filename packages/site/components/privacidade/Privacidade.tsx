@@ -4,6 +4,9 @@ import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 /** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
 export const PRIVACIDADE_VIGENTE = '2026-12'
 
+/** D-34: só o canal. Se um dia houver nome, ele entra na linha do contato, abaixo da empresa. */
+const CONTATO_DE_PRIVACIDADE = 'suporte@dwimoveisjp.com.br'
+
 /**
  * O que acontece com os dados de quem conversa com a DW pelo Direct (atendimento no Instagram, entrega 6). Separada dos
  * `/termos` do app, que têm versão e aceite. Só afirma o que o código faz: quem mudar o que a Duda guarda, para quem manda ou
@@ -23,6 +26,10 @@ export function Privacidade() {
 				O aplicativo da DW tem um texto próprio, nos <a href="/termos">termos do app</a>.
 			</p>
 			<p>Responsável pelos dados: DW IMOVEIS LTDA, CNPJ 63.428.505/0001-71, João Pessoa (PB).</p>
+			<p>
+				Contato para assuntos de privacidade:{' '}
+				<a href={`mailto:${CONTATO_DE_PRIVACIDADE}`}>{CONTATO_DE_PRIVACIDADE}</a>.
+			</p>
 
 			<h2>Em resumo</h2>
 			<ul>
@@ -40,8 +47,8 @@ export function Privacidade() {
 					tiver um, não tem prazo para sair.
 				</li>
 				<li>
-					Você pode pedir cópia, correção ou exclusão dos seus dados pelo WhatsApp da DW ou pelo próprio
-					Direct.
+					Você pode pedir cópia, correção ou exclusão dos seus dados por e-mail, pelo WhatsApp da DW ou pelo
+					próprio Direct.
 				</li>
 			</ul>
 
@@ -131,11 +138,12 @@ export function Privacidade() {
 				</li>
 			</ul>
 			<p>
-				Para pedir, fale com a DW pelo <a href={WHATSAPP}>WhatsApp</a> ou pelo próprio Direct. A equipe
-				confirma que o pedido é seu. Se você tem cadastro com a equipe, ela responde em até 15 dias os pedidos
-				de cópia, correção, exclusão e de saber com quem compartilhamos. O prazo para de contar enquanto ela
-				espera algo de você. Os outros pedidos, e os de quem conversou e não tem cadastro, uma pessoa da
-				equipe trata na conversa.
+				Para pedir, escreva para <a href={`mailto:${CONTATO_DE_PRIVACIDADE}`}>{CONTATO_DE_PRIVACIDADE}</a> ou
+				fale com a DW pelo <a href={WHATSAPP}>WhatsApp</a> ou pelo próprio Direct. A equipe confirma que o
+				pedido é seu. Se você tem cadastro com a equipe, ela responde em até 15 dias os pedidos de cópia,
+				correção, exclusão e de saber com quem compartilhamos. O prazo para de contar enquanto ela espera algo
+				de você. Os outros pedidos, e os de quem conversou e não tem cadastro, uma pessoa da equipe responde
+				por onde você pediu.
 			</p>
 			<p>
 				A cópia traz o cadastro que a equipe usa, com o resumo do que você contou. As mensagens da conversa
@@ -144,8 +152,8 @@ export function Privacidade() {
 
 			<h2>Como pedir a exclusão</h2>
 			<p>
-				Peça pelo WhatsApp ou pelo Direct, como os outros pedidos. Quando o pedido é atendido, a conversa
-				ligada ao seu cadastro é apagada do sistema da DW.
+				Peça por e-mail, pelo WhatsApp ou pelo Direct, como os outros pedidos. Quando o pedido é atendido, a
+				conversa ligada ao seu cadastro é apagada do sistema da DW.
 			</p>
 			<p>
 				O cadastro que a equipe usa não é apagado junto com ela. A resposta da equipe diz o que ficou guardado
