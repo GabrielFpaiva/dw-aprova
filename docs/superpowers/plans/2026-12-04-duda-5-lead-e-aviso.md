@@ -64,16 +64,19 @@ Drizzle); ação `entregar_lead` em `acoes.ts` e o título no site.
 - Sai depois do commit de toda rodada que passou a conversa para a equipe, e nunca lança.
 - Para: `ATENDIMENTO_AVISO_PARA`. Sem a variável, não envia e avisa no log uma vez.
 - Assunto "Duda chamou você no Instagram". Corpo: o motivo (o da ferramenta, ou "a IA falhou", "a Duda não respondeu",
-  "passou de 40 respostas em 24 h"), o nome se houver, se tem lead (com o link dele no Hub) ou se falta o WhatsApp, e o link
-  do Direct.
+  "passou de 40 respostas em 24 h"), o nome que a pessoa deu e o nome e o @ do Instagram, se tem lead (com o link dele no
+  Hub) ou se falta o WhatsApp, e o link da caixa do Direct (`https://www.instagram.com/direct/inbox/`).
+- O nome e o @ vêm de `InstagramMessenger.perfil(igsid)`: `GET graph.instagram.com/v27.0/<IGSID>?fields=name,username`
+  (Farol, 04/12: as permissões que já temos bastam, e o consentimento nasce da mensagem da pessoa). Só `name` e `username`,
+  pedidos na hora do e-mail e não guardados. Se a chamada falha (a pessoa bloqueou a DW, por exemplo), o e-mail sai sem eles.
 - Idempotência: `conversaId` + a hora da passagem (`comPessoaDesde`), para a mesma passagem sair uma vez.
 - Testes: sai com cada motivo; sem variável não sai; falha do provedor vai ao log e a rodada segue; a rodada que não passa
   para a equipe não manda nada.
 
 ## Em aberto
 
-- **O link da conversa no Direct (D-15):** a Meta tem link para uma conversa específica? Pergunto ao Farol. Sem ele, vai o
-  link da caixa de entrada, com o nome da pessoa no e-mail.
+- ~~O link da conversa no Direct~~: resolvido pelo Farol (04/12). Nenhuma página oficial documenta link de conversa; vai o da
+  caixa do Direct, com o nome e o @ no e-mail.
 - **Quem tem WhatsApp e não disse o nome:** o lead exige nome. Proposta: o lead nasce com "Sem nome (Instagram)", porque
   o corretor chama pelo WhatsApp de qualquer jeito.
 - **O endereço do Gabriel** vem da variável `ATENDIMENTO_AVISO_PARA`, que precisa entrar no Render antes de ligar a Duda.
