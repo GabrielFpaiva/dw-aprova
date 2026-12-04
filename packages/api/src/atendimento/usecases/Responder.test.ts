@@ -12,6 +12,7 @@ import {
 import type Anthropic from '@anthropic-ai/sdk'
 import { Mensagem } from '@atendimento/entities'
 import { AutorMensagem, Canal, EstadoConversa, MotivoDaBarra } from '@atendimento/enums'
+import { AVISO_DE_PRIVACIDADE } from '@atendimento/objects'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import {
 	ConversaRepository,
@@ -56,6 +57,7 @@ describe('Responder', () => {
 	let mensagens: MensagemRepository
 	let llm: MockLlm
 	let messenger: MockInstagramMessenger
+	let jaAvisou: ReturnType<typeof spyOn<MensagemRepository, 'botJaDisse'>>
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
@@ -75,10 +77,13 @@ describe('Responder', () => {
 		llm.limpar()
 		messenger.limpar()
 		process.env.ATENDIMENTO_LIGADO = 'true'
+		// o aviso de privacidade tem os testes dele; nos outros, a pessoa já o recebeu
+		jaAvisou = spyOn(mensagens, 'botJaDisse').mockResolvedValue(true)
 	})
 
 	afterEach(() => {
 		delete process.env.ATENDIMENTO_LIGADO
+		jaAvisou.mockRestore()
 	})
 
 	afterAll(async () => {
@@ -532,6 +537,46 @@ describe('Responder', () => {
 			)
 			await usecase.execute({ conversaId })
 			expect(await db.select().from(lead)).toEqual([])
+		})
+	})
+
+	describe('o aviso de privacidade (spec, "Dados")', () => {
+		beforeEach(() => {
+			jaAvisou.mockRestore()
+		})
+
+		it('vai no fim da primeira resposta, em texto fixo, e não se repete nas seguintes', async () => {
+			const conversaId = await pessoaEscreve('oi')
+			llm.roteiro({ texto: 'Oi! Sou a Duda.' }, { texto: 'Qual a renda?' })
+
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 2 })
+			expect(messenger.enviadas.map(e => e.texto)).toEqual(['Oi! Sou a Duda.', AVISO_DE_PRIVACIDADE])
+
+			await pessoaEscreve('quero um apê')
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 1 })
+			// a IA lê o aviso como fala dela, e não o repete
+			expect(llm.pedidos[1]?.historico[1]).toEqual({
+				role: 'assistant',
+				content: `Oi! Sou a Duda.\n\n${AVISO_DE_PRIVACIDADE}`,
+			})
+		})
+
+		it('o texto fixo também o leva, se é a primeira fala da Duda', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ falha: 'fora_do_ar' })
+			await usecase.execute({ conversaId })
+			expect(messenger.enviadas.map(e => e.texto)).toEqual([TEXTO_SEM_IA, AVISO_DE_PRIVACIDADE])
+		})
+
+		it('se a Meta recusou o envio dele, vai de novo na próxima resposta', async () => {
+			const conversaId = await pessoaEscreve('oi')
+			messenger.falharNa(2, { recusada: true })
+			llm.roteiro({ texto: 'Oi!' }, { texto: 'Qual a renda?' })
+			await erroDe(usecase.execute({ conversaId }))
+
+			await pessoaEscreve('oi?')
+			await usecase.execute({ conversaId })
+			expect(messenger.enviadas.map(e => e.texto)).toEqual(['Oi!', 'Qual a renda?', AVISO_DE_PRIVACIDADE])
 		})
 	})
 

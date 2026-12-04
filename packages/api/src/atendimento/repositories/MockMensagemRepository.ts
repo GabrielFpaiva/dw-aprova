@@ -78,4 +78,16 @@ export class MockMensagemRepository extends MensagemRepository {
 			.filter(m => m.autor === AutorMensagem.PESSOA && m.em >= desde)
 			.map(m => m.conversaId)
 	}
+
+	async apagarAntesDe(conversaId: string, antesDe: Date): Promise<number> {
+		const antes = this.registros.length
+		this.registros = this.registros.filter(m => m.conversaId !== conversaId || m.em >= antesDe)
+		return antes - this.registros.length
+	}
+
+	async botJaDisse(conversaId: string, trecho: string): Promise<boolean> {
+		return this.registros.some(
+			m => m.conversaId === conversaId && m.autor === AutorMensagem.BOT && m.texto.includes(trecho),
+		)
+	}
 }

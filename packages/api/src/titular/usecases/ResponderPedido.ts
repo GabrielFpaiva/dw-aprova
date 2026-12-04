@@ -1,4 +1,6 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConversaRepository } from '@atendimento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -48,6 +50,9 @@ export const ResponderPedidoInputSchema = z.object({
 /**
  * O "Enviar resposta" da `A16`. A resposta fica anexada ao pedido (P.O., 8.1) — é o texto do evento
  * `RESPONDIDO` — e sai por e-mail ao titular depois do commit.
+ *
+ * Responder uma **eliminação** apaga de vez a conversa dele com a Duda no Instagram (spec do atendimento, entrega 6), na mesma
+ * transação. É a única coisa que a resposta apaga: o resto a equipe trata à mão. Recusar não apaga nada.
  */
 @injectable()
 export class ResponderPedido extends Handler<
@@ -69,6 +74,7 @@ export class ResponderPedido extends Handler<
 		montador: MontadorDaCopia,
 		documentos: DocumentoStorage,
 		carimbador: Carimbador,
+		private readonly conversas: ConversaRepository,
 	) {
 		super()
 		this.oficina = { leituras, montador, documentos, carimbador, copias }
@@ -105,11 +111,20 @@ export class ResponderPedido extends Handler<
 					nova && copiaPertoDeExpirar(pedido, agora) ? pedido.registrarCopia(nova, usuario.id, agora) : null
 				pedido.responder(input.texto, entregaPara(email, input.canal, pedido.id.value), usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
+				const { tipo: doQue, id } = pedido.titular
+				const conversasApagadas =
+					pedido.tipo === TipoPedido.ELIMINACAO
+						? await this.conversas.apagarDoTitular(doQue === 'LEAD' ? { leadId: id } : { clienteId: id }, tx)
+						: undefined
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
 					clienteId: pedido.clienteId?.value ?? null,
-					dados: { tipo: pedido.tipo, email: pedido.respostaEmail as string },
+					dados: {
+						tipo: pedido.tipo,
+						email: pedido.respostaEmail as string,
+						...(conversasApagadas === undefined ? {} : { conversasApagadas }),
+					},
 				})
 				return { pedido, para: email, substituida }
 			})

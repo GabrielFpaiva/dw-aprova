@@ -157,7 +157,7 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-7 · Sem nome da campanha na fase 1.** O token do Instagram não lê anúncios; resolver `ad_id → campanha` pede um token
   de System User com `ads_read`. O anúncio já separa o que funciona.
 - **D-8 · 24 h por dia**, sem horário comercial.
-- **D-9 · Mensagens guardadas por 12 meses**, depois apagadas por rotina.
+- **D-9 · Mensagens guardadas por 12 meses**, depois apagadas por rotina. Com a última sai a conversa inteira (D-32).
 - **D-10 · Texto e foto.** Áudio no Direct: pede para escrever (sem transcrição na fase 1).
 - **D-14 · Quem o bot barra (D-11):**
   - **Curiosidade:** diz que só está olhando, ou que não pensa em comprar nos próximos 12 meses, ou não responde a
@@ -216,6 +216,28 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-15, de novo (04/12):** o aviso é o e-mail direto pelo Resend. Sem aviso pelo Hub nesta entrega.
 - **D-15, o "um e-mail por conversa" (decisão do Gabriel, 04/12):** é um e-mail por passagem para a equipe. Se a mesma
   conversa passar de novo, 24 h depois (D-20, D-26), sai outro.
+- **D-30 (decisão do Gabriel, 04/12, como a D-31, a D-32 e a D-33) · A página `/privacidade` diz que a Duda é inteligência artificial.** Na conversa, vale a D-19.
+- **D-31 · A página vai ao ar no merge da entrega 6**, com a Duda ainda desligada.
+- **D-32 · Depois dos 12 meses da D-9, a conversa inteira é apagada quando a última mensagem dela sai:** renda, FGTS, restrição no
+  nome, nome, WhatsApp e o id do Instagram. O lead no Hub continua. A conversa que recebe mensagem nova durante a rotina não é
+  apagada.
+- **D-33 · A conversa com a Duda entra no PDF da cópia dos dados do titular**, em PR separada, depois da entrega 6 e antes de ligar
+  a Duda. A mesma PR troca a frase da página `/privacidade` que diz que as mensagens ainda não entram na cópia.
+- **D-34 (decisão do Gabriel, 04/12, como a D-35 e a D-36) · A `/privacidade` sai sem nome de encarregado, só com o canal
+  `suporte@dwimoveisjp.com.br`**, pela dispensa de pequeno porte (Resolução CD/ANPD 2/2022, art. 11). Ressalva: nenhum advogado
+  conferiu se a DW se encaixa. A página não diz que a DW é dispensada nem chama o e-mail de encarregado: é o contato para
+  assuntos de privacidade.
+- **D-35 · O lead que não virou cliente é apagado depois de 12 meses sem contato, e também quando um pedido de eliminação é
+  aceito.** Em PR separada, depois da entrega 6 e antes de ligar a Duda. O texto da página só muda nessa PR. A rotina tem um modo
+  que só conta, para o Gabriel ver o número de produção antes de ela apagar.
+- **D-36 · Quem lê o texto da página antes do merge é o Gabriel.**
+
+Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
+
+- **Corrigir o resumo do lead:** o `CorrigirDados` muda o nome e o WhatsApp, e não a observação, onde ficam a renda, o FGTS e a
+  restrição no nome. A página diz que a pessoa pode pedir a correção.
+- **A resposta sugerida de "com quem compartilhamos"** (`RESPOSTA_COMPARTILHAMENTO`) diz que a DW não compartilha com mais
+  ninguém. Para quem falou com a Duda, faltam as empresas que a página lista.
 
 ## Entregas
 

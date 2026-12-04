@@ -157,6 +157,28 @@ const contrato = (nome: string, criar: () => Promise<Montado>) =>
 			expect(await repo.aguardandoResposta(new Date(T.getTime() - 1))).toEqual([conversaId])
 		})
 
+		it('diz se o bot já disse um trecho nesta conversa; a pessoa e a equipe não contam', async () => {
+			await repo.registrar(mensagem('veja dw.test/100%_certo', null, AutorMensagem.PESSOA))
+			expect(await repo.botJaDisse(conversaId, 'dw.test/100%_certo')).toBe(false)
+			await repo.registrar(mensagem('veja dw.test/100%_certo aqui', null, AutorMensagem.BOT))
+			expect(await repo.botJaDisse(conversaId, 'dw.test/100%_certo')).toBe(true)
+			// `%` e `_` são letras, e não curinga
+			expect(await repo.botJaDisse(conversaId, 'dw%')).toBe(false)
+			expect(await repo.botJaDisse(conversaId, 'dw_test')).toBe(false)
+			expect(await repo.botJaDisse(crypto.randomUUID(), 'dw.test')).toBe(false)
+		})
+
+		it('apaga só as de antes da hora, desta conversa, e diz quantas', async () => {
+			const depois = new Date(T.getTime() + 1)
+			await repo.registrar(mensagem('velha'))
+			await repo.registrar(
+				Mensagem.criar({ conversaId, autor: AutorMensagem.BOT, texto: 'nova', em: depois }),
+			)
+			expect(await repo.apagarAntesDe(crypto.randomUUID(), depois)).toBe(0)
+			expect(await repo.apagarAntesDe(conversaId, depois)).toBe(1)
+			expect((await repo.recentes(conversaId, 10)).map(m => m.texto)).toEqual(['nova'])
+		})
+
 		it('as últimas, da mais antiga para a mais nova, mesmo na mesma hora', async () => {
 			for (const texto of ['um', 'dois', 'três']) await repo.registrar(mensagem(texto))
 			const recentes = await repo.recentes(conversaId, 2)

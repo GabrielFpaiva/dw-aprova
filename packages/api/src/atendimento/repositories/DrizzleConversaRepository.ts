@@ -1,9 +1,9 @@
 import { Conversa } from '@atendimento/entities'
 import type { Canal, EstadoConversa } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
-import { conversa as conversaTable, eventoAuditoria } from '@shared/db/drizzle/schema'
+import { conversa as conversaTable, eventoAuditoria, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ConversaRepository, type PassagemParaAEquipe } from './ConversaRepository'
 
@@ -109,5 +109,22 @@ export class DrizzleConversaRepository extends ConversaRepository {
 			desde: new Date(linha.desde),
 			motivo: linha.motivo,
 		}))
+	}
+
+	async apagarDoTitular(
+		titular: { clienteId: string } | { leadId: string },
+		tx: Transaction,
+	): Promise<number> {
+		const doTitular =
+			'leadId' in titular ? eq(leadTable.id, titular.leadId) : eq(leadTable.clienteId, titular.clienteId)
+		const apagadas = await tx
+			.delete(conversaTable)
+			.where(inArray(conversaTable.leadId, tx.select({ id: leadTable.id }).from(leadTable).where(doTitular)))
+			.returning({ id: conversaTable.id })
+		return apagadas.length
+	}
+
+	async apagar(id: string, tx: Transaction): Promise<void> {
+		await tx.delete(conversaTable).where(eq(conversaTable.id, id))
 	}
 }

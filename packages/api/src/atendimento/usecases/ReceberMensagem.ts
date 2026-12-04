@@ -75,12 +75,17 @@ export class ReceberMensagem extends Handler<
 		})
 	}
 
-	/** Duas mensagens da mesma pessoa ao mesmo tempo abrem uma conversa só, e a segunda espera a trava. */
+	/**
+	 * Duas mensagens da mesma pessoa ao mesmo tempo abrem uma conversa só, e a segunda espera a trava. Se a conversa foi apagada
+	 * enquanto esta esperava (a guarda de 12 meses ou a eliminação do titular), abre outra: a mensagem não se perde.
+	 */
 	private async abrirTravada(contato: string, tx: Transaction): Promise<Conversa> {
-		await this.conversas.abrirSeAusente(Conversa.abrir({ canal: Canal.INSTAGRAM, contato }), tx)
-		const conversa = await this.conversas.findByContatoForUpdate(Canal.INSTAGRAM, contato, tx)
-		if (!conversa) throw new Error('a conversa aberta nesta transação não foi achada')
-		return conversa
+		for (let tentativa = 1; tentativa <= 2; tentativa++) {
+			await this.conversas.abrirSeAusente(Conversa.abrir({ canal: Canal.INSTAGRAM, contato }), tx)
+			const conversa = await this.conversas.findByContatoForUpdate(Canal.INSTAGRAM, contato, tx)
+			if (conversa) return conversa
+		}
+		throw new Error('a conversa aberta nesta transação não foi achada')
 	}
 
 	private async daPessoa(conversa: Conversa, input: this['input'], tx: Transaction) {

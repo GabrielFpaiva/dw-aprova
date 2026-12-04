@@ -159,6 +159,7 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 		}),
 	}),
 	respostaSugerida: z.string().nullable(),
+	conversasDaDuda: z.object({ ligadas: z.number(), soltas: z.number() }).nullable(),
 	copia: z
 		.object({
 			geradaEm: z.date(),
