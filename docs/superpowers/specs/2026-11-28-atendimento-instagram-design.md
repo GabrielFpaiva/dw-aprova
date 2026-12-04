@@ -253,3 +253,26 @@ Atribuição pelo `contextInfo.externalAdReply.sourceId` da mensagem. Design pr�
 
 - Confirmar, ao criar o app, se a conta da própria DW recebe o webhook sem App Review (a leitura de 28/11 diz que sim). Se pedir, o
   código não muda; muda o prazo.
+
+## Lead sem cliente: guarda e exclusão (D-35)
+
+Decisão do Gabriel, 04/12: o lead que não virou cliente é apagado depois de 12 meses sem contato, e também quando um pedido de
+eliminação dele é aceito. Vem depois da entrega 6 (#419) e antes de ligar a Duda. A proposta abaixo é a que ele aprovou, item
+por item.
+
+1. **Contato** é a data mais recente entre: o nascimento do lead, qualquer ação de alguém da equipe nele (anotar contato,
+   triar, enviar, aceitar, encerrar), a pessoa voltar (a Duda entregar o lead de novo, que é uma mensagem dela numa conversa
+   ligada ao lead, ou mandar a página de captura de novo), a última mensagem da pessoa numa conversa ligada a ele e o último
+   pedido do titular. O que o sistema faz sozinho não conta.
+2. **Fica de fora** todo lead com cliente: o cliente tem jornada, negociação, processo e contrato, com guarda própria. Também
+   fica de fora, na rotina, o lead com envio a corretor esperando aceite e o lead com pedido do titular em aberto.
+3. **Sai junto** com o lead: as conversas da Duda ligadas a ele (com as mensagens), os envios ao corretor e as notificações do
+   lead, porque o aviso de envio leva o nome. **Fica**: a auditoria, que só guarda ids e que o banco não deixa apagar, e os
+   pedidos do titular, que são a prova de que a DW respondeu, com o texto da resposta.
+4. **Migration:** o pedido do titular passa a aceitar ficar sem titular depois que ele é apagado (`titular_apagado_em`), só
+   encerrado. Muda o CHECK `pedido_titular_um_titular`: o verificador do release segura, e o Gabriel aplica depois da revisão.
+5. **Alcance:** todo lead sem cliente, venha da Duda, da página de captura ou do "Novo lead" do Hub.
+6. **Só conta, até o Gabriel ligar:** a rotina das 8 h conta os leads que sairiam e diz o número no resultado e no log. Ela só
+   apaga com `LIMPEZA_DE_LEADS=apagar` no Render.
+7. **Eliminação:** a resposta a um pedido de eliminação de um lead sem cliente apaga o lead na mesma transação. Se ele tiver outro
+   pedido em aberto, a resposta é recusada até esse outro terminar.
