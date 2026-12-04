@@ -1,4 +1,7 @@
 export * from './assinaturaDaMeta'
 export * from './eventosDoWebhook'
+export * from './ferramentasDaDuda'
 export * from './partesDaMensagem'
+export * from './partesDaResposta'
+export * from './promptDaDuda'
 export * from './Qualificacao'
