@@ -223,6 +223,7 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   apagada.
 - **D-33 · A conversa com a Duda entra no PDF da cópia dos dados do titular**, em PR separada, depois da entrega 6 e antes de ligar
   a Duda.
+  A mesma PR troca a frase da página `/privacidade` que diz que as mensagens ainda não entram na cópia.
 
 Seguem em aberto com o Gabriel: quem é o encarregado de dados (e o contato) e a revisão jurídica do texto da página.
 

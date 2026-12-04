@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MESES_DE_GUARDA } from '../../api/src/atendimento/objects/guarda'
 import PaginaDePrivacidade from '../app/(marketing)/privacidade/page'
+import { PRIVACIDADE_VIGENTE } from '../components/privacidade/Privacidade'
 import { WHATSAPP } from './conteudo'
 import { ROTAS_PUBLICAS } from './site'
 
@@ -24,12 +25,46 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		const enums = readFileSync(join(import.meta.dir, '../../api/src/titular/enums/index.ts'), 'utf8')
 		const prazo = enums.match(/PRAZO_EM_DIAS = (\d+)/)?.[1]
 		expect(prazo).toBeString()
-		expect(texto).toContain(`responde em até ${prazo} dias`)
+		expect(texto).toContain(`responde em até ${prazo} dias os pedidos de cópia, correção, exclusão`)
 	})
 
 	it('nomeia quem recebe os dados fora da DW, com a Anthropic fora do Brasil (spec, "Dados")', () => {
 		for (const empresa of ['Meta', 'Supabase', 'Render', 'Resend']) expect(texto).toContain(empresa)
-		expect(texto).toMatch(/Anthropic, empresa de inteligência artificial que fica fora do Brasil/)
+		expect(texto).toContain('A Anthropic, empresa de inteligência artificial dos Estados Unidos')
+	})
+
+	it('diz que há envio para fora do Brasil, e para onde, sem citar cláusula que ninguém conferiu', () => {
+		expect(texto).toContain('Parte dos seus dados é enviada para fora do Brasil')
+		expect(texto).toMatch(/servidores da Render, nos Estados Unidos/)
+		expect(texto).toMatch(/Resend guarda nos Estados Unidos/)
+		expect(texto).toMatch(/Anthropic guarda os dados nos Estados Unidos[^.]*Europa, da Ásia e na Austrália/)
+		expect(texto).not.toMatch(/cláusula/i)
+	})
+
+	it('abre com o resumo, e fecha com a versão e a data, como nos termos', () => {
+		expect(texto.indexOf('Em resumo')).toBeLessThan(texto.indexOf('Quem responde você'))
+		expect(html).toContain(`data-versao="${PRIVACIDADE_VIGENTE}"`)
+		expect(texto).toMatch(new RegExp(`Versão ${PRIVACIDADE_VIGENTE}, de \\d+ de [a-z]+ de \\d{4} *$`))
+	})
+
+	it('diz os direitos dos artigos 18 e 20 da LGPD', () => {
+		const direitos = texto.slice(texto.indexOf('Seus direitos'), texto.indexOf('Como pedir a exclusão'))
+		for (const direito of [
+			'artigos 18 e 20',
+			'saber se a DW trata',
+			'receber uma cópia',
+			'corrigir',
+			'apagar',
+			'com quem a DW compartilhou',
+			'se opor',
+			'uma pessoa da equipe reveja',
+			'ANPD',
+		])
+			expect(direitos).toContain(direito)
+	})
+
+	it('não promete as mensagens na cópia enquanto o PDF não as traz (a PR da D-33 muda esta frase)', () => {
+		expect(texto).toContain('As mensagens da conversa ainda não entram na cópia')
 	})
 
 	it('diz cada dado que a Duda anota', () => {

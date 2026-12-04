@@ -1,15 +1,19 @@
 import { WHATSAPP } from '@/lib/conteudo'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 
+/** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
+export const PRIVACIDADE_VIGENTE = '2026-12'
+
 /**
  * O que acontece com os dados de quem conversa com a DW pelo Direct (atendimento no Instagram, entrega 6). Separada dos
  * `/termos` do app, que têm versão e aceite. Só afirma o que o código faz: quem mudar o que a Duda guarda, para quem manda ou
- * quando apaga muda este texto junto. O prazo vem da API, da mesma constante que a rotina usa. Mesmo molde da página dos
+ * quando apaga muda este texto junto. Os países vêm das páginas oficiais, lidas em 04/12/2026: privacy.claude.com (artigo
+ * 7996890) e resend.com/docs/dashboard/domains/regions. O prazo vem da API, da mesma constante que a rotina usa. Mesmo molde da página dos
  * termos: sem foto de capa, com o sentinela no título.
  */
 export function Privacidade() {
 	return (
-		<article className="termos">
+		<article className="termos" data-versao={PRIVACIDADE_VIGENTE}>
 			<header className="termos-topo">
 				<h1>Privacidade no atendimento pelo Instagram</h1>
 				<span className="fim-da-capa" data-fim-da-capa aria-hidden="true" />
@@ -19,6 +23,27 @@ export function Privacidade() {
 				O aplicativo da DW tem um texto próprio, nos <a href="/termos">termos do app</a>.
 			</p>
 			<p>Responsável pelos dados: DW IMOVEIS LTDA, CNPJ 63.428.505/0001-71, João Pessoa (PB).</p>
+
+			<h2>Em resumo</h2>
+			<ul>
+				<li>
+					Quem responde primeiro é a Duda, uma assistente de inteligência artificial. Você pode pedir uma
+					pessoa da equipe.
+				</li>
+				<li>
+					Guardamos a conversa e o que você contar sobre a compra, para tirar as suas dúvidas e passar você a
+					um corretor.
+				</li>
+				<li>Parte desses dados vai para empresas fora do Brasil.</li>
+				<li>
+					Cada mensagem é apagada depois de {MESES_DE_GUARDA} meses. O cadastro que a equipe usa, se você
+					tiver um, não tem prazo para sair.
+				</li>
+				<li>
+					Você pode pedir cópia, correção ou exclusão dos seus dados pelo WhatsApp da DW ou pelo próprio
+					Direct.
+				</li>
+			</ul>
 
 			<h2>Quem responde você</h2>
 			<p>
@@ -58,8 +83,8 @@ export function Privacidade() {
 				</li>
 				<li>A Meta, dona do Instagram, por onde as mensagens passam.</li>
 				<li>
-					A Anthropic, empresa de inteligência artificial que fica fora do Brasil. Para escrever as respostas,
-					ela recebe as mensagens da conversa, o que você contou sobre a compra e o nome do anúncio que trouxe
+					A Anthropic, empresa de inteligência artificial dos Estados Unidos. Para escrever as respostas, ela
+					recebe as mensagens da conversa, o que você contou sobre a compra e o nome do anúncio que trouxe
 					você.
 				</li>
 				<li>
@@ -67,6 +92,14 @@ export function Privacidade() {
 					com servidores nos Estados Unidos, e a Resend, que entrega os nossos e-mails.
 				</li>
 			</ul>
+
+			<h2>Envio para fora do Brasil</h2>
+			<p>
+				Parte dos seus dados é enviada para fora do Brasil. O banco de dados fica em São Paulo, mas o sistema
+				da DW roda nos servidores da Render, nos Estados Unidos. A Resend guarda nos Estados Unidos os e-mails
+				que manda à equipe. A Anthropic guarda os dados nos Estados Unidos e pode processá-los também em
+				países da Europa, da Ásia e na Austrália.
+			</p>
 
 			<h2>Por quanto tempo guardamos</h2>
 			<p>
@@ -80,18 +113,44 @@ export function Privacidade() {
 				continua. Hoje ele não tem prazo para sair.
 			</p>
 
+			<h2>Seus direitos</h2>
+			<p>Pelos artigos 18 e 20 da Lei Geral de Proteção de Dados, você pode:</p>
+			<ul>
+				<li>saber se a DW trata dados seus;</li>
+				<li>receber uma cópia deles;</li>
+				<li>corrigir o que estiver errado ou desatualizado;</li>
+				<li>pedir para apagar os seus dados;</li>
+				<li>saber com quem a DW compartilhou os seus dados;</li>
+				<li>se opor ao uso dos seus dados, se ele não seguir a lei;</li>
+				<li>
+					pedir que uma pessoa da equipe reveja uma decisão que a Duda tomou sozinha, como a de não passar
+					você a um corretor;
+				</li>
+				<li>
+					reclamar à <a href="https://www.gov.br/anpd">ANPD</a>, a Agência Nacional de Proteção de Dados.
+				</li>
+			</ul>
+			<p>
+				Para pedir, fale com a DW pelo <a href={WHATSAPP}>WhatsApp</a> ou pelo próprio Direct. A equipe
+				confirma que o pedido é seu e responde em até 15 dias os pedidos de cópia, correção, exclusão e de
+				saber com quem compartilhamos. Os outros, uma pessoa da equipe responde na conversa.
+			</p>
+			<p>
+				A cópia traz o cadastro que a equipe usa, com o resumo do que você contou. As mensagens da conversa
+				ainda não entram na cópia.
+			</p>
+
 			<h2>Como pedir a exclusão</h2>
 			<p>
-				Fale com a DW pelo <a href={WHATSAPP}>WhatsApp</a> ou pelo próprio Direct e peça para apagar os seus
-				dados. A equipe confirma que o pedido é seu, analisa e responde em até 15 dias. Quando o pedido é
-				atendido, a conversa ligada ao seu cadastro é apagada do sistema da DW.
+				Peça pelo WhatsApp ou pelo Direct, como os outros pedidos. Quando o pedido é atendido, a conversa
+				ligada ao seu cadastro é apagada do sistema da DW.
 			</p>
 			<p>
 				O cadastro que a equipe usa não é apagado junto com ela. A resposta da equipe diz o que ficou guardado
 				e por quê. As mensagens que estão no Instagram seguem as regras da Meta.
 			</p>
 
-			<p className="termos-versao">Atualizada em dezembro de 2026</p>
+			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 4 de dezembro de 2026</p>
 		</article>
 	)
 }
