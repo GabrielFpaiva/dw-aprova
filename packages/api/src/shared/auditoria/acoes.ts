@@ -566,7 +566,8 @@ export const DADOS_POR_ACAO = {
 	}),
 	/**
 	 * Uma rodada da Duda. `resultado`: `resposta`, `texto_fixo` (a IA falhou ou o teto de 40 respostas em 24 h, no
-	 * `motivo`), `desistiu` (a equipe entrou ou a pessoa escreveu de novo enquanto a IA pensava) ou `nada`. `ferramentas`:
+	 * `motivo`), `desistiu` (a equipe entrou ou a pessoa escreveu de novo enquanto a IA pensava), `eco_corrigido` (a
+	 * conversa tinha ido para a equipe por um eco do próprio bot, e voltou) ou `nada`. `ferramentas`:
 	 * as que deram certo, na ordem; `entregar_lead` nela é a intenção de entregar (o lead nasce na entrega 5).
 	 * Gravado antes de enviar: a entrega de cada parte está no `id_externo` da mensagem.
 	 */
@@ -579,9 +580,9 @@ export const DADOS_POR_ACAO = {
 	}),
 	/**
 	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de
-	 * enviar; a entrega de cada parte está no `id_externo` da mensagem.
+	 * enviar; a entrega de cada parte está no `id_externo` da mensagem. `ecoCorrigido`: como no `responder`.
 	 */
-	enviar_mensagem: z.object({ partes: z.number() }),
+	enviar_mensagem: z.object({ partes: z.number(), ecoCorrigido: z.literal(true).optional() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),

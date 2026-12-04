@@ -8,6 +8,7 @@ import { InstagramMessenger } from './InstagramMessenger'
 export class MockInstagramMessenger extends InstagramMessenger {
 	enviadas: { para: string; texto: string }[] = []
 	private chamadas = 0
+	private gancho: ((mid: string, texto: string) => Promise<unknown>) | null = null
 	private falha: number | null = null
 	private detalhes: { recusada?: boolean } = {}
 
@@ -16,7 +17,9 @@ export class MockInstagramMessenger extends InstagramMessenger {
 		if (this.chamadas === this.falha)
 			throw new BaseError<ApplicationErrors>('FALHA_NO_ENVIO', { motivo: 'mock', ...this.detalhes })
 		this.enviadas.push({ para: recipientId, texto: text })
-		return `mid.mock.${this.chamadas}`
+		const mid = `mid.mock.${this.chamadas}`
+		await this.gancho?.(mid, text)
+		return mid
 	}
 
 	falharNa(chamada: number, detalhes: { recusada?: boolean } = {}): void {
@@ -24,7 +27,13 @@ export class MockInstagramMessenger extends InstagramMessenger {
 		this.detalhes = detalhes
 	}
 
+	/** Roda quando a mensagem já saiu e o `message_id` ainda não voltou: é quando o eco pode chegar antes. */
+	aoEnviar(gancho: (mid: string, texto: string) => Promise<unknown>): void {
+		this.gancho = gancho
+	}
+
 	limpar(): void {
+		this.gancho = null
 		this.enviadas = []
 		this.chamadas = 0
 		this.falha = null

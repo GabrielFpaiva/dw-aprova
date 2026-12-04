@@ -60,7 +60,7 @@ export class EnviarMensagem extends Handler<
 		if (ctx.tx) recusar('ENVIO_DENTRO_DE_TRANSACAO')
 		if (!atendimentoLigado()) recusar('ATENDIMENTO_DESLIGADO')
 
-		const { contato, partes } = await this.withTransaction(ctx, async tx => {
+		const { conversa, partes } = await this.withTransaction(ctx, async tx => {
 			const lida = await this.conversas.findById(input.conversaId, tx)
 			const conversa = lida && (await this.conversas.findByContatoForUpdate(lida.canal, lida.contato, tx))
 			if (!conversa) return recusar('CONVERSA_NAO_ENCONTRADA')
@@ -78,10 +78,26 @@ export class EnviarMensagem extends Handler<
 				clienteId: null,
 				dados: { partes: partes.length },
 			})
-			return { contato: conversa.contato, partes }
+			return { conversa, partes }
 		})
 
-		await despachar({ mensagens: this.mensagens, messenger: this.messenger }, contato, partes)
+		await despachar(
+			{
+				conversas: this.conversas,
+				mensagens: this.mensagens,
+				messenger: this.messenger,
+				emTransacao: fn => this.withTransaction(ctx, fn),
+				aoCorrigirEco: (corrigida, tx) =>
+					this.auditar(tx, ctx, {
+						entidade: 'conversa',
+						entidadeId: corrigida.id.value,
+						clienteId: null,
+						dados: { partes: partes.length, ecoCorrigido: true },
+					}),
+			},
+			conversa,
+			partes,
+		)
 		return { enviadas: partes.length }
 	}
 }

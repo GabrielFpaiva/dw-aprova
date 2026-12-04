@@ -25,7 +25,7 @@ export abstract class MensagemRepository {
 	/** Põe o `message_id` da Send API na mensagem do bot, só se ela ainda não tem um. */
 	abstract confirmarEnvio(id: string, mid: string, tx?: Transaction): Promise<void>
 
-	/** Apaga as partes que nunca saíram, depois de uma falha no envio. */
+	/** Apaga as partes que nunca saíram, ou o eco do bot que tinha virado mensagem da equipe. */
 	abstract apagar(ids: string[], tx?: Transaction): Promise<void>
 
 	/**

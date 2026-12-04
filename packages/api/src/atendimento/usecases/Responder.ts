@@ -36,7 +36,11 @@ const HISTORICO_MAXIMO = 30
 const MAXIMO_DE_VOLTAS = 4
 
 export const ResponderInputSchema = z.object({ conversaId: z.uuid() })
-export const ResponderOutputSchema = z.object({ enviadas: z.number().int() })
+export const ResponderOutputSchema = z.object({
+	enviadas: z.number().int(),
+	/** A pessoa escreveu durante o envio e ficou fora da fila (ver `despachar`): o `Atendente` agenda outra rodada. */
+	responderDeNovo: z.literal(true).optional(),
+})
 
 /** Uma mudança na conversa decidida pela IA. Roda na cópia durante o laço e de novo na conversa travada, ao gravar. */
 type Efeito = (conversa: Conversa, agora: Date) => void
@@ -82,6 +86,15 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 	readonly inputSchema = ResponderInputSchema
 	readonly outputSchema = ResponderOutputSchema
 
+	/**
+	 * As rodadas que chamaram a IA nas últimas 24 h, para o teto contar também a que desistiu e a que a Meta recusou, que
+	 * não deixam mensagem no banco.
+	 *
+	 * shortcut: em memória, zera quando a API reinicia e não soma entre instâncias; as respostas gravadas continuam
+	 * contando pelo banco. Se a conta da IA mostrar abuso, vira uma tabela.
+	 */
+	private rodadasComIa: { conversaId: string; em: Date }[] = []
+
 	constructor(
 		private readonly conversas: ConversaRepository,
 		private readonly mensagens: MensagemRepository,
@@ -117,14 +130,6 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 
 			const agora = new Date()
 			for (const efeito of rodada.efeitos) efeito(conversa, agora)
-			// resposta sem dado novo, com a qualificação por fazer: uma tentativa sem resposta (D-14)
-			if (
-				!rodada.motivo &&
-				rodada.anotacoes.length === 0 &&
-				conversa.estado === EstadoConversa.QUALIFICANDO
-			) {
-				if (!conversa.qualificacao.completa) conversa.qualificacaoPerguntada()
-			}
 			const partes = partesDaResposta(rodada.texto)
 				.flatMap(parte => partesDaMensagem(parte))
 				.map(texto => Mensagem.criar({ conversaId: conversa.id.value, autor: AutorMensagem.BOT, texto }))
@@ -143,35 +148,77 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				},
 				tx,
 			)
-			return { contato: conversa.contato, partes }
+			return { conversa, partes }
 		})
 		if (!gravada) return { enviadas: 0 }
 
-		await despachar({ mensagens: this.mensagens, messenger: this.messenger }, gravada.contato, gravada.partes)
-		return { enviadas: gravada.partes.length }
+		const { conversa, partes } = gravada
+		const { responderDeNovo } = await despachar(
+			{
+				conversas: this.conversas,
+				mensagens: this.mensagens,
+				messenger: this.messenger,
+				emTransacao: fn => this.withTransaction(ctx, fn),
+				aoCorrigirEco: (corrigida, tx) =>
+					this.registrar(
+						ctx,
+						corrigida.id.value,
+						{ resultado: 'eco_corrigido', estado: corrigida.estado },
+						tx,
+					),
+			},
+			conversa,
+			partes,
+		)
+		if (!rodada.motivo && rodada.anotacoes.length === 0) await this.contarTentativa(ctx, conversa)
+		return { enviadas: partes.length, ...(responderDeNovo ? { responderDeNovo: true as const } : {}) }
+	}
+
+	/**
+	 * A resposta saiu sem dado novo, com a qualificação por fazer: uma tentativa sem resposta (D-14). Só depois do envio: a
+	 * pergunta que a Meta recusou não chegou à pessoa.
+	 */
+	private async contarTentativa(ctx: ExecutionContext, { canal, contato }: Conversa): Promise<void> {
+		await this.withTransaction(ctx, async tx => {
+			const conversa = await this.conversas.findByContatoForUpdate(canal, contato, tx)
+			if (conversa?.estado !== EstadoConversa.QUALIFICANDO || conversa.qualificacao.completa) return
+			conversa.qualificacaoPerguntada()
+			await this.conversas.save(conversa, tx)
+		})
+	}
+
+	/** Se a conversa ainda pode chamar a IA. Quem pode já entra na conta. */
+	private async cabeNoTeto(conversaId: string, agora: Date): Promise<boolean> {
+		const desde = new Date(agora.getTime() - UM_DIA_MS)
+		this.rodadasComIa = this.rodadasComIa.filter(r => r.em >= desde)
+		const chamadas = this.rodadasComIa.filter(r => r.conversaId === conversaId).length
+		const respostas = await this.mensagens.respostasDoBotDesde(conversaId, desde)
+		if (Math.max(chamadas, respostas) >= TETO_DE_RESPOSTAS_EM_24H) return false
+		this.rodadasComIa.push({ conversaId, em: agora })
+		return true
 	}
 
 	private async rodada(lida: Conversa, historico: Mensagem[], agora: Date): Promise<Rodada> {
-		const desde = new Date(agora.getTime() - UM_DIA_MS)
-		if ((await this.mensagens.respostasDoBotDesde(lida.id.value, desde)) >= TETO_DE_RESPOSTAS_EM_24H) {
-			return textoFixo('teto')
-		}
+		if (!(await this.cabeNoTeto(lida.id.value, agora))) return textoFixo('teto')
 		const copia = Conversa.restore(lida.props())
+		const rodada: Rodada = { texto: '', efeitos: [], anotacoes: [], ferramentas: [] }
 		try {
-			const rodada = await this.pensar(copia, historico, agora)
+			await this.pensar(rodada, copia, historico, agora)
 			// a IA não disse nada: ninguém respondeu a pessoa
 			return partesDaResposta(rodada.texto).length === 0 ? textoFixo('vazia', rodada.anotacoes) : rodada
 		} catch (erro) {
 			if (erro instanceof BaseError && erro.code === 'FALHA_DA_IA') {
-				return textoFixo((erro.details as { motivo: string }).motivo)
+				return textoFixo((erro.details as { motivo: string }).motivo, rodada.anotacoes)
 			}
 			throw erro
 		}
 	}
 
-	/** O laço: chama a IA, executa as ferramentas, devolve os resultados, até ela responder sem ferramenta. */
-	private async pensar(copia: Conversa, historico: Mensagem[], agora: Date): Promise<Rodada> {
-		const rodada: Rodada = { texto: '', efeitos: [], anotacoes: [], ferramentas: [] }
+	/**
+	 * O laço: chama a IA, executa as ferramentas, devolve os resultados, até ela responder sem ferramenta. Preenche a
+	 * `rodada` aos poucos: se a IA cai no meio, o que ela já anotou fica com quem chamou.
+	 */
+	private async pensar(rodada: Rodada, copia: Conversa, historico: Mensagem[], agora: Date): Promise<void> {
 		const turnos = paraOLlm(historico)
 		const sistema = promptDaDuda(copia, agora)
 		// tudo o que a IA escreveu na rodada vai à pessoa: a volta com ferramenta é devolvida inteira, e ela acha que já disse
@@ -198,7 +245,6 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			turnos.push({ role: 'assistant', content: resposta.content }, { role: 'user', content: resultados })
 		}
 		rodada.texto = textos.join('\n\n')
-		return rodada
 	}
 
 	private async executar(

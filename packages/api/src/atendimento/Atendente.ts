@@ -74,7 +74,8 @@ export class Atendente {
 
 	private async rodar(conversaId: string): Promise<void> {
 		try {
-			await this.responder.execute({ conversaId })
+			const { responderDeNovo } = await this.responder.execute({ conversaId })
+			if (responderDeNovo) this.agendar(conversaId)
 		} catch (erro) {
 			const codigo = erro instanceof BaseError ? erro.code : 'ERRO_INESPERADO'
 			console.error(`[atendimento] rodada falhou ${codigo}\n${erroParaOLog(erro)}`)

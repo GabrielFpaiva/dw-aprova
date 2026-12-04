@@ -231,6 +231,12 @@ export class Conversa extends AggregateRoot {
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
 	}
 
+	/** O eco gravado como da equipe era do próprio bot (D-25): a conversa volta ao estado que tinha antes dele. */
+	ecoEraDoBot(antes: Pick<Conversa, 'estado' | 'comPessoaDesde'>): void {
+		this.estadoAtual = antes.estado
+		this.desde = antes.comPessoaDesde
+	}
+
 	props(): ConversaProps {
 		return {
 			id: this.id.value,

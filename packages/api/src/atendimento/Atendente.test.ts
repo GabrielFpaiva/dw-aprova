@@ -92,6 +92,19 @@ describe('Atendente', () => {
 		expect(logs.join('\n')).toContain('[atendimento] rodada falhou')
 	})
 
+	it('a rodada que pede outra volta à fila', async () => {
+		let rodadas = 0
+		const responder = {
+			execute: async () => (++rodadas === 1 ? { enviadas: 1, responderDeNovo: true } : { enviadas: 1 }),
+		} as unknown as Responder
+		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository())
+
+		atendente.agendar('a')
+		await atendente.ocioso()
+
+		expect(rodadas).toBe(2)
+	})
+
 	it('retoma quem escreveu há menos de 1 h e ficou sem resposta', async () => {
 		const { rodadas, responder } = responderFalso()
 		const mensagens = new MockMensagemRepository()
