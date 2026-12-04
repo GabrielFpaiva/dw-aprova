@@ -39,7 +39,8 @@ describe('MockEmailProvider', () => {
 		await provider.enviar({ ...envio, idempotencia: 'k2' })
 		await provider.enviar({ ...envio, idempotencia: undefined })
 		await provider.enviar({ ...envio, idempotencia: undefined })
-		expect(provider.enviados.map(e => e.idempotencia)).toEqual(['k1', 'k2', undefined, undefined])
+		expect(provider.entregues.map(e => e.idempotencia)).toEqual(['k1', 'k2', undefined, undefined])
+		expect(provider.enviados).toHaveLength(5)
 	})
 
 	it('recusa destinatário inválido', async () => {

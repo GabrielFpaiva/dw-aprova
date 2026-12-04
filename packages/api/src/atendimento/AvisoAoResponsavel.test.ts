@@ -39,6 +39,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 	beforeEach(async () => {
 		await bed.reset()
 		email.enviados.length = 0
+		email.entregues.length = 0
 		email.falham.clear()
 		messenger.limpar()
 		log.mockClear()
@@ -61,7 +62,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 		if (leadId) conversa.leadDaPassagem(leadId)
 		return conversa
 	}
-	const corpo = () => email.enviados.map(e => e.texto).join('\n')
+	const corpo = () => email.entregues.map(e => e.texto).join('\n')
 	/** O evento que a rodada grava quando passa a conversa para a equipe (o `responder` com a `passagem`). */
 	const passou = (conversaId: string, motivo: string) =>
 		db.insert(eventoAuditoria).values({
@@ -84,7 +85,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 
 		await aviso.avisar(conversa, 'pediu_pessoa')
 
-		const [enviado] = email.enviados
+		const [enviado] = email.entregues
 		expect(enviado?.para).toBe(PARA)
 		expect(enviado?.assunto).toBe('A Duda chamou você no Instagram')
 		expect(enviado?.idempotencia).toBe(`atendimento/${conversa.id.value}/${T.toISOString()}`)
@@ -102,6 +103,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 			['teto', 'passou de 40 respostas da Duda em 24 h'],
 		] as const) {
 			email.enviados.length = 0
+			email.entregues.length = 0
 			await aviso.avisar(await passada(), motivo)
 			expect(corpo()).toContain(trecho)
 		}
@@ -116,10 +118,12 @@ describe('AvisoAoResponsavel (D-15)', () => {
 		expect(corpo()).toContain('/dwhub/leads')
 
 		email.enviados.length = 0
+		email.entregues.length = 0
 		await aviso.avisar(await passada({ telefone: '83999998888' }), 'pediu_pessoa')
 		expect(corpo()).toContain('Sem lead: a pessoa não disse o nome')
 
 		email.enviados.length = 0
+		email.entregues.length = 0
 		await aviso.avisar(await passada({ nome: 'Carla' }), 'pediu_pessoa')
 		expect(corpo()).toContain('Sem lead: a pessoa não deu o WhatsApp')
 	})
@@ -127,7 +131,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 	it('sem o perfil do Instagram (a pessoa bloqueou a DW), manda sem o @', async () => {
 		messenger.perfilDoGraph = null
 		await aviso.avisar(await passada({ nome: 'Carla' }), 'pediu_pessoa')
-		expect(email.enviados).toHaveLength(1)
+		expect(email.entregues).toHaveLength(1)
 		expect(corpo()).not.toContain('@')
 	})
 
@@ -143,13 +147,13 @@ describe('AvisoAoResponsavel (D-15)', () => {
 		const primeiro = await enviar()
 		await new Promise(resolve => setTimeout(resolve, 5))
 		expect(await enviar()).toEqual(primeiro)
-		expect(email.enviados).toHaveLength(1)
+		expect(email.entregues).toHaveLength(1)
 	})
 
 	it('sem o endereço configurado, não manda e não lança', async () => {
 		delete process.env.ATENDIMENTO_AVISO_PARA
 		expect(await aviso.avisar(await passada(), 'pediu_pessoa')).toBe(false)
-		expect(email.enviados).toEqual([])
+		expect(email.entregues).toEqual([])
 	})
 
 	it('a falha do provedor vai ao log e não lança', async () => {
@@ -179,11 +183,12 @@ describe('AvisoAoResponsavel (D-15)', () => {
 			acabou.pessoaEscreveu(new Date(T.getTime() + 25 * 60 * 60_000))
 			await conversas.save(acabou)
 			email.enviados.length = 0
+			email.entregues.length = 0
 
 			expect(await aviso.reenviarPendentes(new Date(T.getTime() + 60 * 60_000))).toBe(2)
 
-			expect(email.enviados.map(e => e.texto).join('\n')).toContain('Ana')
-			expect(email.enviados).toHaveLength(1)
+			expect(email.entregues.map(e => e.texto).join('\n')).toContain('Ana')
+			expect(email.entregues).toHaveLength(1)
 		})
 
 		it('a equipe já respondeu depois da passagem: não reenvia', async () => {
@@ -193,7 +198,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 			await passou(atendida.id.value, 'pediu_pessoa')
 
 			expect(await aviso.reenviarPendentes(new Date(T.getTime() + 60 * 60_000))).toBe(0)
-			expect(email.enviados).toEqual([])
+			expect(email.entregues).toEqual([])
 		})
 
 		it('a passagem de mais de 24 h não é reenviada', async () => {
