@@ -262,7 +262,7 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 						{campo('parcelaAPartirDe', {
 							inputMode: 'decimal',
 							ajuda:
-								'Por mês. É o valor que o atendimento do Instagram informa, sempre com "depende da sua renda".',
+								'Por mês. É o valor que o atendimento do Instagram informa, sempre com "depende da sua renda e da simulação".',
 						})}
 						<div className="dwhub-formulario-linha">
 							{campo('quartos', { ajuda: 'Como 2 ou 3 quartos' })}
