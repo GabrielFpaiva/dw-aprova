@@ -334,7 +334,7 @@ export class DrizzleLeadRepository extends LeadRepository {
 	 * o segundo envio (o formulário mandado de novo, a corrida de dois cliques) acha o que ficou. A
 	 * releitura acontece depois de a outra transação terminar, como no `insertOrFind`.
 	 */
-	async capturar(entity: Lead, tx?: Transaction): Promise<Lead> {
+	async capturar(entity: Lead, tx?: Transaction, tentativa = 1): Promise<Lead> {
 		const conn = tx ?? db
 		const [row] = await conn
 			.insert(leadTable)
@@ -348,13 +348,28 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.returning()
 		if (row) return toEntity(row)
 
+		// travado: a fusão (`fundir`) não apaga o lead entre esta leitura e a FK de quem o usa (a conversa da Duda)
 		const [existente] = await conn
 			.select()
 			.from(leadTable)
 			.where(and(eq(leadTable.telefone, entity.telefone ?? ''), isNull(leadTable.clienteId)))
 			.limit(1)
-		if (!existente) throw new Error('lead da captura não foi inserido nem encontrado')
-		return toEntity(existente)
+			.for('no key update')
+		if (existente) return toEntity(existente)
+		// sumiu enquanto a leitura esperava a trava (fundido no meio): o telefone ficou livre, e a captura nasce agora
+		if (tentativa < 2) return this.capturar(entity, tx, tentativa + 1)
+		throw new Error('lead da captura não foi inserido nem encontrado')
+	}
+
+	async trocarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db).update(leadTable).set({ observacao, updatedAt: new Date() }).where(eq(leadTable.id, id))
+	}
+
+	async completarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(leadTable)
+			.set({ observacao, updatedAt: new Date() })
+			.where(and(eq(leadTable.id, id), isNull(leadTable.observacao)))
 	}
 }
 

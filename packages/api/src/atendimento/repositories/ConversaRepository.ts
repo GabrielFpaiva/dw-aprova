@@ -2,6 +2,12 @@ import type { Conversa } from '@atendimento/entities'
 import type { Canal } from '@atendimento/enums'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
+export interface PassagemParaAEquipe {
+	conversaId: string
+	desde: Date
+	motivo: string
+}
+
 export abstract class ConversaRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Conversa | null>
 	abstract findByContato(canal: Canal, contato: string, tx?: Transaction): Promise<Conversa | null>
@@ -17,5 +23,11 @@ export abstract class ConversaRepository {
 	 * Grava a conversa só se a pessoa ainda não tem uma no canal, e diz se gravou. Sem exceção na disputa, como o
 	 * `iniciarSeAusente` da jornada: o `on conflict do nothing` não aborta a transação de quem chama.
 	 */
+	/**
+	 * As passagens para a equipe desde `desde`, lidas do evento `responder` da auditoria (a rodada grava a hora e o motivo):
+	 * o reenvio do e-mail ao subir a API (D-15). Sem migration: a auditoria já guarda o fato.
+	 */
+	abstract passagensDesde(desde: Date): Promise<PassagemParaAEquipe[]>
+
 	abstract abrirSeAusente(conversa: Conversa, tx: Transaction): Promise<boolean>
 }

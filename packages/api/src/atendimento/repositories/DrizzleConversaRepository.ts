@@ -1,11 +1,11 @@
 import { Conversa } from '@atendimento/entities'
 import type { Canal, EstadoConversa } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
-import { conversa as conversaTable } from '@shared/db/drizzle/schema'
+import { conversa as conversaTable, eventoAuditoria } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { ConversaRepository } from './ConversaRepository'
+import { ConversaRepository, type PassagemParaAEquipe } from './ConversaRepository'
 
 type Row = typeof conversaTable.$inferSelect
 
@@ -95,5 +95,19 @@ export class DrizzleConversaRepository extends ConversaRepository {
 			.onConflictDoNothing({ target: [conversaTable.canal, conversaTable.contato] })
 			.returning({ id: conversaTable.id })
 		return linhas.length > 0
+	}
+
+	async passagensDesde(desde: Date): Promise<PassagemParaAEquipe[]> {
+		const { rows } = await db.execute<{ conversa_id: string; desde: string; motivo: string }>(sql`
+			select entidade_id as conversa_id, dados -> 'passagem' ->> 'desde' as desde, dados -> 'passagem' ->> 'motivo' as motivo
+			from ${eventoAuditoria}
+			where acao = 'responder' and em >= ${desde} and dados ? 'passagem'
+				and (dados -> 'passagem' ->> 'desde')::timestamptz >= ${desde}
+		`)
+		return rows.map(linha => ({
+			conversaId: linha.conversa_id,
+			desde: new Date(linha.desde),
+			motivo: linha.motivo,
+		}))
 	}
 }

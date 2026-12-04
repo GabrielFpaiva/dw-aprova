@@ -1,7 +1,7 @@
 import { Conversa } from '@atendimento/entities'
 import type { Canal } from '@atendimento/enums'
 import { injectable } from 'tsyringe-neo'
-import { ConversaRepository } from './ConversaRepository'
+import { ConversaRepository, type PassagemParaAEquipe } from './ConversaRepository'
 
 /** Copia na escrita e na leitura, como o `MockJornadaRepository`: mutação sem `save()` não aparece. */
 const copiar = (conversa: Conversa): Conversa => Conversa.restore(conversa.props())
@@ -30,5 +30,10 @@ export class MockConversaRepository extends ConversaRepository {
 		if (await this.findByContato(conversa.canal, conversa.contato)) return false
 		await this.save(conversa)
 		return true
+	}
+
+	/** O mock não tem auditoria: nada a reenviar. */
+	async passagensDesde(): Promise<PassagemParaAEquipe[]> {
+		return []
 	}
 }

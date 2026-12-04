@@ -1,5 +1,6 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { Atendente } from './Atendente'
+import { AvisoAoResponsavel } from './AvisoAoResponsavel'
 import {
 	ClaudeLlm,
 	ConversaRepository,
@@ -14,13 +15,15 @@ import {
 	MockLlm,
 	MockMensagemRepository,
 } from './repositories'
-import { EnviarMensagem, ReceberMensagem, Responder } from './usecases'
+import { EntregarLead, EnviarMensagem, ReceberMensagem, Responder } from './usecases'
 
 const usecases = [
 	{ token: ReceberMensagem, instance: ReceberMensagem },
 	{ token: EnviarMensagem, instance: EnviarMensagem },
 	{ token: Responder, instance: Responder },
+	{ token: EntregarLead, instance: EntregarLead },
 	{ token: Atendente, instance: Atendente },
+	{ token: AvisoAoResponsavel, instance: AvisoAoResponsavel },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

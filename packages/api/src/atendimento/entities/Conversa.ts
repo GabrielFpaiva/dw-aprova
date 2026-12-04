@@ -172,11 +172,16 @@ export class Conversa extends AggregateRoot {
 		this.tentativas += 1
 	}
 
-	entregue(leadId: string): void {
+	/** Recusa a entrega fora de `QUALIFICANDO` ou com a qualificação incompleta. */
+	exigirEntregavel(): void {
 		this.exigir(EstadoConversa.QUALIFICANDO)
 		if (!this.dados.completa) {
 			throw new BaseError<DomainErrors>('QUALIFICACAO_INCOMPLETA', { faltando: this.dados.faltando() })
 		}
+	}
+
+	entregue(leadId: string): void {
+		this.exigirEntregavel()
 		this.lead = new Id(leadId).value
 		this.estadoAtual = EstadoConversa.ENTREGUE
 	}
@@ -229,6 +234,16 @@ export class Conversa extends AggregateRoot {
 		if (!voltaSempre && !prazoDaEquipe) return
 		this.tentativas = 0
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
+	}
+
+	/**
+	 * A conversa passou para a equipe com nome e WhatsApp anotados: o lead nasce na passagem ("lead criado se já tiver
+	 * WhatsApp", spec; D-28 pede o nome também).
+	 */
+	leadDaPassagem(leadId: string): void {
+		this.exigir(EstadoConversa.COM_PESSOA)
+		if (this.lead) recusar()
+		this.lead = new Id(leadId).value
 	}
 
 	/** O eco gravado como da equipe era do próprio bot (D-25): a conversa volta ao estado que tinha antes dele. */
