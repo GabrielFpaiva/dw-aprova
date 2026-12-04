@@ -46,8 +46,6 @@ export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 		NEXT_PUBLIC_VIDEO_LEGENDA_URL:
 			process.env.NEXT_PUBLIC_VIDEO_LEGENDA_URL ||
 			'https://bdvpuehruuycahqejnps.supabase.co/storage/v1/object/public/videos/lancamento.vtt',
-		// sem APK padrão: o arquivo saiu do Supabase e o botão do Android volta com o link da Play
-		NEXT_PUBLIC_APK_URL: process.env.NEXT_PUBLIC_APK_URL ?? '',
 		NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? '',
 	},
 })

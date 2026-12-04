@@ -454,9 +454,9 @@ Pedido do Gabriel no dia 10/11. As tasks 120 a 129 estão no ClickUp, na `Sprint
 
 | Tarefa | Situação |
 |---|---|
-| [Aprova: teste na Play, publicação e troca do link do APK](https://app.clickup.com/t/1dfutbf1bww) | em análise no Google. Quando aprovar, pôr o link da Play em `linksDoAcesso`, no lugar do APK: o download direto não volta (decisão do Gabriel, 02/12; a [task do APK](https://app.clickup.com/t/1dfutbf1bxv) foi fechada) |
+| [Aprova: teste na Play, publicação e troca do link do APK](https://app.clickup.com/t/1dfutbf1bww) | ✅ no ar na Google Play (04/12), com o botão no lugar do APK no site. O download direto não volta (decisão do Gabriel, 02/12; a [task do APK](https://app.clickup.com/t/1dfutbf1bxv) foi fechada) |
 | [Hub: casca Capacitor e publicação na Play](https://app.clickup.com/t/1dfutbf1bwx) | em análise no Google |
-| [LP: conferir os links de instalação e o botão da Play](https://app.clickup.com/t/1dfutbf1bwy) | App Store e versão web respondem; falta testar em aparelho e o botão da Play |
+| [LP: conferir os links de instalação e o botão da Play](https://app.clickup.com/t/1dfutbf1bwy) | os três links no site (Play, App Store e versão web); falta testar a instalação em aparelho |
 | [Bot Duda: atendimento no Instagram (fase 1)](https://app.clickup.com/t/1dfutbf26x8) | pendente, com a spec por aprovar |
 
 ## Descrições que envelheceram
