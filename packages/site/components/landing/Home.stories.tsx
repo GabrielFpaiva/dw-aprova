@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
+import { AcessoAoApp } from './AcessoAoApp'
 import { ComBarra } from './ComBarra'
 import { Depoimentos } from './Depoimentos'
 import { DuvidasDaHome } from './DuvidasDaHome'
@@ -67,6 +68,9 @@ export const SecaoPassosCelular: StoryObj = {
 	render: () => <Passos />,
 	parameters: { fidelity: { pen: 'GsJ51', kind: 'screens' } },
 }
+
+// sem nó no pen: a seção entrou em 04/12, depois do desenho da home
+export const SecaoApp: StoryObj = { render: () => <AcessoAoApp /> }
 
 export const SecaoQuemAtende: StoryObj = {
 	render: () => <QuemAtende />,

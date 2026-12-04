@@ -1,5 +1,3 @@
-export const CAMPANHA_DO_ACESSO = 'home-acesso-app'
-
 const CHAVE = 'dw-acesso-liberado'
 /** O app instalado é só pelas lojas: o download direto do APK não volta (decisão do Gabriel, 02/12). */
 const LINKS = {
