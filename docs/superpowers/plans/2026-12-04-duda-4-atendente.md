@@ -152,8 +152,8 @@ conversa, as ferramentas e o uso de tokens, e marca o que fugiu da regra.
 
 - [ ] Script, rodar sem a chave (sai 1), commit.
 
-## Em aberto (decisão de produto)
+## D-24 (decisão do Gabriel, 04/12)
 
-- **`BARRADA` volta como?** A spec diz que volta a `QUALIFICANDO` se a pessoa disser que quer comprar, mas o bot não fala em
-  `BARRADA` e nenhuma ferramenta da lista faz a volta. Proposta: deixar para depois desta PR; a barrada que escrever fica
-  sem resposta até a equipe ver.
+A `BARRADA` volta a `QUALIFICANDO` quando a pessoa escreve de novo, como a `ENCERRADA` da D-22, com a qualificação que já
+tinha e as tentativas zeradas. Entra no `Conversa.pessoaEscreveu`; sai o `querComprar()`, que ninguém chama. Testes na
+entidade e no `ReceberMensagem` (a barrada que escreve recebe resposta).

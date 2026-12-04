@@ -95,7 +95,7 @@ Pessoa no Direct ──▶ Meta ──webhook──▶ POST /webhooks/instagram 
 
 - **entities/Conversa** — uma por pessoa por canal (`canal: INSTAGRAM | WHATSAPP`, `contato` = IGSID ou telefone).
   Estado: `QUALIFICANDO → ENTREGUE` (lead criado) `| BARRADA` (D-14, sem lead) `| COM_PESSOA` (alguém da DW entrou ou a
-  pessoa pediu) `| ENCERRADA` (sem interesse). `BARRADA` volta a `QUALIFICANDO` se a pessoa disser depois que quer comprar, e
+  pessoa pediu) `| ENCERRADA` (sem interesse). `BARRADA` volta a `QUALIFICANDO` quando a pessoa escreve de novo (D-24), e
   `COM_PESSOA` volta pelo D-20. Guarda a qualificação (`renda`, `fgts`, `carteiraAssinada`, `restricaoNoNome`, `nome`, `telefone`,
   `interesse` em texto), o anúncio de origem (`anuncioId`, `anuncioTitulo`) e `leadId` quando entregue.
   Regra: o bot só fala em `QUALIFICANDO` e `ENTREGUE`; em `COM_PESSOA` fica calado até o D-20.
@@ -190,6 +190,9 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 ## Decisões do Gabriel em 04/12
 
 - **D-23 · O modelo padrão da Duda é `claude-sonnet-5-5`.** `ATENDIMENTO_MODELO` troca o modelo sem mexer no código.
+- **D-24 · A conversa `BARRADA` volta para a Duda quando a pessoa escreve de novo**, como a `ENCERRADA` da D-22: vai para
+  `QUALIFICANDO` e a Duda retoma a qualificação do ponto em que parou. O lead só nasce se a pessoa se qualificar. Sem
+  ferramenta `quer_comprar`.
 
 ## Entregas
 

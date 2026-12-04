@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 import { Mensagem } from '@atendimento/entities'
-import { AutorMensagem, Canal, EstadoConversa } from '@atendimento/enums'
+import { AutorMensagem, Canal, EstadoConversa, MotivoDaBarra } from '@atendimento/enums'
 import type { EventoDoInstagram } from '@atendimento/objects'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import { ConversaRepository, MensagemRepository } from '@atendimento/repositories'
@@ -181,6 +181,20 @@ describe('ReceberMensagem', () => {
 		it('ligada, responde a mensagem nova da pessoa', async () => {
 			process.env.ATENDIMENTO_LIGADO = 'true'
 			expect((await usecase.execute(daPessoa())).responder).toBe(true)
+		})
+
+		it('ligada, responde a barrada que escreve de novo, que volta a qualificar (D-24)', async () => {
+			process.env.ATENDIMENTO_LIGADO = 'true'
+			await usecase.execute(daPessoa())
+			const aberta = await conversa()
+			if (!aberta) throw new Error('sem conversa')
+			aberta.barrada(MotivoDaBarra.SO_OLHANDO)
+			await conversas.save(aberta)
+
+			const saida = await usecase.execute(daPessoa({ mid: 'mid.p2', texto: 'quero comprar', em: em(MINUTO) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+			expect(saida.responder).toBe(true)
 		})
 
 		it('ligada, não responde quem está com uma pessoa', async () => {
