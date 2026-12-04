@@ -1,6 +1,8 @@
 import {
 	Banknote,
+	BedDouble,
 	Building2,
+	CalendarCheck,
 	Hash,
 	ImagePlus,
 	LoaderCircle,
@@ -9,9 +11,11 @@ import {
 	MapPin,
 	Navigation,
 	Plus,
+	Ruler,
 	Save,
 	ShieldCheck,
 	TriangleAlert,
+	Wallet,
 	X,
 } from 'lucide-react'
 import type {
@@ -44,6 +48,10 @@ const ROTULO: Record<CampoDoEmpreendimento, string> = {
 	descricao: 'Descrição',
 	caracteristicas: 'Características',
 	valor: 'Valor do empreendimento',
+	parcelaAPartirDe: 'Parcela a partir de',
+	quartos: 'Quartos',
+	metragem: 'Metragem',
+	entrega: 'Entrega',
 }
 
 const ICONE: Record<CampoDeLinha, LucideIcon> = {
@@ -55,6 +63,10 @@ const ICONE: Record<CampoDeLinha, LucideIcon> = {
 	cidade: MapaIcone,
 	uf: MapaIcone,
 	valor: Banknote,
+	parcelaAPartirDe: Wallet,
+	quartos: BedDouble,
+	metragem: Ruler,
+	entrega: CalendarCheck,
 }
 
 export type EstadoDoFormulario<C extends string> =
@@ -246,6 +258,17 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 							// task 93: ninguém cadastra unidade, e a simulação, o VGV e a comissão saem deste valor
 							ajuda: 'De onde saem a simulação, o VGV e a comissão. Sem ele, a venda não assina.',
 						})}
+						{/* Duda, D-17: o atendimento do Instagram informa a parcela, nunca o valor do prédio */}
+						{campo('parcelaAPartirDe', {
+							inputMode: 'decimal',
+							ajuda:
+								'Por mês. É o valor que o atendimento do Instagram informa, sempre com "depende da sua renda".',
+						})}
+						<div className="dwhub-formulario-linha">
+							{campo('quartos', { ajuda: 'Como 2 ou 3 quartos' })}
+							{campo('metragem', { ajuda: 'Como 45 a 52 m²' })}
+						</div>
+						{campo('entrega', { ajuda: 'Como Pronto para morar' })}
 						<div className="dwhub-formulario-linha">
 							{campo('cep', {
 								inputMode: 'numeric',
