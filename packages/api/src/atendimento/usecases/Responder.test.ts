@@ -499,6 +499,25 @@ describe('Responder', () => {
 			expect(await ultimoEvento()).toMatchObject({ resultado: 'texto_fixo', motivo: 'fora_do_ar' })
 		})
 
+		it('com a IA fora do ar, o texto fixo sai no máximo 1 vez por 24 h na conversa (D-26)', async () => {
+			const inicio = Date.now()
+			const escreveEm = async (horas: number) => {
+				setSystemTime(new Date(inicio + horas * 60 * MINUTO))
+				llm.roteiro({ falha: 'fora_do_ar' })
+				await usecase.execute({ conversaId: await pessoaEscreve(`${horas} h`) })
+				return messenger.enviadas.length
+			}
+			try {
+				expect(await escreveEm(0)).toBe(1)
+				expect(await escreveEm(1)).toBe(1)
+				expect(await escreveEm(23)).toBe(1)
+				expect(await escreveEm(25)).toBe(2)
+				expect(await escreveEm(26)).toBe(2)
+			} finally {
+				setSystemTime()
+			}
+		})
+
 		it('a IA cai no meio da rodada: o que a pessoa já contou fica', async () => {
 			const conversaId = await pessoaEscreve('Carla, 83 99999-8888')
 			llm.roteiro(
