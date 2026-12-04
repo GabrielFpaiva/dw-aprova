@@ -61,6 +61,11 @@ export const HOME = {
 			{ forte: COMO_FUNCIONA.passos[2].titulo, suave: 'A DW acompanha o contrato até a entrega.' },
 		],
 	},
+	app: {
+		titulo: { forte: 'Baixe', suave: 'o app' },
+		frase:
+			'Acompanhe sua aprovação e fale com seu corretor pelo celular. Já disponível na Google Play e na App Store.',
+	},
 	quemAtende: {
 		rotulo: 'Quem atende você',
 		titulo: { forte: 'Gente de verdade,', suave: 'do outro lado da conversa.' },

@@ -1,4 +1,5 @@
 import { Barra } from '@/components/hero/Barra'
+import { AcessoAoApp } from '@/components/landing/AcessoAoApp'
 import { Depoimentos } from '@/components/landing/Depoimentos'
 import { DuvidasDaHome } from '@/components/landing/DuvidasDaHome'
 import { Empreendimentos } from '@/components/landing/Empreendimentos'
@@ -33,6 +34,7 @@ export default async function Home() {
 			<PorQue />
 			<Empreendimentos imoveis={imoveis} />
 			<Passos />
+			<AcessoAoApp />
 			<QuemAtende />
 			<Depoimentos />
 			<DuvidasDaHome />

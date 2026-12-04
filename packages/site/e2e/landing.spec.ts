@@ -50,6 +50,32 @@ test.describe('home', () => {
 		})
 	}
 
+	for (const [aparelho, userAgent, ordem] of [
+		[
+			'iPhone',
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+			['Baixar na App Store', 'Baixar na Google Play', 'Usar versão web'],
+		],
+		[
+			'Android',
+			'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0 Mobile',
+			['Baixar na Google Play', 'Baixar na App Store', 'Usar versão web'],
+		],
+	] as const) {
+		test(`"Baixe o app" vem depois dos passos e, no ${aparelho}, abre pela loja dele`, async ({
+			browser,
+		}) => {
+			const contexto = await browser.newContext({ userAgent })
+			const page = await contexto.newPage()
+			await page.goto('/')
+			await expect(
+				page.locator('.lp-passos + section').getByRole('heading', { level: 2, name: 'Baixe o app' }),
+			).toBeVisible()
+			await expect(page.getByRole('region', { name: 'Baixe o app' }).getByRole('link')).toHaveText([...ordem])
+			await contexto.close()
+		})
+	}
+
 	test('a home não tem botão flutuante do WhatsApp', async ({ page }) => {
 		await page.goto('/')
 		await expect(page.locator('.zap')).toHaveCount(0)

@@ -13,9 +13,8 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
 /**
  * Barra de navegação.
  *
- * A landing é da imobiliária e só dela. O DW Aprova não aparece em lugar nenhum aqui
- * enquanto o aplicativo não for lançado, e o botão leva ao WhatsApp dos corretores —
- * não a download, não a cadastro.
+ * A barra é da imobiliária: o botão leva ao WhatsApp dos corretores. O app, que já está nas lojas,
+ * tem a seção dele na home (`AcessoAoApp`).
  *
  * Sem fundo enquanto a imagem do topo está na tela (rodada "menos branco" de 06/10): `tom="claro"`
  * sobre o céu da home (logo e links escuros), `tom="escuro"` sobre a foto de capa das internas
