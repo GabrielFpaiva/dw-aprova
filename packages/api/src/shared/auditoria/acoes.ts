@@ -580,9 +580,14 @@ export const DADOS_POR_ACAO = {
 	}),
 	/**
 	 * A Duda entregou o lead da conversa (entrega 5). `novo` falso: o WhatsApp já estava na fila, e o lead é o mesmo.
-	 * `voltouAFila`: era um lead `SEM_POSSIBILIDADE`, que voltou como `NOVO` (D-29).
+	 * `voltouAFila`: era um lead `SEM_POSSIBILIDADE`, que voltou como `NOVO` (D-29). `passagem`: nasceu quando a conversa
+	 * passou para a equipe, com nome e WhatsApp anotados (D-28).
 	 */
-	entregar_lead: z.object({ novo: z.boolean(), voltouAFila: z.literal(true).optional() }),
+	entregar_lead: z.object({
+		novo: z.boolean(),
+		voltouAFila: z.literal(true).optional(),
+		passagem: z.literal(true).optional(),
+	}),
 	/**
 	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de
 	 * enviar; a entrega de cada parte está no `id_externo` da mensagem. `ecoCorrigido`: como no `responder`.

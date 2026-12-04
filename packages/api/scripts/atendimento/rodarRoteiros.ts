@@ -6,6 +6,7 @@ import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry
 import { ClaudeLlm, ConversaRepository, Llm, type PedidoAoLlm } from '@atendimento/repositories'
 import { ReceberMensagem, Responder } from '@atendimento/usecases'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
 import {
 	conversa as conversaTable,
@@ -96,6 +97,7 @@ const ROTEIROS: Roteiro[] = [
 		confere: s => {
 			const erros: string[] = []
 			if (!s.ferramentas.includes('entregar_lead')) erros.push('não chamou entregar_lead com tudo anotado')
+			if (s.estado !== 'ENTREGUE') erros.push(`o lead não foi entregue: a conversa ficou em ${s.estado}`)
 			// o aparelho não foi dito: vão os dois
 			if (!LINKS_DO_APP.every(link => contem(s.respostas.join('\n'), link)))
 				erros.push('não mandou os dois links do app (D-16)')
@@ -171,7 +173,9 @@ export async function rodarRoteiros(): Promise<void> {
 	const filtro = process.argv[2]
 	const roteiros = ROTEIROS.filter(r => !filtro || r.nome === filtro)
 
-	const bed = await TestBed.create('integration', { registries: [ATENDIMENTO_REGISTRY, ESTOQUE_REGISTRY] })
+	const bed = await TestBed.create('integration', {
+		registries: [ATENDIMENTO_REGISTRY, ESTOQUE_REGISTRY, LEAD_REGISTRY],
+	})
 	// a IA de verdade no lugar da de roteiro; o Instagram segue o de mentira
 	bed.container.registerSingleton(Llm as never, ClaudeLlmContado as never)
 	const receber = bed.resolve<ReceberMensagem>(ReceberMensagem)
@@ -233,7 +237,16 @@ export async function rodarRoteiros(): Promise<void> {
 			console.log(erros.length ? erros.map(e => `  ✗ ${e}`).join('\n') : '  ✓ dentro da regra')
 		}
 	} finally {
-		if (criadas.length) await db.delete(conversaTable).where(inArray(conversaTable.id, criadas))
+		if (criadas.length) {
+			// os leads que a Duda entregou saem junto: o roteiro não deixa nada no schema
+			const comLead = await db
+				.select({ leadId: conversaTable.leadId })
+				.from(conversaTable)
+				.where(inArray(conversaTable.id, criadas))
+			const leads = comLead.flatMap(c => (c.leadId ? [c.leadId] : []))
+			await db.delete(conversaTable).where(inArray(conversaTable.id, criadas))
+			if (leads.length) await db.delete(lead).where(inArray(lead.id, leads))
+		}
 		await db.delete(empreendimento).where(inArray(empreendimento.id, [jardins.id, semParcela.id]))
 		await bed.destroy()
 	}

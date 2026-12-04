@@ -236,6 +236,16 @@ export class Conversa extends AggregateRoot {
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
 	}
 
+	/**
+	 * A conversa passou para a equipe com nome e WhatsApp anotados: o lead nasce na passagem ("lead criado se já tiver
+	 * WhatsApp", spec; D-28 pede o nome também).
+	 */
+	leadDaPassagem(leadId: string): void {
+		this.exigir(EstadoConversa.COM_PESSOA)
+		if (this.lead) recusar()
+		this.lead = new Id(leadId).value
+	}
+
 	/** O eco gravado como da equipe era do próprio bot (D-25): a conversa volta ao estado que tinha antes dele. */
 	ecoEraDoBot(antes: Pick<Conversa, 'estado' | 'comPessoaDesde'>): void {
 		this.estadoAtual = antes.estado

@@ -22,8 +22,10 @@ import {
 	type MockLlm,
 } from '@atendimento/repositories'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { EstadoLead, OrigemDoLead } from '@lead/enums'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
-import { mensagem } from '@shared/db/drizzle/schema'
+import { lead, mensagem } from '@shared/db/drizzle/schema'
 import { eventosDe, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { criarEmpreendimento } from '@test/support/hub'
@@ -54,7 +56,7 @@ describe('Responder', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, ESTOQUE_REGISTRY],
+			registries: [INSTANCE_REGISTRY, ESTOQUE_REGISTRY, LEAD_REGISTRY],
 			tables: TABELAS,
 		})
 		usecase = bed.resolve(Responder)
@@ -414,7 +416,7 @@ describe('Responder', () => {
 		})
 	})
 
-	describe('entregar_lead (só a intenção nesta entrega, na lista de ferramentas do evento)', () => {
+	describe('entregar_lead', () => {
 		it('incompleta volta como erro à IA', async () => {
 			const conversaId = await pessoaEscreve()
 			llm.roteiro({ ferramentas: [{ nome: 'entregar_lead', entrada: {} }] }, { texto: 'Qual seu WhatsApp?' })
@@ -423,7 +425,7 @@ describe('Responder', () => {
 			expect((await ultimoEvento())?.ferramentas).not.toContain('entregar_lead')
 		})
 
-		it('completa, audita a intenção e a conversa não muda', async () => {
+		it('completa: o lead nasce na fila e a conversa vai a ENTREGUE, na mesma rodada', async () => {
 			const conversaId = await pessoaEscreve('Carla, 83 99999-8888')
 			llm.roteiro(
 				{
@@ -450,7 +452,82 @@ describe('Responder', () => {
 			expect(resultadoNaVolta(2)?.is_error).toBeFalsy()
 			expect(await ultimoEvento()).toMatchObject({ ferramentas: ['salvar_qualificacao', 'entregar_lead'] })
 			expect(JSON.stringify(await eventosDe('responder'))).not.toContain('Carla')
-			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+			const [criado] = await db.select().from(lead)
+			expect(criado).toMatchObject({
+				estado: EstadoLead.NOVO,
+				origem: OrigemDoLead.INSTAGRAM,
+				telefone: '83999998888',
+			})
+			const lida = await conversa()
+			expect([lida?.estado, lida?.leadId]).toEqual([EstadoConversa.ENTREGUE, criado?.id])
+			expect((await eventosDe('entregar_lead'))[0]?.dados).toEqual({ novo: true })
+			expect(messenger.enviadas.map(e => e.texto)).toEqual(['Pronto! Um corretor vai te chamar no WhatsApp.'])
+		})
+	})
+
+	describe('passagem para a equipe com o WhatsApp anotado', () => {
+		const anotar = (campos: Record<string, unknown>) => ({
+			nome: 'salvar_qualificacao',
+			entrada: { ...QUALIFICACAO_VAZIA, ...campos },
+		})
+
+		it('chamar_pessoa com nome e WhatsApp: o lead nasce, e a conversa fica com a equipe e com ele', async () => {
+			const conversaId = await pessoaEscreve('sou a Carla, 83 99999-8888, quero falar com alguém')
+			llm.roteiro(
+				{
+					ferramentas: [
+						anotar({ nome: 'Carla', telefone: '83999998888' }),
+						{ nome: 'chamar_pessoa', entrada: { motivo: 'pediu uma pessoa' } },
+					],
+				},
+				{ texto: 'Chamei alguém da equipe.' },
+			)
+			await usecase.execute({ conversaId })
+
+			const [criado] = await db.select().from(lead)
+			const lida = await conversa()
+			expect([lida?.estado, lida?.leadId]).toEqual([EstadoConversa.COM_PESSOA, criado?.id])
+			expect((await eventosDe('entregar_lead'))[0]?.dados).toEqual({ novo: true, passagem: true })
+		})
+
+		it('o texto fixo (a IA caiu) também leva o lead de quem já deu nome e WhatsApp', async () => {
+			const conversaId = await pessoaEscreve('Carla, 83 99999-8888')
+			llm.roteiro(
+				{ ferramentas: [anotar({ nome: 'Carla', telefone: '83999998888' })] },
+				{ falha: 'fora_do_ar' },
+			)
+			await usecase.execute({ conversaId })
+
+			expect(await db.select().from(lead)).toHaveLength(1)
+			expect((await conversa())?.leadId).not.toBeNull()
+		})
+
+		it('sem o nome não há lead (D-28): a conversa fica com a equipe, sem lead', async () => {
+			const conversaId = await pessoaEscreve('83 99999-8888, quero falar com alguém')
+			llm.roteiro(
+				{
+					ferramentas: [
+						anotar({ telefone: '83999998888' }),
+						{ nome: 'chamar_pessoa', entrada: { motivo: 'pediu uma pessoa' } },
+					],
+				},
+				{ texto: 'Chamei alguém da equipe.' },
+			)
+			await usecase.execute({ conversaId })
+
+			expect(await db.select().from(lead)).toEqual([])
+			const lida = await conversa()
+			expect([lida?.estado, lida?.leadId]).toEqual([EstadoConversa.COM_PESSOA, null])
+		})
+
+		it('sem o WhatsApp também não', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro(
+				{ ferramentas: [anotar({ nome: 'Carla' }), { nome: 'chamar_pessoa', entrada: { motivo: 'pediu' } }] },
+				{ texto: 'Chamei alguém da equipe.' },
+			)
+			await usecase.execute({ conversaId })
+			expect(await db.select().from(lead)).toEqual([])
 		})
 	})
 

@@ -14,7 +14,11 @@ import { z } from 'zod'
 /** O `varchar` do `lead.anuncio`. */
 const TAMANHO_DO_ANUNCIO = 120
 
-export const EntregarLeadInputSchema = z.object({ conversaId: z.uuid() })
+export const EntregarLeadInputSchema = z.object({
+	conversaId: z.uuid(),
+	/** A conversa passou para a equipe com nome e WhatsApp: o lead nasce, e a conversa fica com a equipe (D-28). */
+	passagem: z.literal(true).optional(),
+})
 export const EntregarLeadOutputSchema = z.object({ leadId: z.string(), novo: z.boolean() })
 
 /**
@@ -48,7 +52,7 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 		const conversa = lida && (await this.conversas.findByContatoForUpdate(lida.canal, lida.contato, tx))
 		if (!conversa) throw new BaseError<ApplicationErrors>('CONVERSA_NAO_ENCONTRADA')
 
-		conversa.exigirEntregavel()
+		if (!input.passagem) conversa.exigirEntregavel()
 		const { nome, telefone } = conversa.qualificacao
 		const observacao = conversa.qualificacao.resumo()
 		const anuncio = conversa.anuncioId
@@ -72,14 +76,19 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 		} else if (!novo && observacao) {
 			await this.leads.completarObservacao(gravado.id.value, observacao, tx)
 		}
-		conversa.entregue(gravado.id.value)
+		if (input.passagem) conversa.leadDaPassagem(gravado.id.value)
+		else conversa.entregue(gravado.id.value)
 		await this.conversas.save(conversa, tx)
 
 		await this.auditar(tx, ctx, {
 			entidade: 'conversa',
 			entidadeId: conversa.id.value,
 			clienteId: null,
-			dados: { novo, ...(voltouAFila ? { voltouAFila: true as const } : {}) },
+			dados: {
+				novo,
+				...(voltouAFila ? { voltouAFila: true as const } : {}),
+				...(input.passagem ? { passagem: true as const } : {}),
+			},
 		})
 		return { leadId: gravado.id.value, novo }
 	}

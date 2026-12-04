@@ -271,6 +271,15 @@ describe('Conversa', () => {
 	})
 
 	describe('transições recusadas', () => {
+		it('lead da passagem só na conversa com a equipe e ainda sem lead', () => {
+			expect(() => nova().leadDaPassagem(LEAD_ID)).toThrow('TRANSICAO_INVALIDA')
+			const comEquipe = nova()
+			comEquipe.chamouPessoa(T)
+			comEquipe.leadDaPassagem(LEAD_ID)
+			expect([comEquipe.estado, comEquipe.leadId]).toEqual([EstadoConversa.COM_PESSOA, LEAD_ID])
+			expect(() => comEquipe.leadDaPassagem(crypto.randomUUID())).toThrow('TRANSICAO_INVALIDA')
+		})
+
 		it('entregar uma barrada', () => {
 			const conversa = qualificada()
 			conversa.barrada(MotivoDaBarra.SO_OLHANDO)

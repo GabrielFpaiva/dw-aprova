@@ -23,6 +23,8 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { despachar } from './despachar'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EntregarLead } from './EntregarLead'
 import { JANELA_DA_META_MS } from './EnviarMensagem'
 
 /** O texto quando a IA falha ou passa do teto (o `TEXTO_SEM_IA` da Larissa). A conversa vai para a equipe. */
@@ -52,6 +54,8 @@ interface Rodada {
 	ferramentas: string[]
 	/** Os efeitos do `salvar_qualificacao`, que também estão em `efeitos`. */
 	anotacoes: Efeito[]
+	/** A IA chamou `entregar_lead` e a qualificação estava completa: o lead nasce na gravação. */
+	entregar?: true
 	/** Por que saiu o texto fixo: o motivo da falha da IA, `vazia` ou `teto`. */
 	motivo?: string
 }
@@ -101,6 +105,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		private readonly messenger: InstagramMessenger,
 		private readonly llm: Llm,
 		private readonly empreendimentos: EmpreendimentoRepository,
+		private readonly entregar: EntregarLead,
 	) {
 		super()
 	}
@@ -135,20 +140,21 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				.map(texto => Mensagem.criar({ conversaId: conversa.id.value, autor: AutorMensagem.BOT, texto }))
 			for (const parte of partes) await this.mensagens.registrar(parte, tx)
 			await this.conversas.save(conversa, tx)
+			const gravada = await this.entregarLead(conversa, rodada, ctx, tx)
 
 			await this.registrar(
 				ctx,
 				conversa.id.value,
 				{
 					resultado: rodada.motivo ? 'texto_fixo' : 'resposta',
-					estado: conversa.estado,
+					estado: gravada.estado,
 					ferramentas: rodada.ferramentas,
 					partes: partes.length,
 					...(rodada.motivo ? { motivo: rodada.motivo } : {}),
 				},
 				tx,
 			)
-			return { conversa, partes }
+			return { conversa: gravada, partes }
 		})
 		if (!gravada) return { enviadas: 0 }
 
@@ -185,6 +191,25 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			conversa.qualificacaoPerguntada()
 			await this.conversas.save(conversa, tx)
 		})
+	}
+
+	/**
+	 * O lead da rodada, na mesma transação: o da entrega (`entregar_lead`), ou o da passagem para a equipe de quem já deu
+	 * nome e WhatsApp (D-28). Devolve a conversa relida, com o estado e o lead que ficaram.
+	 */
+	private async entregarLead(conversa: Conversa, rodada: Rodada, ctx: ExecutionContext, tx: Transaction) {
+		const conversaId = conversa.id.value
+		const { nome, telefone } = conversa.qualificacao
+		const daEntrega = rodada.entregar && conversa.estado === EstadoConversa.QUALIFICANDO
+		const daPassagem = conversa.estado === EstadoConversa.COM_PESSOA && !conversa.leadId && nome && telefone
+		if (!daEntrega && !daPassagem) return conversa
+		await this.entregar.execute(
+			{ conversaId, ...(daEntrega ? {} : { passagem: true as const }) },
+			{ ...ctx, tx },
+		)
+		const relida = await this.conversas.findByContatoForUpdate(conversa.canal, conversa.contato, tx)
+		if (!relida) throw new Error('a conversa da entrega sumiu')
+		return relida
 	}
 
 	/** Se a conversa ainda pode chamar a IA. Quem pode já entra na conta. */
@@ -301,11 +326,12 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				rodada.anotacoes.push(...rodada.efeitos.slice(-1))
 				return `Anotado. ${oQueFalta(copia)}`
 			case 'entregar_lead':
-				// só a intenção nesta entrega: o lead e o `entregue(leadId)` vêm na entrega 5
+				// a conferência na cópia; o lead nasce na gravação, pelo `EntregarLead`
 				if (copia.estado !== EstadoConversa.QUALIFICANDO) throw new BaseError('TRANSICAO_INVALIDA')
 				if (!copia.qualificacao.completa) {
 					throw new BaseError('QUALIFICACAO_INCOMPLETA', { falta: oQueFalta(copia) })
 				}
+				rodada.entregar = true
 				return 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso e mande o app.'
 			case 'barrar':
 				aplicar(conversa => conversa.barrada(chamada.motivo))
