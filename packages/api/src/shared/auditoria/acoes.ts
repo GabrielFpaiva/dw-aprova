@@ -557,6 +557,18 @@ export const DADOS_POR_ACAO = {
 		/** Só quando o RG novo reavaliou a pré-análise que o cliente já tinha (task 106.5, o R4). */
 		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
+	// atendimento (Duda): nem texto, nem IGSID, nem anúncio; a entidade é a `conversa`
+	/** Mensagem do Direct que o webhook recebeu. `nova` falso: a Meta reentregou, ou era o eco do próprio bot. */
+	receber_mensagem: z.object({
+		autor: z.string(),
+		nova: z.boolean(),
+		estado: z.string(),
+	}),
+	/**
+	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de
+	 * enviar; a entrega de cada parte está no `id_externo` da mensagem.
+	 */
+	enviar_mensagem: z.object({ partes: z.number() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),

@@ -42,6 +42,51 @@ const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository;
 			expect(await repo.recentes(conversaId, 0)).toEqual([])
 		})
 
+		it('acha a mensagem do bot com o mesmo texto só dentro do intervalo', async () => {
+			await repo.registrar(mensagem('Me passa seu WhatsApp?', null, AutorMensagem.BOT))
+			await repo.registrar(mensagem('outro', null, AutorMensagem.PESSOA))
+			const antes = new Date(T.getTime() - 60_000)
+			const depois = new Date(T.getTime() + 60_000)
+			expect(await repo.doBotEntre(conversaId, 'Me passa seu WhatsApp?', antes, depois)).toBe(true)
+			expect(await repo.doBotEntre(conversaId, 'Me passa seu WhatsApp?', depois, depois)).toBe(false)
+			expect(await repo.doBotEntre(conversaId, 'outro', antes, depois)).toBe(false)
+			expect(await repo.doBotEntre(crypto.randomUUID(), 'Me passa seu WhatsApp?', antes, depois)).toBe(false)
+		})
+
+		it('confirma o envio uma vez só', async () => {
+			const enviada = mensagem('oi', null, AutorMensagem.BOT)
+			await repo.registrar(enviada)
+			await repo.confirmarEnvio(enviada.id, 'mid.a')
+			await repo.confirmarEnvio(enviada.id, 'mid.b')
+			const [lida] = await repo.recentes(conversaId, 1)
+			expect(lida?.idExterno).toBe('mid.a')
+		})
+
+		it('apaga as que nunca saíram', async () => {
+			const [um, dois, tres] = ['um', 'dois', 'três'].map(texto => mensagem(texto, null, AutorMensagem.BOT))
+			for (const m of [um, dois, tres]) if (m) await repo.registrar(m)
+			await repo.apagar([dois?.id ?? '', tres?.id ?? ''])
+			expect((await repo.recentes(conversaId, 10)).map(m => m.texto)).toEqual(['um'])
+		})
+
+		it('a hora da última mensagem da pessoa', async () => {
+			expect(await repo.ultimaDaPessoa(conversaId)).toBeNull()
+			const depois = new Date(T.getTime() + 60_000)
+			await repo.registrar(mensagem('a'))
+			await repo.registrar(
+				Mensagem.criar({ conversaId, autor: AutorMensagem.PESSOA, texto: 'b', em: depois }),
+			)
+			await repo.registrar(
+				Mensagem.criar({
+					conversaId,
+					autor: AutorMensagem.BOT,
+					texto: 'c',
+					em: new Date(T.getTime() + 120_000),
+				}),
+			)
+			expect(await repo.ultimaDaPessoa(conversaId)).toEqual(depois)
+		})
+
 		it('as últimas, da mais antiga para a mais nova, mesmo na mesma hora', async () => {
 			for (const texto of ['um', 'dois', 'três']) await repo.registrar(mensagem(texto))
 			const recentes = await repo.recentes(conversaId, 2)
