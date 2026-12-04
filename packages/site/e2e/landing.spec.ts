@@ -21,6 +21,35 @@ test.describe('home', () => {
 		}
 	})
 
+	for (const [aparelho, userAgent, destino] of [
+		[
+			'Android',
+			'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0 Mobile',
+			'https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
+		],
+		[
+			'iPhone',
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+			'https://apps.apple.com/br/app/dw-aprova/id6836589472',
+		],
+		[
+			'computador',
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0',
+			'https://dw-aprova-app.vercel.app/?instalar=1',
+		],
+	] as const) {
+		test(`"Baixar o app" no ${aparelho} leva ao lugar certo`, async ({ browser }) => {
+			const contexto = await browser.newContext({ userAgent })
+			const page = await contexto.newPage()
+			await page.goto('/')
+			await expect(page.getByRole('link', { name: /Baixar o app e ver todos/ })).toHaveAttribute(
+				'href',
+				destino,
+			)
+			await contexto.close()
+		})
+	}
+
 	test('a home não tem botão flutuante do WhatsApp', async ({ page }) => {
 		await page.goto('/')
 		await expect(page.locator('.zap')).toHaveCount(0)
