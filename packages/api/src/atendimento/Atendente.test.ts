@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, spyOn } from 'bun:test'
+import { afterAll, afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { Mensagem } from '@atendimento/entities'
 import { AutorMensagem } from '@atendimento/enums'
 import { MockMensagemRepository } from '@atendimento/repositories'
@@ -36,6 +36,10 @@ describe('Atendente', () => {
 	afterEach(() => {
 		logs.length = 0
 		erroDoConsole.mockClear()
+	})
+
+	afterAll(() => {
+		erroDoConsole.mockRestore()
 	})
 
 	it('mensagens seguidas da mesma conversa viram uma rodada só, depois da espera', async () => {

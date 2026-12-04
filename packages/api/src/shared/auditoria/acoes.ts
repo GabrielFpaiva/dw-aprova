@@ -568,8 +568,9 @@ export const DADOS_POR_ACAO = {
 	 * Uma rodada da Duda. `resultado`: `resposta`, `texto_fixo` (a IA falhou ou o teto de 40 respostas em 24 h, no
 	 * `motivo`), `desistiu` (a equipe entrou ou a pessoa escreveu de novo enquanto a IA pensava), `eco_corrigido` (a
 	 * conversa tinha ido para a equipe por um eco do próprio bot, e voltou) ou `nada`. `ferramentas`:
-	 * as que deram certo, na ordem; `entregar_lead` nela é a intenção de entregar (o lead nasce na entrega 5).
-	 * Gravado antes de enviar: a entrega de cada parte está no `id_externo` da mensagem.
+	 * as que deram certo, na ordem.
+	 * Gravado antes de enviar: a entrega de cada parte está no `id_externo` da mensagem. `passagem`: a rodada passou a
+	 * conversa para a equipe (a hora e o motivo, sem dado pessoal); é dela que o e-mail ao Gabriel é reenviado ao subir.
 	 */
 	responder: z.object({
 		resultado: z.string(),
@@ -577,6 +578,7 @@ export const DADOS_POR_ACAO = {
 		estado: z.string(),
 		partes: z.number(),
 		motivo: z.string().optional(),
+		passagem: z.object({ desde: z.string(), motivo: z.string() }).optional(),
 	}),
 	/**
 	 * A Duda entregou o lead da conversa (entrega 5). `novo` falso: o WhatsApp já estava na fila, e o lead é o mesmo.

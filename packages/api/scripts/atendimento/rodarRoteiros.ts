@@ -15,6 +15,7 @@ import {
 	lead,
 	mensagem,
 } from '@shared/db/drizzle/schema'
+import { SHARED_REGISTRY } from '@shared/registry'
 import { TestBed } from '@test/support'
 import { criarEmpreendimento } from '@test/support/hub'
 import { and, asc, eq, inArray } from 'drizzle-orm'
@@ -175,7 +176,7 @@ export async function rodarRoteiros(): Promise<void> {
 	const roteiros = ROTEIROS.filter(r => !filtro || r.nome === filtro)
 
 	const bed = await TestBed.create('integration', {
-		registries: [ATENDIMENTO_REGISTRY, ESTOQUE_REGISTRY, LEAD_REGISTRY],
+		registries: [SHARED_REGISTRY, ATENDIMENTO_REGISTRY, ESTOQUE_REGISTRY, LEAD_REGISTRY],
 	})
 	// a IA de verdade no lugar da de roteiro; o Instagram segue o de mentira
 	bed.container.registerSingleton(Llm as never, ClaudeLlmContado as never)

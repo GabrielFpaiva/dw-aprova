@@ -22,6 +22,8 @@ import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { AvisoAoResponsavel } from '../AvisoAoResponsavel'
 import { despachar } from './despachar'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EntregarLead } from './EntregarLead'
@@ -106,6 +108,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		private readonly llm: Llm,
 		private readonly empreendimentos: EmpreendimentoRepository,
 		private readonly entregar: EntregarLead,
+		private readonly aviso: AvisoAoResponsavel,
 	) {
 		super()
 	}
@@ -141,6 +144,11 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			for (const parte of partes) await this.mensagens.registrar(parte, tx)
 			await this.conversas.save(conversa, tx)
 			const gravada = await this.entregarLead(conversa, rodada, ctx, tx)
+			// a rodada passou a conversa para a equipe: o e-mail ao Gabriel, e o reenvio ao subir lê daqui
+			const passagem =
+				gravada.estado === EstadoConversa.COM_PESSOA && gravada.comPessoaDesde
+					? { desde: gravada.comPessoaDesde.toISOString(), motivo: rodada.motivo ?? 'pediu_pessoa' }
+					: null
 
 			await this.registrar(
 				ctx,
@@ -151,14 +159,19 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 					ferramentas: rodada.ferramentas,
 					partes: partes.length,
 					...(rodada.motivo ? { motivo: rodada.motivo } : {}),
+					...(passagem ? { passagem } : {}),
 				},
 				tx,
 			)
-			return { conversa: gravada, partes }
+			return { conversa: gravada, partes, passagem }
 		})
 		if (!gravada) return { enviadas: 0 }
 
-		const { conversa, partes } = gravada
+		const { conversa, partes, passagem } = gravada
+		// o e-mail sai mesmo se a resposta à pessoa falhar: a conversa já é da equipe
+		const avisar = async () => {
+			if (passagem) await this.aviso.avisar(conversa, passagem.motivo)
+		}
 		const { responderDeNovo } = await despachar(
 			{
 				conversas: this.conversas,
@@ -175,7 +188,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			},
 			conversa,
 			partes,
-		)
+		).finally(avisar)
 		if (!rodada.motivo && rodada.anotacoes.length === 0) await this.contarTentativa(ctx, conversa)
 		return { enviadas: partes.length, ...(responderDeNovo ? { responderDeNovo: true as const } : {}) }
 	}
@@ -382,7 +395,14 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 	private async registrar(
 		ctx: ExecutionContext,
 		conversaId: string,
-		dados: { resultado: string; estado: string; ferramentas?: string[]; partes?: number; motivo?: string },
+		dados: {
+			resultado: string
+			estado: string
+			ferramentas?: string[]
+			partes?: number
+			motivo?: string
+			passagem?: { desde: string; motivo: string }
+		},
 		tx?: Transaction,
 	): Promise<void> {
 		const evento = {

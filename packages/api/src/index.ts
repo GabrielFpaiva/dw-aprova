@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
 import { Atendente } from '@atendimento/Atendente'
+import { AvisoAoResponsavel } from '@atendimento/AvisoAoResponsavel'
 import { webhookDoInstagram } from '@atendimento/handlers'
 import { atendimentoLigado } from '@atendimento/ligado'
 import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
@@ -168,5 +169,11 @@ if (atendimentoLigado()) {
 		.retomar()
 		.then(quantas => quantas && console.log(`[atendimento] ${quantas} conversa(s) retomada(s)`))
 		.catch(erro => console.error(`[atendimento] retomada falhou\n${erroParaOLog(erro)}`))
+	// o e-mail ao Gabriel que falhou ou não saiu antes do reinício (D-15); a chave do Resend não deixa sair duas vezes
+	container
+		.resolve(AvisoAoResponsavel)
+		.reenviarPendentes()
+		.then(quantas => quantas && console.log(`[atendimento] ${quantas} aviso(s) ao Gabriel conferido(s)`))
+		.catch(erro => console.error(`[atendimento] reenvio dos avisos falhou\n${erroParaOLog(erro)}`))
 }
 console.info(`[api] rotas de escrita do app do cliente: ${appDoClienteAberto() ? 'abertas' : 'fechadas'}`)

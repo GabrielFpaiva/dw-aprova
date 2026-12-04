@@ -26,6 +26,8 @@ import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
 import { lead, mensagem } from '@shared/db/drizzle/schema'
+import { EmailProvider, type MockEmailProvider } from '@shared/email'
+import { SHARED_REGISTRY } from '@shared/registry'
 import { eventosDe, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { criarEmpreendimento } from '@test/support/hub'
@@ -56,7 +58,7 @@ describe('Responder', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, ESTOQUE_REGISTRY, LEAD_REGISTRY],
+			registries: [SHARED_REGISTRY, INSTANCE_REGISTRY, ESTOQUE_REGISTRY, LEAD_REGISTRY],
 			tables: TABELAS,
 		})
 		usecase = bed.resolve(Responder)
@@ -304,7 +306,8 @@ describe('Responder', () => {
 		try {
 			llm.roteiro({ texto: 'Oi!\n\nQual a renda da sua família?' })
 			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 2 })
-			expect(log).toHaveBeenCalledTimes(1)
+			const doMid = log.mock.calls.filter(chamada => String(chamada[0]).includes('message_id não gravado'))
+			expect(doMid).toHaveLength(1)
 		} finally {
 			confirmar.mockRestore()
 			log.mockRestore()
@@ -528,6 +531,57 @@ describe('Responder', () => {
 			)
 			await usecase.execute({ conversaId })
 			expect(await db.select().from(lead)).toEqual([])
+		})
+	})
+
+	describe('o e-mail ao Gabriel (D-15)', () => {
+		let email: MockEmailProvider
+		beforeEach(() => {
+			email = bed.resolve<MockEmailProvider>(EmailProvider)
+			email.enviados.length = 0
+			email.falham.clear()
+			process.env.ATENDIMENTO_AVISO_PARA = 'gabriel@dw.test'
+		})
+		afterEach(() => {
+			delete process.env.ATENDIMENTO_AVISO_PARA
+		})
+
+		it('a passagem manda um e-mail, e o evento da rodada guarda a hora e o motivo, sem dado pessoal', async () => {
+			const conversaId = await pessoaEscreve('quero falar com alguém')
+			llm.roteiro(
+				{ ferramentas: [{ nome: 'chamar_pessoa', entrada: { motivo: 'a Carla pediu uma pessoa' } }] },
+				{ texto: 'Chamei alguém da equipe.' },
+			)
+			await usecase.execute({ conversaId })
+
+			expect(email.enviados).toHaveLength(1)
+			expect(email.enviados[0]?.texto).toContain('A pessoa pediu para falar com alguém')
+			const desde = (await conversa())?.comPessoaDesde?.toISOString()
+			expect(await ultimoEvento()).toMatchObject({ passagem: { desde, motivo: 'pediu_pessoa' } })
+			expect(JSON.stringify(await eventosDe('responder'))).not.toContain('Carla')
+		})
+
+		it('o texto fixo também avisa, com o motivo da falha', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ falha: 'sem_credito' })
+			await usecase.execute({ conversaId })
+			expect(email.enviados[0]?.texto).toContain('A IA da Duda falhou (sem_credito)')
+		})
+
+		it('a resposta que a Meta recusou não segura o e-mail', async () => {
+			const conversaId = await pessoaEscreve()
+			messenger.falharNa(1, { recusada: true })
+			llm.roteiro({ falha: 'fora_do_ar' })
+			await erroDe(usecase.execute({ conversaId }))
+			expect(email.enviados).toHaveLength(1)
+		})
+
+		it('a rodada sem passagem não manda e-mail', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ texto: 'Oi!' })
+			await usecase.execute({ conversaId })
+			expect(email.enviados).toEqual([])
+			expect(await ultimoEvento()).not.toHaveProperty('passagem')
 		})
 	})
 
