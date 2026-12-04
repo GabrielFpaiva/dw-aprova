@@ -57,6 +57,12 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
 	})
 
+	it('o cadastro nasce também na passagem para a equipe, com nome e WhatsApp (D-28), e a página diz nos dois lugares', () => {
+		const quando = 'a um corretor, ou à equipe depois de você dar o nome e o WhatsApp,'
+		expect(texto).toContain(`Quando a Duda passa você ${quando} a equipe recebe`)
+		expect(texto).toContain(`Se a Duda passou você ${quando} o cadastro`)
+	})
+
 	it('diz que a Anthropic também recebe o anúncio', () => {
 		expect(texto).toMatch(/Anthropic[^.]*\. Para escrever as respostas, ela recebe[^.]*anúncio/)
 	})

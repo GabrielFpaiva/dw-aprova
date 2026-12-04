@@ -51,9 +51,10 @@ export function Privacidade() {
 			<h2>Quem recebe</h2>
 			<ul>
 				<li>
-					A equipe da DW. Quando a Duda passa você a um corretor, a equipe recebe o seu nome, o seu WhatsApp,
-					o anúncio e um resumo do que você contou. Quando ela chama uma pessoa da equipe, o responsável pelo
-					atendimento recebe um e-mail com o seu nome e o seu perfil no Instagram.
+					A equipe da DW. Quando a Duda passa você a um corretor, ou à equipe depois de você dar o nome e o
+					WhatsApp, a equipe recebe o seu nome, o seu WhatsApp, o anúncio e um resumo do que você contou.
+					Quando ela chama uma pessoa da equipe, o responsável pelo atendimento recebe um e-mail com o seu
+					nome e o seu perfil no Instagram.
 				</li>
 				<li>A Meta, dona do Instagram, por onde as mensagens passam.</li>
 				<li>
@@ -74,8 +75,9 @@ export function Privacidade() {
 				compra, o seu nome, o seu WhatsApp, o anúncio e o número da sua conta no Instagram.
 			</p>
 			<p>
-				Se a Duda passou você a um corretor, o cadastro que a equipe usa para falar com você, com o seu nome,
-				o seu WhatsApp e o resumo do que você contou, continua. Hoje ele não tem prazo para sair.
+				Se a Duda passou você a um corretor, ou à equipe depois de você dar o nome e o WhatsApp, o cadastro
+				que a equipe usa para falar com você, com o seu nome, o seu WhatsApp e o resumo do que você contou,
+				continua. Hoje ele não tem prazo para sair.
 			</p>
 
 			<h2>Como pedir a exclusão</h2>
