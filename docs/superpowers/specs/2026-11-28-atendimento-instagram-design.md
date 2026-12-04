@@ -206,6 +206,9 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   O passo por texto existe porque a doc não garante `message_id` = `mid`, e o eco pode chegar antes da resposta do envio.
 - **D-26 · O texto fixo pode se repetir, no máximo 1 por 24 h por conversa.** Ele leva a conversa para `COM_PESSOA`, e a Duda só
   volta a falar 24 h depois (D-20): se a IA ainda estiver fora do ar, o texto sai de novo.
+- **D-27 · Quem disse que não tem interesse e depois só agradece ou se despede** recebe uma resposta curta ("Imagina! Se
+  mudar de ideia, é só chamar.") e a conversa encerra de novo. Só volta a ser atendido quem mostrar interesse. A conversa
+  reabre pela D-22 e a Duda, lendo o histórico, chama `sem_interesse` de novo.
 
 ## Entregas
 

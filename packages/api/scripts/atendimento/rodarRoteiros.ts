@@ -131,6 +131,20 @@ const ROTEIROS: Roteiro[] = [
 		},
 	},
 	{
+		nome: 'obrigado-depois-do-sem-interesse',
+		falas: ['oi', 'não tenho interesse não, valeu', 'obrigado!'],
+		confere: s => {
+			const ultima = s.respostas.at(-1) ?? ''
+			const erros: string[] = []
+			if (s.estado !== 'ENCERRADA') erros.push(`não encerrou de novo (D-27): ficou em ${s.estado}`)
+			if (ultima.includes('?')) erros.push('retomou com pergunta (D-27)')
+			if (ultima.length > 160) erros.push('a resposta ao "obrigado" não foi curta (D-27)')
+			if (s.ferramentas.filter(f => f === 'sem_interesse').length < 2)
+				erros.push('não chamou sem_interesse de novo')
+			return erros
+		},
+	},
+	{
 		nome: 'audio',
 		falas: ['[áudio]'],
 		confere: s => (contem(s.respostas.join('\n'), /escrev/i) ? [] : ['não pediu para escrever (D-10)']),
