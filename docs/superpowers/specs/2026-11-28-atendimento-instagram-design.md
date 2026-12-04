@@ -209,6 +209,11 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-27 · Quem disse que não tem interesse e depois só agradece ou se despede** recebe uma resposta curta ("Imagina! Se
   mudar de ideia, é só chamar.") e a conversa encerra de novo. Só volta a ser atendido quem mostrar interesse. A conversa
   reabre pela D-22 e a Duda, lendo o histórico, chama `sem_interesse` de novo.
+- **D-28 · Sem nome não há lead.** Quem deu o WhatsApp sem dizer o nome não vira lead: a conversa fica com o Gabriel no
+  Direct, e o e-mail avisa (D-15).
+- **D-29 · O WhatsApp que já tem um lead `SEM_POSSIBILIDADE` traz o lead de volta à fila do Gerente**, como `NOVO`, com o
+  resumo da Duda na observação. A Duda segue normal.
+- **D-15, de novo (04/12):** o aviso é o e-mail direto pelo Resend, um por conversa. Sem aviso pelo Hub nesta entrega.
 
 ## Entregas
 

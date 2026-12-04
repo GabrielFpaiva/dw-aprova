@@ -497,6 +497,17 @@ export class Lead extends AggregateRoot {
 		this.transicionar(EstadoLead.SEM_POSSIBILIDADE)
 	}
 
+	/**
+	 * A pessoa parada como "sem possibilidade no momento" voltou a procurar a DW pelo Instagram, e a Duda a qualificou de
+	 * novo: o lead volta à fila do Gerente como `NOVO` (D-29, decisão do Gabriel em 04/12). Fora da `TRANSICOES` de
+	 * propósito: na B02, o corretor que retoma vai a `CONTATO_PENDENTE`.
+	 */
+	voltarPelaDuda(): void {
+		if (this.estadoAtual !== EstadoLead.SEM_POSSIBILIDADE)
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		this.estadoAtual = EstadoLead.NOVO
+	}
+
 	liberar({ motivo, usuarioId }: { motivo: string; usuarioId: string }): void {
 		const limpo = motivo.trim()
 		if (limpo.length === 0) {

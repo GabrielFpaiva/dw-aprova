@@ -113,6 +113,21 @@ describe('Lead', () => {
 		})
 	})
 
+	describe('voltarPelaDuda (D-29)', () => {
+		it('o SEM_POSSIBILIDADE volta à fila como NOVO', () => {
+			const lead = em(EstadoLead.CONTATO_REALIZADO)
+			lead.encerrarSemPossibilidade()
+			lead.voltarPelaDuda()
+			expect(lead.estado).toBe(EstadoLead.NOVO)
+		})
+
+		it('de outro estado, recusa', () => {
+			for (const estado of [EstadoLead.NOVO, EstadoLead.EM_AVALIACAO, EstadoLead.RECUPERADO]) {
+				expect(() => em(estado).voltarPelaDuda()).toThrow('TRANSICAO_INVALIDA')
+			}
+		})
+	})
+
 	describe('encerrarSemPossibilidade', () => {
 		it('sai de qualquer etapa do fluxo', () => {
 			for (const estado of [

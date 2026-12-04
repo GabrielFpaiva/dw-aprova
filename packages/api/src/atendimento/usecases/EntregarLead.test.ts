@@ -4,13 +4,31 @@ import { Canal, EstadoConversa } from '@atendimento/enums'
 import type { QualificacaoProps } from '@atendimento/objects'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import { ConversaRepository } from '@atendimento/repositories'
+import { Lead } from '@lead/entities'
 import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
 import { db } from '@shared/db/drizzle'
 import { lead } from '@shared/db/drizzle/schema'
 import { eventosDe, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { sql } from 'drizzle-orm'
 import { EntregarLead } from './EntregarLead'
+
+/** Alguém do banco esperando uma trava: a corrida chegou aonde o teste quer. */
+const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
+	const limite = Date.now() + timeoutMs
+	while (Date.now() < limite) {
+		const { rows } = await db.execute<{ bloqueados: number }>(sql`
+			select count(*)::int as bloqueados
+			from pg_stat_activity
+			where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+		`)
+		if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+		await new Promise(resolve => setTimeout(resolve, 25))
+	}
+	return false
+}
 
 const QUALIFICADA: Partial<QualificacaoProps> = {
 	rendaCentavos: 280_000,
@@ -117,6 +135,44 @@ describe('EntregarLead', () => {
 		const [mesmo] = await leads()
 		expect(mesmo?.id).toBe(primeira.leadId)
 		expect(mesmo?.observacao).toContain('Renda R$ 2.800')
+	})
+
+	it('o lead parado como SEM_POSSIBILIDADE volta à fila como NOVO, com o resumo da Duda (D-29)', async () => {
+		const parado = Lead.capturar({ nome: 'Carla', telefone: '83998765432', observacao: 'não atendeu' })
+		parado.encerrarSemPossibilidade()
+		await bed.resolve<LeadRepository>(LeadRepository).capturar(parado)
+
+		const { leadId, novo } = await entregar(await conversaCom())
+
+		const [mesmo] = await leads()
+		expect([leadId, novo]).toEqual([parado.id.value, false])
+		expect(mesmo?.estado).toBe(EstadoLead.NOVO)
+		expect(mesmo?.observacao).toContain('Renda R$ 2.800')
+		expect((await eventosDe('entregar_lead')).at(-1)?.dados).toEqual({ novo: false, voltouAFila: true })
+	})
+
+	it('o lead do mesmo WhatsApp apagado no meio da rodada (a fusão): vira lead novo, sem erro de FK', async () => {
+		const primeiro = await entregar(await conversaCom())
+		let liberar = () => {}
+		const segurando = new Promise<void>(resolve => {
+			liberar = resolve
+		})
+		const fusao = db.transaction(async tx => {
+			await tx.execute(sql`select id from lead where id = ${primeiro.leadId} for update`)
+			await segurando
+			await tx.execute(sql`update conversa set lead_id = null where lead_id = ${primeiro.leadId}`)
+			await tx.execute(sql`delete from lead where id = ${primeiro.leadId}`)
+		})
+		const rodada = entregar(await conversaCom())
+
+		const esperou = await alguemEsperandoTrava()
+		liberar()
+		await fusao
+		const segunda = await rodada
+
+		expect(esperou).toBe(true)
+		expect(segunda.novo).toBe(true)
+		expect((await leads()).map(l => l.id)).toEqual([segunda.leadId])
 	})
 
 	it('incompleta, fora de QUALIFICANDO ou fora da transação da rodada: recusa, sem lead', async () => {

@@ -139,4 +139,10 @@ export class MockLeadRepository extends LeadRepository {
 		// a entidade não tem como trocar a observação: a cópia com a observação nova faz o papel do UPDATE
 		this.registros.set(id, Object.assign(Object.create(Object.getPrototypeOf(lead)), lead, { observacao }))
 	}
+
+	async trocarObservacao(id: string, observacao: string): Promise<void> {
+		const lead = this.registros.get(id)
+		if (lead)
+			this.registros.set(id, Object.assign(Object.create(Object.getPrototypeOf(lead)), lead, { observacao }))
+	}
 }

@@ -2,7 +2,7 @@ import type { ApplicationErrors } from '@atendimento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConversaRepository } from '@atendimento/repositories'
 import { Lead } from '@lead/entities'
-import { OrigemDoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead } from '@lead/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
 import { BaseError } from '@shared/types/BaseError'
@@ -20,7 +20,8 @@ export const EntregarLeadOutputSchema = z.object({ leadId: z.string(), novo: z.b
 /**
  * O lead da conversa qualificada, na fila do Gerente ("O lead no Hub" da spec): `NOVO`, sem cliente, de origem
  * `INSTAGRAM`, com o anúncio e o resumo da qualificação na observação (D-6, D-18). O mesmo WhatsApp já na fila é o mesmo
- * lead (`LeadRepository.capturar`), e a observação dele só é preenchida se estiver vazia.
+ * lead (`LeadRepository.capturar`), e a observação dele só é preenchida se estiver vazia. O lead parado como
+ * `SEM_POSSIBILIDADE` volta à fila como `NOVO`, com o resumo da Duda (D-29).
  *
  * Só roda dentro da transação da rodada (`ctx.tx`), com a conversa travada: o lead e a conversa em `ENTREGUE` gravam juntos
  * ou não gravam. `publico` porque quem chama é o `Responder`, sem sessão; nunca entra em rota.
@@ -62,7 +63,15 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 		})
 		const gravado = await this.leads.capturar(recebido, tx)
 		const novo = gravado.id.value === recebido.id.value
-		if (!novo && observacao) await this.leads.completarObservacao(gravado.id.value, observacao, tx)
+		const voltouAFila = gravado.estado === EstadoLead.SEM_POSSIBILIDADE
+		if (voltouAFila) {
+			// D-29: a pessoa voltou a procurar a DW; o lead volta à fila com o resumo da Duda
+			gravado.voltarPelaDuda()
+			await this.leads.save(gravado, tx)
+			await this.leads.trocarObservacao(gravado.id.value, observacao, tx)
+		} else if (!novo && observacao) {
+			await this.leads.completarObservacao(gravado.id.value, observacao, tx)
+		}
 		conversa.entregue(gravado.id.value)
 		await this.conversas.save(conversa, tx)
 
@@ -70,7 +79,7 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 			entidade: 'conversa',
 			entidadeId: conversa.id.value,
 			clienteId: null,
-			dados: { novo },
+			dados: { novo, ...(voltouAFila ? { voltouAFila: true as const } : {}) },
 		})
 		return { leadId: gravado.id.value, novo }
 	}
