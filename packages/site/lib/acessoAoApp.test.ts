@@ -27,16 +27,12 @@ describe('acessoAoApp', () => {
 	it('gravarLiberado não lança com armazém que lança', () => {
 		expect(() => gravarLiberado(quebrado)).not.toThrow()
 	})
-	it('linksDoAcesso sem apk traz só o web com ?instalar=1', () => {
-		const l = linksDoAcesso({})
-		expect(l.apk).toBeUndefined()
-		expect(l.web).toBe('https://dw-aprova-app.vercel.app/?instalar=1')
-	})
-	it('linksDoAcesso traz sempre a página do app na App Store', () => {
-		expect(linksDoAcesso({}).ios).toBe('https://apps.apple.com/br/app/dw-aprova/id6836589472')
-	})
-	it('linksDoAcesso traz o apk quando preenchido', () => {
-		expect(linksDoAcesso({ apk: 'https://x/a.apk' }).apk).toBe('https://x/a.apk')
+	it('linksDoAcesso: a Play, a App Store e a versão web com ?instalar=1', () => {
+		expect(linksDoAcesso()).toEqual({
+			android: 'https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
+			ios: 'https://apps.apple.com/br/app/dw-aprova/id6836589472',
+			web: 'https://dw-aprova-app.vercel.app/?instalar=1',
+		})
 	})
 	it('ehIphone: iPhone e iPad sim, Android não', () => {
 		expect(ehIphone('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe(true)

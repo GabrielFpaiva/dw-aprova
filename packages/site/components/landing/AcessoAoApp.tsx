@@ -13,11 +13,11 @@ export function estadoDoAcesso(liberado: boolean, userAgent: string, captura = t
 
 type Links = ReturnType<typeof linksDoAcesso>
 
-/** No iPhone a App Store vem primeiro; fora dele, o APK. */
+/** No iPhone a App Store vem primeiro; fora dele, a Google Play. */
 export function AcessoLiberado({ links, iphone }: { links: Links; iphone: boolean }) {
-	const android = links.apk && (
-		<a className={`btn btn-pill lp-acesso-btn${iphone ? '' : ' btn-cta'}`} href={links.apk}>
-			Baixar para Android
+	const android = (
+		<a className={`btn btn-pill lp-acesso-btn${iphone ? '' : ' btn-cta'}`} href={links.android}>
+			Baixar na Google Play
 		</a>
 	)
 	const appStore = (
