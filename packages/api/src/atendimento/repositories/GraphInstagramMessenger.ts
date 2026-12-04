@@ -3,7 +3,7 @@ import { LIMITE_DA_MENSAGEM_EM_BYTES } from '@atendimento/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
-import { InstagramMessenger } from './InstagramMessenger'
+import { InstagramMessenger, type PerfilNoInstagram } from './InstagramMessenger'
 
 /** A versão da Graph API que a página de mensagens cita em 03/12/2026 (nota "Duda Meta"). */
 export const GRAPH_API_VERSION = 'v27.0'
@@ -43,5 +43,20 @@ export class GraphInstagramMessenger extends InstagramMessenger {
 		const mid = corpo.data?.message_id
 		if (typeof mid !== 'string' || !mid) return falha({ motivo: 'resposta sem message_id' })
 		return mid
+	}
+
+	async perfil(igsid: string): Promise<PerfilNoInstagram | null> {
+		const token = process.env.INSTAGRAM_TOKEN
+		if (!token) return null
+		const url = `https://graph.instagram.com/${GRAPH_API_VERSION}/${encodeURIComponent(igsid)}?fields=name,username`
+		const resposta = await tryCatchAsync(() =>
+			fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) }),
+		)
+		if (!resposta.data?.ok) return null
+		const corpo = await tryCatchAsync(
+			() => resposta.data.json() as Promise<{ name?: unknown; username?: unknown }>,
+		)
+		const texto = (valor: unknown) => (typeof valor === 'string' && valor.trim() ? valor.trim() : null)
+		return corpo.data ? { nome: texto(corpo.data.name), username: texto(corpo.data.username) } : null
 	}
 }

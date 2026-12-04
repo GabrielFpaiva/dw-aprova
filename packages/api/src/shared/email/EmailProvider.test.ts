@@ -31,6 +31,17 @@ describe('MockEmailProvider', () => {
 		expect(provider.enviados[0]?.texto).toBe('oi')
 	})
 
+	it('como o Resend, a mesma chave de idempotência entrega uma vez só', async () => {
+		const provider = new MockEmailProvider()
+		const envio = { para: 'a@dw.test', assunto: 'oi', html: '<p>oi</p>', texto: 'oi', idempotencia: 'k1' }
+		await provider.enviar(envio)
+		await provider.enviar(envio)
+		await provider.enviar({ ...envio, idempotencia: 'k2' })
+		await provider.enviar({ ...envio, idempotencia: undefined })
+		await provider.enviar({ ...envio, idempotencia: undefined })
+		expect(provider.enviados.map(e => e.idempotencia)).toEqual(['k1', 'k2', undefined, undefined])
+	})
+
 	it('recusa destinatário inválido', async () => {
 		const provider = new MockEmailProvider()
 

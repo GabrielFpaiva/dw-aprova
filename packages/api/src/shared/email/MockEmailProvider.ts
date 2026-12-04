@@ -10,6 +10,7 @@ export class MockEmailProvider extends EmailProvider {
 
 	/** Destinatários que fazem o envio falhar como o provedor fora do ar, para exercitar a nova tentativa. */
 	readonly falham = new Set<string>()
+	private readonly chaves = new Set<string>()
 
 	async enviar(envio: EnvioDeEmail): Promise<void> {
 		validarDestinatario(envio.para)
@@ -18,6 +19,11 @@ export class MockEmailProvider extends EmailProvider {
 			throw new BaseError<EmailErrors>('FALHA_NO_ENVIO', { para: envio.para })
 		}
 
+		// como o Resend: a mesma chave não entrega de novo (ele guarda a chave por 24 h)
+		if (envio.idempotencia) {
+			if (this.chaves.has(envio.idempotencia)) return
+			this.chaves.add(envio.idempotencia)
+		}
 		this.enviados.push(envio)
 	}
 }

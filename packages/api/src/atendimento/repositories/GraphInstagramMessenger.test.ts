@@ -71,4 +71,34 @@ describe('GraphInstagramMessenger', () => {
 		delete process.env.INSTAGRAM_TOKEN
 		expect(await recusada()).toBe(true)
 	})
+
+	describe('perfil', () => {
+		it('pede só nome e @ ao Graph, com o token', async () => {
+			fetchFalso.mockResolvedValue(Response.json({ name: 'Carla Mendes', username: 'carla.m', id: '1784' }))
+			expect(await new GraphInstagramMessenger().perfil('1784')).toEqual({
+				nome: 'Carla Mendes',
+				username: 'carla.m',
+			})
+			const [url, pedido] = fetchFalso.mock.calls[0] ?? []
+			expect(url).toBe('https://graph.instagram.com/v27.0/1784?fields=name,username')
+			expect(new Headers(pedido?.headers).get('authorization')).toBe('Bearer token-de-teste')
+		})
+
+		it('qualquer falha (bloqueou a DW, rede, sem token) é nulo, sem lançar', async () => {
+			fetchFalso.mockResolvedValue(Response.json({ error: { message: 'x' } }, { status: 400 }))
+			expect(await new GraphInstagramMessenger().perfil('1784')).toBeNull()
+			fetchFalso.mockRejectedValue(new TypeError('rede'))
+			expect(await new GraphInstagramMessenger().perfil('1784')).toBeNull()
+			delete process.env.INSTAGRAM_TOKEN
+			expect(await new GraphInstagramMessenger().perfil('1784')).toBeNull()
+		})
+
+		it('o id vai codificado na URL', async () => {
+			fetchFalso.mockResolvedValue(Response.json({ name: 'x' }))
+			await new GraphInstagramMessenger().perfil('../me')
+			expect(fetchFalso.mock.calls[0]?.[0]).toBe(
+				'https://graph.instagram.com/v27.0/..%2Fme?fields=name,username',
+			)
+		})
+	})
 })
