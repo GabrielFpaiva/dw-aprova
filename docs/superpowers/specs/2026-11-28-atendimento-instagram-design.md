@@ -169,8 +169,10 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 
 ## Decisões do Gabriel em 03/12
 
-- **D-16 · Quem se qualifica recebe o link do app, junto com o aviso do corretor.** iPhone: App Store (`id6836589472`). Android:
-  a versão web, até a Play aprovar. O bot não sabe o aparelho: manda o link do site que leva à seção do app, ou pergunta.
+- **D-16 · Quem se qualifica recebe o link do app, junto com o aviso do corretor.** iPhone:
+  [App Store](https://apps.apple.com/br/app/dw-aprova/id6836589472). Android:
+  [Google Play](https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app), onde o app está desde 04/12 (antes era a
+  versão web, até a Play aprovar). O bot não sabe o aparelho: se a pessoa não disser, manda os dois links.
 - **D-17 · O bot fala só a parcela "a partir de", nunca o preço total** (a regra do site). O empreendimento ganha quatro campos
   opcionais, preenchidos pela gerente no Hub: `parcela_a_partir_de` (dinheiro), `quartos`, `metragem` e `entrega` (texto curto:
   "2 ou 3 quartos"). Campo vazio: o bot diz que o corretor passa a informação. Toda parcela sai com "depende da sua renda e da
@@ -193,6 +195,15 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-24 · A conversa `BARRADA` volta para a Duda quando a pessoa escreve de novo**, como a `ENCERRADA` da D-22: vai para
   `QUALIFICANDO` e a Duda retoma a qualificação do ponto em que parou. O lead só nasce se a pessoa se qualificar. Sem
   ferramenta `quer_comprar`.
+- **D-25 · Como a Duda reconhece o próprio eco**, sem depender do `app_id`, que a doc do Instagram não mostra no eco:
+  1. A mensagem do bot é gravada na conversa antes de enviar, ainda sem id.
+  2. Quando a Meta responde, o `message_id` entra nela.
+  3. O eco é do bot se o `mid` bate com um `message_id` gravado. Se não bate, ainda é do bot se houver na mesma conversa uma
+     mensagem dele com o mesmo texto (fora os espaços), enviada há menos de 2 minutos e ainda sem eco. Cada mensagem do bot
+     casa com um eco só.
+  4. Qualquer outro eco é da equipe, e a conversa vai para `COM_PESSOA`.
+
+  O passo por texto existe porque a doc não garante `message_id` = `mid`, e o eco pode chegar antes da resposta do envio.
 
 ## Entregas
 
@@ -205,7 +216,8 @@ Cada uma é uma PR. A 1 e a 2 são independentes; as outras seguem a ordem.
 5. **Entrega do lead** e e-mail ao Gabriel.
 6. **Privacidade e limpeza:** página `/privacidade` (atendimento, separada dos `/termos` do app, que têm versão e aceite),
    rotina de 12 meses, e a conversa na exclusão pedida pelo titular.
-7. **Ir ao ar:** variáveis no Render, teste com contas de teste da Meta, app em modo Live, ligar a chave.
+7. **Ir ao ar:** variáveis no Render, teste com contas de teste da Meta, app em modo Live, ligar a chave. No primeiro teste
+   real, guardar o eco cru para conferir se o `mid` é o `message_id` do envio (D-25).
 
 ## Para quem constrói decidir
 

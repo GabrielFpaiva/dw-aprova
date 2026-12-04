@@ -56,11 +56,17 @@ describe('ReceberMensagem', () => {
 
 	const conversa = () => conversas.findByContato(Canal.INSTAGRAM, PESSOA)
 	const linhas = () => db.select().from(mensagem)
+	/** Grava a mensagem do bot como o envio grava: ainda sem o `message_id`. */
 	const doBot = async (texto: string, quando: Date) => {
 		const existente = await conversa()
-		await mensagens.registrar(
-			Mensagem.criar({ conversaId: existente?.id.value ?? '', autor: AutorMensagem.BOT, texto, em: quando }),
-		)
+		const enviando = Mensagem.criar({
+			conversaId: existente?.id.value ?? '',
+			autor: AutorMensagem.BOT,
+			texto,
+			em: quando,
+		})
+		await mensagens.registrar(enviando)
+		return enviando.id
 	}
 
 	it('a primeira mensagem abre a conversa, com o anúncio, e é auditada sem conteúdo', async () => {
@@ -130,10 +136,10 @@ describe('ReceberMensagem', () => {
 			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
 		})
 
-		it('com o texto do bot, mas 6 minutos depois, é da equipe', async () => {
+		it('com o texto do bot, mas 3 minutos depois, é da equipe', async () => {
 			await usecase.execute(daPessoa())
 			await doBot('Olá!', em(MINUTO))
-			await usecase.execute(eco({ em: em(7 * MINUTO) }))
+			await usecase.execute(eco({ em: em(4 * MINUTO) }))
 
 			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
 		})
@@ -142,6 +148,82 @@ describe('ReceberMensagem', () => {
 			await usecase.execute(daPessoa())
 			await doBot('Olá!', em(3 * MINUTO))
 			await usecase.execute(eco({ em: em(MINUTO) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
+		})
+
+		it('do bot antes da resposta do envio: casa pelo texto, e a reentrega casa pelo mid (D-25)', async () => {
+			await usecase.execute(daPessoa())
+			const id = await doBot('Olá!', em(MINUTO))
+			await usecase.execute(eco({ mid: 'mid.eco', em: em(MINUTO) }))
+			await mensagens.confirmarEnvio(id, 'mid.resposta')
+			await usecase.execute(eco({ mid: 'mid.eco', em: em(MINUTO) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+			expect(await linhas()).toHaveLength(2)
+		})
+
+		it('do bot com o mid igual ao message_id gravado, seja qual for o texto', async () => {
+			await usecase.execute(daPessoa())
+			await mensagens.confirmarEnvio(await doBot('Olá!', em(MINUTO)), 'mid.igual')
+			await usecase.execute(eco({ mid: 'mid.igual', texto: 'Olá (reescrito)', em: em(9 * MINUTO) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+			expect((await eventosDe('receber_mensagem')).at(-1)?.dados).toMatchObject({ autor: 'BOT', nova: false })
+		})
+
+		it('do bot com mid diferente do message_id e o mesmo texto, fora os espaços', async () => {
+			await usecase.execute(daPessoa())
+			await mensagens.confirmarEnvio(await doBot('Olá!\n\nTudo  bem?', em(MINUTO)), 'mid.resposta')
+			await usecase.execute(eco({ mid: 'mid.outro', texto: 'Olá! Tudo bem?', em: em(MINUTO) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+		})
+
+		it('cada mensagem do bot casa com um eco só: a equipe repetindo o texto dele é a equipe', async () => {
+			await usecase.execute(daPessoa())
+			await mensagens.confirmarEnvio(await doBot('Olá!', em(MINUTO)), 'mid.resposta')
+			await usecase.execute(eco({ mid: 'mid.resposta', em: em(MINUTO) }))
+			await usecase.execute(eco({ mid: 'mid.equipe', em: em(MINUTO + 30_000) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
+		})
+
+		it('o que já casou pelo texto também não casa de novo', async () => {
+			await usecase.execute(daPessoa())
+			await doBot('Olá!', em(MINUTO))
+			await usecase.execute(eco({ mid: 'mid.eco', em: em(MINUTO) }))
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+			await usecase.execute(eco({ mid: 'mid.equipe', em: em(MINUTO + 30_000) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
+		})
+
+		it('o eco da equipe reentregue não gasta a vez do eco do bot com o mesmo texto', async () => {
+			await usecase.execute(daPessoa())
+			await usecase.execute(eco({ mid: 'mid.equipe', em: em(MINUTO) }))
+			const id = await doBot('Olá!', em(MINUTO + 30_000))
+			await usecase.execute(eco({ mid: 'mid.equipe', em: em(MINUTO) }))
+
+			expect(
+				(await mensagens.doBotSemEco((await conversa())?.id.value ?? '', T, em(HORA))).map(m => m.id),
+			).toEqual([id])
+		})
+
+		it('duas mensagens iguais do bot casam com dois ecos', async () => {
+			await usecase.execute(daPessoa())
+			await doBot('Olá!', em(MINUTO))
+			await doBot('Olá!', em(MINUTO))
+			await usecase.execute(eco({ mid: 'mid.e1', em: em(MINUTO) }))
+			await usecase.execute(eco({ mid: 'mid.e2', em: em(MINUTO) }))
+
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+		})
+
+		it('da equipe com outro texto, logo depois do bot, é da equipe', async () => {
+			await usecase.execute(daPessoa())
+			await doBot('Olá!', em(MINUTO))
+			await usecase.execute(eco({ texto: 'Oi, aqui é a Ana', em: em(MINUTO + 5000) }))
 
 			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
 		})

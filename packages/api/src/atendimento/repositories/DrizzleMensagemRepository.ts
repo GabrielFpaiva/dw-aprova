@@ -3,7 +3,7 @@ import { AutorMensagem } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
 import { mensagem as mensagemTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, between, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
+import { and, between, desc, eq, inArray, isNull, max, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -28,26 +28,45 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 		return rows.reverse().map(row => Mensagem.restore({ ...row, autor: row.autor as AutorMensagem }))
 	}
 
-	async doBotEntre(
+	async peloMid(
 		conversaId: string,
-		texto: string,
-		de: Date,
-		ate: Date,
+		mid: string,
 		tx?: Transaction,
-	): Promise<boolean> {
+	): Promise<{ id: string; autor: AutorMensagem } | null> {
 		const [linha] = await (tx ?? db)
-			.select({ id: mensagemTable.id })
+			.select({ id: mensagemTable.id, autor: mensagemTable.autor })
+			.from(mensagemTable)
+			.where(
+				and(
+					eq(mensagemTable.conversaId, conversaId),
+					or(eq(mensagemTable.idExterno, mid), eq(mensagemTable.ecoMid, mid)),
+				),
+			)
+			.limit(1)
+		return linha ? { id: linha.id, autor: linha.autor as AutorMensagem } : null
+	}
+
+	async doBotSemEco(conversaId: string, de: Date, ate: Date, tx?: Transaction): Promise<Mensagem[]> {
+		const rows = await (tx ?? db)
+			.select()
 			.from(mensagemTable)
 			.where(
 				and(
 					eq(mensagemTable.conversaId, conversaId),
 					eq(mensagemTable.autor, AutorMensagem.BOT),
-					eq(mensagemTable.texto, texto),
+					isNull(mensagemTable.ecoMid),
 					between(mensagemTable.em, de, ate),
 				),
 			)
-			.limit(1)
-		return linha !== undefined
+			.orderBy(mensagemTable.ordem)
+		return rows.map(row => Mensagem.restore({ ...row, autor: row.autor as AutorMensagem }))
+	}
+
+	async casarComEco(id: string, mid: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(mensagemTable)
+			.set({ ecoMid: mid })
+			.where(and(eq(mensagemTable.id, id), isNull(mensagemTable.ecoMid)))
 	}
 
 	async confirmarEnvio(id: string, mid: string, tx?: Transaction): Promise<void> {

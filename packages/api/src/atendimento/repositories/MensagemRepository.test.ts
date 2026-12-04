@@ -45,15 +45,42 @@ const contrato = (nome: string, criar: () => Promise<Montado>) =>
 			expect(await repo.recentes(conversaId, 0)).toEqual([])
 		})
 
-		it('acha a mensagem do bot com o mesmo texto só dentro do intervalo', async () => {
-			await repo.registrar(mensagem('Me passa seu WhatsApp?', null, AutorMensagem.BOT))
-			await repo.registrar(mensagem('outro', null, AutorMensagem.PESSOA))
-			const antes = new Date(T.getTime() - 60_000)
+		it('as do bot sem eco no intervalo, na ordem, e só desta conversa', async () => {
+			const [um, dois] = ['um', 'dois'].map(texto => mensagem(texto, null, AutorMensagem.BOT))
+			if (!um || !dois) throw new Error('sem mensagens')
+			await repo.registrar(um)
+			await repo.registrar(dois)
+			await repo.registrar(mensagem('da pessoa'))
+			const textos = async (id: string, de: Date, ate: Date) =>
+				(await repo.doBotSemEco(id, de, ate)).map(m => m.texto)
 			const depois = new Date(T.getTime() + 60_000)
-			expect(await repo.doBotEntre(conversaId, 'Me passa seu WhatsApp?', antes, depois)).toBe(true)
-			expect(await repo.doBotEntre(conversaId, 'Me passa seu WhatsApp?', depois, depois)).toBe(false)
-			expect(await repo.doBotEntre(conversaId, 'outro', antes, depois)).toBe(false)
-			expect(await repo.doBotEntre(crypto.randomUUID(), 'Me passa seu WhatsApp?', antes, depois)).toBe(false)
+
+			expect(await textos(conversaId, T, T)).toEqual(['um', 'dois'])
+			expect(await textos(conversaId, depois, depois)).toEqual([])
+			expect(await textos(crypto.randomUUID(), T, T)).toEqual([])
+			await repo.casarComEco(um.id, 'mid.eco')
+			expect(await textos(conversaId, T, T)).toEqual(['dois'])
+		})
+
+		it('acha a mensagem pelo mid: o message_id, o do eco casado ou o da equipe', async () => {
+			const doBot = mensagem('oi', null, AutorMensagem.BOT)
+			const daEquipe = mensagem('oi', 'mid.equipe', AutorMensagem.EQUIPE)
+			await repo.registrar(doBot)
+			await repo.registrar(daEquipe)
+			expect(await repo.peloMid(conversaId, 'mid.resposta')).toBeNull()
+			await repo.confirmarEnvio(doBot.id, 'mid.resposta')
+			await repo.casarComEco(doBot.id, 'mid.eco')
+			await repo.casarComEco(doBot.id, 'mid.outro')
+
+			const achada = { id: doBot.id, autor: AutorMensagem.BOT }
+			expect(await repo.peloMid(conversaId, 'mid.resposta')).toEqual(achada)
+			expect(await repo.peloMid(conversaId, 'mid.eco')).toEqual(achada)
+			expect(await repo.peloMid(conversaId, 'mid.equipe')).toEqual({
+				id: daEquipe.id,
+				autor: AutorMensagem.EQUIPE,
+			})
+			expect(await repo.peloMid(conversaId, 'mid.outro')).toBeNull()
+			expect(await repo.peloMid(crypto.randomUUID(), 'mid.eco')).toBeNull()
 		})
 
 		it('confirma o envio uma vez só', async () => {

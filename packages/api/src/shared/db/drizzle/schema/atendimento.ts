@@ -71,6 +71,8 @@ export const mensagem = pgTable(
 		texto: text('texto').notNull(),
 		// o `mid` da Meta (base64 longo, sem tamanho documentado): a reentrega do webhook grava uma vez só
 		idExterno: text('id_externo').unique('mensagem_id_externo_unq'),
+		// só na mensagem do bot: o `mid` do eco que casou com ela, que pode não ser o `message_id` do envio (D-25)
+		ecoMid: text('eco_mid'),
 		em: timestamp('em', { withTimezone: true }).notNull(),
 	},
 	table => [
