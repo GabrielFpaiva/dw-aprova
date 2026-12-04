@@ -248,6 +248,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   SHARE`) espera quem reescreve e não segura o filho novo da FK, que pede só `KEY SHARE`. Procure todo caminho
   que decide pela mesma régua: a sinalização (`SinalizarDocumentacaoAnexada`) tinha o mesmo, e abria o processo sem
   os contracheques da renda nova. *Codex na #297, `conferirLevas`; a sinalização, na revisão da mesma PR.*
+- **Apagar o pai quando a última filha sai, sem travar o pai.** A rotina conta as mensagens, vê zero e apaga a conversa;
+  a mensagem que o webhook gravou e ainda não confirmou não entra na conta, e o `ON DELETE CASCADE` a leva junto. Trave o
+  pai antes de contar, com a mesma trava de quem grava a filha. E quem esperava essa trava acorda sem o pai: abre outro,
+  em vez de falhar. Teste os dois lados da corrida. *D-32 na #419, `ApagarMensagensAntigas` × `ReceberMensagem`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -1053,6 +1057,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   derruba a ação inteira com 500, dentro da transação, em vez de ser descartada. O grafo não liga o usecase ao
   catálogo (a ligação é pelo nome da ação): procure o nome da ação em `acoes.ts`. *#316, `marcar_todas_como_lidas`
   com `tipos` (pegou na pré-revisão do plano).*
+- **Texto público que promete uma exclusão que o código não faz.** "Fica guardado até você pedir a exclusão" valia para a
+  conversa, mas o lead continuava com o nome, o WhatsApp e o resumo. Para cada dado que a página de privacidade cita, siga
+  onde ele está gravado (a cópia no outro agregado também) e quem apaga cada um. *Vigia na #419, `Privacidade`.*
+- **Exclusão que procura só pelo vínculo e não diz o que deixou.** O dado da pessoa que ninguém ligou ao cadastro fica, e
+  quem respondeu não vê. Apagar por um sinal fraco (o telefone) é pior: mostre antes do envio quantos saem e quantos
+  parecem ser dela e ficam. *Vigia na #419, `apagarDoTitular`.*
 
 ### 8. Stories e régua de fidelidade
 

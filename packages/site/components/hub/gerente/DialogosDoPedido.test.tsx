@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { ReactElement } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LIMITE_DO_COMPLEMENTO, LIMITE_DO_TEXTO_DA_RESPOSTA } from '@/lib/hub/pedidoDoTitular'
 import {
@@ -121,12 +121,30 @@ describe('hub · diálogos do pedido do titular: o primário durante o envio', (
 	})
 })
 
-describe('hub · A16.4 enviar resposta: a eliminação apaga a conversa do Instagram', () => {
+describe('hub · A16.4 enviar resposta: a conversa do Instagram na eliminação', () => {
 	const base = { titular: 'Rafael Menezes', email: 'rafael@dw.com', texto: 'Apagamos.', canal: null }
-	const aviso = 'apaga de vez a conversa do titular com a Duda'
+	const html = (conversas?: ComponentProps<typeof ResponderPedido>['conversas']) =>
+		renderToStaticMarkup(<ResponderPedido {...base} conversas={conversas} />)
 
-	it('na eliminação o diálogo avisa antes; nos outros pedidos, não', () => {
-		expect(renderToStaticMarkup(<ResponderPedido {...base} apagaAConversa />)).toContain(aviso)
-		expect(renderToStaticMarkup(<ResponderPedido {...base} />)).not.toContain(aviso)
+	it('com conversa ligada, avisa antes que a resposta a apaga de vez', () => {
+		expect(html({ ligadas: 1, soltas: 0 })).toContain('apaga de vez a conversa do titular com a Duda')
+		expect(html({ ligadas: 2, soltas: 0 })).toContain('apaga de vez as 2 conversas do titular com a Duda')
+	})
+
+	it('sem conversa ligada, diz que a resposta não apaga nada', () => {
+		expect(html({ ligadas: 0, soltas: 0 })).toContain('A resposta não apaga nenhum dado')
+		expect(html({ ligadas: 0, soltas: 0 })).not.toContain('de vez')
+	})
+
+	it('com conversa do mesmo WhatsApp que não está ligada, avisa que ela fica e o que fazer', () => {
+		const texto = html({ ligadas: 0, soltas: 1 })
+		expect(texto).toContain('1 conversa com o mesmo WhatsApp não está ligada a este titular')
+		expect(texto).toContain('vincule o lead')
+		expect(html({ ligadas: 1, soltas: 3 })).toContain('3 conversas com o mesmo WhatsApp não estão ligadas')
+		expect(html({ ligadas: 1, soltas: 0 })).not.toContain('mesmo WhatsApp')
+	})
+
+	it('nos outros pedidos, nada disso', () => {
+		expect(html()).not.toContain('Duda')
 	})
 })

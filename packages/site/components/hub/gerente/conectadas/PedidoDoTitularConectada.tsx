@@ -96,6 +96,8 @@ interface DetalheLido {
 		}
 	}
 	respostaSugerida: string | null
+	/** Só em pedido de eliminação; a API de antes não manda. */
+	conversasDaDuda?: { ligadas: number; soltas: number } | null
 	/** Só em pedido de cópia depois da primeira geração: contagens e datas, nunca o link. */
 	copia: {
 		geradaEm: Date
@@ -705,7 +707,7 @@ export function PedidoDoTitularConectada({
 						email={d.titular.email}
 						texto={texto}
 						canal={canal}
-						apagaAConversa={p.tipo === 'ELIMINACAO'}
+						conversas={d.conversasDaDuda}
 						enviando={enviando}
 						erro={erro}
 						aoEscrever={setTexto}
