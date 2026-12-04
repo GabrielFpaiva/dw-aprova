@@ -22,6 +22,7 @@ const copiarEmpreendimento = (e: Empreendimento) =>
 		galeria: e.galeria,
 		publicado: e.publicado,
 		valor: e.valor,
+		...e.informacoes,
 	})
 const copiarUnidade = (u: Unidade) =>
 	Unidade.restore({
@@ -70,6 +71,7 @@ export class MockEmpreendimentoRepository extends EmpreendimentoRepository {
 				galeria: e.galeria,
 				publicado: atual.publicado,
 				valor: e.valor,
+				...e.informacoes,
 			}),
 		)
 	}
@@ -87,6 +89,7 @@ export class MockEmpreendimentoRepository extends EmpreendimentoRepository {
 				galeria: atual.galeria,
 				publicado,
 				valor: atual.valor,
+				...atual.informacoes,
 			}),
 		)
 	}
