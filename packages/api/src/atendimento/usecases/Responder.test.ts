@@ -32,6 +32,7 @@ import { eventosDe, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { criarEmpreendimento } from '@test/support/hub'
 import { asc } from 'drizzle-orm'
+import { definirEmailDoAviso } from '../emailDoAviso'
 import { ReceberMensagem } from './ReceberMensagem'
 import { Responder, TEXTO_SEM_IA } from './Responder'
 
@@ -538,12 +539,14 @@ describe('Responder', () => {
 		let email: MockEmailProvider
 		beforeEach(() => {
 			email = bed.resolve<MockEmailProvider>(EmailProvider)
+			definirEmailDoAviso(() => email)
 			email.enviados.length = 0
 			email.falham.clear()
 			process.env.ATENDIMENTO_AVISO_PARA = 'gabriel@dw.test'
 		})
 		afterEach(() => {
 			delete process.env.ATENDIMENTO_AVISO_PARA
+			definirEmailDoAviso(null)
 		})
 
 		it('a passagem manda um e-mail, e o evento da rodada guarda a hora e o motivo, sem dado pessoal', async () => {

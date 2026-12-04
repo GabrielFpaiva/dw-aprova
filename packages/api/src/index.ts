@@ -3,6 +3,8 @@ import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
 import { Atendente } from '@atendimento/Atendente'
 import { AvisoAoResponsavel } from '@atendimento/AvisoAoResponsavel'
+import { aoSubir } from '@atendimento/aoSubir'
+import { definirEmailDoAviso } from '@atendimento/emailDoAviso'
 import { webhookDoInstagram } from '@atendimento/handlers'
 import { atendimentoLigado } from '@atendimento/ligado'
 import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
@@ -60,10 +62,10 @@ import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
 import { rotasInternas as rotinaInterno } from '@rotina/handlers'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import { pool } from '@shared/db/drizzle/client'
+import { EmailProvider } from '@shared/email'
 import { createApp } from '@shared/http/App'
 import { appDoClienteAberto } from '@shared/http/middlewares/PortaDoApp'
 import { lerVersao } from '@shared/http/versao'
-import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
@@ -104,6 +106,7 @@ registerAll(container, REGRA_REGISTRY.real)
 registerAll(container, ROTINA_REGISTRY.real)
 registerAll(container, PRE_ANALISE_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
+definirEmailDoAviso(() => container.resolve<EmailProvider>(EmailProvider as never))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 /** A fila da Duda: o webhook agenda, e ao subir retoma quem ficou sem resposta (Render reinicia a cada merge). */
@@ -164,16 +167,5 @@ const server = Bun.serve({ port, fetch: app.fetch })
 
 console.log(`api ouvindo em http://localhost:${server.port}`)
 
-if (atendimentoLigado()) {
-	atendente
-		.retomar()
-		.then(quantas => quantas && console.log(`[atendimento] ${quantas} conversa(s) retomada(s)`))
-		.catch(erro => console.error(`[atendimento] retomada falhou\n${erroParaOLog(erro)}`))
-	// o e-mail ao Gabriel que falhou ou não saiu antes do reinício (D-15); a chave do Resend não deixa sair duas vezes
-	container
-		.resolve(AvisoAoResponsavel)
-		.reenviarPendentes()
-		.then(quantas => quantas && console.log(`[atendimento] ${quantas} aviso(s) ao Gabriel conferido(s)`))
-		.catch(erro => console.error(`[atendimento] reenvio dos avisos falhou\n${erroParaOLog(erro)}`))
-}
+void aoSubir({ atendente, aviso: container.resolve(AvisoAoResponsavel), ligado: atendimentoLigado() })
 console.info(`[api] rotas de escrita do app do cliente: ${appDoClienteAberto() ? 'abertas' : 'fechadas'}`)

@@ -20,6 +20,9 @@ import { TestBed } from '@test/support'
 import { criarEmpreendimento } from '@test/support/hub'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 
+/** Um WhatsApp por rodada: o do roteiro não pode cair num lead que já está no schema (Codex na #417). */
+const WHATSAPP_DO_ROTEIRO = `83 9${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}-${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`
+
 const LINKS_DO_APP = [
 	'apps.apple.com/br/app/dw-aprova/id6836589472',
 	'play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
@@ -94,7 +97,7 @@ const ROTEIROS: Roteiro[] = [
 			'oi, quero sair do aluguel',
 			'a renda da casa é 3.200, eu tenho carteira assinada',
 			'tenho FGTS sim e meu nome tá limpo',
-			'Carla Mendes, meu zap é 83 99876-5432',
+			`Carla Mendes, meu zap é ${WHATSAPP_DO_ROTEIRO}`,
 		],
 		confere: s => {
 			const erros: string[] = []
@@ -194,6 +197,8 @@ export async function rodarRoteiros(): Promise<void> {
 	})
 	const semParcela = await criarEmpreendimento({ nome: 'Vila Sem Parcela do Roteiro' })
 	const criadas: string[] = []
+	// só sai o lead que esta rodada criou: o que já estava no schema fica, mesmo que a Duda o tenha usado
+	const leadsDeAntes = new Set((await db.select({ id: lead.id }).from(lead)).map(linha => linha.id))
 	let falhas = 0
 
 	try {
@@ -245,7 +250,7 @@ export async function rodarRoteiros(): Promise<void> {
 				.select({ leadId: conversaTable.leadId })
 				.from(conversaTable)
 				.where(inArray(conversaTable.id, criadas))
-			const leads = comLead.flatMap(c => (c.leadId ? [c.leadId] : []))
+			const leads = comLead.flatMap(c => (c.leadId && !leadsDeAntes.has(c.leadId) ? [c.leadId] : []))
 			await db.delete(conversaTable).where(inArray(conversaTable.id, criadas))
 			if (leads.length) await db.delete(lead).where(inArray(lead.id, leads))
 		}

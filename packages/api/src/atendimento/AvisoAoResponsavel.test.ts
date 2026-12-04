@@ -13,6 +13,7 @@ import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { TABELAS, TestBed } from '@test/support'
 import { AvisoAoResponsavel } from './AvisoAoResponsavel'
+import { definirEmailDoAviso } from './emailDoAviso'
 
 const PARA = 'gabriel@dw.test'
 const T = new Date('2026-12-04T15:00:00Z')
@@ -38,6 +39,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 
 	beforeEach(async () => {
 		await bed.reset()
+		definirEmailDoAviso(() => email)
 		email.enviados.length = 0
 		email.entregues.length = 0
 		email.falham.clear()
@@ -51,6 +53,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 	})
 
 	afterAll(async () => {
+		definirEmailDoAviso(null)
 		log.mockRestore()
 		await bed.destroy()
 	})
@@ -168,6 +171,43 @@ describe('AvisoAoResponsavel (D-15)', () => {
 		)
 		expect(await aviso.avisar(await passada(), 'pediu_pessoa')).toBe(true)
 		expect(log).not.toHaveBeenCalled()
+	})
+
+	it('o e-mail que não responde não segura a rodada: desiste no prazo (Codex na #417)', async () => {
+		class ComPrazoCurto extends AvisoAoResponsavel {
+			protected override prazoDoEmail = 50
+		}
+		const travado = {
+			enviar: ({ sinal }: { sinal?: AbortSignal }) =>
+				new Promise<void>((_, rejeitar) => sinal?.addEventListener('abort', () => rejeitar(sinal.reason))),
+		} as unknown as EmailProvider
+		definirEmailDoAviso(() => travado)
+		const curto = new ComPrazoCurto(messenger, conversas)
+		const inicio = performance.now()
+
+		expect(await curto.avisar(await passada(), 'pediu_pessoa')).toBe(false)
+
+		expect(performance.now() - inicio).toBeLessThan(1000)
+	})
+
+	it('sem a chave do Resend, a API sobe: o provedor só nasce quando um e-mail vai sair (Codex na #417)', async () => {
+		const filho = bed.container.createChildContainer()
+		class ResendSemChave {
+			constructor() {
+				throw new Error('Defina RESEND_API_KEY e RESEND_FROM_EMAIL para enviar e-mail')
+			}
+		}
+		filho.registerSingleton(EmailProvider as never, ResendSemChave as never)
+		definirEmailDoAviso(() => filho.resolve<EmailProvider>(EmailProvider as never))
+		delete process.env.ATENDIMENTO_AVISO_PARA
+
+		// a fila da Duda monta o aviso na subida da API: sem a chave do Resend, ela tem de subir
+		const resolvido = filho.resolve(AvisoAoResponsavel)
+		expect(await resolvido.avisar(await passada(), 'pediu_pessoa')).toBe(false)
+
+		process.env.ATENDIMENTO_AVISO_PARA = PARA
+		expect(await resolvido.avisar(await passada(), 'pediu_pessoa')).toBe(false)
+		expect(log.mock.calls.some(chamada => String(chamada[0]).includes('não saiu'))).toBe(true)
 	})
 
 	describe('reenvio ao subir a API', () => {

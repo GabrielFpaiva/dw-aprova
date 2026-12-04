@@ -2,12 +2,12 @@ import type { Conversa } from '@atendimento/entities'
 import { EstadoConversa } from '@atendimento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConversaRepository, InstagramMessenger } from '@atendimento/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EmailProvider, layoutDoEmail } from '@shared/email'
+import { layoutDoEmail } from '@shared/email'
 import { origemDoHub } from '@shared/http/origemDoHub'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
+import { emailDoAviso } from './emailDoAviso'
 
 /** A caixa do Direct: nenhuma página oficial da Meta documenta link para uma conversa (Farol, 04/12). */
 const DIRECT = 'https://www.instagram.com/direct/inbox/'
@@ -32,9 +32,10 @@ const motivoEmTexto = (motivo: string): string => {
 @injectable()
 export class AvisoAoResponsavel {
 	private semEnderecoAvisado = false
+	/** O e-mail que não responde não segura a rodada da conversa, que espera por ele na fila (Codex na #417). */
+	protected prazoDoEmail = 10_000
 
 	constructor(
-		private readonly email: EmailProvider,
 		private readonly messenger: InstagramMessenger,
 		private readonly conversas: ConversaRepository,
 	) {}
@@ -68,12 +69,13 @@ export class AvisoAoResponsavel {
 		})
 		const desde = conversa.comPessoaDesde?.toISOString() ?? 'sem-hora'
 		const envio = await tryCatchAsync(() =>
-			this.email.enviar({
+			emailDoAviso().enviar({
 				para,
 				assunto: 'A Duda chamou você no Instagram',
 				html,
 				texto,
 				idempotencia: `atendimento/${conversa.id.value}/${desde}`,
+				sinal: AbortSignal.timeout(this.prazoDoEmail),
 			}),
 		)
 		if (!envio.error) return true
