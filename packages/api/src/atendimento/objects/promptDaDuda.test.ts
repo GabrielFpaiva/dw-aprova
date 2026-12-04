@@ -35,12 +35,11 @@ describe('promptDaDuda', () => {
 		expect(regras).toContain('Não barre')
 	})
 
-	it('D-16: no iPhone o link da App Store (o do site), no Android o da Google Play', () => {
+	it('D-16: os links da App Store e da Google Play são os do site', () => {
 		const site = readFileSync(join(import.meta.dir, '../../../../site/lib/acessoAoApp.ts'), 'utf8')
-		const ios = site.match(/APP_STORE = '([^']+)'/)?.[1]
-		expect(ios).toBeString()
-		expect(regras).toContain(ios ?? '?')
-		expect(regras).toContain('https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app')
+		const links = regras.match(/https:\/\/(?:apps\.apple|play\.google)\.com\/[^\s;]+[^\s;.]/g) ?? []
+		expect(links.map(link => new URL(link).hostname).sort()).toEqual(['apps.apple.com', 'play.google.com'])
+		for (const link of links) expect(site).toContain(`'${link}'`)
 		expect(regras).not.toContain('vercel.app')
 	})
 
