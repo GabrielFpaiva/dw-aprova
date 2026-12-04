@@ -564,7 +564,10 @@ export const DADOS_POR_ACAO = {
 		nova: z.boolean(),
 		estado: z.string(),
 	}),
-	/** Resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. */
+	/**
+	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de
+	 * enviar; a entrega de cada parte está no `id_externo` da mensagem.
+	 */
 	enviar_mensagem: z.object({ partes: z.number() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({

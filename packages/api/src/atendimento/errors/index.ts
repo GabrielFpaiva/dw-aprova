@@ -13,3 +13,4 @@ export type ApplicationErrors =
 	| 'BOT_CALADO'
 	| 'FORA_DA_JANELA'
 	| 'FALHA_NO_ENVIO'
+	| 'ENVIO_DENTRO_DE_TRANSACAO'

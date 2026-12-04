@@ -55,6 +55,8 @@ export class EnviarMensagem extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		// com a transação de quem chama, o envio sairia antes do commit dela, e um rollback apagaria o que já foi à pessoa
+		if (ctx.tx) recusar('ENVIO_DENTRO_DE_TRANSACAO')
 		if (!atendimentoLigado()) recusar('ATENDIMENTO_DESLIGADO')
 
 		const { contato, partes } = await this.withTransaction(ctx, async tx => {
