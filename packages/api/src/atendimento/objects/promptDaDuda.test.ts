@@ -35,6 +35,12 @@ describe('promptDaDuda', () => {
 		)
 	})
 
+	it('D-27: quem já disse que não tem interesse e só agradece recebe uma resposta curta, e a conversa encerra de novo', () => {
+		expect(regras).toContain('Imagina! Se mudar de ideia, é só chamar.')
+		expect(regras).toContain('chame sem_interesse de novo')
+		expect(regras).toContain('Só retome a conversa se a pessoa mostrar interesse')
+	})
+
 	it('D-18: renda acima de R$ 13.000 segue, sem promessa de subsídio', () => {
 		expect(regras).toContain('R$ 13.000')
 		expect(regras).toContain('não prometa subsídio')
