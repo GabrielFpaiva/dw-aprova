@@ -1,20 +1,26 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
+import { Atendente } from './Atendente'
 import {
+	ClaudeLlm,
 	ConversaRepository,
 	DrizzleConversaRepository,
 	DrizzleMensagemRepository,
 	GraphInstagramMessenger,
 	InstagramMessenger,
+	Llm,
 	MensagemRepository,
 	MockConversaRepository,
 	MockInstagramMessenger,
+	MockLlm,
 	MockMensagemRepository,
 } from './repositories'
-import { EnviarMensagem, ReceberMensagem } from './usecases'
+import { EnviarMensagem, ReceberMensagem, Responder } from './usecases'
 
 const usecases = [
 	{ token: ReceberMensagem, instance: ReceberMensagem },
 	{ token: EnviarMensagem, instance: EnviarMensagem },
+	{ token: Responder, instance: Responder },
+	{ token: Atendente, instance: Atendente },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {
@@ -22,18 +28,21 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: ConversaRepository, instance: MockConversaRepository },
 		{ token: MensagemRepository, instance: MockMensagemRepository },
 		{ token: InstagramMessenger, instance: MockInstagramMessenger },
+		{ token: Llm, instance: MockLlm },
 		...usecases,
 	],
 	integration: [
 		{ token: ConversaRepository, instance: DrizzleConversaRepository },
 		{ token: MensagemRepository, instance: DrizzleMensagemRepository },
 		{ token: InstagramMessenger, instance: MockInstagramMessenger },
+		{ token: Llm, instance: MockLlm },
 		...usecases,
 	],
 	real: [
 		{ token: ConversaRepository, instance: DrizzleConversaRepository },
 		{ token: MensagemRepository, instance: DrizzleMensagemRepository },
 		{ token: InstagramMessenger, instance: GraphInstagramMessenger },
+		{ token: Llm, instance: ClaudeLlm },
 		...usecases,
 	],
 }

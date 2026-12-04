@@ -22,9 +22,9 @@ const falha = (details: Record<string, unknown>): never => {
 export class GraphInstagramMessenger extends InstagramMessenger {
 	async send(recipientId: string, text: string): Promise<string> {
 		const token = process.env.INSTAGRAM_TOKEN
-		if (!token) return falha({ motivo: 'INSTAGRAM_TOKEN ausente' })
+		if (!token) return falha({ motivo: 'INSTAGRAM_TOKEN ausente', recusada: true })
 		if (Buffer.byteLength(text, 'utf8') > LIMITE_DA_MENSAGEM_EM_BYTES)
-			return falha({ motivo: 'acima de 1000 bytes' })
+			return falha({ motivo: 'acima de 1000 bytes', recusada: true })
 
 		const resposta = await tryCatchAsync(() =>
 			fetch(SEND_API, {
@@ -35,7 +35,9 @@ export class GraphInstagramMessenger extends InstagramMessenger {
 			}),
 		)
 		if (!resposta.data) return falha({ motivo: 'rede', nome: (resposta.error as Error | undefined)?.name })
-		if (!resposta.data.ok) return falha({ status: resposta.data.status })
+		const { ok, status } = resposta.data
+		// 4xx: a Meta recusou, não saiu. 5xx, rede e prazo: pode ter saído
+		if (!ok) return falha({ status, ...(status < 500 ? { recusada: true } : {}) })
 
 		const corpo = await tryCatchAsync(() => resposta.data.json() as Promise<{ message_id?: unknown }>)
 		const mid = corpo.data?.message_id

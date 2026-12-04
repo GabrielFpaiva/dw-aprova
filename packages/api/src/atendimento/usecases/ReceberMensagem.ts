@@ -10,12 +10,15 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
 /**
- * O eco do bot se reconhece pelo texto: nem o `app_id` no eco nem o `message_id` da Send API igual ao `mid` do eco estão
- * confirmados (Farol, 03/12). A janela se conta pela hora do eco (a da Meta, que a reentrega não muda), fechada dos dois
- * lados: o eco atrasado da equipe não casa com uma mensagem do bot gravada depois dele.
+ * O eco do bot (D-25, decisão do Gabriel em 04/12): pelo `mid`, se ele bate com o `message_id` do envio; senão, pelo mesmo
+ * texto numa mensagem do bot de até 2 minutos antes que ainda não teve eco. A doc da Meta não garante que os dois ids são
+ * iguais, e o eco pode chegar antes da resposta do envio. A janela se conta pela hora do eco (a da Meta, que a reentrega não
+ * muda) e fecha dos dois lados, com 1 minuto para a diferença entre o relógio dela e o nosso.
  */
-export const ECO_DO_BOT_ANTES_MS = 5 * 60_000
+export const ECO_DO_BOT_ANTES_MS = 2 * 60_000
 export const ECO_DO_BOT_DEPOIS_MS = 60_000
+
+const semEspacosAMais = (texto: string) => texto.replace(/\s+/g, ' ').trim()
 
 export const ReceberMensagemInputSchema = z.object({
 	contato: z.string().min(1),
@@ -90,11 +93,24 @@ export class ReceberMensagem extends Handler<
 	}
 
 	private async eco(conversa: Conversa, input: this['input'], tx: Transaction) {
+		const conversaId = conversa.id.value
+		// o `mid` conhecido decide primeiro: o eco reentregue da equipe não pode gastar a vez do eco do bot
+		const conhecida = await this.mensagens.peloMid(conversaId, input.mid, tx)
+		if (conhecida) {
+			if (conhecida.autor === AutorMensagem.BOT) await this.mensagens.casarComEco(conhecida.id, input.mid, tx)
+			return { autor: conhecida.autor, nova: false }
+		}
+
 		const de = new Date(input.em.getTime() - ECO_DO_BOT_ANTES_MS)
 		const ate = new Date(input.em.getTime() + ECO_DO_BOT_DEPOIS_MS)
-		if (await this.mensagens.doBotEntre(conversa.id.value, input.texto, de, ate, tx)) {
+		const texto = semEspacosAMais(input.texto)
+		const semEco = await this.mensagens.doBotSemEco(conversaId, de, ate, tx)
+		const doBot = semEco.find(m => semEspacosAMais(m.texto) === texto)
+		if (doBot) {
+			await this.mensagens.casarComEco(doBot.id, input.mid, tx)
 			return { autor: AutorMensagem.BOT, nova: false }
 		}
+
 		const nova = await this.registrar(conversa, input, AutorMensagem.EQUIPE, tx)
 		if (nova) conversa.equipeEscreveu(input.em)
 		return { autor: AutorMensagem.EQUIPE, nova }

@@ -7,6 +7,8 @@ import { MensagemRepository } from './MensagemRepository'
 export class MockMensagemRepository extends MensagemRepository {
 	/** Na ordem de gravação, como a coluna `ordem`. */
 	private registros: Mensagem[] = []
+	/** O `mid` do eco, pelo id da mensagem do bot (a coluna `eco_mid`). */
+	private readonly ecos = new Map<string, string>()
 
 	async registrar(mensagem: Mensagem): Promise<boolean> {
 		const { idExterno } = mensagem
@@ -22,15 +24,26 @@ export class MockMensagemRepository extends MensagemRepository {
 			.map(m => Mensagem.restore(m.props()))
 	}
 
-	async doBotEntre(conversaId: string, texto: string, de: Date, ate: Date): Promise<boolean> {
-		return this.registros.some(
+	async peloMid(conversaId: string, mid: string): Promise<{ id: string; autor: AutorMensagem } | null> {
+		const achada = this.registros.find(
+			m => m.conversaId === conversaId && (m.idExterno === mid || this.ecos.get(m.id) === mid),
+		)
+		return achada ? { id: achada.id, autor: achada.autor } : null
+	}
+
+	async doBotSemEco(conversaId: string, de: Date, ate: Date): Promise<Mensagem[]> {
+		return this.registros.filter(
 			m =>
 				m.conversaId === conversaId &&
 				m.autor === AutorMensagem.BOT &&
-				m.texto === texto &&
+				!this.ecos.has(m.id) &&
 				m.em >= de &&
 				m.em <= ate,
 		)
+	}
+
+	async casarComEco(id: string, mid: string): Promise<void> {
+		if (!this.ecos.has(id)) this.ecos.set(id, mid)
 	}
 
 	async confirmarEnvio(id: string, mid: string): Promise<void> {
@@ -48,5 +61,21 @@ export class MockMensagemRepository extends MensagemRepository {
 			m => m.conversaId === conversaId && m.autor === AutorMensagem.PESSOA,
 		)
 		return daPessoa.reduce<Date | null>((ultima, m) => (ultima && ultima >= m.em ? ultima : m.em), null)
+	}
+
+	async respostasDoBotDesde(conversaId: string, desde: Date): Promise<number> {
+		const daConversa = this.registros.filter(m => m.conversaId === conversaId)
+		return daConversa.filter(
+			(m, i) =>
+				m.autor === AutorMensagem.BOT && daConversa[i - 1]?.autor !== AutorMensagem.BOT && m.em >= desde,
+		).length
+	}
+
+	async aguardandoResposta(desde: Date): Promise<string[]> {
+		const ultimas = new Map<string, Mensagem>()
+		for (const m of this.registros) ultimas.set(m.conversaId, m)
+		return [...ultimas.values()]
+			.filter(m => m.autor === AutorMensagem.PESSOA && m.em >= desde)
+			.map(m => m.conversaId)
 	}
 }

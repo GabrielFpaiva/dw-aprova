@@ -9,13 +9,16 @@ import { MockMensagemRepository } from './MockMensagemRepository'
 
 const T = new Date('2026-12-03T12:00:00Z')
 
-const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository; conversaId: string }>) =>
+type Montado = { repo: MensagemRepository; conversaId: string; abrirOutra: () => Promise<string> }
+
+const contrato = (nome: string, criar: () => Promise<Montado>) =>
 	describe(nome, () => {
 		let repo: MensagemRepository
 		let conversaId: string
+		let abrirOutra: () => Promise<string>
 
 		beforeEach(async () => {
-			;({ repo, conversaId } = await criar())
+			;({ repo, conversaId, abrirOutra } = await criar())
 		})
 
 		const mensagem = (texto: string, idExterno: string | null = null, autor = AutorMensagem.PESSOA) =>
@@ -42,15 +45,42 @@ const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository;
 			expect(await repo.recentes(conversaId, 0)).toEqual([])
 		})
 
-		it('acha a mensagem do bot com o mesmo texto só dentro do intervalo', async () => {
-			await repo.registrar(mensagem('Me passa seu WhatsApp?', null, AutorMensagem.BOT))
-			await repo.registrar(mensagem('outro', null, AutorMensagem.PESSOA))
-			const antes = new Date(T.getTime() - 60_000)
+		it('as do bot sem eco no intervalo, na ordem, e só desta conversa', async () => {
+			const [um, dois] = ['um', 'dois'].map(texto => mensagem(texto, null, AutorMensagem.BOT))
+			if (!um || !dois) throw new Error('sem mensagens')
+			await repo.registrar(um)
+			await repo.registrar(dois)
+			await repo.registrar(mensagem('da pessoa'))
+			const textos = async (id: string, de: Date, ate: Date) =>
+				(await repo.doBotSemEco(id, de, ate)).map(m => m.texto)
 			const depois = new Date(T.getTime() + 60_000)
-			expect(await repo.doBotEntre(conversaId, 'Me passa seu WhatsApp?', antes, depois)).toBe(true)
-			expect(await repo.doBotEntre(conversaId, 'Me passa seu WhatsApp?', depois, depois)).toBe(false)
-			expect(await repo.doBotEntre(conversaId, 'outro', antes, depois)).toBe(false)
-			expect(await repo.doBotEntre(crypto.randomUUID(), 'Me passa seu WhatsApp?', antes, depois)).toBe(false)
+
+			expect(await textos(conversaId, T, T)).toEqual(['um', 'dois'])
+			expect(await textos(conversaId, depois, depois)).toEqual([])
+			expect(await textos(crypto.randomUUID(), T, T)).toEqual([])
+			await repo.casarComEco(um.id, 'mid.eco')
+			expect(await textos(conversaId, T, T)).toEqual(['dois'])
+		})
+
+		it('acha a mensagem pelo mid: o message_id, o do eco casado ou o da equipe', async () => {
+			const doBot = mensagem('oi', null, AutorMensagem.BOT)
+			const daEquipe = mensagem('oi', 'mid.equipe', AutorMensagem.EQUIPE)
+			await repo.registrar(doBot)
+			await repo.registrar(daEquipe)
+			expect(await repo.peloMid(conversaId, 'mid.resposta')).toBeNull()
+			await repo.confirmarEnvio(doBot.id, 'mid.resposta')
+			await repo.casarComEco(doBot.id, 'mid.eco')
+			await repo.casarComEco(doBot.id, 'mid.outro')
+
+			const achada = { id: doBot.id, autor: AutorMensagem.BOT }
+			expect(await repo.peloMid(conversaId, 'mid.resposta')).toEqual(achada)
+			expect(await repo.peloMid(conversaId, 'mid.eco')).toEqual(achada)
+			expect(await repo.peloMid(conversaId, 'mid.equipe')).toEqual({
+				id: daEquipe.id,
+				autor: AutorMensagem.EQUIPE,
+			})
+			expect(await repo.peloMid(conversaId, 'mid.outro')).toBeNull()
+			expect(await repo.peloMid(crypto.randomUUID(), 'mid.eco')).toBeNull()
 		})
 
 		it('confirma o envio uma vez só', async () => {
@@ -87,6 +117,46 @@ const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository;
 			expect(await repo.ultimaDaPessoa(conversaId)).toEqual(depois)
 		})
 
+		it('conta as respostas do bot desde uma hora: cada sequência de mensagens BOT seguidas é uma', async () => {
+			const autores = ['PESSOA', 'BOT', 'BOT', 'PESSOA', 'BOT', 'EQUIPE', 'BOT', 'BOT'] as const
+			for (const [i, autor] of autores.entries()) {
+				await repo.registrar(
+					Mensagem.criar({
+						conversaId,
+						autor: AutorMensagem[autor],
+						texto: `m${i}`,
+						em: new Date(T.getTime() + i * 60_000),
+					}),
+				)
+			}
+			expect(await repo.respostasDoBotDesde(conversaId, T)).toBe(3)
+			// a sequência que começou antes da hora não conta
+			expect(await repo.respostasDoBotDesde(conversaId, new Date(T.getTime() + 2 * 60_000))).toBe(2)
+			expect(await repo.respostasDoBotDesde(crypto.randomUUID(), T)).toBe(0)
+		})
+
+		it('aguardando resposta: a conversa cuja última mensagem é da pessoa, desde a hora pedida', async () => {
+			const outra = await abrirOutra()
+			const terceira = await abrirOutra()
+			await repo.registrar(Mensagem.criar({ conversaId, autor: AutorMensagem.BOT, texto: 'oi', em: T }))
+			await repo.registrar(Mensagem.criar({ conversaId, autor: AutorMensagem.PESSOA, texto: 'oi', em: T }))
+			await repo.registrar(
+				Mensagem.criar({ conversaId: outra, autor: AutorMensagem.PESSOA, texto: 'oi', em: T }),
+			)
+			await repo.registrar(
+				Mensagem.criar({ conversaId: outra, autor: AutorMensagem.BOT, texto: 'oi', em: T }),
+			)
+			await repo.registrar(
+				Mensagem.criar({
+					conversaId: terceira,
+					autor: AutorMensagem.PESSOA,
+					texto: 'oi',
+					em: new Date(T.getTime() - 60_000),
+				}),
+			)
+			expect(await repo.aguardandoResposta(new Date(T.getTime() - 1))).toEqual([conversaId])
+		})
+
 		it('as últimas, da mais antiga para a mais nova, mesmo na mesma hora', async () => {
 			for (const texto of ['um', 'dois', 'três']) await repo.registrar(mensagem(texto))
 			const recentes = await repo.recentes(conversaId, 2)
@@ -109,9 +179,24 @@ describe('MensagemRepository', () => {
 	contrato('Drizzle', async () => {
 		await testBed.reset()
 		const conversa = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: '1784' })
-		await testBed.resolve<ConversaRepository>(ConversaRepository).save(conversa)
-		return { repo: testBed.resolve<MensagemRepository>(MensagemRepository), conversaId: conversa.id.value }
+		const conversas = testBed.resolve<ConversaRepository>(ConversaRepository)
+		await conversas.save(conversa)
+		let contatos = 0
+		const abrirOutra = async () => {
+			const outra = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: `outro-${++contatos}` })
+			await conversas.save(outra)
+			return outra.id.value
+		}
+		return {
+			repo: testBed.resolve<MensagemRepository>(MensagemRepository),
+			conversaId: conversa.id.value,
+			abrirOutra,
+		}
 	})
 
-	contrato('Mock', async () => ({ repo: new MockMensagemRepository(), conversaId: crypto.randomUUID() }))
+	contrato('Mock', async () => ({
+		repo: new MockMensagemRepository(),
+		conversaId: crypto.randomUUID(),
+		abrirOutra: async () => crypto.randomUUID(),
+	}))
 })

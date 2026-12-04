@@ -3,7 +3,7 @@ import { AutorMensagem } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
 import { mensagem as mensagemTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, between, desc, eq, inArray, isNull, max } from 'drizzle-orm'
+import { and, between, desc, eq, inArray, isNull, max, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -28,26 +28,45 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 		return rows.reverse().map(row => Mensagem.restore({ ...row, autor: row.autor as AutorMensagem }))
 	}
 
-	async doBotEntre(
+	async peloMid(
 		conversaId: string,
-		texto: string,
-		de: Date,
-		ate: Date,
+		mid: string,
 		tx?: Transaction,
-	): Promise<boolean> {
+	): Promise<{ id: string; autor: AutorMensagem } | null> {
 		const [linha] = await (tx ?? db)
-			.select({ id: mensagemTable.id })
+			.select({ id: mensagemTable.id, autor: mensagemTable.autor })
+			.from(mensagemTable)
+			.where(
+				and(
+					eq(mensagemTable.conversaId, conversaId),
+					or(eq(mensagemTable.idExterno, mid), eq(mensagemTable.ecoMid, mid)),
+				),
+			)
+			.limit(1)
+		return linha ? { id: linha.id, autor: linha.autor as AutorMensagem } : null
+	}
+
+	async doBotSemEco(conversaId: string, de: Date, ate: Date, tx?: Transaction): Promise<Mensagem[]> {
+		const rows = await (tx ?? db)
+			.select()
 			.from(mensagemTable)
 			.where(
 				and(
 					eq(mensagemTable.conversaId, conversaId),
 					eq(mensagemTable.autor, AutorMensagem.BOT),
-					eq(mensagemTable.texto, texto),
+					isNull(mensagemTable.ecoMid),
 					between(mensagemTable.em, de, ate),
 				),
 			)
-			.limit(1)
-		return linha !== undefined
+			.orderBy(mensagemTable.ordem)
+		return rows.map(row => Mensagem.restore({ ...row, autor: row.autor as AutorMensagem }))
+	}
+
+	async casarComEco(id: string, mid: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(mensagemTable)
+			.set({ ecoMid: mid })
+			.where(and(eq(mensagemTable.id, id), isNull(mensagemTable.ecoMid)))
 	}
 
 	async confirmarEnvio(id: string, mid: string, tx?: Transaction): Promise<void> {
@@ -68,5 +87,27 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 			.from(mensagemTable)
 			.where(and(eq(mensagemTable.conversaId, conversaId), eq(mensagemTable.autor, AutorMensagem.PESSOA)))
 		return linha?.em ?? null
+	}
+
+	async respostasDoBotDesde(conversaId: string, desde: Date, tx?: Transaction): Promise<number> {
+		const resultado = await (tx ?? db).execute<{ respostas: number }>(sql`
+			select count(*)::int as respostas from (
+				select autor, em, lag(autor) over (order by ordem) as anterior
+				from ${mensagemTable} where conversa_id = ${conversaId}
+			) m
+			where autor = ${AutorMensagem.BOT} and anterior is distinct from ${AutorMensagem.BOT} and em >= ${desde}
+		`)
+		return resultado.rows[0]?.respostas ?? 0
+	}
+
+	async aguardandoResposta(desde: Date, tx?: Transaction): Promise<string[]> {
+		const { rows } = await (tx ?? db).execute<{ conversa_id: string }>(sql`
+			select conversa_id from (
+				select distinct on (conversa_id) conversa_id, autor, em
+				from ${mensagemTable} order by conversa_id, ordem desc
+			) ultima
+			where autor = ${AutorMensagem.PESSOA} and em >= ${desde}
+		`)
+		return rows.map(linha => linha.conversa_id)
 	}
 }

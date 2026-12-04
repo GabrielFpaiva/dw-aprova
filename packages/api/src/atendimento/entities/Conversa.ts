@@ -194,13 +194,6 @@ export class Conversa extends AggregateRoot {
 		this.estadoAtual = EstadoConversa.BARRADA
 	}
 
-	/** A barrada disse depois que quer comprar. */
-	querComprar(): void {
-		this.exigir(EstadoConversa.BARRADA)
-		this.tentativas = 0
-		this.estadoAtual = EstadoConversa.QUALIFICANDO
-	}
-
 	semInteresse(): void {
 		if (this.estadoAtual === EstadoConversa.COM_PESSOA || this.estadoAtual === EstadoConversa.ENCERRADA)
 			recusar()
@@ -223,18 +216,25 @@ export class Conversa extends AggregateRoot {
 
 	/**
 	 * A mensagem da pessoa devolve a conversa ao bot: a encerrada, sempre (decisão do Gabriel em 03/12: quem disse que
-	 * não tinha interesse e volta a escrever é atendido de novo); a que está com uma pessoa, 24 h depois da equipe ou do
-	 * chamado (D-20).
+	 * não tinha interesse e volta a escrever é atendido de novo); a barrada, sempre, retomando a qualificação do ponto em
+	 * que parou (D-24, decisão do Gabriel em 04/12); a que está com uma pessoa, 24 h depois da equipe ou do chamado (D-20).
 	 */
 	pessoaEscreveu(em: Date): void {
-		const encerrada = this.estadoAtual === EstadoConversa.ENCERRADA
+		const voltaSempre =
+			this.estadoAtual === EstadoConversa.ENCERRADA || this.estadoAtual === EstadoConversa.BARRADA
 		const prazoDaEquipe =
 			this.estadoAtual === EstadoConversa.COM_PESSOA &&
 			this.desde !== null &&
 			em.getTime() - this.desde.getTime() >= VOLTA_DO_BOT_EM_MS
-		if (!encerrada && !prazoDaEquipe) return
+		if (!voltaSempre && !prazoDaEquipe) return
 		this.tentativas = 0
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
+	}
+
+	/** O eco gravado como da equipe era do próprio bot (D-25): a conversa volta ao estado que tinha antes dele. */
+	ecoEraDoBot(antes: Pick<Conversa, 'estado' | 'comPessoaDesde'>): void {
+		this.estadoAtual = antes.estado
+		this.desde = antes.comPessoaDesde
 	}
 
 	props(): ConversaProps {

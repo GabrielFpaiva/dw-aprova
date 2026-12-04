@@ -10,6 +10,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { despachar } from './despachar'
 
 /** A janela da Meta: 24 h desde a última mensagem da pessoa (nota "Duda Meta"). */
 export const JANELA_DA_META_MS = 24 * 60 * 60 * 1000
@@ -59,7 +60,7 @@ export class EnviarMensagem extends Handler<
 		if (ctx.tx) recusar('ENVIO_DENTRO_DE_TRANSACAO')
 		if (!atendimentoLigado()) recusar('ATENDIMENTO_DESLIGADO')
 
-		const { contato, partes } = await this.withTransaction(ctx, async tx => {
+		const { conversa, partes } = await this.withTransaction(ctx, async tx => {
 			const lida = await this.conversas.findById(input.conversaId, tx)
 			const conversa = lida && (await this.conversas.findByContatoForUpdate(lida.canal, lida.contato, tx))
 			if (!conversa) return recusar('CONVERSA_NAO_ENCONTRADA')
@@ -77,18 +78,26 @@ export class EnviarMensagem extends Handler<
 				clienteId: null,
 				dados: { partes: partes.length },
 			})
-			return { contato: conversa.contato, partes }
+			return { conversa, partes }
 		})
 
-		for (const [i, parte] of partes.entries()) {
-			try {
-				await this.mensagens.confirmarEnvio(parte.id, await this.messenger.send(contato, parte.texto))
-			} catch (erro) {
-				// a que falhou fica (com o prazo estourado, pode ter saído); as seguintes nunca saíram
-				await this.mensagens.apagar(partes.slice(i + 1).map(p => p.id))
-				throw erro
-			}
-		}
+		await despachar(
+			{
+				conversas: this.conversas,
+				mensagens: this.mensagens,
+				messenger: this.messenger,
+				emTransacao: fn => this.withTransaction(ctx, fn),
+				aoCorrigirEco: (corrigida, tx) =>
+					this.auditar(tx, ctx, {
+						entidade: 'conversa',
+						entidadeId: corrigida.id.value,
+						clienteId: null,
+						dados: { partes: partes.length, ecoCorrigido: true },
+					}),
+			},
+			conversa,
+			partes,
+		)
 		return { enviadas: partes.length }
 	}
 }

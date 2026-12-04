@@ -199,6 +199,25 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   conexão e as travas enquanto o provedor demora (sem prazo, para sempre), e o e-mail entregue antes de um
   rollback leva um código que nunca verifica. Grave, faça o commit, entregue depois com prazo (`entregarCodigo`),
   e diga o que acontece quando a entrega falha. *#269, `enviarCodigoDoDesafio`.*
+- **Rede "depois do commit" com a transação de quem chama.** O `withTransaction` reusa o `ctx.tx`: no usecase aninhado, o
+  fim do callback não é o commit, e o envio logo abaixo sai antes dele; um rollback apaga a linha do que já foi à pessoa.
+  Usecase que fala com a rede depois de gravar recusa rodar com `ctx.tx` (`ENVIO_DENTRO_DE_TRANSACAO`). *Codex na #412,
+  `EnviarMensagem`; o `Responder` tinha o mesmo.*
+- **Auditoria que diz "feito" gravada antes do efeito externo.** O evento entra na transação, o envio vem depois e pode
+  falhar: a A12 dizia "Duda respondeu" de uma mensagem que nunca saiu. O título diz que é a tentativa, e a entrega fica
+  onde o resultado é gravado (o `id_externo` da mensagem). *Codex na #412, `enviar_mensagem`.*
+- **Ferramenta da IA que muda o estado e a IA cala.** O laço executa `barrar` ou `sem_interesse` na última volta e acaba sem
+  texto: a conversa fecha, e a pessoa não recebe nada. A última volta é só para responder (`tool_choice: none`), e rodada
+  sem texto não grava a mudança de estado: a equipe assume, com o texto fixo. *Codex na #413, `Responder`.*
+- **Teto de custo contado pelo que ficou gravado.** A rodada que desiste e a que o provedor recusou pagam a IA e não deixam
+  linha: 45 rodadas, 45 chamadas, 0 no teto. Conte a chamada que custa, no momento em que ela vai sair. *Vigia na #413,
+  `Responder.cabeNoTeto`.*
+- **Erro de depois do envio lido como falha do envio.** O mesmo `try` em volta de mandar e de gravar o id: o `UNIQUE` na
+  gravação apagava as partes seguintes de uma mensagem que tinha saído. Um `try` para cada passo. E o efeito que depende da
+  entrega ("já perguntei") só se grava depois dela. *Vigia na #413, `despachar` e `contarTentativa`.*
+- **Dois avisos do mesmo fato, em qualquer ordem.** O eco chega antes da resposta do envio e é lido como de outra pessoa. O
+  segundo aviso, quando vem com o mesmo id, desfaz o que o primeiro causou e reaplica o que chegou de verdade depois.
+  *Vigia na #413, `despachar.confirmar`.*
 - **Orçamento conferido em linhas diferentes.** A trava de linha não serializa quem conta "quantos deste CPF"
   e grava cada um no seu registro novo: cinco pedidos leem a mesma contagem e passam todos. Trave a chave comum
   (`pg_advisory_xact_lock` pelo hash) antes de contar. *#269, envios do código.*

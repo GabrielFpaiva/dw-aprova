@@ -120,14 +120,6 @@ describe('Conversa', () => {
 			expect(() => nova().barrada('RENDA_ALTA' as MotivoDaBarra)).toThrow('TRANSICAO_INVALIDA')
 		})
 
-		it('volta a qualificar quando a pessoa diz que quer comprar', () => {
-			const conversa = nova()
-			conversa.barrada(MotivoDaBarra.SO_OLHANDO)
-			conversa.querComprar()
-			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
-			expect(conversa.botFala).toBe(true)
-		})
-
 		it('não barra renda acima do teto, restrição, renda baixa, sem FGTS e autônomo: vira lead', () => {
 			for (const parcial of [
 				{ rendaCentavos: 1_500_000 },
@@ -253,11 +245,28 @@ describe('Conversa', () => {
 			expect(conversa.estado).toBe(EstadoConversa.ENTREGUE)
 		})
 
-		it('fora de COM_PESSOA, a mensagem da pessoa não muda o estado', () => {
+		it('a barrada que escreve de novo volta a qualificar, com o que já disse (D-24)', () => {
 			const conversa = nova()
-			conversa.barrada(MotivoDaBarra.SO_OLHANDO)
+			conversa.qualificar({ nome: 'Carla' })
+			conversa.qualificacaoPerguntada()
+			conversa.qualificacaoPerguntada()
+			conversa.barrada(MotivoDaBarra.SEM_RESPOSTA_DA_QUALIFICACAO)
+			conversa.pessoaEscreveu(depois(MINUTO))
+			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
+			expect(conversa.tentativasSemResposta).toBe(0)
+			expect(conversa.qualificacao.nome).toBe('Carla')
+			expect(conversa.leadId).toBeNull()
+			expect(conversa.botFala).toBe(true)
+		})
+
+		it('em QUALIFICANDO e ENTREGUE, a mensagem da pessoa não muda o estado', () => {
+			const conversa = nova()
 			conversa.pessoaEscreveu(depois(48 * HORA))
-			expect(conversa.estado).toBe(EstadoConversa.BARRADA)
+			expect(conversa.estado).toBe(EstadoConversa.QUALIFICANDO)
+			const entregue = qualificada()
+			entregue.entregue(LEAD_ID)
+			entregue.pessoaEscreveu(depois(48 * HORA))
+			expect(entregue.estado).toBe(EstadoConversa.ENTREGUE)
 		})
 	})
 
@@ -266,10 +275,6 @@ describe('Conversa', () => {
 			const conversa = qualificada()
 			conversa.barrada(MotivoDaBarra.SO_OLHANDO)
 			expect(() => conversa.entregue(LEAD_ID)).toThrow('TRANSICAO_INVALIDA')
-		})
-
-		it('querer comprar sem estar barrada', () => {
-			expect(() => nova().querComprar()).toThrow('TRANSICAO_INVALIDA')
 		})
 
 		it('chamar pessoa numa encerrada', () => {

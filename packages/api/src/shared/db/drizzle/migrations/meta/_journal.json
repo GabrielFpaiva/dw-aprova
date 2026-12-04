@@ -568,6 +568,13 @@
       "when": 1796323971952,
       "tag": "0082_atendimento",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796392909555,
+      "tag": "0083_eco_da_mensagem",
+      "breakpoints": true
     }
   ]
 }

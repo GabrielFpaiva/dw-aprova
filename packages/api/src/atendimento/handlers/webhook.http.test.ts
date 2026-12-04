@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import { ReceberMensagem } from '@atendimento/usecases'
 import { db } from '@shared/db/drizzle'
-import { mensagem } from '@shared/db/drizzle/schema'
+import { conversa, mensagem } from '@shared/db/drizzle/schema'
 import { createApp } from '@shared/http/App'
 import { TABELAS, TestBed } from '@test/support'
 import { webhookDoInstagram } from './external'
@@ -96,6 +96,38 @@ describe('webhook do Instagram', () => {
 			expect(resposta.status).toBe(200)
 			expect(await resposta.text()).toBe('EVENT_RECEIVED')
 			expect(await linhas()).toHaveLength(1)
+		})
+
+		it('com a chave ligada, a conversa vai à fila da Duda; desligada, não', async () => {
+			const agendadas: string[] = []
+			const comFila = createApp([], {
+				rotasCruas: [
+					webhookDoInstagram(
+						() => bed.resolve(ReceberMensagem),
+						id => agendadas.push(id),
+					),
+				],
+			})
+			const postarNa = (corpo: string) =>
+				comFila.request('/webhooks/instagram', {
+					method: 'POST',
+					headers: { 'x-hub-signature-256': assinar(corpo) },
+					body: corpo,
+				})
+
+			await postarNa(corpoDe('mid.desligada'))
+			expect(agendadas).toEqual([])
+
+			process.env.ATENDIMENTO_LIGADO = 'true'
+			try {
+				await postarNa(corpoDe('mid.ligada'))
+				// reentregue: não é mensagem nova, não agenda de novo
+				await postarNa(corpoDe('mid.ligada'))
+			} finally {
+				delete process.env.ATENDIMENTO_LIGADO
+			}
+			const [linha] = await db.select().from(conversa)
+			expect(agendadas).toEqual([linha?.id ?? '?'])
 		})
 
 		it('com a assinatura errada, 401 e nada gravado', async () => {
