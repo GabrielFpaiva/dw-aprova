@@ -21,7 +21,7 @@ export function Empreendimentos({ imoveis }: { imoveis: Imovel[] }) {
 		<section className="lp-secao" aria-labelledby="empreendimentos-titulo">
 			<div className="lp-cabeca">
 				<RevelaLinhas texto={titulo} className="lp-titulo" id="empreendimentos-titulo" />
-				<a className="lp-mais" href={links.apk ?? links.web}>
+				<a className="lp-mais" href={links.web}>
 					Baixar o app e ver todos <span aria-hidden="true">→</span>
 				</a>
 			</div>
