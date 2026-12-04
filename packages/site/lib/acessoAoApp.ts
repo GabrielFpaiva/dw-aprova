@@ -29,3 +29,9 @@ export function ehIphone(userAgent: string, maxTouchPoints = 0): boolean {
 	// iPadOS 13+ se apresenta como Macintosh
 	return /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)
 }
+
+/** A loja do aparelho; no computador, a versão web. */
+export function linkDoAparelho(userAgent: string, maxTouchPoints = 0): string {
+	if (ehIphone(userAgent, maxTouchPoints)) return LINKS.ios
+	return /Android/i.test(userAgent) ? LINKS.android : LINKS.web
+}
