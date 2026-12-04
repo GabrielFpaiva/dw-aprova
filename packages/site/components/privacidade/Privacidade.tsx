@@ -34,7 +34,7 @@ export function Privacidade() {
 					Guardamos a conversa e o que você contar sobre a compra, para tirar as suas dúvidas e passar você a
 					um corretor.
 				</li>
-				<li>Parte desses dados vai para empresas fora do Brasil.</li>
+				<li>Esses dados passam por empresas fora do Brasil.</li>
 				<li>
 					Cada mensagem é apagada depois de {MESES_DE_GUARDA} meses. O cadastro que a equipe usa, se você
 					tiver um, não tem prazo para sair.
@@ -95,10 +95,10 @@ export function Privacidade() {
 
 			<h2>Envio para fora do Brasil</h2>
 			<p>
-				Parte dos seus dados é enviada para fora do Brasil. O banco de dados fica em São Paulo, mas o sistema
-				da DW roda nos servidores da Render, nos Estados Unidos. A Resend guarda nos Estados Unidos os e-mails
-				que manda à equipe. A Anthropic guarda os dados nos Estados Unidos e pode processá-los também em
-				países da Europa, da Ásia e na Austrália.
+				Os dados da conversa passam por empresas fora do Brasil. O banco de dados fica em São Paulo, mas o
+				sistema da DW roda nos servidores da Render, nos Estados Unidos. A Resend guarda nos Estados Unidos os
+				e-mails que manda à equipe. A Anthropic guarda os dados nos Estados Unidos e pode processá-los também
+				em países da Europa, da Ásia e na Austrália.
 			</p>
 
 			<h2>Por quanto tempo guardamos</h2>
@@ -132,8 +132,10 @@ export function Privacidade() {
 			</ul>
 			<p>
 				Para pedir, fale com a DW pelo <a href={WHATSAPP}>WhatsApp</a> ou pelo próprio Direct. A equipe
-				confirma que o pedido é seu e responde em até 15 dias os pedidos de cópia, correção, exclusão e de
-				saber com quem compartilhamos. Os outros, uma pessoa da equipe responde na conversa.
+				confirma que o pedido é seu. Se você tem cadastro com a equipe, ela responde em até 15 dias os pedidos
+				de cópia, correção, exclusão e de saber com quem compartilhamos. O prazo para de contar enquanto ela
+				espera algo de você. Os outros pedidos, e os de quem conversou e não tem cadastro, uma pessoa da
+				equipe trata na conversa.
 			</p>
 			<p>
 				A cópia traz o cadastro que a equipe usa, com o resumo do que você contou. As mensagens da conversa

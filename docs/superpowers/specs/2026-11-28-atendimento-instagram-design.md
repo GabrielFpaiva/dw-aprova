@@ -227,6 +227,13 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 
 Seguem em aberto com o Gabriel: quem é o encarregado de dados (e o contato) e a revisão jurídica do texto da página.
 
+Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
+
+- **Corrigir o resumo do lead:** o `CorrigirDados` muda o nome e o WhatsApp, e não a observação, onde ficam a renda, o FGTS e a
+  restrição no nome. A página diz que a pessoa pode pedir a correção.
+- **A resposta sugerida de "com quem compartilhamos"** (`RESPOSTA_COMPARTILHAMENTO`) diz que a DW não compartilha com mais
+  ninguém. Para quem falou com a Duda, faltam as empresas que a página lista.
+
 ## Entregas
 
 Cada uma é uma PR. A 1 e a 2 são independentes; as outras seguem a ordem.

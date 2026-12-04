@@ -25,7 +25,11 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		const enums = readFileSync(join(import.meta.dir, '../../api/src/titular/enums/index.ts'), 'utf8')
 		const prazo = enums.match(/PRAZO_EM_DIAS = (\d+)/)?.[1]
 		expect(prazo).toBeString()
-		expect(texto).toContain(`responde em até ${prazo} dias os pedidos de cópia, correção, exclusão`)
+		expect(texto).toContain(
+			`Se você tem cadastro com a equipe, ela responde em até ${prazo} dias os pedidos de cópia, correção, exclusão`,
+		)
+		// o Hub só registra pedido de cliente ou lead: sem cadastro, não há prazo contado
+		expect(texto).toContain('os de quem conversou e não tem cadastro, uma pessoa da equipe trata na conversa')
 	})
 
 	it('nomeia quem recebe os dados fora da DW, com a Anthropic fora do Brasil (spec, "Dados")', () => {
@@ -34,7 +38,10 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 	})
 
 	it('diz que há envio para fora do Brasil, e para onde, sem citar cláusula que ninguém conferiu', () => {
-		expect(texto).toContain('Parte dos seus dados é enviada para fora do Brasil')
+		// toda a conversa passa pela API, na Virgínia: "parte dos dados" diria menos do que acontece
+		expect(texto).toContain('Esses dados passam por empresas fora do Brasil')
+		expect(texto).toContain('Os dados da conversa passam por empresas fora do Brasil')
+		expect(texto).not.toContain('Parte d')
 		expect(texto).toMatch(/servidores da Render, nos Estados Unidos/)
 		expect(texto).toMatch(/Resend guarda nos Estados Unidos/)
 		expect(texto).toMatch(/Anthropic guarda os dados nos Estados Unidos[^.]*Europa, da Ásia e na Austrália/)
