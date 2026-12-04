@@ -15,3 +15,4 @@ export type ApplicationErrors =
 	| 'FALHA_NO_ENVIO'
 	| 'FALHA_DA_IA'
 	| 'ENVIO_DENTRO_DE_TRANSACAO'
+	| 'ENTREGA_FORA_DA_RODADA'

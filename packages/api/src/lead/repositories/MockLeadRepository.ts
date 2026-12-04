@@ -132,4 +132,10 @@ export class MockLeadRepository extends LeadRepository {
 		await this.save(lead)
 		return lead
 	}
+
+	async completarObservacao(id: string, observacao: string): Promise<void> {
+		const lead = this.registros.get(id)
+		if (!lead || lead.observacao) return
+		this.registros.set(id, Lead.restore({ ...lead.props(), observacao }))
+	}
 }

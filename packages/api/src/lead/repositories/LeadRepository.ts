@@ -87,4 +87,7 @@ export abstract class LeadRepository {
 	 * gravada uma vez só.
 	 */
 	abstract capturar(lead: Lead, tx?: Transaction): Promise<Lead>
+
+	/** Preenche a observação só se ela estiver vazia: o que o Gerente ou a captura já anotou fica (a Duda, entrega 5). */
+	abstract completarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void>
 }

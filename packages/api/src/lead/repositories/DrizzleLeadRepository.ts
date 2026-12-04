@@ -356,6 +356,13 @@ export class DrizzleLeadRepository extends LeadRepository {
 		if (!existente) throw new Error('lead da captura não foi inserido nem encontrado')
 		return toEntity(existente)
 	}
+
+	async completarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(leadTable)
+			.set({ observacao, updatedAt: new Date() })
+			.where(and(eq(leadTable.id, id), isNull(leadTable.observacao)))
+	}
 }
 
 /** O `23505` do Postgres, que o Drizzle embrulha no `cause`. */

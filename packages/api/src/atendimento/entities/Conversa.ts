@@ -172,11 +172,16 @@ export class Conversa extends AggregateRoot {
 		this.tentativas += 1
 	}
 
-	entregue(leadId: string): void {
+	/** Recusa a entrega fora de `QUALIFICANDO` ou com a qualificação incompleta. */
+	exigirEntregavel(): void {
 		this.exigir(EstadoConversa.QUALIFICANDO)
 		if (!this.dados.completa) {
 			throw new BaseError<DomainErrors>('QUALIFICACAO_INCOMPLETA', { faltando: this.dados.faltando() })
 		}
+	}
+
+	entregue(leadId: string): void {
+		this.exigirEntregavel()
 		this.lead = new Id(leadId).value
 		this.estadoAtual = EstadoConversa.ENTREGUE
 	}
