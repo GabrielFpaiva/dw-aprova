@@ -25,6 +25,31 @@ lança, como o `AvisoDaPreAprovacao`.
   `observacao` só é preenchida se estiver vazia (`UPDATE … WHERE observacao IS NULL`).
 - Nenhum dado pessoal na auditoria nem no log. O e-mail ao Gabriel leva o nome e o motivo, porque é para ele agir.
 
+## Revisão da Vigia (04/12)
+
+1. **Lead `SEM_POSSIBILIDADE` com o mesmo WhatsApp:** o `capturar` devolve qualquer lead sem cliente com o telefone,
+   inclusive o que já saiu da fila. Espera a decisão do Gabriel: o lead volta à fila, ou a conversa passa para a equipe com
+   o motivo no e-mail. Teste quando vier: lead da página de captura em `SEM_POSSIBILIDADE` e a Duda entregando a mesma pessoa.
+2. **Ordem das travas:** o `EntregarLead` trava a conversa e depois o lead (o `insert`, o `completarObservacao` e o
+   `KEY SHARE` da FK em `conversa.lead_id`). O `VincularLeadAoCliente` trava o lead e depois a conversa, no `fundir`. Não
+   fecha ciclo: a conversa em `QUALIFICANDO` não tem lead, e o `fundir` só toca conversa que aponta para o lead dele.
+   O risco é o lead achado pelo telefone ser fundido e apagado no meio da rodada, e a FK falhar (23503): a transação da
+   rodada inteira cairia, sem resposta à pessoa. Por isso o `capturar` lê o lead que já existia com `FOR KEY SHARE`
+   (o `fundir` espera a rodada para apagar) e, se ele sumiu enquanto a leitura esperava, insere de novo: a pessoa vira um
+   lead novo na fila, e a rodada segue. Teste de corrida: uma transação de fora trava e apaga o lead, a rodada espera, e
+   termina com um lead novo, sem 23503. Vale também para a página de captura, que usa o mesmo `capturar`.
+4. **Vai o e-mail direto (D-15), sem migration.** Para não perder o aviso num reinício, ao subir a API reenvia para toda
+   conversa que a Duda passou para a equipe nas últimas 24 h, com a chave `atendimento/<conversaId>/<comPessoaDesde>`: o
+   Resend guarda a chave 24 h e não entrega de novo. Para saber quais, o evento `responder` da passagem guarda o
+   `comPessoaDesde` (uma hora, sem dado pessoal); o reenvio só vale se a conversa ainda está nessa passagem. O corpo é o
+   mesmo nas duas vezes, sem a hora do envio; e se o Resend responder 409 (a mesma chave com outro corpo, porque o @ do
+   Instagram veio numa vez e não na outra), conta como já enviado. O motivo vai por categoria (a pessoa pediu alguém, a IA
+   falhou, a Duda não respondeu, teto de 40 respostas), porque o texto livre da IA não pode ir à auditoria.
+   Teste: o e-mail que falhou sai no reenvio, e o que já saiu não sai de novo.
+
+Itens 3 e 5, como a Vigia disse: a chave de idempotência é a do item 4, e a pessoa que já é cliente ganha um lead novo na
+fila, como na página de captura hoje (de propósito).
+
 ## Review Focus
 
 1. A IA chama `entregar_lead` e a gravação falha no meio: o lead não pode existir sem a conversa em `ENTREGUE`, nem o
@@ -69,7 +94,7 @@ Drizzle); ação `entregar_lead` em `acoes.ts` e o título no site.
 - O nome e o @ vêm de `InstagramMessenger.perfil(igsid)`: `GET graph.instagram.com/v27.0/<IGSID>?fields=name,username`
   (Farol, 04/12: as permissões que já temos bastam, e o consentimento nasce da mensagem da pessoa). Só `name` e `username`,
   pedidos na hora do e-mail e não guardados. Se a chamada falha (a pessoa bloqueou a DW, por exemplo), o e-mail sai sem eles.
-- Idempotência: `conversaId` + a hora da passagem (`comPessoaDesde`), para a mesma passagem sair uma vez.
+- Idempotência e reenvio ao subir: ver o item 4 da revisão.
 - Testes: sai com cada motivo; sem variável não sai; falha do provedor vai ao log e a rodada segue; a rodada que não passa
   para a equipe não manda nada.
 
