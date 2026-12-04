@@ -44,4 +44,8 @@ export class MockConversaRepository extends ConversaRepository {
 		for (const [id] of dele) this.registros.delete(id)
 		return dele.length
 	}
+
+	async apagar(id: string): Promise<void> {
+		this.registros.delete(id)
+	}
 }

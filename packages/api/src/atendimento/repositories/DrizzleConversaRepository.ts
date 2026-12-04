@@ -123,4 +123,8 @@ export class DrizzleConversaRepository extends ConversaRepository {
 			.returning({ id: conversaTable.id })
 		return apagadas.length
 	}
+
+	async apagar(id: string, tx: Transaction): Promise<void> {
+		await tx.delete(conversaTable).where(eq(conversaTable.id, id))
+	}
 }

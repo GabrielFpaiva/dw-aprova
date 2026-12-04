@@ -25,6 +25,9 @@ export abstract class ConversaRepository {
 	 */
 	abstract passagensDesde(desde: Date): Promise<PassagemParaAEquipe[]>
 
+	/** Apaga de vez a conversa, com as mensagens. */
+	abstract apagar(id: string, tx: Transaction): Promise<void>
+
 	/**
 	 * Apaga de vez as conversas do titular, com as mensagens, e devolve quantas: a eliminação pedida por ele (entrega 6). A
 	 * ligação é o lead da conversa; quem conversou e não virou lead não é alcançado por aqui.

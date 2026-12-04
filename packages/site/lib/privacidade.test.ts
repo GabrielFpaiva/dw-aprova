@@ -19,7 +19,7 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 	})
 
 	it('os prazos são os do código: a guarda da rotina e a resposta ao titular', () => {
-		expect(texto).toContain(`ficam guardadas por ${MESES_DE_GUARDA} meses`)
+		expect(texto).toContain(`fica guardada por ${MESES_DE_GUARDA} meses`)
 		// lido do arquivo: o enum importa os aliases da API, que o site não resolve
 		const enums = readFileSync(join(import.meta.dir, '../../api/src/titular/enums/index.ts'), 'utf8')
 		const prazo = enums.match(/PRAZO_EM_DIAS = (\d+)/)?.[1]
@@ -45,8 +45,19 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 			expect(texto).toContain(dado)
 	})
 
-	it('a exclusão tem por onde pedir, e não promete apagar tudo', () => {
+	it('a exclusão diz o que sai e o que fica: a conversa sai, o cadastro com o resumo não sai junto', () => {
 		expect(html).toContain(`href="${WHATSAPP}"`)
-		expect(texto).toContain('podem ser mantidos por obrigação legal')
+		expect(texto).toContain('a conversa ligada ao seu cadastro é apagada do sistema da DW')
+		expect(texto).toContain('não é apagado junto com ela')
+		expect(texto).not.toContain('até a exclusão')
+	})
+
+	it('a guarda: com a última mensagem sai tudo o que a Duda anotou; o cadastro da equipe não tem prazo (D-32)', () => {
+		expect(texto).toContain('Quando a última mensagem sai, o resto da conversa sai junto')
+		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
+	})
+
+	it('diz que a Anthropic também recebe o anúncio', () => {
+		expect(texto).toMatch(/Anthropic[^.]*\. Para escrever as respostas, ela recebe[^.]*anúncio/)
 	})
 })

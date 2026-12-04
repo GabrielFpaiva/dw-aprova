@@ -157,7 +157,7 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-7 · Sem nome da campanha na fase 1.** O token do Instagram não lê anúncios; resolver `ad_id → campanha` pede um token
   de System User com `ads_read`. O anúncio já separa o que funciona.
 - **D-8 · 24 h por dia**, sem horário comercial.
-- **D-9 · Mensagens guardadas por 12 meses**, depois apagadas por rotina.
+- **D-9 · Mensagens guardadas por 12 meses**, depois apagadas por rotina. Com a última sai a conversa inteira (D-32).
 - **D-10 · Texto e foto.** Áudio no Direct: pede para escrever (sem transcrição na fase 1).
 - **D-14 · Quem o bot barra (D-11):**
   - **Curiosidade:** diz que só está olhando, ou que não pensa em comprar nos próximos 12 meses, ou não responde a
@@ -216,6 +216,15 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-15, de novo (04/12):** o aviso é o e-mail direto pelo Resend. Sem aviso pelo Hub nesta entrega.
 - **D-15, o "um e-mail por conversa" (decisão do Gabriel, 04/12):** é um e-mail por passagem para a equipe. Se a mesma
   conversa passar de novo, 24 h depois (D-20, D-26), sai outro.
+- **D-30 (decisão do Gabriel, 04/12, como a D-31, a D-32 e a D-33) · A página `/privacidade` diz que a Duda é inteligência artificial.** Na conversa, vale a D-19.
+- **D-31 · A página vai ao ar no merge da entrega 6**, com a Duda ainda desligada.
+- **D-32 · Depois dos 12 meses da D-9, a conversa inteira é apagada quando a última mensagem dela sai:** renda, FGTS, restrição no
+  nome, nome, WhatsApp e o id do Instagram. O lead no Hub continua. A conversa que recebe mensagem nova durante a rotina não é
+  apagada.
+- **D-33 · A conversa com a Duda entra no PDF da cópia dos dados do titular**, em PR separada, depois da entrega 6 e antes de ligar
+  a Duda.
+
+Seguem em aberto com o Gabriel: quem é o encarregado de dados (e o contato) e a revisão jurídica do texto da página.
 
 ## Entregas
 

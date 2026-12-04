@@ -58,7 +58,8 @@ export function Privacidade() {
 				<li>A Meta, dona do Instagram, por onde as mensagens passam.</li>
 				<li>
 					A Anthropic, empresa de inteligência artificial que fica fora do Brasil. Para escrever as respostas,
-					ela recebe as mensagens da conversa e o que você contou sobre a compra.
+					ela recebe as mensagens da conversa, o que você contou sobre a compra e o nome do anúncio que trouxe
+					você.
 				</li>
 				<li>
 					As empresas que hospedam o sistema da DW: a Supabase, com o banco de dados em São Paulo, a Render,
@@ -68,9 +69,13 @@ export function Privacidade() {
 
 			<h2>Por quanto tempo guardamos</h2>
 			<p>
-				As mensagens ficam guardadas por {MESES_DE_GUARDA} meses. Depois disso, uma rotina diária as apaga do
-				sistema da DW. O que você contou sobre a compra e o seu contato não saem nessa rotina: ficam guardados
-				até a exclusão, se você pedir.
+				Cada mensagem fica guardada por {MESES_DE_GUARDA} meses. Depois disso, uma rotina diária a apaga do
+				sistema da DW. Quando a última mensagem sai, o resto da conversa sai junto: o que você contou sobre a
+				compra, o seu nome, o seu WhatsApp, o anúncio e o número da sua conta no Instagram.
+			</p>
+			<p>
+				Se a Duda passou você a um corretor, o cadastro que a equipe usa para falar com você, com o seu nome,
+				o seu WhatsApp e o resumo do que você contou, continua. Hoje ele não tem prazo para sair.
 			</p>
 
 			<h2>Como pedir a exclusão</h2>
@@ -80,8 +85,8 @@ export function Privacidade() {
 				atendido, a conversa ligada ao seu cadastro é apagada do sistema da DW.
 			</p>
 			<p>
-				Alguns dados podem ser mantidos por obrigação legal, como os de uma compra em andamento. A equipe
-				explica o que ficou e o porquê. As mensagens que estão no Instagram seguem as regras da Meta.
+				O cadastro que a equipe usa não é apagado junto com ela. A resposta da equipe diz o que ficou guardado
+				e por quê. As mensagens que estão no Instagram seguem as regras da Meta.
 			</p>
 
 			<p className="termos-versao">Atualizada em dezembro de 2026</p>

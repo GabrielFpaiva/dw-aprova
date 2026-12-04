@@ -58,6 +58,8 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	copiasOrfas: z.number(),
 	/** Mensagens da Duda com mais de 12 meses, apagadas de vez (D-9 do atendimento). */
 	mensagensApagadas: z.number(),
+	/** Conversas da Duda que saíram inteiras, porque a última mensagem passou da guarda (D-32). */
+	conversasApagadas: z.number(),
 	/** Follow-ups mensais que venceram e foram avisados (task 71). */
 	followUpsAvisados: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
@@ -113,6 +115,7 @@ export class RodarRotinaDiaria extends Handler<
 			copiasExpiradas: 0,
 			copiasOrfas: 0,
 			mensagensApagadas: 0,
+			conversasApagadas: 0,
 			followUpsAvisados: 0,
 			pulados: 0,
 			falhas: 0,
@@ -191,8 +194,9 @@ export class RodarRotinaDiaria extends Handler<
 		if (guarda !== 'ok') contagem[guarda] += 1
 		for (const conversaId of comMensagemAntiga) {
 			const resultado = await this.tentar(async () => {
-				const { apagadas } = await this.apagarMensagens.execute({ conversaId, antesDe }, ctx)
+				const { apagadas, conversaApagada } = await this.apagarMensagens.execute({ conversaId, antesDe }, ctx)
 				contagem.mensagensApagadas += apagadas
+				if (conversaApagada) contagem.conversasApagadas += 1
 			})
 			if (resultado !== 'ok') contagem[resultado] += 1
 		}
