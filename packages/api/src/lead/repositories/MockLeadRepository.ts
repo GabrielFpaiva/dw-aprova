@@ -6,7 +6,7 @@ import type { ApplicationErrors } from '@lead/errors'
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
-import { LeadRepository } from './LeadRepository'
+import { type ApagadoComOLead, type LeadParaApagar, LeadRepository } from './LeadRepository'
 
 /**
  * O escopo do lead é o escopo do cliente dele, e o mock não tem join — então ele pergunta ao
@@ -144,5 +144,23 @@ export class MockLeadRepository extends LeadRepository {
 		const lead = this.registros.get(id)
 		if (lead)
 			this.registros.set(id, Object.assign(Object.create(Object.getPrototypeOf(lead)), lead, { observacao }))
+	}
+
+	/** Sem auditoria, mensagem nem pedido no mock: o contato é o nascimento. */
+	async travarParaApagar(id: string): Promise<LeadParaApagar | null> {
+		const lead = this.registros.get(id)
+		if (!lead) return null
+		return {
+			comCliente: lead.clienteId !== null,
+			ultimoContato: this.nascidos.get(id) ?? new Date(0),
+			envioVivo: false,
+			pedidosAbertos: 0,
+		}
+	}
+
+	async apagarSemCliente(id: string): Promise<ApagadoComOLead> {
+		this.registros.delete(id)
+		this.nascidos.delete(id)
+		return { conversas: 0, envios: 0, notificacoes: 0, pedidos: 0 }
 	}
 }

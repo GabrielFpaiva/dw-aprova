@@ -3,6 +3,25 @@ import type { Lead } from '@lead/entities'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
+/** O que diz se o lead pode sair pela guarda de 12 meses (D-35), lido com as travas tomadas. */
+export interface LeadParaApagar {
+	comCliente: boolean
+	/** `ultimoContatoDoLead`: o mais recente entre o nascimento, a ação de alguém, a mensagem e o pedido da pessoa. */
+	ultimoContato: Date
+	/** Um envio ao corretor esperando aceite em `agora`. */
+	envioVivo: boolean
+	/** Pedidos do titular ainda sem resposta: o pedido só fica sem titular depois de encerrado. */
+	pedidosAbertos: number
+}
+
+/** O que saiu com o lead sem cliente (D-35). Os pedidos não saem: ficam sem titular. */
+export interface ApagadoComOLead {
+	conversas: number
+	envios: number
+	notificacoes: number
+	pedidos: number
+}
+
 export abstract class LeadRepository {
 	/**
 	 * A busca por id pede o escopo, como `findMany` já pedia. O lead não tem carteira própria
@@ -93,4 +112,17 @@ export abstract class LeadRepository {
 
 	/** Troca a observação: o lead que volta à fila pela Duda leva o resumo dela (D-29). */
 	abstract trocarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void>
+
+	/**
+	 * Trava o que a exclusão do lead toca, na ordem do vínculo ao cliente (`VincularLeadAoCliente`: os pedidos, o lead, as
+	 * conversas), e lê, depois das travas, o que diz se ele pode sair. Nulo se o lead não existe mais.
+	 */
+	abstract travarParaApagar(id: string, agora: Date, tx: Transaction): Promise<LeadParaApagar | null>
+
+	/**
+	 * Apaga o lead sem cliente (D-35) com as conversas da Duda ligadas a ele, os envios ao corretor e as notificações do lead.
+	 * Os pedidos do titular, que devem estar encerrados, ficam sem titular, com `titular_apagado_em = agora`. Quem chama já
+	 * passou pelo `travarParaApagar` na mesma transação.
+	 */
+	abstract apagarSemCliente(id: string, agora: Date, tx: Transaction): Promise<ApagadoComOLead>
 }

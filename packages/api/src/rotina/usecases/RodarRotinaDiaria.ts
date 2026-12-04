@@ -1,6 +1,9 @@
 import { diaNoNegocio } from '@followup/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Relogio } from '@hub/objects'
+import { limiteSemContato } from '@lead/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ApagarLeadSemContato } from '@lead/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
@@ -27,7 +30,7 @@ import { SinalizarProcessoParado } from './SinalizarProcessoParado'
 const DIA_MS = 24 * 60 * 60 * 1000
 
 /** Os códigos de "outra execução já fez isto": não é falha, é corrida perdida. */
-const PULADOS = new Set(['JA_SINALIZADO', 'COPIA_JA_EXPIRADA'])
+const PULADOS = new Set(['JA_SINALIZADO', 'COPIA_JA_EXPIRADA', 'LEAD_AINDA_EM_USO', 'LEAD_NAO_ENCONTRADO'])
 const HORA_MS = 60 * 60 * 1000
 
 /**
@@ -55,6 +58,10 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	copiasOrfas: z.number(),
 	/** Follow-ups mensais que venceram e foram avisados (task 71). */
 	followUpsAvisados: z.number(),
+	/** Leads sem cliente sem contato há 12 meses (D-35): os que a guarda tira. Contados sempre. */
+	leadsSemContato: z.number(),
+	/** Os que saíram de fato: só com `LIMPEZA_DE_LEADS=apagar`. */
+	leadsApagados: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
 	resumos: z.number(),
 })
@@ -93,6 +100,7 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly expirarCopia: ExpirarCopiaDoTitular,
 		private readonly varrerCopias: VarrerCopiasOrfas,
 		private readonly avisarFollowUp: AvisarFollowUpDoDia,
+		private readonly apagarLead: ApagarLeadSemContato,
 	) {
 		super()
 	}
@@ -107,6 +115,8 @@ export class RodarRotinaDiaria extends Handler<
 			copiasExpiradas: 0,
 			copiasOrfas: 0,
 			followUpsAvisados: 0,
+			leadsSemContato: 0,
+			leadsApagados: 0,
 			pulados: 0,
 			falhas: 0,
 		}
@@ -186,6 +196,30 @@ export class RodarRotinaDiaria extends Handler<
 			const resultado = await this.tentar(() => this.avisarFollowUp.execute({ followUpId }, ctx))
 			if (resultado === 'ok') contagem.followUpsAvisados += 1
 			else contagem[resultado] += 1
+		}
+
+		/**
+		 * D-35: apagar não tem volta, então a rotina nasce só contando. O Gabriel vê o número de produção e liga
+		 * `LIMPEZA_DE_LEADS=apagar` no Render; qualquer outro valor só conta. Antes do resumo, como o resto.
+		 */
+		let leads: string[] = []
+		const lidos = await this.tentar(async () => {
+			leads = await this.candidatos.leadsSemContato(limiteSemContato(agora), agora)
+		})
+		if (lidos !== 'ok') contagem[lidos] += 1
+		contagem.leadsSemContato = leads.length
+		if (process.env.LIMPEZA_DE_LEADS === 'apagar') {
+			for (const leadId of leads) {
+				const resultado = await this.tentar(() =>
+					this.apagarLead.execute({ leadId, antesDe: limiteSemContato(agora), agora }, ctx),
+				)
+				if (resultado === 'ok') contagem.leadsApagados += 1
+				else contagem[resultado] += 1
+			}
+		} else if (leads.length > 0) {
+			console.info(
+				`rotina diária: ${leads.length} lead(s) sem cliente sem contato há 12 meses, só contados (LIMPEZA_DE_LEADS=apagar apaga)`,
+			)
 		}
 
 		const resumos = await enviarResumoDiario()

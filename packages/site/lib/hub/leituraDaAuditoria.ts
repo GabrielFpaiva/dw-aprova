@@ -145,6 +145,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
+	apagar_lead_sem_contato: { titulo: 'Lead apagado depois de 12 meses sem contato', tipo: 'ACESSO_NEGADO' },
 	// o envio do lead, com aceite em 5 minutos (task 63); o destino pode ser outra gerente (task 118)
 	enviar_lead: { titulo: 'Lead enviado para aceite', tipo: 'LEAD_LIBERADO' },
 	aceitar_lead: { titulo: 'Lead aceito', tipo: 'LEAD_LIBERADO' },

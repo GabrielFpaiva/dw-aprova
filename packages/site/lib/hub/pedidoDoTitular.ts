@@ -47,6 +47,9 @@ const ERRO_DO_PEDIDO: Record<string, string> = {
 	TELEFONE_DE_OUTRO_LEAD:
 		'Outro lead da página de contato já tem esse WhatsApp. Se for a mesma pessoa, vincule os dois ao cliente na fila de leads.',
 	LEAD_NAO_ENCONTRADO: 'O lead deste pedido não está mais na fila. Recarregue a página.',
+	OUTRO_PEDIDO_ABERTO:
+		'Este lead tem outro pedido em aberto. Responda ou recuse o outro antes: a eliminação apaga o lead.',
+	TITULAR_APAGADO: 'O titular deste pedido foi apagado: não há mais a quem mandar.',
 }
 
 const codigoDe = (erro: unknown) => (erro instanceof ErroDaApi ? erro.codigo : null)

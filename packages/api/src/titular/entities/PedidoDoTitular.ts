@@ -45,6 +45,11 @@ export interface PedidoDoTitularProps {
 	encerradoEm: Date | null
 	/** A cópia viva do pedido `COPIA` (entrega 2); nula antes de gerar e depois que a rotina apaga. */
 	copia: CopiaDoPedido | null
+	/**
+	 * Quando o titular, um lead sem cliente, foi apagado (D-35). Só o pedido encerrado fica assim, sem cliente nem lead: é a
+	 * prova de que a DW respondeu. Ausente vale nulo.
+	 */
+	titularApagadoEm?: Date | null
 }
 
 /** As chaves da cópia no bucket de cópias. A URL assinada nunca entra aqui. */
@@ -125,6 +130,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		private canalDaResposta: CanalResposta | null,
 		private encerrado: Date | null,
 		private copiaAtual: CopiaDoPedido | null,
+		private apagadoEm: Date | null = null,
 	) {
 		super(id)
 	}
@@ -194,8 +200,12 @@ export class PedidoDoTitular extends AggregateRoot {
 			corromper('só pedido de cópia tem cópia', props.tipo)
 		}
 		const leadId = props.leadId ?? null
-		if (!umTitular(props.clienteId, leadId)) {
+		const titularApagadoEm = props.titularApagadoEm ?? null
+		if (titularApagadoEm === null && !umTitular(props.clienteId, leadId)) {
 			corromper('o titular é um cliente ou um lead, nunca os dois', { clienteId: props.clienteId, leadId })
+		}
+		if (titularApagadoEm !== null && (props.clienteId !== null || leadId !== null || !final)) {
+			corromper('só o pedido encerrado fica sem titular depois de apagado', { estado: props.estado })
 		}
 
 		return new PedidoDoTitular(
@@ -217,6 +227,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			props.respostaCanal,
 			props.encerradoEm,
 			props.copia,
+			titularApagadoEm,
 		)
 	}
 
@@ -240,6 +251,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			registradoPor: this.registradoPor.value,
 			encerradoEm: this.encerrado,
 			copia: this.copiaAtual,
+			titularApagadoEm: this.apagadoEm,
 		}
 	}
 
@@ -253,8 +265,14 @@ export class PedidoDoTitular extends AggregateRoot {
 		return this.lead
 	}
 
-	/** O titular numa referência só: é o que a cópia dos dados lê. */
+	/** Quando o titular, um lead sem cliente, foi apagado (D-35); nulo enquanto ele existe. */
+	get titularApagadoEm(): Date | null {
+		return this.apagadoEm
+	}
+
+	/** O titular numa referência só: é o que a cópia dos dados lê. O apagado (D-35) não tem mais o que ler. */
 	get titular(): TitularDoPedido {
+		if (this.apagadoEm) throw new BaseError<DomainErrors>('TITULAR_APAGADO', { id: this.id.value })
 		return this.cliente
 			? { tipo: 'CLIENTE', id: this.cliente.value }
 			: { tipo: 'LEAD', id: (this.lead as Id).value }

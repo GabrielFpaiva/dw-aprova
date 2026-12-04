@@ -482,6 +482,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **O mesmo alvo com dois destinos (e-mail e sino).** `caminhoNoHub` (`shared/notificacao/email.ts`) e
   `destinoDaNotificacao` (`site/lib/hub/notificacoes.ts`) são cópias: corrigir um pede o outro, com o mesmo
   teste de papel nos dois. *#349 (task 118), aviso de documento.*
+- **Régua de "contato" que lê um lado só da conversa.** A guarda de 12 meses do lead contava só a mensagem da pessoa, e a
+  equipe respondendo pelo Direct (autor `EQUIPE`) não segurava o lead: o lead que a equipe atendia sairia. Quando a regra
+  diz "contato" ou "ação de alguém", liste cada autor que a tabela guarda e decida um por um (aqui, a Duda é o sistema e não
+  conta). *Revisão antes de abrir a #421, `ultimoContatoDoLead`.*
 
 ### 3. Estado assíncrono na tela
 

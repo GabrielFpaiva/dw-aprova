@@ -230,7 +230,9 @@ export default function SeuApartamento() {
 					</p>
 					<p>
 						Ao continuar, você solicita esse atendimento e será encaminhado ao WhatsApp. Para pedir
-						informações, correção ou exclusão do seu cadastro, <a href={WHATSAPP}>fale com a DW</a>.
+						informações, correção ou exclusão do seu cadastro, <a href={WHATSAPP}>fale com a DW</a>. Quando o
+						pedido de exclusão é atendido e você ainda não é cliente da DW, o cadastro é apagado, com as
+						conversas ligadas a ele.
 					</p>
 					<p>
 						Com sua permissão, o Pixel da Meta mede visitas e cadastros nesta página por meio de cookies e

@@ -22,6 +22,11 @@ export type DomainErrors =
 
 export type ApplicationErrors =
 	| 'LEAD_NAO_ENCONTRADO'
+	/**
+	 * O lead não sai pela guarda de 12 meses (D-35): teve contato desde o limite, ganhou cliente, tem envio esperando aceite
+	 * ou pedido do titular em aberto. Na rotina é corrida perdida, não falha.
+	 */
+	| 'LEAD_AINDA_EM_USO'
 	| 'LEAD_JA_ABERTO'
 	| 'CLIENTE_NAO_ENCONTRADO'
 	| 'JORNADA_NAO_BLOQUEADA'

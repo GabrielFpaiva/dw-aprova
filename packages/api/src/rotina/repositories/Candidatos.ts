@@ -1,4 +1,5 @@
 import { RETOMADO } from '@followup/repositories'
+import { ultimoContatoDoLead } from '@lead/repositories/contatoDoLead'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS, eventoAuditoria } from '@shared/db/drizzle/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -60,6 +61,11 @@ export abstract class Candidatos {
 	 * para essa data — o mais atrasado primeiro. Quem arbitra duas execuções é a trava da linha.
 	 */
 	abstract followUpsDoDia(hoje: string): Promise<string[]>
+	/**
+	 * Os leads sem cliente sem contato desde `limite` (D-35), sem envio esperando aceite em `agora` nem pedido do titular em
+	 * aberto: os que a guarda de 12 meses tira. O mais antigo primeiro.
+	 */
+	abstract leadsSemContato(limite: Date, agora: Date): Promise<string[]>
 }
 
 const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
@@ -71,6 +77,26 @@ export function chaveDoDesde(desde: Date): string {
 
 @injectable()
 export class DrizzleCandidatos extends Candidatos {
+	/** shortcut: lê todo lead sem cliente uma vez por dia, com três subconsultas por linha; com milhares de leads, um índice ou uma coluna do último contato. */
+	async leadsSemContato(limite: Date, agora: Date): Promise<string[]> {
+		const { rows } = await db.execute<{ id: string }>(sql`
+			select l.id from lead l
+			where l.cliente_id is null
+				and not exists (
+					select 1 from envio_de_lead e
+					where e.lead_id = l.id and e.aceita_em is null and e.recusada_em is null
+						and e.expira_em > ${agora.toISOString()}
+				)
+				and not exists (
+					select 1 from pedido_titular p
+					where p.lead_id = l.id and p.estado not in ('RESPONDIDO', 'RECUSADO')
+				)
+				and ${ultimoContatoDoLead(sql`l.id`, sql`l.created_at`)} < ${limite.toISOString()}
+			order by l.created_at, l.id
+		`)
+		return rows.map(linha => linha.id)
+	}
+
 	async processosParados(limite: Date): Promise<ProcessoParado[]> {
 		const { rows } = await db.execute<{ processo_id: string; cliente_id: string; desde: string }>(sql`
 			select p.id as processo_id, n.cliente_id,

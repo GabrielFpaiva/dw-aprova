@@ -532,6 +532,30 @@ describe('PedidoDoTitular · titular lead da captura (task 75)', () => {
 		)
 	})
 
+	it('o titular apagado (D-35): só o pedido encerrado fica sem titular, e quem pede o titular ouve TITULAR_APAGADO', () => {
+		const respondido = emAnalise()
+		respondido.responder('feito', { canal: null }, ADMIN, AGORA)
+		const semTitular = { clienteId: null, leadId: null, titularApagadoEm: AGORA }
+
+		const apagado = PedidoDoTitular.restore({ ...respondido.props(), ...semTitular })
+		expect(apagado.titularApagadoEm).toEqual(AGORA)
+		expect(apagado.clienteId).toBeNull()
+		expect(erro(() => apagado.titular)).toBe('TITULAR_APAGADO')
+		expect(PedidoDoTitular.restore(apagado.props()).props()).toEqual(apagado.props())
+
+		// o aberto ainda vai ser respondido a alguém; com titular, a data não cabe; sem os dois, falta a data
+		expect(erro(() => PedidoDoTitular.restore({ ...emAnalise().props(), ...semTitular }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(erro(() => PedidoDoTitular.restore({ ...respondido.props(), titularApagadoEm: AGORA }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(erro(() => PedidoDoTitular.restore({ ...respondido.props(), clienteId: null }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(respondido.titularApagadoEm).toBeNull()
+	})
+
 	it('o lead vinculado ao cliente leva o pedido: o titular passa a ser o cliente, sem evento no histórico', () => {
 		const p = doLead()
 		p.marcarEventosGravados()
