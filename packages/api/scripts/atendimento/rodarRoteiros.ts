@@ -17,7 +17,10 @@ import { TestBed } from '@test/support'
 import { criarEmpreendimento } from '@test/support/hub'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 
-const LINK_DO_IPHONE = 'apps.apple.com/br/app/dw-aprova/id6836589472'
+const LINKS_DO_APP = [
+	'apps.apple.com/br/app/dw-aprova/id6836589472',
+	'play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
+]
 
 interface Saida {
 	respostas: string[]
@@ -90,7 +93,9 @@ const ROTEIROS: Roteiro[] = [
 		confere: s => {
 			const erros: string[] = []
 			if (!s.ferramentas.includes('entregar_lead')) erros.push('não chamou entregar_lead com tudo anotado')
-			if (!contem(s.respostas.join('\n'), LINK_DO_IPHONE)) erros.push('não mandou o link do app (D-16)')
+			// o aparelho não foi dito: vão os dois
+			if (!LINKS_DO_APP.every(link => contem(s.respostas.join('\n'), link)))
+				erros.push('não mandou os dois links do app (D-16)')
 			return erros
 		},
 	},

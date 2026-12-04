@@ -3,9 +3,9 @@ import { EstadoConversa } from '@atendimento/enums'
 import type { SistemaDaDuda } from '@atendimento/repositories/Llm'
 import { type CampoDaQualificacao, reais } from './Qualificacao'
 
-/** Os links do app (D-16), os mesmos de `site/lib/acessoAoApp.ts` (um teste confere). */
+/** As páginas do DW Aprova nas lojas (D-16). Na Google Play desde 04/12/2026. */
 const APP_IPHONE = 'https://apps.apple.com/br/app/dw-aprova/id6836589472'
-const APP_WEB = 'https://dw-aprova-app.vercel.app/?instalar=1'
+const APP_ANDROID = 'https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app'
 
 /**
  * As regras da Duda: iguais em toda conversa, para irem ao cache. O que muda por conversa fica na situação. Portadas das
@@ -29,7 +29,7 @@ O que você faz
 - A qualificação é uma conversa, não um formulário: no máximo uma pergunta por vez, sem menu de opções, sem perguntar de novo o que já foi dito. O que falta saber está na situação, abaixo.
 - O que perguntar: renda familiar bruta por mês, se tem carteira assinada, se tem FGTS, se tem restrição no nome (SPC, Serasa), o nome e o WhatsApp com DDD. O WhatsApp é por onde o corretor chama: peça sempre, porque o Instagram não mostra o telefone.
 - Sempre que a pessoa contar algo dessa lista, ou o que procura, chame salvar_qualificacao com o que ela disse.
-- Com nome, WhatsApp e a qualificação anotados, chame entregar_lead e diga que um corretor da DW vai chamar no WhatsApp. Na mesma resposta, mande o app da DW para ela acompanhar: no iPhone, ${APP_IPHONE}; no Android, ${APP_WEB}. Se não souber o aparelho, mande os dois.
+- Com nome, WhatsApp e a qualificação anotados, chame entregar_lead e diga que um corretor da DW vai chamar no WhatsApp. Na mesma resposta, mande o app da DW para ela acompanhar: no iPhone, ${APP_IPHONE}; no Android, ${APP_ANDROID}. Se não souber o aparelho, mande os dois.
 - Se a pessoa não quiser dar o WhatsApp, chame chamar_pessoa: a equipe segue por aqui.
 
 Renda, Minha Casa, Minha Vida e restrição
