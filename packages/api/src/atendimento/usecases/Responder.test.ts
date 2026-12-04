@@ -15,6 +15,7 @@ import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { db } from '@shared/db/drizzle'
 import { mensagem } from '@shared/db/drizzle/schema'
 import { eventosDe, TABELAS, TestBed } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { criarEmpreendimento } from '@test/support/hub'
 import { asc } from 'drizzle-orm'
 import { ReceberMensagem } from './ReceberMensagem'
@@ -102,7 +103,7 @@ describe('Responder', () => {
 		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Oi! Sou a Duda.', 'Qual a renda da sua família?'])
 		expect((await doBot()).every(l => l.idExterno?.startsWith('mid.mock.'))).toBe(true)
 		expect(await ultimoEvento()).toEqual({
-			resultado: 'respondeu',
+			resultado: 'resposta',
 			ferramentas: [],
 			estado: 'QUALIFICANDO',
 			partes: 2,
@@ -343,6 +344,14 @@ describe('Responder', () => {
 			await pessoaEscreve('oi?')
 			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
 			expect(llm.pedidos).toEqual([])
+		})
+
+		it('dentro da transação de outro usecase, recusa antes de chamar a IA (Codex na #412)', async () => {
+			const conversaId = await pessoaEscreve()
+			const erro = await erroDe(db.transaction(tx => usecase.execute({ conversaId }, { tx })))
+			expect(erro.code).toBe('ENVIO_DENTRO_DE_TRANSACAO')
+			expect(llm.pedidos).toEqual([])
+			expect(messenger.enviadas).toEqual([])
 		})
 
 		it('a equipe entra enquanto a IA pensa: nada gravado nem enviado', async () => {

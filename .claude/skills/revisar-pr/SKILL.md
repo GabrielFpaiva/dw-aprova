@@ -199,6 +199,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   conexão e as travas enquanto o provedor demora (sem prazo, para sempre), e o e-mail entregue antes de um
   rollback leva um código que nunca verifica. Grave, faça o commit, entregue depois com prazo (`entregarCodigo`),
   e diga o que acontece quando a entrega falha. *#269, `enviarCodigoDoDesafio`.*
+- **Rede "depois do commit" com a transação de quem chama.** O `withTransaction` reusa o `ctx.tx`: no usecase aninhado, o
+  fim do callback não é o commit, e o envio logo abaixo sai antes dele; um rollback apaga a linha do que já foi à pessoa.
+  Usecase que fala com a rede depois de gravar recusa rodar com `ctx.tx` (`ENVIO_DENTRO_DE_TRANSACAO`). *Codex na #412,
+  `EnviarMensagem`; o `Responder` tinha o mesmo.*
+- **Auditoria que diz "feito" gravada antes do efeito externo.** O evento entra na transação, o envio vem depois e pode
+  falhar: a A12 dizia "Duda respondeu" de uma mensagem que nunca saiu. O título diz que é a tentativa, e a entrega fica
+  onde o resultado é gravado (o `id_externo` da mensagem). *Codex na #412, `enviar_mensagem`.*
 - **Orçamento conferido em linhas diferentes.** A trava de linha não serializa quem conta "quantos deste CPF"
   e grava cada um no seu registro novo: cinco pedidos leem a mesma contagem e passam todos. Trave a chave comum
   (`pg_advisory_xact_lock` pelo hash) antes de contar. *#269, envios do código.*

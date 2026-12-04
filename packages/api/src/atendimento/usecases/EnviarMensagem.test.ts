@@ -101,6 +101,16 @@ describe('EnviarMensagem', () => {
 		expect(messenger.enviadas).toEqual([])
 	})
 
+	it('dentro da transação de outro usecase, recusa: o envio sairia antes do commit (Codex na #412)', async () => {
+		const conversaId = await conversaDaPessoa()
+
+		const erro = await erroDe(db.transaction(tx => usecase.execute({ conversaId, texto: 'oi' }, { tx })))
+
+		expect(erro.code).toBe('ENVIO_DENTRO_DE_TRANSACAO')
+		expect(messenger.enviadas).toEqual([])
+		expect(await doBot()).toEqual([])
+	})
+
 	it('conversa que não existe', async () => {
 		const erro = await erroDe(usecase.execute({ conversaId: crypto.randomUUID(), texto: 'oi' }))
 		expect(erro.code).toBe('CONVERSA_NAO_ENCONTRADA')

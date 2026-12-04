@@ -14,3 +14,4 @@ export type ApplicationErrors =
 	| 'FORA_DA_JANELA'
 	| 'FALHA_NO_ENVIO'
 	| 'FALHA_DA_IA'
+	| 'ENVIO_DENTRO_DE_TRANSACAO'

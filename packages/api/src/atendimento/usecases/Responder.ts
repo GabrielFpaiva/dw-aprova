@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { Conversa, Mensagem } from '@atendimento/entities'
 import { AutorMensagem, EstadoConversa } from '@atendimento/enums'
+import type { ApplicationErrors } from '@atendimento/errors'
 import { atendimentoLigado } from '@atendimento/ligado'
 import {
 	type ChamadaDaDuda,
@@ -87,6 +88,8 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		// com a transação de quem chama, a IA e o envio rodariam antes do commit dela
+		if (ctx.tx) throw new BaseError<ApplicationErrors>('ENVIO_DENTRO_DE_TRANSACAO')
 		const lida = await this.conversas.findById(input.conversaId)
 		const historico = lida ? await this.mensagens.recentes(lida.id.value, HISTORICO_MAXIMO) : []
 		const ultima = historico.at(-1)
@@ -123,7 +126,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				ctx,
 				conversa.id.value,
 				{
-					resultado: rodada.motivo ? 'texto_fixo' : 'respondeu',
+					resultado: rodada.motivo ? 'texto_fixo' : 'resposta',
 					estado: conversa.estado,
 					ferramentas: rodada.ferramentas,
 					partes: partes.length,
