@@ -49,4 +49,12 @@ export class MockMensagemRepository extends MensagemRepository {
 		)
 		return daPessoa.reduce<Date | null>((ultima, m) => (ultima && ultima >= m.em ? ultima : m.em), null)
 	}
+
+	async respostasDoBotDesde(conversaId: string, desde: Date): Promise<number> {
+		const daConversa = this.registros.filter(m => m.conversaId === conversaId)
+		return daConversa.filter(
+			(m, i) =>
+				m.autor === AutorMensagem.BOT && daConversa[i - 1]?.autor !== AutorMensagem.BOT && m.em >= desde,
+		).length
+	}
 }

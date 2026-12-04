@@ -564,6 +564,18 @@ export const DADOS_POR_ACAO = {
 		nova: z.boolean(),
 		estado: z.string(),
 	}),
+	/**
+	 * Uma rodada da Duda. `resultado`: `respondeu`, `texto_fixo` (a IA falhou ou o teto de 40 respostas em 24 h, no
+	 * `motivo`), `desistiu` (a equipe entrou ou a pessoa escreveu de novo enquanto a IA pensava) ou `nada`. `ferramentas`:
+	 * as que deram certo, na ordem; `entregar_lead` nela é a intenção de entregar (o lead nasce na entrega 5).
+	 */
+	responder: z.object({
+		resultado: z.string(),
+		ferramentas: z.array(z.string()),
+		estado: z.string(),
+		partes: z.number(),
+		motivo: z.string().optional(),
+	}),
 	/** Resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. */
 	enviar_mensagem: z.object({ partes: z.number() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado

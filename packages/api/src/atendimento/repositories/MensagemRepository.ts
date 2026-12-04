@@ -23,6 +23,12 @@ export abstract class MensagemRepository {
 	/** Apaga as partes que nunca saíram, depois de uma falha no envio. */
 	abstract apagar(ids: string[], tx?: Transaction): Promise<void>
 
+	/**
+	 * Quantas respostas o bot deu desde `desde`, para o teto de custo: uma resposta é uma sequência de mensagens `BOT`
+	 * seguidas (as partes de uma rodada), contada pela primeira delas.
+	 */
+	abstract respostasDoBotDesde(conversaId: string, desde: Date, tx?: Transaction): Promise<number>
+
 	/** A hora da última mensagem da pessoa, que abre a janela de 24 h da Meta. */
 	abstract ultimaDaPessoa(conversaId: string, tx?: Transaction): Promise<Date | null>
 }

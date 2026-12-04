@@ -87,6 +87,24 @@ const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository;
 			expect(await repo.ultimaDaPessoa(conversaId)).toEqual(depois)
 		})
 
+		it('conta as respostas do bot desde uma hora: cada sequência de mensagens BOT seguidas é uma', async () => {
+			const autores = ['PESSOA', 'BOT', 'BOT', 'PESSOA', 'BOT', 'EQUIPE', 'BOT', 'BOT'] as const
+			for (const [i, autor] of autores.entries()) {
+				await repo.registrar(
+					Mensagem.criar({
+						conversaId,
+						autor: AutorMensagem[autor],
+						texto: `m${i}`,
+						em: new Date(T.getTime() + i * 60_000),
+					}),
+				)
+			}
+			expect(await repo.respostasDoBotDesde(conversaId, T)).toBe(3)
+			// a sequência que começou antes da hora não conta
+			expect(await repo.respostasDoBotDesde(conversaId, new Date(T.getTime() + 2 * 60_000))).toBe(2)
+			expect(await repo.respostasDoBotDesde(crypto.randomUUID(), T)).toBe(0)
+		})
+
 		it('as últimas, da mais antiga para a mais nova, mesmo na mesma hora', async () => {
 			for (const texto of ['um', 'dois', 'três']) await repo.registrar(mensagem(texto))
 			const recentes = await repo.recentes(conversaId, 2)

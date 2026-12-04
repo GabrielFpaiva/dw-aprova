@@ -1,0 +1,425 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import type Anthropic from '@anthropic-ai/sdk'
+import { Mensagem } from '@atendimento/entities'
+import { AutorMensagem, Canal, EstadoConversa, MotivoDaBarra } from '@atendimento/enums'
+import { INSTANCE_REGISTRY } from '@atendimento/registry'
+import {
+	ConversaRepository,
+	InstagramMessenger,
+	Llm,
+	MensagemRepository,
+	type MockInstagramMessenger,
+	type MockLlm,
+} from '@atendimento/repositories'
+import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { db } from '@shared/db/drizzle'
+import { mensagem } from '@shared/db/drizzle/schema'
+import { eventosDe, TABELAS, TestBed } from '@test/support'
+import { criarEmpreendimento } from '@test/support/hub'
+import { asc } from 'drizzle-orm'
+import { ReceberMensagem } from './ReceberMensagem'
+import { Responder, TEXTO_SEM_IA } from './Responder'
+
+const PESSOA = '1784140000000001'
+const MINUTO = 60_000
+const QUALIFICACAO_VAZIA = {
+	renda_reais: null,
+	carteira_assinada: null,
+	fgts: null,
+	restricao_no_nome: null,
+	nome: null,
+	telefone: null,
+	interesse: null,
+}
+
+describe('Responder', () => {
+	let bed: TestBed
+	let usecase: Responder
+	let receber: ReceberMensagem
+	let conversas: ConversaRepository
+	let mensagens: MensagemRepository
+	let llm: MockLlm
+	let messenger: MockInstagramMessenger
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, ESTOQUE_REGISTRY],
+			tables: TABELAS,
+		})
+		usecase = bed.resolve(Responder)
+		receber = bed.resolve(ReceberMensagem)
+		conversas = bed.resolve(ConversaRepository)
+		mensagens = bed.resolve(MensagemRepository)
+		llm = bed.resolve<MockLlm>(Llm)
+		messenger = bed.resolve<MockInstagramMessenger>(InstagramMessenger)
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		llm.limpar()
+		messenger.limpar()
+		process.env.ATENDIMENTO_LIGADO = 'true'
+	})
+
+	afterEach(() => {
+		delete process.env.ATENDIMENTO_LIGADO
+	})
+
+	afterAll(async () => {
+		await bed.destroy()
+	})
+
+	let mids = 0
+	const pessoaEscreve = async (texto = 'oi', em = new Date()) =>
+		(await receber.execute({ contato: PESSOA, mid: `mid.p${++mids}`, texto, em, eco: false, anuncio: null }))
+			.conversaId
+	const equipeEscreve = () =>
+		receber.execute({
+			contato: PESSOA,
+			mid: `mid.e${++mids}`,
+			texto: 'Oi, aqui é a Ana',
+			em: new Date(),
+			eco: true,
+			anuncio: null,
+		})
+	const conversa = () => conversas.findByContato(Canal.INSTAGRAM, PESSOA)
+	const doBot = async () =>
+		(await db.select().from(mensagem).orderBy(asc(mensagem.ordem))).filter(l => l.autor === 'BOT')
+	const ultimoEvento = async () => (await eventosDe('responder')).at(-1)?.dados
+	/** O `tool_result` que a IA recebeu na volta `n` (a partir de 1). */
+	const resultadoNaVolta = (n: number) => {
+		const ultimo = llm.pedidos[n - 1]?.historico.at(-1)
+		const blocos = (ultimo?.content ?? []) as Anthropic.Beta.BetaToolResultBlockParam[]
+		return blocos[0]
+	}
+
+	it('responde em partes, grava como BOT com o mid e audita sem conteúdo', async () => {
+		const conversaId = await pessoaEscreve()
+		llm.roteiro({ texto: 'Oi! Sou a Duda.\n\nQual a renda da sua família?' })
+
+		expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 2 })
+
+		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Oi! Sou a Duda.', 'Qual a renda da sua família?'])
+		expect((await doBot()).every(l => l.idExterno?.startsWith('mid.mock.'))).toBe(true)
+		expect(await ultimoEvento()).toEqual({
+			resultado: 'respondeu',
+			ferramentas: [],
+			estado: 'QUALIFICANDO',
+			partes: 2,
+		})
+		expect(JSON.stringify(await eventosDe('responder'))).not.toContain(PESSOA)
+	})
+
+	it('a IA recebe o histórico, as regras, a situação e as sete ferramentas', async () => {
+		await pessoaEscreve('oi')
+		const conversaId = await pessoaEscreve('quero um apê')
+		await usecase.execute({ conversaId })
+
+		const [pedido] = llm.pedidos
+		expect(pedido?.historico).toEqual([{ role: 'user', content: 'oi\n\nquero um apê' }])
+		expect(pedido?.sistema.regras).toContain('Você é a Duda')
+		expect(pedido?.sistema.situacao).toContain('Ainda falta')
+		expect(pedido?.ferramentas).toHaveLength(7)
+	})
+
+	it('a fala da equipe entra marcada e a do bot como assistente', async () => {
+		const conversaId = await pessoaEscreve('oi')
+		await mensagens.registrar(
+			Mensagem.criar({ conversaId, autor: AutorMensagem.BOT, texto: 'Oi! Qual sua renda?', em: new Date() }),
+		)
+		await pessoaEscreve('3 mil')
+		await usecase.execute({ conversaId })
+
+		expect(llm.pedidos[0]?.historico).toEqual([
+			{ role: 'user', content: 'oi' },
+			{ role: 'assistant', content: 'Oi! Qual sua renda?' },
+			{ role: 'user', content: '3 mil' },
+		])
+	})
+
+	it('salvar_qualificacao grava e devolve o que falta; resposta com dado novo não conta tentativa', async () => {
+		const conversaId = await pessoaEscreve('ganho 2.800')
+		llm.roteiro(
+			{
+				ferramentas: [{ nome: 'salvar_qualificacao', entrada: { ...QUALIFICACAO_VAZIA, renda_reais: 2800 } }],
+			},
+			{ texto: 'Anotado! Tem carteira assinada?' },
+		)
+		await usecase.execute({ conversaId })
+
+		const lida = await conversa()
+		expect(lida?.qualificacao.rendaCentavos).toBe(280_000)
+		expect(lida?.tentativasSemResposta).toBe(0)
+		expect(resultadoNaVolta(2)?.is_error).toBeFalsy()
+		expect(String(resultadoNaVolta(2)?.content)).toContain('Ainda falta')
+		expect(await ultimoEvento()).toMatchObject({ ferramentas: ['salvar_qualificacao'] })
+	})
+
+	it('a volta seguinte leva a resposta inteira da IA de volta, como veio', async () => {
+		const conversaId = await pessoaEscreve()
+		llm.roteiro(
+			{ texto: 'Um instante.', ferramentas: [{ nome: 'listar_imoveis', entrada: {} }] },
+			{ texto: 'Pronto.' },
+		)
+		await usecase.execute({ conversaId })
+
+		const historico = llm.pedidos[1]?.historico ?? []
+		const assistente = historico.at(-2)
+		expect(assistente?.role).toBe('assistant')
+		expect(((assistente?.content ?? []) as { type: string }[]).map(b => b.type)).toEqual(['text', 'tool_use'])
+		// o que a IA disse nas voltas vai junto: ela acha que já disse
+		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Um instante.', 'Pronto.'])
+	})
+
+	it('resposta sem dado novo, com a qualificação incompleta, conta uma tentativa (D-14)', async () => {
+		const conversaId = await pessoaEscreve('hmm')
+		llm.roteiro({ texto: 'Qual a renda da sua família?' })
+		await usecase.execute({ conversaId })
+		expect((await conversa())?.tentativasSemResposta).toBe(1)
+	})
+
+	it('barrar antes da segunda tentativa volta como erro à IA, e a rodada segue', async () => {
+		const conversaId = await pessoaEscreve()
+		llm.roteiro(
+			{ ferramentas: [{ nome: 'barrar', entrada: { motivo: MotivoDaBarra.SEM_RESPOSTA_DA_QUALIFICACAO } }] },
+			{ texto: 'Qual a renda da sua família?' },
+		)
+		await usecase.execute({ conversaId })
+
+		expect(resultadoNaVolta(2)?.is_error).toBe(true)
+		expect(String(resultadoNaVolta(2)?.content)).toContain('BARRA_ANTES_DA_SEGUNDA_TENTATIVA')
+		expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+		expect(messenger.enviadas).toHaveLength(1)
+	})
+
+	it('barrar por curiosidade barra e a despedida sai', async () => {
+		const conversaId = await pessoaEscreve('só olhando')
+		llm.roteiro(
+			{ ferramentas: [{ nome: 'barrar', entrada: { motivo: MotivoDaBarra.SO_OLHANDO } }] },
+			{ texto: 'Tudo bem! O site dwimoveisjp.com.br fica aberto.' },
+		)
+		await usecase.execute({ conversaId })
+
+		expect((await conversa())?.estado).toBe(EstadoConversa.BARRADA)
+		expect(messenger.enviadas).toHaveLength(1)
+	})
+
+	it('sem_interesse encerra e a despedida sai', async () => {
+		const conversaId = await pessoaEscreve('não quero mais')
+		llm.roteiro({ texto: 'Tudo bem, até mais!', ferramentas: [{ nome: 'sem_interesse', entrada: {} }] }, {})
+		await usecase.execute({ conversaId })
+
+		expect((await conversa())?.estado).toBe(EstadoConversa.ENCERRADA)
+		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Tudo bem, até mais!'])
+	})
+
+	it('chamar_pessoa passa à equipe, e a despedida sai', async () => {
+		const conversaId = await pessoaEscreve('quero falar com alguém')
+		llm.roteiro(
+			{ ferramentas: [{ nome: 'chamar_pessoa', entrada: { motivo: 'pediu uma pessoa' } }] },
+			{ texto: 'Chamei alguém da equipe, que responde por aqui.' },
+		)
+		await usecase.execute({ conversaId })
+
+		const lida = await conversa()
+		expect(lida?.estado).toBe(EstadoConversa.COM_PESSOA)
+		expect(messenger.enviadas).toHaveLength(1)
+	})
+
+	it('ferramenta desconhecida ou entrada fora do formato volta como erro à IA', async () => {
+		const conversaId = await pessoaEscreve()
+		llm.roteiro({ ferramentas: [{ nome: 'ver_imovel', entrada: { nada: 1 } }] }, { texto: 'Oi!' })
+		await usecase.execute({ conversaId })
+		expect(resultadoNaVolta(2)?.is_error).toBe(true)
+	})
+
+	describe('imóveis', () => {
+		it('listar_imoveis traz só os publicados, com a parcela e sem o valor do prédio', async () => {
+			await criarEmpreendimento({
+				nome: 'Jardins',
+				valor: '250000.00',
+				parcelaAPartirDe: '890.00',
+				quartos: '2 quartos',
+			})
+			await criarEmpreendimento({ nome: 'Oculto', publicado: false })
+			const conversaId = await pessoaEscreve('quais imóveis?')
+			llm.roteiro({ ferramentas: [{ nome: 'listar_imoveis', entrada: {} }] }, { texto: 'Temos o Jardins.' })
+			await usecase.execute({ conversaId })
+
+			const conteudo = String(resultadoNaVolta(2)?.content)
+			expect(conteudo).toContain('Jardins')
+			expect(conteudo).toContain('890.00')
+			expect(conteudo).toContain('2 quartos')
+			expect(conteudo).not.toContain('250000')
+			expect(conteudo).not.toContain('Oculto')
+		})
+
+		it('ver_imovel mostra descrição e características; o oculto é erro', async () => {
+			const jardins = await criarEmpreendimento({
+				nome: 'Jardins',
+				descricao: 'Perto do parque',
+				valor: '250000.00',
+			})
+			const oculto = await criarEmpreendimento({ nome: 'Oculto', publicado: false })
+			const conversaId = await pessoaEscreve()
+			llm.roteiro(
+				{
+					ferramentas: [
+						{ nome: 'ver_imovel', entrada: { id: jardins.id } },
+						{ nome: 'ver_imovel', entrada: { id: oculto.id } },
+					],
+				},
+				{ texto: 'É perto do parque.' },
+			)
+			await usecase.execute({ conversaId })
+
+			const [visto, escondido] = (llm.pedidos[1]?.historico.at(-1)?.content ??
+				[]) as Anthropic.Beta.BetaToolResultBlockParam[]
+			expect(String(visto?.content)).toContain('Perto do parque')
+			expect(String(visto?.content)).not.toContain('250000')
+			expect(escondido?.is_error).toBe(true)
+		})
+	})
+
+	describe('entregar_lead (só a intenção nesta entrega, na lista de ferramentas do evento)', () => {
+		it('incompleta volta como erro à IA', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ ferramentas: [{ nome: 'entregar_lead', entrada: {} }] }, { texto: 'Qual seu WhatsApp?' })
+			await usecase.execute({ conversaId })
+			expect(String(resultadoNaVolta(2)?.content)).toContain('QUALIFICACAO_INCOMPLETA')
+			expect((await ultimoEvento())?.ferramentas).not.toContain('entregar_lead')
+		})
+
+		it('completa, audita a intenção e a conversa não muda', async () => {
+			const conversaId = await pessoaEscreve('Carla, 83 99999-8888')
+			llm.roteiro(
+				{
+					ferramentas: [
+						{
+							nome: 'salvar_qualificacao',
+							entrada: {
+								renda_reais: 2800,
+								carteira_assinada: true,
+								fgts: true,
+								restricao_no_nome: false,
+								nome: 'Carla',
+								telefone: '83999998888',
+								interesse: null,
+							},
+						},
+						{ nome: 'entregar_lead', entrada: {} },
+					],
+				},
+				{ texto: 'Pronto! Um corretor vai te chamar no WhatsApp.' },
+			)
+			await usecase.execute({ conversaId })
+
+			expect(resultadoNaVolta(2)?.is_error).toBeFalsy()
+			expect(await ultimoEvento()).toMatchObject({ ferramentas: ['salvar_qualificacao', 'entregar_lead'] })
+			expect(JSON.stringify(await eventosDe('responder'))).not.toContain('Carla')
+			expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+		})
+	})
+
+	describe('quando não responde', () => {
+		it('chave desligada: não chama a IA', async () => {
+			const conversaId = await pessoaEscreve()
+			delete process.env.ATENDIMENTO_LIGADO
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(llm.pedidos).toEqual([])
+			expect(await ultimoEvento()).toMatchObject({ resultado: 'nada' })
+		})
+
+		it('a última mensagem já é do bot', async () => {
+			const conversaId = await pessoaEscreve()
+			await usecase.execute({ conversaId })
+			await usecase.execute({ conversaId })
+			expect(llm.pedidos).toHaveLength(1)
+		})
+
+		it('a conversa está com a equipe', async () => {
+			const conversaId = await pessoaEscreve()
+			await equipeEscreve()
+			await pessoaEscreve('oi?')
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(llm.pedidos).toEqual([])
+		})
+
+		it('a equipe entra enquanto a IA pensa: nada gravado nem enviado', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({
+				antes: equipeEscreve,
+				texto: 'Oi!',
+				ferramentas: [],
+			})
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(messenger.enviadas).toEqual([])
+			expect(await doBot()).toEqual([])
+			expect(await ultimoEvento()).toMatchObject({ resultado: 'desistiu' })
+		})
+
+		it('a pessoa escreve de novo enquanto a IA pensa: desiste, e a próxima rodada responde as duas', async () => {
+			const conversaId = await pessoaEscreve('oi')
+			llm.roteiro({ antes: () => pessoaEscreve('tem 2 quartos?'), texto: 'Oi!' }, { texto: 'Oi! Tem sim.' })
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 1 })
+			expect(llm.pedidos[1]?.historico).toEqual([{ role: 'user', content: 'oi\n\ntem 2 quartos?' }])
+		})
+	})
+
+	describe('texto fixo', () => {
+		it('a IA falha: manda o texto fixo e passa à equipe', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ falha: 'fora_do_ar' })
+			await usecase.execute({ conversaId })
+
+			expect(messenger.enviadas.map(e => e.texto)).toEqual([TEXTO_SEM_IA])
+			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
+			expect(await ultimoEvento()).toMatchObject({ resultado: 'texto_fixo', motivo: 'fora_do_ar' })
+		})
+
+		it('a IA não diz nada: texto fixo', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({})
+			await usecase.execute({ conversaId })
+			expect(messenger.enviadas.map(e => e.texto)).toEqual([TEXTO_SEM_IA])
+			expect(await ultimoEvento()).toMatchObject({ motivo: 'vazia' })
+		})
+
+		it('teto de 40 respostas em 24 h: texto fixo sem chamar a IA', async () => {
+			const conversaId = await pessoaEscreve()
+			const agora = Date.now()
+			for (let i = 0; i < 40; i++) {
+				const em = new Date(agora - (40 - i) * MINUTO)
+				await mensagens.registrar(
+					Mensagem.criar({ conversaId, autor: AutorMensagem.BOT, texto: `r${i}`, em }),
+				)
+				await mensagens.registrar(
+					Mensagem.criar({ conversaId, autor: AutorMensagem.PESSOA, texto: `p${i}`, em }),
+				)
+			}
+			await usecase.execute({ conversaId })
+
+			expect(llm.pedidos).toEqual([])
+			expect(messenger.enviadas.map(e => e.texto)).toEqual([TEXTO_SEM_IA])
+			expect((await conversa())?.estado).toBe(EstadoConversa.COM_PESSOA)
+			expect(await ultimoEvento()).toMatchObject({ resultado: 'texto_fixo', motivo: 'teto' })
+		})
+
+		it('39 respostas ainda chamam a IA', async () => {
+			const conversaId = await pessoaEscreve()
+			const agora = Date.now()
+			for (let i = 0; i < 39; i++) {
+				const em = new Date(agora - (40 - i) * MINUTO)
+				await mensagens.registrar(
+					Mensagem.criar({ conversaId, autor: AutorMensagem.BOT, texto: `r${i}`, em }),
+				)
+				await mensagens.registrar(
+					Mensagem.criar({ conversaId, autor: AutorMensagem.PESSOA, texto: `p${i}`, em }),
+				)
+			}
+			await usecase.execute({ conversaId })
+			expect(llm.pedidos).toHaveLength(1)
+		})
+	})
+})

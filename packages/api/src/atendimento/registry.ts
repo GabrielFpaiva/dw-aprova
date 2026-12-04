@@ -13,11 +13,12 @@ import {
 	MockLlm,
 	MockMensagemRepository,
 } from './repositories'
-import { EnviarMensagem, ReceberMensagem } from './usecases'
+import { EnviarMensagem, ReceberMensagem, Responder } from './usecases'
 
 const usecases = [
 	{ token: ReceberMensagem, instance: ReceberMensagem },
 	{ token: EnviarMensagem, instance: EnviarMensagem },
+	{ token: Responder, instance: Responder },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

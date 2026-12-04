@@ -1,0 +1,319 @@
+import type Anthropic from '@anthropic-ai/sdk'
+import { Conversa, Mensagem } from '@atendimento/entities'
+import { AutorMensagem, EstadoConversa } from '@atendimento/enums'
+import { atendimentoLigado } from '@atendimento/ligado'
+import {
+	type ChamadaDaDuda,
+	chamadaDa,
+	FERRAMENTAS_DA_DUDA,
+	oQueFalta,
+	partesDaMensagem,
+	partesDaResposta,
+	promptDaDuda,
+} from '@atendimento/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConversaRepository, InstagramMessenger, Llm, MensagemRepository } from '@atendimento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EmpreendimentoRepository } from '@estoque/repositories'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+import { despachar } from './despachar'
+import { JANELA_DA_META_MS } from './EnviarMensagem'
+
+/** O texto quando a IA falha ou passa do teto (o `TEXTO_SEM_IA` da Larissa). A conversa vai para a equipe. */
+export const TEXTO_SEM_IA =
+	'Oi! Vou chamar uma pessoa da equipe para cuidar do seu atendimento. Ela responde por aqui.'
+/** O teto de custo da spec: passou, a conversa vai para `COM_PESSOA`. */
+export const TETO_DE_RESPOSTAS_EM_24H = 40
+const UM_DIA_MS = 24 * 60 * 60 * 1000
+const HISTORICO_MAXIMO = 30
+/** Voltas de ferramenta numa rodada, como na Larissa: segura o laço que não termina. */
+const MAXIMO_DE_VOLTAS = 4
+
+export const ResponderInputSchema = z.object({ conversaId: z.uuid() })
+export const ResponderOutputSchema = z.object({ enviadas: z.number().int() })
+
+/** Uma mudança na conversa decidida pela IA. Roda na cópia durante o laço e de novo na conversa travada, ao gravar. */
+type Efeito = (conversa: Conversa, agora: Date) => void
+
+interface Rodada {
+	texto: string
+	efeitos: Efeito[]
+	/** As que deram certo, na ordem; vão à auditoria. */
+	ferramentas: string[]
+	salvou: boolean
+	/** Por que saiu o texto fixo: o motivo da falha da IA, `vazia` ou `teto`. */
+	motivo?: string
+}
+
+const textoFixo = (motivo: string, antes: Partial<Rodada> = {}): Rodada => ({
+	texto: TEXTO_SEM_IA,
+	efeitos: [...(antes.efeitos ?? []), (conversa, agora) => conversa.chamouPessoa(agora)],
+	ferramentas: antes.ferramentas ?? [],
+	salvou: antes.salvou ?? false,
+	motivo,
+})
+
+/**
+ * Uma rodada da Duda (entrega 4): lê a conversa, roda o laço da IA com as ferramentas e responde. Portado do `agente.ts`
+ * da Larissa.
+ *
+ * A IA roda fora da transação (segundos de rede). As ferramentas agem numa cópia da conversa e anotam os efeitos; a
+ * gravação trava a conversa, desiste se a equipe entrou ou a pessoa escreveu de novo nesse meio tempo (a fila roda outra
+ * rodada), e aplica os efeitos na conversa travada junto com as partes da resposta. O envio sai depois do commit.
+ *
+ * `publico` porque quem chama é o próprio processo (o `Atendente`), sem sessão: nunca entra em rota.
+ */
+@injectable()
+export class Responder extends Handler<typeof ResponderInputSchema, typeof ResponderOutputSchema> {
+	readonly name = 'responder'
+	readonly auditoria = 'registra'
+	override readonly publico = true
+	readonly inputSchema = ResponderInputSchema
+	readonly outputSchema = ResponderOutputSchema
+
+	constructor(
+		private readonly conversas: ConversaRepository,
+		private readonly mensagens: MensagemRepository,
+		private readonly messenger: InstagramMessenger,
+		private readonly llm: Llm,
+		private readonly empreendimentos: EmpreendimentoRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lida = await this.conversas.findById(input.conversaId)
+		const historico = lida ? await this.mensagens.recentes(lida.id.value, HISTORICO_MAXIMO) : []
+		const ultima = historico.at(-1)
+		if (!atendimentoLigado() || !lida?.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
+			await this.registrar(ctx, input.conversaId, { resultado: 'nada', estado: lida?.estado ?? '' })
+			return { enviadas: 0 }
+		}
+
+		const rodada = await this.rodada(lida, historico, new Date())
+
+		const gravada = await this.withTransaction(ctx, async tx => {
+			const conversa = await this.conversas.findByContatoForUpdate(lida.canal, lida.contato, tx)
+			if (!conversa) throw new Error('a conversa lida nesta rodada sumiu')
+			const [agoraUltima] = await this.mensagens.recentes(conversa.id.value, 1, tx)
+			const naJanela = Date.now() - ultima.em.getTime() <= JANELA_DA_META_MS
+			if (!conversa.botFala || agoraUltima?.id !== ultima.id || !naJanela) {
+				await this.registrar(ctx, conversa.id.value, { resultado: 'desistiu', estado: conversa.estado }, tx)
+				return null
+			}
+
+			const agora = new Date()
+			for (const efeito of rodada.efeitos) efeito(conversa, agora)
+			// resposta sem dado novo, com a qualificação por fazer: uma tentativa sem resposta (D-14)
+			if (!rodada.motivo && !rodada.salvou && conversa.estado === EstadoConversa.QUALIFICANDO) {
+				if (!conversa.qualificacao.completa) conversa.qualificacaoPerguntada()
+			}
+			const partes = partesDaResposta(rodada.texto)
+				.flatMap(parte => partesDaMensagem(parte))
+				.map(texto => Mensagem.criar({ conversaId: conversa.id.value, autor: AutorMensagem.BOT, texto }))
+			for (const parte of partes) await this.mensagens.registrar(parte, tx)
+			await this.conversas.save(conversa, tx)
+
+			await this.registrar(
+				ctx,
+				conversa.id.value,
+				{
+					resultado: rodada.motivo ? 'texto_fixo' : 'respondeu',
+					estado: conversa.estado,
+					ferramentas: rodada.ferramentas,
+					partes: partes.length,
+					...(rodada.motivo ? { motivo: rodada.motivo } : {}),
+				},
+				tx,
+			)
+			return { contato: conversa.contato, partes }
+		})
+		if (!gravada) return { enviadas: 0 }
+
+		await despachar({ mensagens: this.mensagens, messenger: this.messenger }, gravada.contato, gravada.partes)
+		return { enviadas: gravada.partes.length }
+	}
+
+	private async rodada(lida: Conversa, historico: Mensagem[], agora: Date): Promise<Rodada> {
+		const desde = new Date(agora.getTime() - UM_DIA_MS)
+		if ((await this.mensagens.respostasDoBotDesde(lida.id.value, desde)) >= TETO_DE_RESPOSTAS_EM_24H) {
+			return textoFixo('teto')
+		}
+		const copia = Conversa.restore(lida.props())
+		try {
+			const rodada = await this.pensar(copia, historico, agora)
+			// a IA não disse nada e a conversa ainda é dela: ninguém respondeu a pessoa
+			if (partesDaResposta(rodada.texto).length === 0 && copia.botFala) return textoFixo('vazia', rodada)
+			return rodada
+		} catch (erro) {
+			if (erro instanceof BaseError && erro.code === 'FALHA_DA_IA') {
+				return textoFixo((erro.details as { motivo: string }).motivo)
+			}
+			throw erro
+		}
+	}
+
+	/** O laço: chama a IA, executa as ferramentas, devolve os resultados, até ela responder sem ferramenta. */
+	private async pensar(copia: Conversa, historico: Mensagem[], agora: Date): Promise<Rodada> {
+		const rodada: Rodada = { texto: '', efeitos: [], ferramentas: [], salvou: false }
+		const turnos = paraOLlm(historico)
+		const sistema = promptDaDuda(copia, agora)
+		// tudo o que a IA escreveu na rodada vai à pessoa: a volta com ferramenta é devolvida inteira, e ela acha que já disse
+		const textos: string[] = []
+
+		for (let volta = 1; volta <= MAXIMO_DE_VOLTAS; volta++) {
+			const resposta = await this.llm.turno({ sistema, historico: turnos, ferramentas: FERRAMENTAS_DA_DUDA })
+			const texto = resposta.content.flatMap(bloco => (bloco.type === 'text' ? [bloco.text] : [])).join('')
+			if (texto.trim()) textos.push(texto.trim())
+			const usos = resposta.content.filter(
+				(bloco): bloco is Anthropic.Beta.BetaToolUseBlock => bloco.type === 'tool_use',
+			)
+			if (usos.length === 0) break
+
+			const resultados: Anthropic.Beta.BetaToolResultBlockParam[] = []
+			for (const uso of usos) resultados.push(await this.executar(uso, copia, rodada, agora))
+			// a resposta volta como veio, com os blocos de thinking: o modelo os exige sem mudança na volta seguinte
+			turnos.push({ role: 'assistant', content: resposta.content }, { role: 'user', content: resultados })
+		}
+		rodada.texto = textos.join('\n\n')
+		return rodada
+	}
+
+	private async executar(
+		uso: Anthropic.Beta.BetaToolUseBlock,
+		copia: Conversa,
+		rodada: Rodada,
+		agora: Date,
+	): Promise<Anthropic.Beta.BetaToolResultBlockParam> {
+		const resultado = (content: string, erro = false): Anthropic.Beta.BetaToolResultBlockParam => ({
+			type: 'tool_result',
+			tool_use_id: uso.id,
+			content,
+			...(erro ? { is_error: true } : {}),
+		})
+		const chamada = chamadaDa(uso.name, uso.input)
+		if (!chamada)
+			return resultado('ENTRADA_INVALIDA: confira o nome da ferramenta e o formato da entrada.', true)
+
+		const aplicar = (efeito: Efeito) => {
+			efeito(copia, agora)
+			rodada.efeitos.push(efeito)
+		}
+		try {
+			const texto = await this.ferramenta(chamada, copia, rodada, aplicar)
+			if (texto === null) return resultado('IMOVEL_NAO_ENCONTRADO', true)
+			rodada.ferramentas.push(chamada.nome)
+			return resultado(texto)
+		} catch (erro) {
+			// a recusa do domínio volta à IA, que segue a conversa: a rodada não cai
+			if (erro instanceof BaseError)
+				return resultado(`${erro.code} ${JSON.stringify(erro.details ?? {})}`, true)
+			throw erro
+		}
+	}
+
+	private async ferramenta(
+		chamada: ChamadaDaDuda,
+		copia: Conversa,
+		rodada: Rodada,
+		aplicar: (efeito: Efeito) => void,
+	): Promise<string | null> {
+		switch (chamada.nome) {
+			case 'listar_imoveis':
+				return this.listarImoveis()
+			case 'ver_imovel':
+				return this.verImovel(chamada.id)
+			case 'salvar_qualificacao':
+				aplicar(conversa => conversa.qualificar(chamada.qualificacao))
+				rodada.salvou = true
+				return `Anotado. ${oQueFalta(copia)}`
+			case 'entregar_lead':
+				// só a intenção nesta entrega: o lead e o `entregue(leadId)` vêm na entrega 5
+				if (copia.estado !== EstadoConversa.QUALIFICANDO) throw new BaseError('TRANSICAO_INVALIDA')
+				if (!copia.qualificacao.completa) {
+					throw new BaseError('QUALIFICACAO_INCOMPLETA', { falta: oQueFalta(copia) })
+				}
+				return 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso e mande o app.'
+			case 'barrar':
+				aplicar(conversa => conversa.barrada(chamada.motivo))
+				return 'Feito. Despeça-se com educação e diga que o site e esta conversa continuam abertos.'
+			case 'chamar_pessoa':
+				aplicar((conversa, agora) => conversa.chamouPessoa(agora))
+				return 'A equipe foi chamada e responde por aqui. Diga isso à pessoa; depois disso você não responde mais.'
+			case 'sem_interesse':
+				aplicar(conversa => conversa.semInteresse())
+				return 'Conversa encerrada. Despeça-se com educação.'
+		}
+	}
+
+	/** Só os publicados, sem o `valor` do prédio (D-17): a parcela é o único preço que a Duda fala. */
+	private async listarImoveis(): Promise<string> {
+		const publicados = await this.empreendimentos.list({ publicado: true })
+		if (publicados.length === 0) return 'Nenhum empreendimento publicado agora.'
+		return JSON.stringify(
+			publicados.map(e => ({
+				id: e.id.value,
+				nome: e.nome,
+				bairro: e.endereco.bairro,
+				parcela_a_partir_de: e.parcelaAPartirDe,
+				quartos: e.quartos,
+				metragem: e.metragem,
+				entrega: e.entrega,
+			})),
+		)
+	}
+
+	private async verImovel(id: string): Promise<string | null> {
+		if (!z.uuid().safeParse(id).success) return null
+		const empreendimento = await this.empreendimentos.findById(id)
+		if (!empreendimento?.publicado) return null
+		return JSON.stringify({
+			nome: empreendimento.nome,
+			bairro: empreendimento.endereco.bairro,
+			cidade: empreendimento.endereco.cidade,
+			descricao: empreendimento.descricao,
+			caracteristicas: empreendimento.caracteristicas,
+			parcela_a_partir_de: empreendimento.parcelaAPartirDe,
+			quartos: empreendimento.quartos,
+			metragem: empreendimento.metragem,
+			entrega: empreendimento.entrega,
+		})
+	}
+
+	private async registrar(
+		ctx: ExecutionContext,
+		conversaId: string,
+		dados: { resultado: string; estado: string; ferramentas?: string[]; partes?: number; motivo?: string },
+		tx?: Transaction,
+	): Promise<void> {
+		const evento = {
+			entidade: 'conversa',
+			entidadeId: conversaId,
+			clienteId: null,
+			dados: { ferramentas: [], partes: 0, ...dados },
+		}
+		if (tx) return this.auditar(tx, ctx, evento)
+		await this.withTransaction(ctx, novaTx => this.auditar(novaTx, ctx, evento))
+	}
+}
+
+/**
+ * O histórico do banco no formato da Messages API: a pessoa é `user`, o bot e a equipe são `assistant` (a equipe marcada
+ * com "(equipe) "). Falas seguidas do mesmo lado se juntam, e a conversa começa pela pessoa.
+ */
+function paraOLlm(historico: Mensagem[]): Anthropic.Beta.BetaMessageParam[] {
+	const turnos: { role: 'user' | 'assistant'; content: string }[] = []
+	for (const mensagem of historico) {
+		const role = mensagem.autor === AutorMensagem.PESSOA ? 'user' : 'assistant'
+		const texto = mensagem.autor === AutorMensagem.EQUIPE ? `(equipe) ${mensagem.texto}` : mensagem.texto
+		const ultimo = turnos.at(-1)
+		if (ultimo?.role === role) ultimo.content += `\n\n${texto}`
+		else if (turnos.length > 0 || role === 'user') turnos.push({ role, content: texto })
+	}
+	return turnos
+}

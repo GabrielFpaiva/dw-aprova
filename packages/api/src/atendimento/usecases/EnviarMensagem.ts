@@ -10,6 +10,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { despachar } from './despachar'
 
 /** A janela da Meta: 24 h desde a última mensagem da pessoa (nota "Duda Meta"). */
 export const JANELA_DA_META_MS = 24 * 60 * 60 * 1000
@@ -78,15 +79,7 @@ export class EnviarMensagem extends Handler<
 			return { contato: conversa.contato, partes }
 		})
 
-		for (const [i, parte] of partes.entries()) {
-			try {
-				await this.mensagens.confirmarEnvio(parte.id, await this.messenger.send(contato, parte.texto))
-			} catch (erro) {
-				// a que falhou fica (com o prazo estourado, pode ter saído); as seguintes nunca saíram
-				await this.mensagens.apagar(partes.slice(i + 1).map(p => p.id))
-				throw erro
-			}
-		}
+		await despachar({ mensagens: this.mensagens, messenger: this.messenger }, contato, partes)
 		return { enviadas: partes.length }
 	}
 }

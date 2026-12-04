@@ -3,7 +3,7 @@ import { AutorMensagem } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
 import { mensagem as mensagemTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, between, desc, eq, inArray, isNull, max } from 'drizzle-orm'
+import { and, between, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -68,5 +68,16 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 			.from(mensagemTable)
 			.where(and(eq(mensagemTable.conversaId, conversaId), eq(mensagemTable.autor, AutorMensagem.PESSOA)))
 		return linha?.em ?? null
+	}
+
+	async respostasDoBotDesde(conversaId: string, desde: Date, tx?: Transaction): Promise<number> {
+		const resultado = await (tx ?? db).execute<{ respostas: number }>(sql`
+			select count(*)::int as respostas from (
+				select autor, em, lag(autor) over (order by ordem) as anterior
+				from ${mensagemTable} where conversa_id = ${conversaId}
+			) m
+			where autor = ${AutorMensagem.BOT} and anterior is distinct from ${AutorMensagem.BOT} and em >= ${desde}
+		`)
+		return resultado.rows[0]?.respostas ?? 0
 	}
 }

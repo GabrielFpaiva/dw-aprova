@@ -80,6 +80,14 @@ const valor = (campo: keyof typeof ROTULOS, dado: string | number | boolean): st
 const hora = (agora: Date) =>
 	agora.toLocaleString('pt-BR', { timeZone: 'America/Recife', dateStyle: 'short', timeStyle: 'short' })
 
+/** O que falta saber para entregar o lead, na voz da situação: vai também no resultado do `salvar_qualificacao`. */
+export function oQueFalta(conversa: Conversa): string {
+	const faltando = conversa.qualificacao.faltando()
+	return faltando.length
+		? `Ainda falta: ${faltando.map(campo => ROTULOS[campo]).join(', ')}.`
+		: 'Tudo anotado: chame entregar_lead, a não ser que a pessoa ainda tenha uma dúvida para você responder antes.'
+}
+
 function situacao(conversa: Conversa, agora: Date): string {
 	const q = conversa.qualificacao
 	const dados = q.props()
@@ -98,12 +106,7 @@ function situacao(conversa: Conversa, agora: Date): string {
 		)
 		return linhas.join('\n')
 	}
-	const faltando = q.faltando()
-	linhas.push(
-		faltando.length
-			? `Ainda falta: ${faltando.map(campo => ROTULOS[campo]).join(', ')}.`
-			: 'Tudo anotado: chame entregar_lead, a não ser que a pessoa ainda tenha uma dúvida para você responder antes.',
-	)
+	linhas.push(oQueFalta(conversa))
 	if (conversa.tentativasSemResposta > 0) {
 		linhas.push(`Você já perguntou a qualificação ${conversa.tentativasSemResposta} vez(es) sem resposta.`)
 	}
