@@ -184,6 +184,8 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-20 · O bot volta 24 h depois da última mensagem da equipe**, quando a pessoa escreve de novo, e lê o que já foi conversado. Vale
   também para quem pediu uma pessoa. Dentro da janela de 24 h da Meta, porque a pessoa acabou de escrever.
 - **D-21 · Meta:** o Gabriel é administrador; falta verificar a empresa.
+- **D-22 · A conversa `ENCERRADA` volta para a Duda quando a pessoa escreve de novo.** Ela volta a `QUALIFICANDO`, ou a
+  `ENTREGUE` se já tem lead. Quem disse que não tinha interesse e voltou a escrever é atendido de novo.
 
 ## Entregas
 

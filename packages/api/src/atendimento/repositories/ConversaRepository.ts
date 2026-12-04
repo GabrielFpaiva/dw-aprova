@@ -1,0 +1,21 @@
+import type { Conversa } from '@atendimento/entities'
+import type { Canal } from '@atendimento/enums'
+import type { Transaction } from '@shared/types/UnitOfWork'
+
+export abstract class ConversaRepository {
+	abstract findById(id: string, tx?: Transaction): Promise<Conversa | null>
+	abstract findByContato(canal: Canal, contato: string, tx?: Transaction): Promise<Conversa | null>
+
+	/** Serializa as mensagens da mesma pessoa até o commit. */
+	findByContatoForUpdate(canal: Canal, contato: string, tx: Transaction): Promise<Conversa | null> {
+		return this.findByContato(canal, contato, tx)
+	}
+
+	abstract save(conversa: Conversa, tx?: Transaction): Promise<void>
+
+	/**
+	 * Grava a conversa só se a pessoa ainda não tem uma no canal, e diz se gravou. Sem exceção na disputa, como o
+	 * `iniciarSeAusente` da jornada: o `on conflict do nothing` não aborta a transação de quem chama.
+	 */
+	abstract abrirSeAusente(conversa: Conversa, tx: Transaction): Promise<boolean>
+}

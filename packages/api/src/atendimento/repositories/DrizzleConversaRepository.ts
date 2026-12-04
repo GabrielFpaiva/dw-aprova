@@ -1,0 +1,89 @@
+import { Conversa } from '@atendimento/entities'
+import type { Canal, EstadoConversa } from '@atendimento/enums'
+import { db } from '@shared/db/drizzle'
+import { conversa as conversaTable } from '@shared/db/drizzle/schema'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, eq } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { ConversaRepository } from './ConversaRepository'
+
+type Row = typeof conversaTable.$inferSelect
+
+const toEntity = (row: Row): Conversa =>
+	Conversa.restore({
+		id: row.id,
+		canal: row.canal as Canal,
+		contato: row.contato,
+		estado: row.estado as EstadoConversa,
+		qualificacao: {
+			rendaCentavos: row.rendaCentavos,
+			fgts: row.fgts,
+			carteiraAssinada: row.carteiraAssinada,
+			restricaoNoNome: row.restricaoNoNome,
+			nome: row.nome,
+			telefone: row.telefone,
+			interesse: row.interesse,
+		},
+		tentativasSemResposta: row.tentativasSemResposta,
+		comPessoaDesde: row.comPessoaDesde,
+		anuncioId: row.anuncioId,
+		anuncioTitulo: row.anuncioTitulo,
+		leadId: row.leadId,
+	})
+
+/** O que muda depois da abertura; canal, contato e anúncio nascem com a conversa. */
+const mutaveis = (entity: Conversa) => {
+	const { estado, qualificacao, tentativasSemResposta, comPessoaDesde, leadId } = entity.props()
+	return { estado, ...qualificacao, tentativasSemResposta, comPessoaDesde, leadId, updatedAt: new Date() }
+}
+
+const linha = (entity: Conversa) => {
+	const { id, canal, contato, anuncioId, anuncioTitulo } = entity.props()
+	return { id, canal, contato, anuncioId, anuncioTitulo, ...mutaveis(entity) }
+}
+
+const doContato = (canal: Canal, contato: string) =>
+	and(eq(conversaTable.canal, canal), eq(conversaTable.contato, contato))
+
+@injectable()
+export class DrizzleConversaRepository extends ConversaRepository {
+	async findById(id: string, tx?: Transaction): Promise<Conversa | null> {
+		const [row] = await (tx ?? db).select().from(conversaTable).where(eq(conversaTable.id, id)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	async findByContato(canal: Canal, contato: string, tx?: Transaction): Promise<Conversa | null> {
+		const [row] = await (tx ?? db).select().from(conversaTable).where(doContato(canal, contato)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	override async findByContatoForUpdate(
+		canal: Canal,
+		contato: string,
+		tx: Transaction,
+	): Promise<Conversa | null> {
+		const [row] = await tx
+			.select()
+			.from(conversaTable)
+			.where(doContato(canal, contato))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
+	async save(entity: Conversa, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.insert(conversaTable)
+			.values(linha(entity))
+			.onConflictDoUpdate({ target: conversaTable.id, set: mutaveis(entity) })
+	}
+
+	async abrirSeAusente(entity: Conversa, tx: Transaction): Promise<boolean> {
+		const linhas = await tx
+			.insert(conversaTable)
+			.values(linha(entity))
+			.onConflictDoNothing({ target: [conversaTable.canal, conversaTable.contato] })
+			.returning({ id: conversaTable.id })
+		return linhas.length > 0
+	}
+}

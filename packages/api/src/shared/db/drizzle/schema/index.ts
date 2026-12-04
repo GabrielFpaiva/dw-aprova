@@ -1,5 +1,6 @@
 export * from './acessoNegado'
 export * from './anotacao'
+export * from './atendimento'
 export * from './auditoria'
 export * from './cliente'
 export * from './credito'

@@ -561,6 +561,13 @@
       "when": 1796322226094,
       "tag": "0081_campos_do_empreendimento",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796323971952,
+      "tag": "0082_atendimento",
+      "breakpoints": true
     }
   ]
 }
