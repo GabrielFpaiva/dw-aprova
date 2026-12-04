@@ -3,8 +3,13 @@ import { MotivoDaBarra } from '@atendimento/enums'
 import { z } from 'zod'
 import type { QualificacaoProps } from './Qualificacao'
 
-const texto = (description: string) => ({ type: ['string', 'null'], description })
-const simNao = (description: string) => ({ type: ['boolean', 'null'], description })
+/** "Ou nulo" em `anyOf`, que o modo estrito aceita (tipo em lista não está entre os recursos que ele garante). */
+const ouNulo = (type: 'string' | 'boolean' | 'number', description: string) => ({
+	anyOf: [{ type }, { type: 'null' }],
+	description,
+})
+const texto = (description: string) => ouNulo('string', description)
+const simNao = (description: string) => ouNulo('boolean', description)
 
 /** Ferramenta estrita: todo campo é obrigatório (o que a pessoa não disse vai `null`) e nada além deles. */
 const ferramenta = (
@@ -38,7 +43,7 @@ export const FERRAMENTAS_DA_DUDA: Anthropic.Beta.BetaTool[] = [
 		'salvar_qualificacao',
 		'Anota o que a pessoa contou. Mande null em tudo o que ela não disse nesta conversa; nada que ela não disse é apagado.',
 		{
-			renda_reais: { type: ['number', 'null'], description: 'renda familiar bruta mensal, em reais' },
+			renda_reais: ouNulo('number', 'renda familiar bruta mensal, em reais'),
 			carteira_assinada: simNao('se tem carteira assinada'),
 			fgts: simNao('se tem FGTS'),
 			restricao_no_nome: simNao('se tem restrição no nome (SPC, Serasa)'),

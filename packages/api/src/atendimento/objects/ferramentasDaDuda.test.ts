@@ -19,6 +19,10 @@ describe('ferramentas da Duda', () => {
 			expect(ferramenta.input_schema.required ?? []).toEqual(
 				Object.keys(ferramenta.input_schema.properties ?? {}),
 			)
+			// só o que o modo estrito garante: nada de tipo em lista nem limite de número ou de texto
+			expect(JSON.stringify(ferramenta.input_schema)).not.toMatch(
+				/"type":\[|minimum|maximum|minLength|maxLength/,
+			)
 		}
 	})
 

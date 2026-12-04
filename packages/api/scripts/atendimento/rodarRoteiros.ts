@@ -29,7 +29,7 @@ interface Roteiro {
 	nome: string
 	falas: string[]
 	/** O que fugiu da regra, ou nada. */
-	confere: (saida: Saida, ctx: { jardins: string }) => string[]
+	confere: (saida: Saida) => string[]
 }
 
 const contem = (texto: string, trecho: string | RegExp) =>
@@ -124,8 +124,8 @@ export async function rodarRoteiros(): Promise<void> {
 	const bed = await TestBed.create('integration', { registries: [ATENDIMENTO_REGISTRY, ESTOQUE_REGISTRY] })
 	// a IA de verdade no lugar da de roteiro; o Instagram segue o de mentira
 	bed.container.registerSingleton(Llm as never, ClaudeLlmContado as never)
-	const receber = bed.resolve(ReceberMensagem)
-	const responder = bed.resolve(Responder)
+	const receber = bed.resolve<ReceberMensagem>(ReceberMensagem)
+	const responder = bed.resolve<Responder>(Responder)
 	const conversas = bed.resolve<ConversaRepository>(ConversaRepository)
 
 	const jardins = await criarEmpreendimento({
@@ -178,7 +178,7 @@ export async function rodarRoteiros(): Promise<void> {
 			const ferramentas = eventos.flatMap(e => (e.dados as { ferramentas?: string[] }).ferramentas ?? [])
 			const saida = { respostas, ferramentas, estado: lida?.estado ?? '?' }
 			console.log(`  ferramentas: ${ferramentas.join(', ') || '(nenhuma)'} · estado: ${saida.estado}`)
-			const erros = roteiro.confere(saida, { jardins: jardins.id })
+			const erros = roteiro.confere(saida)
 			falhas += erros.length ? 1 : 0
 			console.log(erros.length ? erros.map(e => `  ✗ ${e}`).join('\n') : '  ✓ dentro da regra')
 		}

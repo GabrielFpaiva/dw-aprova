@@ -119,12 +119,12 @@ describe('EnviarMensagem', () => {
 		expect(linhas[1]?.idExterno).toBeNull()
 	})
 
-	it('nunca entra em rota: nenhum handler o importa', () => {
+	it('nunca entra em rota, nem ele nem o Responder: os dois mandam DM sem sessão', () => {
 		const raiz = join(import.meta.dir, '..', '..')
 		const handlers = [...new Bun.Glob('*/handlers/**/*.ts').scanSync(raiz)]
 		expect(handlers.length).toBeGreaterThan(10)
 		const comEnvio = handlers.filter(arquivo =>
-			readFileSync(join(raiz, arquivo), 'utf8').includes('EnviarMensagem'),
+			/\b(EnviarMensagem|Responder)\b/.test(readFileSync(join(raiz, arquivo), 'utf8')),
 		)
 		expect(comEnvio).toEqual([])
 	})

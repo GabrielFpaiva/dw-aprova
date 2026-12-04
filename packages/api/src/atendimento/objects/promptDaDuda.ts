@@ -1,7 +1,7 @@
 import type { Conversa } from '@atendimento/entities'
 import { EstadoConversa } from '@atendimento/enums'
 import type { SistemaDaDuda } from '@atendimento/repositories/Llm'
-import type { CampoDaQualificacao } from './Qualificacao'
+import { type CampoDaQualificacao, reais } from './Qualificacao'
 
 /** Os links do app (D-16), os mesmos de `site/lib/acessoAoApp.ts` (um teste confere). */
 const APP_IPHONE = 'https://apps.apple.com/br/app/dw-aprova/id6836589472'
@@ -66,9 +66,6 @@ const ROTULOS: Record<CampoDaQualificacao | 'interesse', string> = {
 	telefone: 'WhatsApp',
 	interesse: 'o que procura',
 }
-
-const reais = (centavos: number) =>
-	`R$ ${(centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: centavos % 100 ? 2 : 0 })}`
 
 const valor = (campo: keyof typeof ROTULOS, dado: string | number | boolean): string => {
 	if (typeof dado === 'boolean') return dado ? 'sim' : 'não'

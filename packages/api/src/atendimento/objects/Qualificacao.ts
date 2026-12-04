@@ -73,7 +73,7 @@ const validar = (props: QualificacaoProps): QualificacaoProps => {
 	}
 }
 
-const reais = (centavos: number) =>
+export const reais = (centavos: number) =>
 	`R$ ${(centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: centavos % 100 ? 2 : 0 })}`
 
 /** O que a pessoa já disse ao bot. Imutável: `com` devolve outra. */
