@@ -13,6 +13,14 @@ import { z } from 'zod'
 
 /** O `varchar` do `lead.anuncio`. */
 const TAMANHO_DO_ANUNCIO = 120
+/** O `varchar` do `lead.observacao`. */
+const TAMANHO_DA_OBSERVACAO = 500
+
+/** O resumo da Duda na frente e a nota que o lead já tinha depois, cortada no fim para caber (review da Vigia na #417). */
+function comANotaAnterior(resumo: string, anterior: string | null): string {
+	const junto = anterior ? `${resumo}\nAntes: ${anterior}` : resumo
+	return junto.length > TAMANHO_DA_OBSERVACAO ? `${junto.slice(0, TAMANHO_DA_OBSERVACAO - 1)}…` : junto
+}
 
 export const EntregarLeadInputSchema = z.object({
 	conversaId: z.uuid(),
@@ -72,7 +80,12 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 			// D-29: a pessoa voltou a procurar a DW; o lead volta à fila com o resumo da Duda
 			gravado.voltarPelaDuda()
 			await this.leads.save(gravado, tx)
-			await this.leads.trocarObservacao(gravado.id.value, observacao, tx)
+			await this.leads.gravarResponsavel(gravado, tx)
+			await this.leads.trocarObservacao(
+				gravado.id.value,
+				comANotaAnterior(observacao, gravado.observacao),
+				tx,
+			)
 		} else if (!novo && observacao) {
 			await this.leads.completarObservacao(gravado.id.value, observacao, tx)
 		}

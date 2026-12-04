@@ -4,13 +4,16 @@ import { Canal, EstadoConversa } from '@atendimento/enums'
 import type { QualificacaoProps } from '@atendimento/objects'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import { ConversaRepository } from '@atendimento/repositories'
+import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
+import { LeadsDoGerente } from '@hub/usecases'
 import { Lead } from '@lead/entities'
 import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { lead } from '@shared/db/drizzle/schema'
-import { eventosDe, TABELAS, TestBed } from '@test/support'
+import { ADMIN_ID, CORRETOR_ID, eventosDe, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { sql } from 'drizzle-orm'
 import { EntregarLead } from './EntregarLead'
@@ -47,7 +50,7 @@ describe('EntregarLead', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, LEAD_REGISTRY],
+			registries: [INSTANCE_REGISTRY, LEAD_REGISTRY, HUB_REGISTRY],
 			tables: TABELAS,
 		})
 		usecase = bed.resolve(EntregarLead)
@@ -103,6 +106,19 @@ describe('EntregarLead', () => {
 		expect(JSON.stringify(evento)).not.toContain('Carla')
 	})
 
+	it('a nota longa que o lead parado já tinha é cortada no fim, e o resumo fica inteiro', async () => {
+		const parado = Lead.capturar({ nome: 'Carla', telefone: '83998765432', observacao: 'x'.repeat(480) })
+		parado.encerrarSemPossibilidade()
+		await bed.resolve<LeadRepository>(LeadRepository).capturar(parado)
+
+		await entregar(await conversaCom())
+
+		const [mesmo] = await leads()
+		expect(mesmo?.observacao).toHaveLength(500)
+		expect(mesmo?.observacao).toStartWith('Renda R$ 2.800')
+		expect(mesmo?.observacao).toEndWith('…')
+	})
+
 	it('renda acima do teto vira lead com o aviso no resumo (D-18)', async () => {
 		await entregar(await conversaCom({ ...QUALIFICADA, rendaCentavos: 1_500_000 }))
 		expect((await leads())[0]?.observacao).toContain('acima do MCMV')
@@ -138,17 +154,35 @@ describe('EntregarLead', () => {
 	})
 
 	it('o lead parado como SEM_POSSIBILIDADE volta à fila como NOVO, com o resumo da Duda (D-29)', async () => {
+		await semearCorretores()
 		const parado = Lead.capturar({ nome: 'Carla', telefone: '83998765432', observacao: 'não atendeu' })
 		parado.encerrarSemPossibilidade()
 		await bed.resolve<LeadRepository>(LeadRepository).capturar(parado)
+		// o corretor que o encerrou tinha triado e era o responsável
+		await db.execute(sql`
+			update lead set responsavel_id = ${CORRETOR_ID}, triagem = 'NOME_SUJO', triada_por = ${CORRETOR_ID},
+				triada_em = now(), triagem_delegada_a = ${CORRETOR_ID}, triagem_delegada_em = now()
+			where id = ${parado.id.value}
+		`)
 
 		const { leadId, novo } = await entregar(await conversaCom())
 
 		const [mesmo] = await leads()
 		expect([leadId, novo]).toEqual([parado.id.value, false])
 		expect(mesmo?.estado).toBe(EstadoLead.NOVO)
-		expect(mesmo?.observacao).toContain('Renda R$ 2.800')
+		// o resumo da Duda na frente, e a nota que o lead já tinha depois
+		expect(mesmo?.observacao).toMatch(/^Renda R\$ 2\.800.*Antes: não atendeu$/s)
+		expect([mesmo?.responsavelId, mesmo?.triagem, mesmo?.triagemDelegadaA]).toEqual([null, null, null])
 		expect((await eventosDe('entregar_lead')).at(-1)?.dados).toEqual({ novo: false, voltouAFila: true })
+
+		// a A02 o mostra para o Gerente distribuir
+		const fila = await bed
+			.resolve<LeadsDoGerente>(LeadsDoGerente)
+			.execute(
+				{ atribuicao: 'SEM_CORRETOR' },
+				{ usuario: { id: ADMIN_ID, email: 'g@dw.com', papel: Papel.GERENTE } },
+			)
+		expect(fila.leads.map(l => l.id)).toContain(parado.id.value)
 	})
 
 	it('o lead do mesmo WhatsApp apagado no meio da rodada (a fusão): vira lead novo, sem erro de FK', async () => {
