@@ -86,6 +86,8 @@ interface DetalheLido {
 		telefone: string | null
 		endereco: string | null
 		ehLead: boolean
+		/** O titular, um lead sem cliente, foi apagado (D-35). A API de antes não manda. */
+		apagado?: boolean
 		negociacaoAtiva: boolean
 		situacao: {
 			negociacao: { id: string; etapa: string } | null
@@ -460,7 +462,7 @@ export function PedidoDoTitularConectada({
 
 	const d = leitura.dados
 	const p = d.pedido
-	const nome = d.titular.nome ?? 'Titular sem nome'
+	const nome = d.titular.apagado ? 'Titular apagado' : (d.titular.nome ?? 'Titular sem nome')
 	/** O lead da página de contato (task 75) não tem CPF nem cliente: o WhatsApp o identifica. */
 	const doLead = !d.titular.clienteId
 	const titular = doLead
@@ -703,6 +705,7 @@ export function PedidoDoTitularConectada({
 					<ResponderPedido
 						titular={titular}
 						email={d.titular.email}
+						apagaOLead={p.tipo === 'ELIMINACAO' && !!d.titular.leadId}
 						texto={texto}
 						canal={canal}
 						enviando={enviando}

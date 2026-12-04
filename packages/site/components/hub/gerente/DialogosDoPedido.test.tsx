@@ -120,3 +120,15 @@ describe('hub · diálogos do pedido do titular: o primário durante o envio', (
 		expect(tag).toMatch(/\sdisabled=/)
 	})
 })
+
+describe('hub · A16.4 enviar resposta: a eliminação de um lead sem cliente apaga o lead (D-35)', () => {
+	const base = { titular: 'Rafael Menezes', email: null, texto: 'Apagamos.', canal: 'WHATSAPP' as const }
+	const aviso = 'Enviar a resposta apaga de vez o cadastro deste lead'
+
+	it('avisa antes, porque não tem volta; nos outros pedidos, não', () => {
+		const html = renderToStaticMarkup(<ResponderPedido {...base} apagaOLead />)
+		expect(html).toContain(aviso)
+		expect(html).toContain('O pedido fica, sem o titular')
+		expect(renderToStaticMarkup(<ResponderPedido {...base} />)).not.toContain(aviso)
+	})
+})

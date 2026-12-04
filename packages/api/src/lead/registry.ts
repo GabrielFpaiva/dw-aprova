@@ -10,6 +10,7 @@ import {
 import {
 	AbrirLead,
 	AceitarLead,
+	ApagarLeadSemContato,
 	CadastrarLeadPeloHub,
 	CapturarLead,
 	DelegarTriagem,
@@ -27,6 +28,7 @@ import {
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirLead, instance: AbrirLead },
 	{ token: AceitarLead, instance: AceitarLead },
+	{ token: ApagarLeadSemContato, instance: ApagarLeadSemContato },
 	{ token: EnviarLead, instance: EnviarLead },
 	{ token: RecusarLead, instance: RecusarLead },
 	{ token: CadastrarLeadPeloHub, instance: CadastrarLeadPeloHub },

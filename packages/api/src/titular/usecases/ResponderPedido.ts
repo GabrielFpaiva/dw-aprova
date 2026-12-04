@@ -1,5 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Carimbador } from '@shared/pdf'
@@ -8,6 +10,7 @@ import { CopiaStorage, DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import type { PedidoDoTitular } from '@titular/entities'
 import { CanalResposta, EnvioResposta, EstadoPedido, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
@@ -69,6 +72,7 @@ export class ResponderPedido extends Handler<
 		montador: MontadorDaCopia,
 		documentos: DocumentoStorage,
 		carimbador: Carimbador,
+		private readonly leads: LeadRepository,
 	) {
 		super()
 		this.oficina = { leituras, montador, documentos, carimbador, copias }
@@ -105,11 +109,16 @@ export class ResponderPedido extends Handler<
 					nova && copiaPertoDeExpirar(pedido, agora) ? pedido.registrarCopia(nova, usuario.id, agora) : null
 				pedido.responder(input.texto, entregaPara(email, input.canal, pedido.id.value), usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
+				const leadApagado = await this.apagarOLead(pedido, agora, tx)
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
 					clienteId: pedido.clienteId?.value ?? null,
-					dados: { tipo: pedido.tipo, email: pedido.respostaEmail as string },
+					dados: {
+						tipo: pedido.tipo,
+						email: pedido.respostaEmail as string,
+						...(leadApagado ? { leadApagado: true as const } : {}),
+					},
 				})
 				return { pedido, para: email, substituida }
 			})
@@ -136,6 +145,26 @@ export class ResponderPedido extends Handler<
 			this.daCopia(pedido),
 		)
 		return { estado: pedido.estado, respostaEmail }
+	}
+
+	/**
+	 * D-35, item 7: a eliminação aceita de um lead sem cliente apaga o lead na mesma transação, com as conversas da Duda, os
+	 * envios e as notificações dele (`LeadRepository.apagarSemCliente`). Os pedidos dele ficam sem titular, e o pedido só fica
+	 * assim encerrado: com outro em aberto, a resposta é recusada até esse outro terminar. Quem tem cliente não sai por aqui.
+	 */
+	private async apagarOLead(pedido: PedidoDoTitular, agora: Date, tx: Transaction): Promise<boolean> {
+		if (pedido.tipo !== TipoPedido.ELIMINACAO || !pedido.leadId) return false
+		const leadId = pedido.leadId.value
+		const situacao = await this.leads.travarParaApagar(leadId, agora, tx)
+		if (!situacao || situacao.comCliente) return false
+		if (situacao.pedidosAbertos > 0) {
+			throw new BaseError<ApplicationErrors>('OUTRO_PEDIDO_ABERTO', {
+				id: pedido.id.value,
+				abertos: situacao.pedidosAbertos,
+			})
+		}
+		await this.leads.apagarSemCliente(leadId, agora, tx)
+		return true
 	}
 
 	/** O `responder` da entidade já exigiu a cópia viva; aqui só se pega o que assinar. */

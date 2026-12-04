@@ -17,6 +17,7 @@ import {
 	Send,
 	ShieldCheck,
 	Timer,
+	Trash2,
 } from 'lucide-react'
 import {
 	erroDoLimite,
@@ -316,6 +317,8 @@ export function ResponderPedido(props: {
 	email: string | null
 	texto: string
 	canal: CanalDaResposta | null
+	/** Eliminação de um lead sem cliente: a API apaga o lead junto com a resposta (D-35; fora do pen, só nesse caso). */
+	apagaOLead?: boolean
 	enviando?: boolean
 	erro?: string
 	aoEscrever?: (texto: string) => void
@@ -376,6 +379,12 @@ export function ResponderPedido(props: {
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
+			{props.apagaOLead && (
+				<Nota tom="warn" icone={Trash2}>
+					Enviar a resposta apaga de vez o cadastro deste lead, com o resumo e as conversas com a Duda. O
+					pedido fica, sem o titular.
+				</Nota>
+			)}
 			<Nota icone={Lock}>Depois de enviada, a resposta não pode ser editada.</Nota>
 		</Dialogo>
 	)

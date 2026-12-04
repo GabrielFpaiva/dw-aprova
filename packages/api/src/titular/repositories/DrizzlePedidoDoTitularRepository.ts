@@ -37,6 +37,7 @@ const toEntity = (row: Row): PedidoDoTitular =>
 		respostaCanal: row.respostaCanal as CanalResposta | null,
 		registradoPor: row.registradoPor,
 		encerradoEm: row.encerradoEm,
+		titularApagadoEm: row.titularApagadoEm,
 		/** O CHECK `pedido_titular_copia_inteira` garante as quatro juntas; basta olhar uma. */
 		copia:
 			row.copiaChavePdf && row.copiaChaveZip && row.copiaGeradaEm && row.copiaExpiraEm
@@ -69,9 +70,23 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 	async save(pedido: PedidoDoTitular, tx?: Transaction): Promise<void> {
 		if (!tx) return db.transaction(t => this.save(pedido, t))
 
-		/** O titular entra só no insert: quem o muda é o vínculo do lead ao cliente (`passarDoLeadAoCliente`). */
-		const { id, clienteId, leadId, tipo, canal, descricao, recebidoEm, registradoPor, copia, ...mutaveis } =
-			pedido.props()
+		/**
+		 * O titular entra só no insert: quem o muda é o vínculo do lead ao cliente (`passarDoLeadAoCliente`) e a exclusão do
+		 * lead sem cliente (`LeadRepository.apagarSemCliente`, D-35), que também grava `titular_apagado_em`.
+		 */
+		const {
+			id,
+			clienteId,
+			leadId,
+			titularApagadoEm: _,
+			tipo,
+			canal,
+			descricao,
+			recebidoEm,
+			registradoPor,
+			copia,
+			...mutaveis
+		} = pedido.props()
 		const valores = {
 			...mutaveis,
 			copiaChavePdf: copia?.chavePdf ?? null,

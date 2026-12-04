@@ -149,6 +149,8 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 		telefone: z.string().nullable(),
 		endereco: z.string().nullable(),
 		ehLead: z.boolean(),
+		/** O titular, um lead sem cliente, foi apagado (D-35): o pedido encerrado ficou sem ninguém. */
+		apagado: z.boolean(),
 		negociacaoAtiva: z.boolean(),
 		situacao: z.object({
 			negociacao: z.object({ id: z.string(), etapa: z.string() }).nullable(),

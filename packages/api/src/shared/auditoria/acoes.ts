@@ -190,6 +190,17 @@ export const DADOS_POR_ACAO = {
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
 	/**
+	 * A rotina apagou o lead sem cliente sem contato desde `antesDe` (D-35): quantas conversas, envios e notificações saíram
+	 * com ele, e quantos pedidos do titular ficaram sem titular. Sem nome nem telefone.
+	 */
+	apagar_lead_sem_contato: z.object({
+		antesDe: z.string(),
+		conversas: z.number(),
+		envios: z.number(),
+		notificacoes: z.number(),
+		pedidos: z.number(),
+	}),
+	/**
 	 * O envio do lead a um corretor, com aceite em 5 minutos (task 63). `corretorNome` é da equipe, para a
 	 * A12 dizer para quem sem outra leitura; `expiraEm` em ISO.
 	 */
@@ -663,7 +674,12 @@ export const DADOS_POR_ACAO = {
 		avisados: z.array(z.string()),
 		noCadastro: z.array(z.string()).optional(),
 	}),
-	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
+	/** `leadApagado`: a eliminação de um lead sem cliente o apagou na mesma transação (D-35, item 7). */
+	responder_pedido_titular: z.object({
+		tipo: z.string(),
+		email: z.string(),
+		leadApagado: z.literal(true).optional(),
+	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),
 	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram

@@ -1,0 +1,145 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { DrizzleClienteRepository } from '@cliente/repositories'
+import { DrizzleLeadRepository } from '@lead/repositories'
+import { db } from '@shared/db/drizzle'
+import { conversa, lead, mensagem, pedidoTitular } from '@shared/db/drizzle/schema'
+import {
+	ADMIN_ID,
+	criarCliente,
+	criarLead,
+	criarLeadDaCaptura,
+	criarPedidoTitular,
+	eventosDe,
+	semearEquipeCompleta,
+	TABELAS,
+	truncar,
+} from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { CanalResposta, MeioConfirmacao, MotivoRecusa } from '@titular/enums'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
+import { DrizzlePedidoDoTitularRepository } from '@titular/repositories'
+import { eq } from 'drizzle-orm'
+import { ConfirmarIdentidade, IniciarAnalise, RecusarPedido, ResponderPedido } from './index'
+
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
+const pedidos = new DrizzlePedidoDoTitularRepository()
+const clientes = new DrizzleClienteRepository()
+
+/** A resposta ao lead sai pelo canal: não chega a mandar e-mail nem a montar cópia. */
+const responder = (id: string) =>
+	new ResponderPedido(
+		pedidos,
+		clientes,
+		// biome-ignore lint/suspicious/noExplicitAny: a resposta sem e-mail não chega a enviar nem a montar cópia
+		{} as any,
+		// biome-ignore lint/suspicious/noExplicitAny: idem
+		{} as any,
+		// biome-ignore lint/suspicious/noExplicitAny: idem
+		{} as any,
+		// biome-ignore lint/suspicious/noExplicitAny: idem
+		{} as any,
+		// biome-ignore lint/suspicious/noExplicitAny: idem
+		{} as any,
+		// biome-ignore lint/suspicious/noExplicitAny: idem
+		{} as any,
+		new DrizzleLeadRepository(),
+	).execute({ id, texto: 'Apagamos os seus dados.', canal: CanalResposta.WHATSAPP }, admin)
+
+async function emAnalise(
+	titular: { clienteId: string | null; leadId?: string },
+	tipo = 'ELIMINACAO' as const,
+) {
+	const { id } = await criarPedidoTitular({ ...titular, tipo, registradoPor: ADMIN_ID })
+	await new ConfirmarIdentidade(pedidos).execute({ id, meio: MeioConfirmacao.CONTATO_CADASTRADO }, admin)
+	await new IniciarAnalise(pedidos).execute({ id }, admin)
+	return id
+}
+
+async function conversaDo(leadId: string) {
+	const id = randomUUID()
+	await db
+		.insert(conversa)
+		.values({ id, canal: 'INSTAGRAM', contato: randomUUID(), estado: 'ENTREGUE', leadId })
+	await db
+		.insert(mensagem)
+		.values({ id: randomUUID(), conversaId: id, autor: 'PESSOA', texto: 'oi', em: new Date() })
+	return id
+}
+
+const existe = async (id: string) => (await db.select().from(lead).where(eq(lead.id, id))).length === 1
+
+describe('titular · a eliminação aceita apaga o lead sem cliente (D-35, item 7)', () => {
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+	})
+
+	it('responder a eliminação apaga o lead e a conversa dele; o pedido fica respondido, sem titular', async () => {
+		const l = await criarLeadDaCaptura()
+		await conversaDo(l.id)
+		const id = await emAnalise({ clienteId: null, leadId: l.id })
+
+		expect(await responder(id)).toMatchObject({ estado: 'RESPONDIDO', respostaEmail: 'SEM_EMAIL' })
+
+		expect(await existe(l.id)).toBe(false)
+		expect(await db.select().from(conversa)).toEqual([])
+		const [ficou] = await db.select().from(pedidoTitular).where(eq(pedidoTitular.id, id))
+		expect(ficou).toMatchObject({ estado: 'RESPONDIDO', clienteId: null, leadId: null })
+		expect(ficou?.titularApagadoEm).toBeInstanceOf(Date)
+		// o histórico do pedido, com a resposta, continua legível
+		expect((await pedidos.eventos(id)).at(-1)?.texto).toBe('Apagamos os seus dados.')
+		const [auditado] = await eventosDe('responder_pedido_titular')
+		expect(auditado?.dados).toEqual({ tipo: 'ELIMINACAO', email: 'SEM_EMAIL', leadApagado: true })
+	})
+
+	it('com outro pedido dele em aberto, a resposta é recusada e nada muda', async () => {
+		const l = await criarLeadDaCaptura()
+		const id = await emAnalise({ clienteId: null, leadId: l.id })
+		await criarPedidoTitular({ clienteId: null, leadId: l.id, registradoPor: ADMIN_ID, tipo: 'COPIA' })
+
+		expect((await erroDe(responder(id))).code).toBe('OUTRO_PEDIDO_ABERTO')
+
+		expect(await existe(l.id)).toBe(true)
+		const [ficou] = await db.select().from(pedidoTitular).where(eq(pedidoTitular.id, id))
+		expect(ficou).toMatchObject({ estado: 'EM_ANALISE', leadId: l.id })
+	})
+
+	it('não apaga: a recusa, os outros tipos de pedido e a eliminação de quem tem cliente', async () => {
+		const recusado = await criarLeadDaCaptura()
+		const idRecusa = await emAnalise({ clienteId: null, leadId: recusado.id })
+		await new RecusarPedido(
+			pedidos,
+			clientes,
+			// biome-ignore lint/suspicious/noExplicitAny: a recusa sem e-mail não chega a enviar
+			{} as any,
+			// biome-ignore lint/suspicious/noExplicitAny: idem
+			{} as any,
+		).execute(
+			{
+				id: idRecusa,
+				motivo: MotivoRecusa.OBRIGACAO_LEGAL,
+				complemento: 'a lei pede',
+				texto: 'Precisamos manter.',
+				canal: CanalResposta.WHATSAPP,
+			},
+			admin,
+		)
+		expect(await existe(recusado.id)).toBe(true)
+
+		const corrigido = await criarLeadDaCaptura()
+		await responder(await emAnalise({ clienteId: null, leadId: corrigido.id }, 'CORRECAO' as 'ELIMINACAO'))
+		expect(await existe(corrigido.id)).toBe(true)
+
+		const cliente = await criarCliente({ nome: 'Ana', cpf: '52998224725' })
+		const doCliente = await criarLead({ clienteId: cliente.id })
+		await responder(await emAnalise({ clienteId: cliente.id }))
+		expect(await existe(doCliente.id)).toBe(true)
+		const auditados = await eventosDe('responder_pedido_titular')
+		expect(auditados.map(e => (e.dados as { leadApagado?: boolean }).leadApagado)).toEqual([
+			undefined,
+			undefined,
+		])
+	})
+})

@@ -299,3 +299,18 @@ describe('captura · textos sem conversa', () => {
 		expect(TEXTOS_DA_CAPTURA.acao).toBe('Continuar no WhatsApp')
 	})
 })
+
+describe('captura · o texto de privacidade diz o que a exclusão apaga (D-35)', () => {
+	const pagina = readFileSync(
+		join(import.meta.dir, '..', 'app', '(campanhas)', 'seu-apartamento', 'page.tsx'),
+		'utf8',
+	).replace(/\s+/g, ' ')
+
+	it('quem ainda não é cliente tem o cadastro apagado quando o pedido é atendido; o prazo de 12 meses ainda não', () => {
+		expect(pagina).toContain(
+			'Quando o pedido de exclusão é atendido e você ainda não é cliente da DW, o cadastro é apagado, com as conversas ligadas a ele.',
+		)
+		// a guarda só apaga com LIMPEZA_DE_LEADS=apagar: até lá, a página não promete prazo
+		expect(pagina).not.toMatch(/12 meses/)
+	})
+})
