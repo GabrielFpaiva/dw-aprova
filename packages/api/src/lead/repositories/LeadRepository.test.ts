@@ -20,6 +20,7 @@ import {
 import { erroDe } from '@test/support/erro'
 import { sql } from 'drizzle-orm'
 import { LeadRepository } from './LeadRepository'
+import { MockLeadRepository } from './MockLeadRepository'
 
 const CPF_A = '52998224725'
 const CPF_B = '15350946056'
@@ -156,6 +157,18 @@ describe('LeadRepository', () => {
 				CORRETOR_ID,
 			])
 			expect(lido?.link).toContain('utm_campaign=lancamento-jardins')
+		})
+
+		it('completar a observação só preenche a vazia (a Duda, entrega 5), no banco e no mock', async () => {
+			const mock = new MockLeadRepository(clientes)
+			for (const repo of [leads, mock]) {
+				const vazio = capturado(repo === leads ? '83911110000' : '83911110001')
+				await repo.capturar(vazio)
+				await repo.completarObservacao(vazio.id.value, 'Renda R$ 2.800.')
+				await repo.completarObservacao(vazio.id.value, 'outra')
+				const lido = await repo.findByIdNoEscopo(vazio.id.value)
+				expect(lido?.observacao).toBe('Renda R$ 2.800.')
+			}
 		})
 
 		it('o mesmo telefone de novo devolve o lead que já está na fila, sem duplicar', async () => {
