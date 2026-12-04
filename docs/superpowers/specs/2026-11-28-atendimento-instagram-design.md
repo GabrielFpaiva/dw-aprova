@@ -213,7 +213,9 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   Direct, e o e-mail avisa (D-15).
 - **D-29 · O WhatsApp que já tem um lead `SEM_POSSIBILIDADE` traz o lead de volta à fila do Gerente**, como `NOVO`, com o
   resumo da Duda na observação. A Duda segue normal.
-- **D-15, de novo (04/12):** o aviso é o e-mail direto pelo Resend, um por conversa. Sem aviso pelo Hub nesta entrega.
+- **D-15, de novo (04/12):** o aviso é o e-mail direto pelo Resend. Sem aviso pelo Hub nesta entrega.
+- **D-15, o "um e-mail por conversa" (decisão do Gabriel, 04/12):** é um e-mail por passagem para a equipe. Se a mesma
+  conversa passar de novo, 24 h depois (D-20, D-26), sai outro.
 
 ## Entregas
 
