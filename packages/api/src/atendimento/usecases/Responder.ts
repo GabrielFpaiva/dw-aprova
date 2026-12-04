@@ -46,16 +46,21 @@ interface Rodada {
 	efeitos: Efeito[]
 	/** As que deram certo, na ordem; vão à auditoria. */
 	ferramentas: string[]
-	salvou: boolean
+	/** Os efeitos do `salvar_qualificacao`, que também estão em `efeitos`. */
+	anotacoes: Efeito[]
 	/** Por que saiu o texto fixo: o motivo da falha da IA, `vazia` ou `teto`. */
 	motivo?: string
 }
 
-const textoFixo = (motivo: string, antes: Partial<Rodada> = {}): Rodada => ({
+/**
+ * A equipe assume, com o texto fixo. Do que a IA fez fica só o que a pessoa contou: barrar ou encerrar sem uma palavra
+ * deixaria a pessoa no silêncio.
+ */
+const textoFixo = (motivo: string, anotacoes: Efeito[] = []): Rodada => ({
 	texto: TEXTO_SEM_IA,
-	efeitos: [...(antes.efeitos ?? []), (conversa, agora) => conversa.chamouPessoa(agora)],
-	ferramentas: antes.ferramentas ?? [],
-	salvou: antes.salvou ?? false,
+	efeitos: [...anotacoes, (conversa, agora) => conversa.chamouPessoa(agora)],
+	anotacoes,
+	ferramentas: anotacoes.map(() => 'salvar_qualificacao'),
 	motivo,
 })
 
@@ -113,7 +118,11 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			const agora = new Date()
 			for (const efeito of rodada.efeitos) efeito(conversa, agora)
 			// resposta sem dado novo, com a qualificação por fazer: uma tentativa sem resposta (D-14)
-			if (!rodada.motivo && !rodada.salvou && conversa.estado === EstadoConversa.QUALIFICANDO) {
+			if (
+				!rodada.motivo &&
+				rodada.anotacoes.length === 0 &&
+				conversa.estado === EstadoConversa.QUALIFICANDO
+			) {
 				if (!conversa.qualificacao.completa) conversa.qualificacaoPerguntada()
 			}
 			const partes = partesDaResposta(rodada.texto)
@@ -150,9 +159,8 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		const copia = Conversa.restore(lida.props())
 		try {
 			const rodada = await this.pensar(copia, historico, agora)
-			// a IA não disse nada e a conversa ainda é dela: ninguém respondeu a pessoa
-			if (partesDaResposta(rodada.texto).length === 0 && copia.botFala) return textoFixo('vazia', rodada)
-			return rodada
+			// a IA não disse nada: ninguém respondeu a pessoa
+			return partesDaResposta(rodada.texto).length === 0 ? textoFixo('vazia', rodada.anotacoes) : rodada
 		} catch (erro) {
 			if (erro instanceof BaseError && erro.code === 'FALHA_DA_IA') {
 				return textoFixo((erro.details as { motivo: string }).motivo)
@@ -163,14 +171,20 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 
 	/** O laço: chama a IA, executa as ferramentas, devolve os resultados, até ela responder sem ferramenta. */
 	private async pensar(copia: Conversa, historico: Mensagem[], agora: Date): Promise<Rodada> {
-		const rodada: Rodada = { texto: '', efeitos: [], ferramentas: [], salvou: false }
+		const rodada: Rodada = { texto: '', efeitos: [], anotacoes: [], ferramentas: [] }
 		const turnos = paraOLlm(historico)
 		const sistema = promptDaDuda(copia, agora)
 		// tudo o que a IA escreveu na rodada vai à pessoa: a volta com ferramenta é devolvida inteira, e ela acha que já disse
 		const textos: string[] = []
 
-		for (let volta = 1; volta <= MAXIMO_DE_VOLTAS; volta++) {
-			const resposta = await this.llm.turno({ sistema, historico: turnos, ferramentas: FERRAMENTAS_DA_DUDA })
+		for (let volta = 1; volta <= MAXIMO_DE_VOLTAS + 1; volta++) {
+			const resposta = await this.llm.turno({
+				sistema,
+				historico: turnos,
+				ferramentas: FERRAMENTAS_DA_DUDA,
+				// acabaram as voltas de ferramenta: esta é só para responder a pessoa
+				semFerramenta: volta > MAXIMO_DE_VOLTAS,
+			})
 			const texto = resposta.content.flatMap(bloco => (bloco.type === 'text' ? [bloco.text] : [])).join('')
 			if (texto.trim()) textos.push(texto.trim())
 			const usos = resposta.content.filter(
@@ -233,7 +247,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				return this.verImovel(chamada.id)
 			case 'salvar_qualificacao':
 				aplicar(conversa => conversa.qualificar(chamada.qualificacao))
-				rodada.salvou = true
+				rodada.anotacoes.push(...rodada.efeitos.slice(-1))
 				return `Anotado. ${oQueFalta(copia)}`
 			case 'entregar_lead':
 				// só a intenção nesta entrega: o lead e o `entregue(leadId)` vêm na entrega 5

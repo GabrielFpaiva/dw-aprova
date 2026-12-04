@@ -53,4 +53,22 @@ describe('GraphInstagramMessenger', () => {
 		fetchFalso.mockResolvedValue(Response.json({ recipient_id: '1784' }))
 		expect((await erroDe(new GraphInstagramMessenger().send('1784', 'oi'))).code).toBe('FALHA_NO_ENVIO')
 	})
+
+	it('diz quando a Meta recusou com certeza: 4xx e falta de token, não 5xx nem rede', async () => {
+		const recusada = async () =>
+			(
+				(await erroDe(new GraphInstagramMessenger().send('1784', 'oi'))) as unknown as {
+					details: { recusada?: true }
+				}
+			).details.recusada ?? false
+
+		fetchFalso.mockResolvedValue(Response.json({}, { status: 400 }))
+		expect(await recusada()).toBe(true)
+		fetchFalso.mockResolvedValue(Response.json({}, { status: 503 }))
+		expect(await recusada()).toBe(false)
+		fetchFalso.mockRejectedValue(new TypeError('rede'))
+		expect(await recusada()).toBe(false)
+		delete process.env.INSTAGRAM_TOKEN
+		expect(await recusada()).toBe(true)
+	})
 })

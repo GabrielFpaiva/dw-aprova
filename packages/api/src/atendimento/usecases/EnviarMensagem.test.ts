@@ -129,6 +129,16 @@ describe('EnviarMensagem', () => {
 		expect(linhas[1]?.idExterno).toBeNull()
 	})
 
+	it('a parte que a Meta recusou é apagada junto com as seguintes: não saiu (Codex na #413)', async () => {
+		const conversaId = await conversaDaPessoa()
+		messenger.falharNa(2, { recusada: true })
+
+		expect((await erroDe(usecase.execute({ conversaId, texto: LONGO }))).code).toBe('FALHA_NO_ENVIO')
+
+		expect((await doBot()).map(l => l.texto)).toEqual(messenger.enviadas.map(e => e.texto))
+		expect(messenger.enviadas).toHaveLength(1)
+	})
+
 	it('nunca entra em rota, nem ele nem o Responder: os dois mandam DM sem sessão', () => {
 		const raiz = join(import.meta.dir, '..', '..')
 		const handlers = [...new Bun.Glob('*/handlers/**/*.ts').scanSync(raiz)]

@@ -10,6 +10,8 @@ export interface PedidoAoLlm {
 	sistema: SistemaDaDuda
 	historico: Anthropic.Beta.BetaMessageParam[]
 	ferramentas: Anthropic.Beta.BetaTool[]
+	/** Proíbe o uso sem tirar as definições: o histórico tem `tool_use`, e o cache começa por elas. */
+	semFerramenta?: boolean
 }
 
 /**

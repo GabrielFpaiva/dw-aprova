@@ -395,6 +395,42 @@ describe('Responder', () => {
 			expect(await ultimoEvento()).toMatchObject({ motivo: 'vazia' })
 		})
 
+		it('a IA encerra sem dizer nada: em vez do silêncio, a equipe assume, e o que a pessoa contou fica', async () => {
+			for (const [nome, entrada] of [
+				['sem_interesse', {}],
+				['barrar', { motivo: MotivoDaBarra.SO_OLHANDO }],
+				['chamar_pessoa', { motivo: 'pediu' }],
+			] as const) {
+				await bed.reset()
+				messenger.limpar()
+				const conversaId = await pessoaEscreve()
+				llm.roteiro(
+					{
+						ferramentas: [
+							{ nome: 'salvar_qualificacao', entrada: { ...QUALIFICACAO_VAZIA, nome: 'Carla' } },
+							{ nome, entrada },
+						],
+					},
+					{},
+				)
+				await usecase.execute({ conversaId })
+
+				expect(messenger.enviadas.map(e => e.texto)).toEqual([TEXTO_SEM_IA])
+				const lida = await conversa()
+				expect([lida?.estado, lida?.qualificacao.nome]).toEqual([EstadoConversa.COM_PESSOA, 'Carla'])
+			}
+		})
+
+		it('depois de quatro voltas de ferramenta, a última é só para responder', async () => {
+			const conversaId = await pessoaEscreve()
+			const listar = { ferramentas: [{ nome: 'listar_imoveis', entrada: {} }] }
+			llm.roteiro(listar, listar, listar, listar, { texto: 'Temos dois.' })
+			await usecase.execute({ conversaId })
+
+			expect(llm.pedidos.map(p => p.semFerramenta ?? false)).toEqual([false, false, false, false, true])
+			expect(messenger.enviadas.map(e => e.texto)).toEqual(['Temos dois.'])
+		})
+
 		it('teto de 40 respostas em 24 h: texto fixo sem chamar a IA', async () => {
 			const conversaId = await pessoaEscreve()
 			const agora = Date.now()

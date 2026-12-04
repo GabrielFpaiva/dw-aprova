@@ -21,7 +21,12 @@ export class ClaudeLlm extends Llm {
 	/** As repetições do SDK (429, 5xx, rede), com espera crescente. */
 	protected tentativas = 2
 
-	async turno({ sistema, historico, ferramentas }: PedidoAoLlm): Promise<Anthropic.Beta.BetaMessage> {
+	async turno({
+		sistema,
+		historico,
+		ferramentas,
+		semFerramenta,
+	}: PedidoAoLlm): Promise<Anthropic.Beta.BetaMessage> {
 		if (!process.env.ANTHROPIC_API_KEY) return falha('chave_invalida')
 		const cliente = new Anthropic({ timeout: 60_000, maxRetries: this.tentativas })
 
@@ -39,6 +44,7 @@ export class ClaudeLlm extends Llm {
 					{ type: 'text', text: sistema.situacao },
 				],
 				tools: ferramentas,
+				...(semFerramenta ? { tool_choice: { type: 'none' as const } } : {}),
 				messages: historico,
 			})
 			.catch((erro: unknown) => falha(...motivoDe(erro)))

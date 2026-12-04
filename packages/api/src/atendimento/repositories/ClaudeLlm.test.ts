@@ -71,6 +71,12 @@ describe('ClaudeLlm', () => {
 		expect(new Headers(init?.headers).get('anthropic-beta')).toContain('server-side-fallback-2026-07-01')
 	})
 
+	it('sem ferramenta: as definições ficam, e o tool_choice proíbe o uso', async () => {
+		await new ClaudeLlm().turno({ ...pedido, semFerramenta: true })
+		expect(corpoEnviado().tool_choice).toEqual({ type: 'none' })
+		expect(corpoEnviado().tools).toEqual(pedido.ferramentas)
+	})
+
 	it('o ATENDIMENTO_MODELO troca o modelo sem mexer no código', async () => {
 		process.env.ATENDIMENTO_MODELO = 'claude-opus-5-5'
 		await new ClaudeLlm().turno(pedido)
