@@ -187,6 +187,10 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
 - **D-22 · A conversa `ENCERRADA` volta para a Duda quando a pessoa escreve de novo.** Ela volta a `QUALIFICANDO`, ou a
   `ENTREGUE` se já tem lead. Quem disse que não tinha interesse e voltou a escrever é atendido de novo.
 
+## Decisões do Gabriel em 04/12
+
+- **D-23 · O modelo padrão da Duda é `claude-sonnet-5-5`.** `ATENDIMENTO_MODELO` troca o modelo sem mexer no código.
+
 ## Entregas
 
 Cada uma é uma PR. A 1 e a 2 são independentes; as outras seguem a ordem.

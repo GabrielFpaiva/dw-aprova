@@ -20,12 +20,14 @@ espera curta que junta mensagens seguidas, e retoma ao subir quem ficou sem resp
 ## Global Constraints
 
 - O lead e o e-mail ao Gabriel são da entrega 5: aqui `entregar_lead` só registra a intenção, e `chamar_pessoa` não cria lead.
-- Modelo: `ATENDIMENTO_MODELO`, padrão `claude-opus-5-5` (o atual da Anthropic). Custo é decisão do Gabriel: com
-  `ATENDIMENTO_MODELO=claude-sonnet-5-5` sai pela metade do preço. Effort explícito `medium` (o padrão do Opus 5.5).
-- Opus 5.5 não desliga o thinking: dentro da rodada o laço devolve o `content` inteiro da resposta (thinking incluso), não
-  só os `tool_use`. Entre rodadas o histórico vem do banco, só texto.
-- `tool_choice` automático (o forçado dá 400 no Opus 5.5); ferramentas com `strict: true`; entrada conferida com zod antes de
-  executar. `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`): a recusa por segurança roda de novo noutro modelo.
+- Modelo: `ATENDIMENTO_MODELO`, padrão `claude-sonnet-5-5` (D-23, decisão do Gabriel em 04/12).
+- Thinking adaptativo (o padrão, sem campo `thinking`) com effort explícito `low`, o ponto de partida da Anthropic para chat
+  no Sonnet 5.5. Não uso `between_tools`: só o Sonnet 5.5 aceita, e trocar o `ATENDIMENTO_MODELO` daria 400.
+- O thinking não desliga: dentro da rodada o laço devolve o `content` inteiro da resposta (thinking incluso), não só os
+  `tool_use`, e lê os blocos pelo `type`. Entre rodadas o histórico vem do banco, só texto, sempre acrescentado (nada editado).
+- `tool_choice` automático (o forçado dá 400 no Sonnet 5.5); ferramentas com `strict: true`; entrada conferida com zod antes de
+  executar. `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`): recusa de `cyber` e `frontier_llm` roda de novo no
+  Sonnet 5; as outras categorias voltam como `refusal` e caem no texto fixo.
 - Sem `ANTHROPIC_API_KEY` a API sobe igual; a rodada cai no texto fixo. Testes só com o `MockLlm`.
 - Nada de texto da conversa nem IGSID na auditoria ou no log.
 
@@ -49,8 +51,8 @@ espera curta que junta mensagens seguidas, e retoma ao subir quem ficou sem resp
 - `MockLlm.roteiro(respostas)` e `MockLlm.pedidos` (o que recebeu).
 
 Passos:
-- [ ] Teste (`fetch` falso pelo `Anthropic({ fetch })`): manda `model` do `ATENDIMENTO_MODELO` ou `claude-opus-5-5`,
-  `output_config.effort: 'medium'`, `fallbacks: 'default'`, o bloco das regras com `cache_control` e o da situação sem;
+- [ ] Teste (`fetch` falso pelo `Anthropic({ fetch })`): manda `model` do `ATENDIMENTO_MODELO` ou `claude-sonnet-5-5`,
+  `output_config.effort: 'low'`, nenhum campo `thinking`, `fallbacks: 'default'`, o bloco das regras com `cache_control` e o da situação sem;
   401 → `chave_invalida`, 429/5xx/rede → `fora_do_ar`, "credit balance" → `sem_credito`, outro 4xx → `pedido_recusado`,
   `stop_reason: 'refusal'` → `recusa`. Classificação pelas classes do SDK (`AuthenticationError`, `RateLimitError`…), nunca
   pela mensagem, salvo o crédito (a Larissa faz igual: é 400 sem classe própria).
