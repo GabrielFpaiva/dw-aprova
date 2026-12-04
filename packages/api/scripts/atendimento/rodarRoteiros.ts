@@ -12,6 +12,7 @@ import {
 	conversa as conversaTable,
 	empreendimento,
 	eventoAuditoria,
+	lead,
 	mensagem,
 } from '@shared/db/drizzle/schema'
 import { TestBed } from '@test/support'
