@@ -218,6 +218,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Dois avisos do mesmo fato, em qualquer ordem.** O eco chega antes da resposta do envio e é lido como de outra pessoa. O
   segundo aviso, quando vem com o mesmo id, desfaz o que o primeiro causou e reaplica o que chegou de verdade depois.
   *Vigia na #413, `despachar.confirmar`.*
+- **Linha achada por um índice e usada depois, sem trava, enquanto outro caminho a apaga.** O `capturar` achava o lead pelo
+  telefone (`onConflictDoNothing` e depois um `select`), e a fusão (`fundir`) o apagava antes de a conversa gravar a FK: 23503
+  e a rodada inteira no chão. Quem lê para depois referenciar trava a linha (`FOR NO KEY UPDATE`), e, se ela sumiu enquanto a
+  leitura esperava, tenta de novo. Prove com uma transação de fora que trava e apaga. *Vigia no plano da entrega 5,
+  `DrizzleLeadRepository.capturar`.*
 - **Orçamento conferido em linhas diferentes.** A trava de linha não serializa quem conta "quantos deste CPF"
   e grava cada um no seu registro novo: cinco pedidos leem a mesma contagem e passam todos. Trave a chave comum
   (`pg_advisory_xact_lock` pelo hash) antes de contar. *#269, envios do código.*
