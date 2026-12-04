@@ -25,6 +25,12 @@ export abstract class MensagemRepository {
 	/** Põe o `message_id` da Send API na mensagem do bot, só se ela ainda não tem um. */
 	abstract confirmarEnvio(id: string, mid: string, tx?: Transaction): Promise<void>
 
+	/** Se alguma mensagem do bot guardada nesta conversa contém o `trecho`. */
+	abstract botJaDisse(conversaId: string, trecho: string, tx?: Transaction): Promise<boolean>
+
+	/** Apaga as mensagens da conversa mandadas antes de `antesDe` (a guarda da D-9). Devolve quantas saíram. */
+	abstract apagarAntesDe(conversaId: string, antesDe: Date, tx?: Transaction): Promise<number>
+
 	/** Apaga as partes que nunca saíram, ou o eco do bot que tinha virado mensagem da equipe. */
 	abstract apagar(ids: string[], tx?: Transaction): Promise<void>
 

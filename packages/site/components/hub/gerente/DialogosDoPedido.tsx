@@ -17,6 +17,7 @@ import {
 	Send,
 	ShieldCheck,
 	Timer,
+	Trash2,
 } from 'lucide-react'
 import {
 	erroDoLimite,
@@ -316,6 +317,8 @@ export function ResponderPedido(props: {
 	email: string | null
 	texto: string
 	canal: CanalDaResposta | null
+	/** Pedido de eliminação: a API apaga a conversa do Instagram junto com a resposta (fora do pen, só nesse caso). */
+	apagaAConversa?: boolean
 	enviando?: boolean
 	erro?: string
 	aoEscrever?: (texto: string) => void
@@ -376,6 +379,12 @@ export function ResponderPedido(props: {
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
+			{props.apagaAConversa && (
+				<Nota tom="warn" icone={Trash2}>
+					Enviar a resposta apaga de vez a conversa do titular com a Duda no Instagram, se houver. Os outros
+					dados não são apagados por aqui.
+				</Nota>
+			)}
 			<Nota icone={Lock}>Depois de enviada, a resposta não pode ser editada.</Nota>
 		</Dialogo>
 	)

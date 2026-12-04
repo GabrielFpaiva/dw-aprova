@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MESES_DE_GUARDA } from '../../api/src/atendimento/objects/guarda'
+import PaginaDePrivacidade from '../app/(marketing)/privacidade/page'
+import { WHATSAPP } from './conteudo'
+import { ROTAS_PUBLICAS } from './site'
+
+describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
+	const html = renderToStaticMarkup(createElement(PaginaDePrivacidade))
+	const texto = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+	it('é rota pública, com a barra clara e o sentinela do título', () => {
+		expect(ROTAS_PUBLICAS).toContain('/privacidade')
+		expect(html).toContain('data-tom="claro"')
+		expect(html).toContain('data-fim-da-capa')
+	})
+
+	it('os prazos são os do código: a guarda da rotina e a resposta ao titular', () => {
+		expect(texto).toContain(`ficam guardadas por ${MESES_DE_GUARDA} meses`)
+		// lido do arquivo: o enum importa os aliases da API, que o site não resolve
+		const enums = readFileSync(join(import.meta.dir, '../../api/src/titular/enums/index.ts'), 'utf8')
+		const prazo = enums.match(/PRAZO_EM_DIAS = (\d+)/)?.[1]
+		expect(prazo).toBeString()
+		expect(texto).toContain(`responde em até ${prazo} dias`)
+	})
+
+	it('nomeia quem recebe os dados fora da DW, com a Anthropic fora do Brasil (spec, "Dados")', () => {
+		for (const empresa of ['Meta', 'Supabase', 'Render', 'Resend']) expect(texto).toContain(empresa)
+		expect(texto).toMatch(/Anthropic, empresa de inteligência artificial que fica fora do Brasil/)
+	})
+
+	it('diz cada dado que a Duda anota', () => {
+		for (const dado of [
+			'renda',
+			'carteira assinada',
+			'FGTS',
+			'restrição no nome',
+			'nome',
+			'WhatsApp',
+			'anúncio',
+		])
+			expect(texto).toContain(dado)
+	})
+
+	it('a exclusão tem por onde pedir, e não promete apagar tudo', () => {
+		expect(html).toContain(`href="${WHATSAPP}"`)
+		expect(texto).toContain('podem ser mantidos por obrigação legal')
+	})
+})

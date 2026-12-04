@@ -705,6 +705,7 @@ export function PedidoDoTitularConectada({
 						email={d.titular.email}
 						texto={texto}
 						canal={canal}
+						apagaAConversa={p.tipo === 'ELIMINACAO'}
 						enviando={enviando}
 						erro={erro}
 						aoEscrever={setTexto}

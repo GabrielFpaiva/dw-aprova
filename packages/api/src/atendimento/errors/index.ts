@@ -16,3 +16,4 @@ export type ApplicationErrors =
 	| 'FALHA_DA_IA'
 	| 'ENVIO_DENTRO_DE_TRANSACAO'
 	| 'ENTREGA_FORA_DA_RODADA'
+	| 'MENSAGENS_JA_APAGADAS'

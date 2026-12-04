@@ -120,3 +120,13 @@ describe('hub · diálogos do pedido do titular: o primário durante o envio', (
 		expect(tag).toMatch(/\sdisabled=/)
 	})
 })
+
+describe('hub · A16.4 enviar resposta: a eliminação apaga a conversa do Instagram', () => {
+	const base = { titular: 'Rafael Menezes', email: 'rafael@dw.com', texto: 'Apagamos.', canal: null }
+	const aviso = 'apaga de vez a conversa do titular com a Duda'
+
+	it('na eliminação o diálogo avisa antes; nos outros pedidos, não', () => {
+		expect(renderToStaticMarkup(<ResponderPedido {...base} apagaAConversa />)).toContain(aviso)
+		expect(renderToStaticMarkup(<ResponderPedido {...base} />)).not.toContain(aviso)
+	})
+})

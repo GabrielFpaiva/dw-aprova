@@ -4,10 +4,12 @@ import { AutorMensagem, EstadoConversa } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
 import { atendimentoLigado } from '@atendimento/ligado'
 import {
+	AVISO_DE_PRIVACIDADE,
 	type ChamadaDaDuda,
 	chamadaDa,
 	FERRAMENTAS_DA_DUDA,
 	oQueFalta,
+	PAGINA_DE_PRIVACIDADE,
 	partesDaMensagem,
 	partesDaResposta,
 	promptDaDuda,
@@ -138,9 +140,13 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 
 			const agora = new Date()
 			for (const efeito of rodada.efeitos) efeito(conversa, agora)
-			const partes = partesDaResposta(rodada.texto)
-				.flatMap(parte => partesDaMensagem(parte))
-				.map(texto => Mensagem.criar({ conversaId: conversa.id.value, autor: AutorMensagem.BOT, texto }))
+			const textos = partesDaResposta(rodada.texto).flatMap(parte => partesDaMensagem(parte))
+			if (!(await this.mensagens.botJaDisse(conversa.id.value, PAGINA_DE_PRIVACIDADE, tx))) {
+				textos.push(AVISO_DE_PRIVACIDADE)
+			}
+			const partes = textos.map(texto =>
+				Mensagem.criar({ conversaId: conversa.id.value, autor: AutorMensagem.BOT, texto }),
+			)
 			for (const parte of partes) await this.mensagens.registrar(parte, tx)
 			await this.conversas.save(conversa, tx)
 			const gravada = await this.entregarLead(conversa, rodada, ctx, tx)

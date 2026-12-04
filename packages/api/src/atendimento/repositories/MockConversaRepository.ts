@@ -36,4 +36,12 @@ export class MockConversaRepository extends ConversaRepository {
 	async passagensDesde(): Promise<PassagemParaAEquipe[]> {
 		return []
 	}
+
+	/** O mock não sabe de que cliente é o lead: só alcança o titular que é lead. */
+	async apagarDoTitular(titular: { clienteId: string } | { leadId: string }): Promise<number> {
+		if (!('leadId' in titular)) return 0
+		const dele = [...this.registros].filter(([, conversa]) => conversa.leadId === titular.leadId)
+		for (const [id] of dele) this.registros.delete(id)
+		return dele.length
+	}
 }
