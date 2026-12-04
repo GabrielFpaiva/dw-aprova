@@ -139,12 +139,12 @@ describe('EnviarMensagem', () => {
 		expect(messenger.enviadas).toHaveLength(1)
 	})
 
-	it('nunca entra em rota, nem ele nem o Responder: os dois mandam DM sem sessão', () => {
+	it('nunca entra em rota, nem ele, nem o Responder, nem o EntregarLead: agem sem sessão', () => {
 		const raiz = join(import.meta.dir, '..', '..')
 		const handlers = [...new Bun.Glob('*/handlers/**/*.ts').scanSync(raiz)]
 		expect(handlers.length).toBeGreaterThan(10)
 		const comEnvio = handlers.filter(arquivo =>
-			/\b(EnviarMensagem|Responder)\b/.test(readFileSync(join(raiz, arquivo), 'utf8')),
+			/\b(EnviarMensagem|Responder|EntregarLead)\b/.test(readFileSync(join(raiz, arquivo), 'utf8')),
 		)
 		expect(comEnvio).toEqual([])
 	})
