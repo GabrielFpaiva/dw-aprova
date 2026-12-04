@@ -9,13 +9,16 @@ import { MockMensagemRepository } from './MockMensagemRepository'
 
 const T = new Date('2026-12-03T12:00:00Z')
 
-const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository; conversaId: string }>) =>
+type Montado = { repo: MensagemRepository; conversaId: string; abrirOutra: () => Promise<string> }
+
+const contrato = (nome: string, criar: () => Promise<Montado>) =>
 	describe(nome, () => {
 		let repo: MensagemRepository
 		let conversaId: string
+		let abrirOutra: () => Promise<string>
 
 		beforeEach(async () => {
-			;({ repo, conversaId } = await criar())
+			;({ repo, conversaId, abrirOutra } = await criar())
 		})
 
 		const mensagem = (texto: string, idExterno: string | null = null, autor = AutorMensagem.PESSOA) =>
@@ -105,6 +108,28 @@ const contrato = (nome: string, criar: () => Promise<{ repo: MensagemRepository;
 			expect(await repo.respostasDoBotDesde(crypto.randomUUID(), T)).toBe(0)
 		})
 
+		it('aguardando resposta: a conversa cuja última mensagem é da pessoa, desde a hora pedida', async () => {
+			const outra = await abrirOutra()
+			const terceira = await abrirOutra()
+			await repo.registrar(Mensagem.criar({ conversaId, autor: AutorMensagem.BOT, texto: 'oi', em: T }))
+			await repo.registrar(Mensagem.criar({ conversaId, autor: AutorMensagem.PESSOA, texto: 'oi', em: T }))
+			await repo.registrar(
+				Mensagem.criar({ conversaId: outra, autor: AutorMensagem.PESSOA, texto: 'oi', em: T }),
+			)
+			await repo.registrar(
+				Mensagem.criar({ conversaId: outra, autor: AutorMensagem.BOT, texto: 'oi', em: T }),
+			)
+			await repo.registrar(
+				Mensagem.criar({
+					conversaId: terceira,
+					autor: AutorMensagem.PESSOA,
+					texto: 'oi',
+					em: new Date(T.getTime() - 60_000),
+				}),
+			)
+			expect(await repo.aguardandoResposta(new Date(T.getTime() - 1))).toEqual([conversaId])
+		})
+
 		it('as últimas, da mais antiga para a mais nova, mesmo na mesma hora', async () => {
 			for (const texto of ['um', 'dois', 'três']) await repo.registrar(mensagem(texto))
 			const recentes = await repo.recentes(conversaId, 2)
@@ -127,9 +152,24 @@ describe('MensagemRepository', () => {
 	contrato('Drizzle', async () => {
 		await testBed.reset()
 		const conversa = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: '1784' })
-		await testBed.resolve<ConversaRepository>(ConversaRepository).save(conversa)
-		return { repo: testBed.resolve<MensagemRepository>(MensagemRepository), conversaId: conversa.id.value }
+		const conversas = testBed.resolve<ConversaRepository>(ConversaRepository)
+		await conversas.save(conversa)
+		let contatos = 0
+		const abrirOutra = async () => {
+			const outra = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: `outro-${++contatos}` })
+			await conversas.save(outra)
+			return outra.id.value
+		}
+		return {
+			repo: testBed.resolve<MensagemRepository>(MensagemRepository),
+			conversaId: conversa.id.value,
+			abrirOutra,
+		}
 	})
 
-	contrato('Mock', async () => ({ repo: new MockMensagemRepository(), conversaId: crypto.randomUUID() }))
+	contrato('Mock', async () => ({
+		repo: new MockMensagemRepository(),
+		conversaId: crypto.randomUUID(),
+		abrirOutra: async () => crypto.randomUUID(),
+	}))
 })

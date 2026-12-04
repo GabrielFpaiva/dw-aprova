@@ -57,4 +57,12 @@ export class MockMensagemRepository extends MensagemRepository {
 				m.autor === AutorMensagem.BOT && daConversa[i - 1]?.autor !== AutorMensagem.BOT && m.em >= desde,
 		).length
 	}
+
+	async aguardandoResposta(desde: Date): Promise<string[]> {
+		const ultimas = new Map<string, Mensagem>()
+		for (const m of this.registros) ultimas.set(m.conversaId, m)
+		return [...ultimas.values()]
+			.filter(m => m.autor === AutorMensagem.PESSOA && m.em >= desde)
+			.map(m => m.conversaId)
+	}
 }

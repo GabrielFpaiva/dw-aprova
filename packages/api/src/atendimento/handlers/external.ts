@@ -21,10 +21,11 @@ const iguais = (a: string, b: string) =>
  * Montado antes do CORS e da autenticação (`rotasCruas`): quem chama é a Meta, sem sessão. O conteúdo nunca vai ao log.
  *
  * Cada evento é uma execução de `ReceberMensagem`, com a própria transação. Um que falha responde 500, e a Meta reentrega
- * o lote inteiro: o que já foi gravado não duplica (pelo `mid`). O `responder` da saída é da entrega 4, que liga a fila.
+ * o lote inteiro: o que já foi gravado não duplica (pelo `mid`). Quando a saída diz `responder`, a conversa vai à fila
+ * da Duda (`aoResponder`, o `Atendente.agendar`), que responde depois, fora desta requisição.
  */
 export const webhookDoInstagram =
-	(receber: () => ReceberMensagem) =>
+	(receber: () => ReceberMensagem, aoResponder: (conversaId: string) => void = () => {}) =>
 	(app: Hono<HonoEnv>): void => {
 		app.get(CAMINHO, c => {
 			const esperado = process.env.INSTAGRAM_VERIFY_TOKEN
@@ -56,6 +57,7 @@ export const webhookDoInstagram =
 						console.error(`[atendimento] 500 POST ${CAMINHO} ${codigo}\n${erroParaOLog(feito.error)}`)
 						return c.text('ERRO', 500)
 					}
+					if (feito.data?.responder) aoResponder(feito.data.conversaId)
 				}
 				return c.text('EVENT_RECEIVED')
 			},

@@ -1,7 +1,9 @@
 import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
+import { Atendente } from '@atendimento/Atendente'
 import { webhookDoInstagram } from '@atendimento/handlers'
+import { atendimentoLigado } from '@atendimento/ligado'
 import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
 import { ReceberMensagem } from '@atendimento/usecases'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
@@ -60,6 +62,7 @@ import { pool } from '@shared/db/drizzle/client'
 import { createApp } from '@shared/http/App'
 import { appDoClienteAberto } from '@shared/http/middlewares/PortaDoApp'
 import { lerVersao } from '@shared/http/versao'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
@@ -102,6 +105,9 @@ registerAll(container, PRE_ANALISE_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
+/** A fila da Duda: o webhook agenda, e ao subir retoma quem ficou sem resposta (Render reinicia a cada merge). */
+const atendente = container.resolve(Atendente)
+
 const app = createApp(
 	[
 		rotasJornada,
@@ -143,7 +149,12 @@ const app = createApp(
 	{
 		origens,
 		versao: () => lerVersao(pool),
-		rotasCruas: [webhookDoInstagram(() => container.resolve(ReceberMensagem))],
+		rotasCruas: [
+			webhookDoInstagram(
+				() => container.resolve(ReceberMensagem),
+				id => atendente.agendar(id),
+			),
+		],
 	},
 )
 const port = Number(process.env.PORT ?? 3333)
@@ -151,4 +162,11 @@ const port = Number(process.env.PORT ?? 3333)
 const server = Bun.serve({ port, fetch: app.fetch })
 
 console.log(`api ouvindo em http://localhost:${server.port}`)
+
+if (atendimentoLigado()) {
+	atendente
+		.retomar()
+		.then(quantas => quantas && console.log(`[atendimento] ${quantas} conversa(s) retomada(s)`))
+		.catch(erro => console.error(`[atendimento] retomada falhou\n${erroParaOLog(erro)}`))
+}
 console.info(`[api] rotas de escrita do app do cliente: ${appDoClienteAberto() ? 'abertas' : 'fechadas'}`)

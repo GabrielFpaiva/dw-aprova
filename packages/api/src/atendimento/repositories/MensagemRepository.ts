@@ -29,6 +29,9 @@ export abstract class MensagemRepository {
 	 */
 	abstract respostasDoBotDesde(conversaId: string, desde: Date, tx?: Transaction): Promise<number>
 
+	/** As conversas cuja última mensagem é da pessoa, mandada desde `desde`: a retomada ao subir a API. */
+	abstract aguardandoResposta(desde: Date, tx?: Transaction): Promise<string[]>
+
 	/** A hora da última mensagem da pessoa, que abre a janela de 24 h da Meta. */
 	abstract ultimaDaPessoa(conversaId: string, tx?: Transaction): Promise<Date | null>
 }

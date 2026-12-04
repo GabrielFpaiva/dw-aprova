@@ -80,4 +80,15 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 		`)
 		return resultado.rows[0]?.respostas ?? 0
 	}
+
+	async aguardandoResposta(desde: Date, tx?: Transaction): Promise<string[]> {
+		const { rows } = await (tx ?? db).execute<{ conversa_id: string }>(sql`
+			select conversa_id from (
+				select distinct on (conversa_id) conversa_id, autor, em
+				from ${mensagemTable} order by conversa_id, ordem desc
+			) ultima
+			where autor = ${AutorMensagem.PESSOA} and em >= ${desde}
+		`)
+		return rows.map(linha => linha.conversa_id)
+	}
 }
