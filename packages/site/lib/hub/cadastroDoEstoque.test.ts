@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { valorDaUnidadeAceito } from '../../../api/src/estoque/objects/valorDaUnidade'
+import { parcelaAceita, valorDaUnidadeAceito } from '../../../api/src/estoque/objects/valorDaUnidade'
 import { ErroDaApi } from './api'
 import {
 	corpoDoEmpreendimento,
@@ -8,6 +8,7 @@ import {
 	galeriaDoEmpreendimento,
 	mascararCep,
 	mensagemDoEnvioDaImagem,
+	parcelaDigitada,
 	validarEmpreendimento,
 	valorDigitado,
 	valoresDoEmpreendimento,
@@ -49,6 +50,10 @@ describe('cadastro do estoque · empreendimento', () => {
 			caracteristicas: ['Piscina', 'Academia'],
 			galeria: ['galeria/a.png'],
 			valor: null,
+			parcelaAPartirDe: null,
+			quartos: null,
+			metragem: null,
+			entrega: null,
 		})
 	})
 
@@ -56,6 +61,62 @@ describe('cadastro do estoque · empreendimento', () => {
 	it('o valor do empreendimento vai como a string de duas casas; em branco, null', () => {
 		expect(corpoDoEmpreendimento({ ...empreendimento, valor: 'R$ 281.000' }, []).valor).toBe('281000.00')
 		expect(corpoDoEmpreendimento({ ...empreendimento, valor: '  ' }, []).valor).toBeNull()
+	})
+
+	/** Duda, D-17: o que o atendimento do Instagram informa. Em branco é null, que apaga na edição. */
+	it('a parcela e os textos do atendimento vão aparados; em branco, null', () => {
+		const corpo = corpoDoEmpreendimento(
+			{
+				...empreendimento,
+				parcelaAPartirDe: '850,00',
+				quartos: '  2 ou 3 quartos ',
+				metragem: '45 a 52 m²',
+				entrega: '   ',
+			},
+			[],
+		)
+		expect(corpo).toMatchObject({
+			parcelaAPartirDe: '850.00',
+			quartos: '2 ou 3 quartos',
+			metragem: '45 a 52 m²',
+			entrega: null,
+		})
+		expect(
+			corpoDoEmpreendimento({ ...empreendimento, parcelaAPartirDe: ' ' }, []).parcelaAPartirDe,
+		).toBeNull()
+	})
+
+	it('a parcela lê o jeito brasileiro e segue a regra da API', () => {
+		expect(parcelaDigitada('850')).toBe('850.00')
+		expect(parcelaDigitada('R$ 1.050,50')).toBe('1050.50')
+		expect(parcelaDigitada('2.5')).toBe('2.50')
+		for (const ruim of ['0', '0,00', 'abc', '-1', '123456789']) expect(parcelaDigitada(ruim)).toBeNull()
+		for (const texto of ['850', '1.050,50', '2.5', '99999999,99', '0', '123456789']) {
+			const p = parcelaDigitada(texto)
+			if (p) expect(parcelaAceita(p)).toBe(true)
+		}
+	})
+
+	it('parcela e textos do atendimento são opcionais, mas digitados têm de valer', () => {
+		expect(validarEmpreendimento(empreendimento)).toEqual({})
+		expect(
+			validarEmpreendimento({ ...empreendimento, parcelaAPartirDe: '0' }).parcelaAPartirDe?.mensagem,
+		).toBe('Parcela inválida. Use só números, como 850,00.')
+		expect(
+			validarEmpreendimento({ ...empreendimento, parcelaAPartirDe: 'abc' }).parcelaAPartirDe,
+		).toBeDefined()
+		expect(validarEmpreendimento({ ...empreendimento, quartos: 'x'.repeat(41) }).quartos?.mensagem).toBe(
+			'Quartos passa de 40 caracteres.',
+		)
+		expect(
+			validarEmpreendimento({ ...empreendimento, quartos: ` ${'x'.repeat(40)} ` }).quartos,
+		).toBeUndefined()
+		expect(validarEmpreendimento({ ...empreendimento, metragem: 'x'.repeat(41) }).metragem?.mensagem).toBe(
+			'Metragem passa de 40 caracteres.',
+		)
+		expect(validarEmpreendimento({ ...empreendimento, entrega: 'x'.repeat(61) }).entrega?.mensagem).toBe(
+			'Entrega passa de 60 caracteres.',
+		)
 	})
 
 	it('valor do empreendimento é opcional, mas digitado tem de valer', () => {
@@ -88,6 +149,22 @@ describe('cadastro do estoque · empreendimento', () => {
 		expect(valoresDoEmpreendimento({ ...lido, valor: null }).valor).toBe('')
 		// a API de antes da task 93 não manda o campo
 		expect(valoresDoEmpreendimento(lido).valor).toBe('')
+		// a API de antes da Duda não manda os campos do atendimento
+		expect(valoresDoEmpreendimento(lido)).toMatchObject({
+			parcelaAPartirDe: '',
+			quartos: '',
+			metragem: '',
+			entrega: '',
+		})
+		expect(
+			valoresDoEmpreendimento({
+				...lido,
+				parcelaAPartirDe: '1050.50',
+				quartos: '2 quartos',
+				metragem: null,
+				entrega: 'Dez/2027',
+			}),
+		).toMatchObject({ parcelaAPartirDe: '1.050,50', quartos: '2 quartos', metragem: '', entrega: 'Dez/2027' })
 	})
 
 	it('a galeria vai como chave, nunca como URL', () => {
