@@ -2,6 +2,7 @@ import type { Banco } from '@financiamento/enums'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { semDdi } from '@shared/objects/Telefone'
 import {
 	type CanalPedido,
 	type CanalResposta,
@@ -335,6 +336,24 @@ export function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<Detal
 	})
 }
 
+/** As `ligadas` são as que o `ConversaRepository.apagarDoTitular` apaga: a mesma régua, o lead do titular. */
+async function conversasDaDuda(
+	leitor: Leitor,
+	titular: { cliente_id: string | null; lead_id: string | null; telefone: string | null },
+): Promise<{ ligadas: number; soltas: number }> {
+	const doTitular = titular.cliente_id
+		? sql`l.cliente_id = ${titular.cliente_id}`
+		: sql`l.id = ${titular.lead_id}`
+	const { rows } = await leitor.execute<{ ligadas: number; soltas: number }>(sql`
+		select count(*) filter (where ${doTitular})::int as ligadas,
+			count(*) filter (
+				where (${doTitular}) is not true and l.cliente_id is null and v.telefone = ${semDdi(titular.telefone ?? '')}
+			)::int as soltas
+		from conversa v left join lead l on l.id = v.lead_id
+	`)
+	return rows[0] ?? { ligadas: 0, soltas: 0 }
+}
+
 async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
 	const { rows } = await leitor.execute<{
 		id: string
@@ -447,6 +466,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 			p.tipo === TipoPedido.COMPARTILHAMENTO
 				? respostaDeCompartilhamento(p.cliente_id ? await bancosDoTitular(leitor, p.cliente_id) : [])
 				: null,
+		conversasDaDuda: p.tipo === TipoPedido.ELIMINACAO ? await conversasDaDuda(leitor, p) : null,
 		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
 		historico: eventos.map(e => ({
 			id: e.id,

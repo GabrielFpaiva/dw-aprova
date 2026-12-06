@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { DrizzleConversaRepository } from '@atendimento/repositories'
 import { DrizzleClienteRepository } from '@cliente/repositories'
 import { DrizzleLeadRepository } from '@lead/repositories'
 import { db } from '@shared/db/drizzle'
@@ -44,6 +45,7 @@ const responder = (id: string) =>
 		{} as any,
 		// biome-ignore lint/suspicious/noExplicitAny: idem
 		{} as any,
+		new DrizzleConversaRepository(),
 		new DrizzleLeadRepository(),
 	).execute({ id, texto: 'Apagamos os seus dados.', canal: CanalResposta.WHATSAPP }, admin)
 
@@ -96,6 +98,7 @@ describe('titular · a eliminação aceita apaga o lead sem cliente (D-35, item 
 			email: 'SEM_EMAIL',
 			leadApagado: true,
 			respondidosJunto: 0,
+			conversasApagadas: 1,
 		})
 	})
 
@@ -139,7 +142,13 @@ describe('titular · a eliminação aceita apaga o lead sem cliente (D-35, item 
 		}
 		const auditados = await eventosDe('responder_pedido_titular')
 		expect(Object.fromEntries(auditados.map(e => [e.entidadeId, e.dados]))).toEqual({
-			[id]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', leadApagado: true, respondidosJunto: 2 },
+			[id]: {
+				tipo: 'ELIMINACAO',
+				email: 'SEM_EMAIL',
+				leadApagado: true,
+				respondidosJunto: 2,
+				conversasApagadas: 0,
+			},
 			[recebida]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', junto: id },
 			[pausada]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', junto: id },
 		})

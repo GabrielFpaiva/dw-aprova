@@ -1349,6 +1349,11 @@ export interface DetalheDoPedidoLido {
 	/** Só em "com quem compartilhamos": o texto fixo que o diálogo de resposta já traz preenchido. */
 	respostaSugerida: string | null
 	/**
+	 * Só em pedido `ELIMINACAO`: as conversas com a Duda que a resposta apaga (`ligadas`, pelo lead do titular), e as do mesmo
+	 * WhatsApp que não são de cliente nenhum (`soltas`), que ficam: o telefone sozinho não prova que são dele (review da #419).
+	 */
+	conversasDaDuda: { ligadas: number; soltas: number } | null
+	/**
 	 * Só em pedido `COPIA`, depois da primeira geração: o painel "Cópia dos dados" da `A16`. As
 	 * contagens vêm do último `COPIA_GERADA`; o link nunca — ele não existe fora do e-mail.
 	 */

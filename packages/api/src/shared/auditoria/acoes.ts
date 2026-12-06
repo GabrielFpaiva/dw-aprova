@@ -592,6 +592,15 @@ export const DADOS_POR_ACAO = {
 		passagem: z.object({ desde: z.string(), motivo: z.string() }).optional(),
 	}),
 	/**
+	 * A rotina apagou as mensagens que passaram da guarda de 12 meses (D-9): quantas, e de antes de quando. `conversaApagada`:
+	 * era a última, e a conversa inteira saiu junto (D-32).
+	 */
+	apagar_mensagens_antigas: z.object({
+		apagadas: z.number(),
+		antesDe: z.string(),
+		conversaApagada: z.literal(true).optional(),
+	}),
+	/**
 	 * A Duda entregou o lead da conversa (entrega 5). `novo` falso: o WhatsApp já estava na fila, e o lead é o mesmo.
 	 * `voltouAFila`: era um lead `SEM_POSSIBILIDADE`, que voltou como `NOVO` (D-29). `passagem`: nasceu quando a conversa
 	 * passou para a equipe, com nome e WhatsApp anotados (D-28).
@@ -674,10 +683,14 @@ export const DADOS_POR_ACAO = {
 		avisados: z.array(z.string()),
 		noCadastro: z.array(z.string()).optional(),
 	}),
-	/** `leadApagado`: a eliminação de um lead sem cliente o apagou na mesma transação (D-35, item 7). */
+	/**
+	 * `conversasApagadas`: só na eliminação, as conversas do Instagram que saíram do banco junto com a resposta. `leadApagado`: a
+	 * eliminação de um lead sem cliente o apagou na mesma transação (D-35, item 7).
+	 */
 	responder_pedido_titular: z.object({
 		tipo: z.string(),
 		email: z.string(),
+		conversasApagadas: z.number().optional(),
 		leadApagado: z.literal(true).optional(),
 		/** Com `leadApagado`: quantas outras eliminações abertas do lead foram respondidas junto (P1 da #421). */
 		respondidosJunto: z.number().optional(),

@@ -1,6 +1,7 @@
 import { MockLeadRepository } from '@lead/repositories'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockConversaRepository } from '@atendimento/repositories'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
@@ -123,6 +124,7 @@ describe('titular · a cópia chega ao titular', () => {
 			montador,
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
 			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto: 'Segue a cópia.', canal }, admin)
 	const reenviarLink = (id: string) =>
@@ -438,6 +440,7 @@ describe('titular · a cópia chega ao titular', () => {
 			montador,
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
 			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto: 'Segue a cópia.' }, admin)
 		await vencer(id)
@@ -499,6 +502,7 @@ describe('titular · a cópia chega ao titular', () => {
 			montador,
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
 			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto: 'Segue a cópia.' }, admin)
 

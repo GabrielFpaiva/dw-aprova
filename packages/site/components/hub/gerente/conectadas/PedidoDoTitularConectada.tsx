@@ -98,6 +98,8 @@ interface DetalheLido {
 		}
 	}
 	respostaSugerida: string | null
+	/** Só em pedido de eliminação; a API de antes não manda. */
+	conversasDaDuda?: { ligadas: number; soltas: number } | null
 	/** Só em pedido de cópia depois da primeira geração: contagens e datas, nunca o link. */
 	copia: {
 		geradaEm: Date
@@ -705,9 +707,11 @@ export function PedidoDoTitularConectada({
 					<ResponderPedido
 						titular={titular}
 						email={d.titular.email}
-						apagaOLead={p.tipo === 'ELIMINACAO' && !!d.titular.leadId}
+						// a API de antes não manda `apagado`, e não apaga o lead
+						apagaOLead={p.tipo === 'ELIMINACAO' && !!d.titular.leadId && d.titular.apagado !== undefined}
 						texto={texto}
 						canal={canal}
+						conversas={d.conversasDaDuda}
 						enviando={enviando}
 						erro={erro}
 						aoEscrever={setTexto}

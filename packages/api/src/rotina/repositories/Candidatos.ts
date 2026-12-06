@@ -1,8 +1,8 @@
 import { RETOMADO } from '@followup/repositories'
 import { ultimoContatoDoLead } from '@lead/repositories/contatoDoLead'
 import { db } from '@shared/db/drizzle'
-import { ETAPAS_ENCERRADAS, eventoAuditoria } from '@shared/db/drizzle/schema'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { ETAPAS_ENCERRADAS, eventoAuditoria, mensagem } from '@shared/db/drizzle/schema'
+import { and, eq, inArray, lt, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 
 export interface ProcessoParado {
@@ -61,6 +61,8 @@ export abstract class Candidatos {
 	 * para essa data — o mais atrasado primeiro. Quem arbitra duas execuções é a trava da linha.
 	 */
 	abstract followUpsDoDia(hoje: string): Promise<string[]>
+	/** As conversas da Duda com mensagem mandada antes de `limite`: a guarda da D-9 acabou. */
+	abstract conversasComMensagemAntesDe(limite: Date): Promise<string[]>
 	/**
 	 * Os leads sem cliente sem contato desde `limite` (D-35), sem envio esperando aceite em `agora` nem pedido do titular em
 	 * aberto: os que a guarda de 12 meses tira. O mais antigo primeiro.
@@ -249,5 +251,14 @@ export class DrizzleCandidatos extends Candidatos {
 			.from(eventoAuditoria)
 			.where(and(eq(eventoAuditoria.acao, acao), inArray(eventoAuditoria.entidadeId, entidadeIds)))
 		return new Set(linhas.map(linha => `${linha.entidadeId}|${String(linha.dados.desde)}`))
+	}
+
+	// shortcut: lê a tabela inteira uma vez por dia, porque `mensagem.em` não tem índice. Índice (e migration) quando pesar.
+	async conversasComMensagemAntesDe(limite: Date): Promise<string[]> {
+		const linhas = await db
+			.selectDistinct({ id: mensagem.conversaId })
+			.from(mensagem)
+			.where(lt(mensagem.em, limite))
+		return linhas.map(linha => linha.id)
 	}
 }

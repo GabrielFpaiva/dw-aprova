@@ -3,7 +3,7 @@ import { AutorMensagem } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
 import { mensagem as mensagemTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, between, desc, eq, inArray, isNull, max, or, sql } from 'drizzle-orm'
+import { and, between, desc, eq, inArray, isNull, lt, max, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -109,5 +109,29 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 			where autor = ${AutorMensagem.PESSOA} and em >= ${desde}
 		`)
 		return rows.map(linha => linha.conversa_id)
+	}
+
+	async apagarAntesDe(conversaId: string, antesDe: Date, tx?: Transaction): Promise<number> {
+		const apagadas = await (tx ?? db)
+			.delete(mensagemTable)
+			.where(and(eq(mensagemTable.conversaId, conversaId), lt(mensagemTable.em, antesDe)))
+			.returning({ id: mensagemTable.id })
+		return apagadas.length
+	}
+
+	async botJaDisse(conversaId: string, trecho: string, tx?: Transaction): Promise<boolean> {
+		const [linha] = await (tx ?? db)
+			.select({ id: mensagemTable.id })
+			.from(mensagemTable)
+			.where(
+				and(
+					eq(mensagemTable.conversaId, conversaId),
+					eq(mensagemTable.autor, AutorMensagem.BOT),
+					// `strpos`, e não `like`: no trecho, `%` e `_` são letras
+					sql`strpos(${mensagemTable.texto}, ${trecho}) > 0`,
+				),
+			)
+			.limit(1)
+		return linha !== undefined
 	}
 }

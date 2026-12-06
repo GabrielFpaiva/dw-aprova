@@ -20,5 +20,6 @@ export const ROTAS_PUBLICAS = [
 	'/colaboradores',
 	'/duvidas',
 	'/termos',
+	'/privacidade',
 	'/excluir-conta',
 ] as const

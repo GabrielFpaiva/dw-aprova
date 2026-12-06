@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MESES_DE_GUARDA } from '../../api/src/atendimento/objects/guarda'
+import PaginaDePrivacidade from '../app/(marketing)/privacidade/page'
+import { PRIVACIDADE_VIGENTE } from '../components/privacidade/Privacidade'
+import { WHATSAPP } from './conteudo'
+import { ROTAS_PUBLICAS } from './site'
+
+describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
+	const html = renderToStaticMarkup(createElement(PaginaDePrivacidade))
+	const texto = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+	it('é rota pública, com a barra clara e o sentinela do título', () => {
+		expect(ROTAS_PUBLICAS).toContain('/privacidade')
+		expect(html).toContain('data-tom="claro"')
+		expect(html).toContain('data-fim-da-capa')
+	})
+
+	it('os prazos são os do código: a guarda da rotina e a resposta ao titular', () => {
+		expect(texto).toContain(`fica guardada por ${MESES_DE_GUARDA} meses`)
+		// lido do arquivo: o enum importa os aliases da API, que o site não resolve
+		const enums = readFileSync(join(import.meta.dir, '../../api/src/titular/enums/index.ts'), 'utf8')
+		const prazo = enums.match(/PRAZO_EM_DIAS = (\d+)/)?.[1]
+		expect(prazo).toBeString()
+		expect(texto).toContain(
+			`Se você tem cadastro com a equipe, ela responde em até ${prazo} dias os pedidos de cópia, correção, exclusão`,
+		)
+		// o Hub só registra pedido de cliente ou lead: sem cadastro, não há prazo contado
+		expect(texto).toContain(
+			'os de quem conversou e não tem cadastro, uma pessoa da equipe responde por onde você pediu',
+		)
+	})
+
+	it('nomeia quem recebe os dados fora da DW, com a Anthropic fora do Brasil (spec, "Dados")', () => {
+		for (const empresa of ['Meta', 'Supabase', 'Render', 'Resend']) expect(texto).toContain(empresa)
+		expect(texto).toContain('A Anthropic, empresa de inteligência artificial dos Estados Unidos')
+	})
+
+	it('diz que há envio para fora do Brasil, e para onde, sem citar cláusula que ninguém conferiu', () => {
+		// toda a conversa passa pela API, na Virgínia: "parte dos dados" diria menos do que acontece
+		expect(texto).toContain('Esses dados passam por empresas fora do Brasil')
+		expect(texto).toContain('Os dados da conversa passam por empresas fora do Brasil')
+		expect(texto).not.toContain('Parte d')
+		expect(texto).toMatch(/servidores da Render, nos Estados Unidos/)
+		expect(texto).toMatch(/Resend guarda nos Estados Unidos/)
+		expect(texto).toMatch(/Anthropic guarda os dados nos Estados Unidos[^.]*Europa, da Ásia e na Austrália/)
+		expect(texto).not.toMatch(/cláusula/i)
+	})
+
+	it('abre com o resumo, e fecha com a versão e a data, como nos termos', () => {
+		expect(texto.indexOf('Em resumo')).toBeLessThan(texto.indexOf('Quem responde você'))
+		expect(html).toContain(`data-versao="${PRIVACIDADE_VIGENTE}"`)
+		expect(texto).toMatch(new RegExp(`Versão ${PRIVACIDADE_VIGENTE}, de \\d+ de [a-z]+ de \\d{4} *$`))
+	})
+
+	it('diz os direitos dos artigos 18 e 20 da LGPD', () => {
+		const direitos = texto.slice(texto.indexOf('Seus direitos'), texto.indexOf('Como pedir a exclusão'))
+		for (const direito of [
+			'artigos 18 e 20',
+			'saber se a DW trata',
+			'receber uma cópia',
+			'corrigir',
+			'apagar',
+			'com quem a DW compartilhou',
+			'se opor',
+			'uma pessoa da equipe reveja',
+			'ANPD',
+		])
+			expect(direitos).toContain(direito)
+	})
+
+	it('tem o contato de privacidade, sem nome e sem chamar o e-mail de encarregado (D-34)', () => {
+		expect(html).toContain('href="mailto:suporte@dwimoveisjp.com.br"')
+		expect(texto).toContain('Contato para assuntos de privacidade: suporte@dwimoveisjp.com.br')
+		expect(texto).not.toMatch(/encarregad|dispensa|DPO/i)
+	})
+
+	it('não promete as mensagens na cópia enquanto o PDF não as traz (a PR da D-33 muda esta frase)', () => {
+		expect(texto).toContain('As mensagens da conversa ainda não entram na cópia')
+	})
+
+	it('diz cada dado que a Duda anota', () => {
+		for (const dado of [
+			'renda',
+			'carteira assinada',
+			'FGTS',
+			'restrição no nome',
+			'nome',
+			'WhatsApp',
+			'anúncio',
+		])
+			expect(texto).toContain(dado)
+	})
+
+	it('a exclusão diz o que sai e o que fica: a conversa sai, o cadastro com o resumo não sai junto', () => {
+		expect(html).toContain(`href="${WHATSAPP}"`)
+		expect(texto).toContain('a conversa ligada ao seu cadastro é apagada do sistema da DW')
+		expect(texto).toContain('não é apagado junto com ela')
+		expect(texto).not.toContain('até a exclusão')
+	})
+
+	it('a guarda: com a última mensagem sai tudo o que a Duda anotou; o cadastro da equipe não tem prazo (D-32)', () => {
+		expect(texto).toContain('Quando a última mensagem sai, o resto da conversa sai junto')
+		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
+	})
+
+	it('o cadastro nasce também na passagem para a equipe, com nome e WhatsApp (D-28), e a página diz nos dois lugares', () => {
+		const quando = 'a um corretor, ou à equipe depois de você dar o nome e o WhatsApp,'
+		expect(texto).toContain(`Quando a Duda passa você ${quando} a equipe recebe`)
+		expect(texto).toContain(`Se a Duda passou você ${quando} o cadastro`)
+	})
+
+	it('diz que a Anthropic também recebe o anúncio', () => {
+		expect(texto).toMatch(/Anthropic[^.]*\. Para escrever as respostas, ela recebe[^.]*anúncio/)
+	})
+})
