@@ -29,9 +29,9 @@ const pedidos = new DrizzlePedidoDoTitularRepository()
 const clientes = new DrizzleClienteRepository()
 
 /** A resposta ao lead sai pelo canal: não chega a mandar e-mail nem a montar cópia. */
-const responder = (id: string) =>
+const responder = (id: string, repositorio = pedidos) =>
 	new ResponderPedido(
-		pedidos,
+		repositorio,
 		clientes,
 		// biome-ignore lint/suspicious/noExplicitAny: a resposta sem e-mail não chega a enviar nem a montar cópia
 		{} as any,
@@ -152,6 +152,33 @@ describe('titular · a eliminação aceita apaga o lead sem cliente (D-35, item 
 			[recebida]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', junto: id },
 			[pausada]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', junto: id },
 		})
+	})
+
+	it('duas respostas ao mesmo tempo, uma em cada eliminação do lead: uma encerra as duas, a outra ouve que o pedido mudou', async () => {
+		/** Segura cada pedido travado por um tempo: as duas respostas chegam a ter o seu antes de pedir o da outra. */
+		class Demorado extends DrizzlePedidoDoTitularRepository {
+			override async findByIdForUpdate(
+				...args: Parameters<DrizzlePedidoDoTitularRepository['findByIdForUpdate']>
+			) {
+				const travado = await super.findByIdForUpdate(...args)
+				await new Promise(resolve => setTimeout(resolve, 200))
+				return travado
+			}
+		}
+		const l = await criarLeadDaCaptura()
+		const ids = [
+			await emAnalise({ clienteId: null, leadId: l.id }),
+			await emAnalise({ clienteId: null, leadId: l.id }),
+		]
+
+		const saidas = await Promise.allSettled(ids.map(id => responder(id, new Demorado())))
+
+		expect(saidas.filter(s => s.status === 'fulfilled')).toHaveLength(1)
+		const perdeu = saidas.find(s => s.status === 'rejected') as PromiseRejectedResult
+		expect((perdeu.reason as { code?: string }).code).toBe('PEDIDO_EM_ESTADO_INVALIDO')
+		expect(await existe(l.id)).toBe(false)
+		expect((await db.select().from(pedidoTitular)).map(p => p.estado)).toEqual(['RESPONDIDO', 'RESPONDIDO'])
+		expect(await eventosDe('responder_pedido_titular')).toHaveLength(2)
 	})
 
 	it('pedido aberto de outro tipo segura: nem a eliminação nem a outra eliminação encerram', async () => {

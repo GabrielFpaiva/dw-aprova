@@ -3,7 +3,7 @@ import { ConversaRepository } from '@atendimento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { LeadRepository } from '@lead/repositories'
+import { type LeadParaApagar, LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Carimbador } from '@shared/pdf'
@@ -55,7 +55,8 @@ export const ResponderPedidoInputSchema = z.object({
  * `RESPONDIDO` — e sai por e-mail ao titular depois do commit.
  *
  * Responder uma **eliminação** apaga de vez a conversa dele com a Duda no Instagram (spec do atendimento, entrega 6), na mesma
- * transação. É a única coisa que a resposta apaga: o resto a equipe trata à mão. Recusar não apaga nada.
+ * transação. Se o titular é um lead sem cliente, o lead sai junto (D-35, `apagarOLead`). De quem tem cliente, só a conversa
+ * sai: o resto a equipe trata à mão. Recusar não apaga nada.
  */
 @injectable()
 export class ResponderPedido extends Handler<
@@ -108,6 +109,7 @@ export class ResponderPedido extends Handler<
 		}
 		try {
 			resultado = await this.withTransaction(ctx, async tx => {
+				const situacaoDoLead = await this.travarOLead(input.id, agora, tx)
 				const pedido = await carregarPedido(this.pedidos, input.id, tx)
 				const email = await emailDoTitular(this.clientes, pedido, tx)
 
@@ -116,7 +118,15 @@ export class ResponderPedido extends Handler<
 				const entrega = entregaPara(email, input.canal, pedido.id.value)
 				pedido.responder(input.texto, entrega, usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
-				const leadApagado = await this.apagarOLead(pedido, input.texto, entrega, agora, tx, ctx)
+				const leadApagado = await this.apagarOLead(
+					pedido,
+					situacaoDoLead,
+					input.texto,
+					entrega,
+					agora,
+					tx,
+					ctx,
+				)
 				const conversasApagadas = leadApagado?.conversas ?? (await this.apagarConversas(pedido, tx))
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
@@ -159,6 +169,17 @@ export class ResponderPedido extends Handler<
 	}
 
 	/**
+	 * A eliminação de um lead mexe em todos os pedidos dele: trava todos, na ordem do id, antes de travar o seu. Com o seu
+	 * primeiro, duas respostas ao mesmo tempo, uma em cada eliminação do lead, esperavam uma pela outra (40P01). O pedido é lido
+	 * sem trava só para achar o lead; quem decide é a leitura travada, depois.
+	 */
+	private async travarOLead(id: string, agora: Date, tx: Transaction): Promise<LeadParaApagar | null> {
+		const lido = await this.pedidos.findById(id, tx)
+		if (lido?.tipo !== TipoPedido.ELIMINACAO || !lido.leadId) return null
+		return this.leads.travarParaApagar(lido.leadId.value, agora, tx)
+	}
+
+	/**
 	 * D-35, item 7: a eliminação aceita de um lead sem cliente apaga o lead na mesma transação, com as conversas da Duda, os
 	 * envios e as notificações dele (`LeadRepository.apagarSemCliente`). Os pedidos dele ficam sem titular, e só encerrados:
 	 * as outras eliminações abertas do mesmo lead são respondidas junto, com o mesmo texto, cada uma com o seu evento e a sua
@@ -168,16 +189,16 @@ export class ResponderPedido extends Handler<
 	 */
 	private async apagarOLead(
 		pedido: PedidoDoTitular,
+		situacao: LeadParaApagar | null,
 		texto: string,
 		entrega: EntregaDaResposta,
 		agora: Date,
 		tx: Transaction,
 		ctx: ExecutionContext,
 	): Promise<{ conversas: number; respondidosJunto: number } | null> {
-		if (pedido.tipo !== TipoPedido.ELIMINACAO || !pedido.leadId) return null
+		if (pedido.tipo !== TipoPedido.ELIMINACAO || !pedido.leadId || !situacao || situacao.comCliente)
+			return null
 		const leadId = pedido.leadId.value
-		const situacao = await this.leads.travarParaApagar(leadId, agora, tx)
-		if (!situacao || situacao.comCliente) return null
 		const outros = (await this.pedidos.abertosDoLead(leadId, tx)).filter(o => !o.id.equals(pedido.id))
 		const deOutroTipo = outros.filter(o => o.tipo !== TipoPedido.ELIMINACAO)
 		if (deOutroTipo.length > 0) {
