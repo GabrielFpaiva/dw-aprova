@@ -609,6 +609,38 @@ export class PedidoDoTitular extends AggregateRoot {
 		return { chavePdf, chaveZip }
 	}
 
+	/**
+	 * A eliminação respondida responde junto as outras eliminações abertas do mesmo lead, com o mesmo texto (D-35, decisão do
+	 * Gabriel de 05/12, P1 da #421): a pessoa que pediu pelo Direct e por e-mail não fica com um pedido que nenhuma resposta
+	 * encerra. A identidade conferida no principal vale aqui, porque o titular é o mesmo; a pausa, se havia, termina. Cada
+	 * evento leva o principal em `junto`.
+	 */
+	responderJunto(
+		texto: string,
+		entrega: EntregaDaResposta,
+		principal: { id: string; meio: MeioConfirmacao },
+		autorId: string,
+		agora = new Date(),
+	): void {
+		if (this.tipo !== TipoPedido.ELIMINACAO || ESTADOS_FINAIS.has(this.estadoAtual)) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+			})
+		}
+		exigirTexto(texto)
+		if (this.estadoAtual === EstadoPedido.AGUARDANDO_TITULAR) this.encerrarPausa()
+		if (this.meio === null) {
+			this.meio = principal.meio
+			this.anotar(TipoEventoPedido.IDENTIDADE_CONFIRMADA, autorId, agora, null, {
+				meio: principal.meio,
+				junto: principal.id,
+			})
+		}
+		this.encerrar(EstadoPedido.RESPONDIDO, entrega, agora)
+		this.anotar(TipoEventoPedido.RESPONDIDO, autorId, agora, texto, { junto: principal.id })
+	}
+
 	private encerrar(estado: EstadoPedido, entrega: EntregaDaResposta, agora: Date): void {
 		this.estadoAtual = estado
 		this.encerrado = agora

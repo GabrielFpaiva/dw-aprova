@@ -17,7 +17,7 @@ const ACIMA_DO_LIMITE = 'O texto passou do limite de caracteres. Encurte e envie
 describe('hub · A16 os erros da exclusão do lead sem cliente (D-35)', () => {
 	it('outro pedido em aberto e titular apagado têm texto próprio', () => {
 		expect(mensagemDoErroDoPedido(new ErroDaApi(409, 'OUTRO_PEDIDO_ABERTO'), 'resposta')).toBe(
-			'Este lead tem outro pedido em aberto. Responda ou recuse o outro antes: a eliminação apaga o lead.',
+			'Este lead tem um pedido de cópia, correção ou compartilhamento em aberto. Responda ou recuse esse pedido antes: a eliminação apaga o lead.',
 		)
 		expect(mensagemDoErroDoPedido(new ErroDaApi(409, 'TITULAR_APAGADO'))).toBe(
 			'O titular deste pedido foi apagado: não há mais a quem mandar.',

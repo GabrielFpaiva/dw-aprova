@@ -679,6 +679,10 @@ export const DADOS_POR_ACAO = {
 		tipo: z.string(),
 		email: z.string(),
 		leadApagado: z.literal(true).optional(),
+		/** Com `leadApagado`: quantas outras eliminações abertas do lead foram respondidas junto (P1 da #421). */
+		respondidosJunto: z.number().optional(),
+		/** Respondida junto com esta eliminação, do mesmo lead (D-35, P1 da #421). */
+		junto: z.string().optional(),
 	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),

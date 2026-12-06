@@ -91,7 +91,77 @@ describe('titular · a eliminação aceita apaga o lead sem cliente (D-35, item 
 		// o histórico do pedido, com a resposta, continua legível
 		expect((await pedidos.eventos(id)).at(-1)?.texto).toBe('Apagamos os seus dados.')
 		const [auditado] = await eventosDe('responder_pedido_titular')
-		expect(auditado?.dados).toEqual({ tipo: 'ELIMINACAO', email: 'SEM_EMAIL', leadApagado: true })
+		expect(auditado?.dados).toEqual({
+			tipo: 'ELIMINACAO',
+			email: 'SEM_EMAIL',
+			leadApagado: true,
+			respondidosJunto: 0,
+		})
+	})
+
+	it('a outra eliminação aberta do mesmo lead é respondida junto, com o mesmo texto, evento e auditoria próprios, sem e-mail (P1 da #421)', async () => {
+		const l = await criarLeadDaCaptura()
+		const id = await emAnalise({ clienteId: null, leadId: l.id })
+		// a outra veio pelo Direct e ainda não teve a identidade conferida; a terceira estava pausada
+		const { id: recebida } = await criarPedidoTitular({
+			clienteId: null,
+			leadId: l.id,
+			registradoPor: ADMIN_ID,
+			tipo: 'ELIMINACAO',
+		})
+		const { id: pausada } = await criarPedidoTitular({
+			clienteId: null,
+			leadId: l.id,
+			registradoPor: ADMIN_ID,
+			tipo: 'ELIMINACAO',
+			estado: 'AGUARDANDO_TITULAR',
+			pausadoEm: new Date(),
+			estadoAntesDaPausa: 'RECEBIDO',
+		})
+
+		expect(await responder(id)).toMatchObject({ estado: 'RESPONDIDO', respostaEmail: 'SEM_EMAIL' })
+
+		expect(await existe(l.id)).toBe(false)
+		const lidos = await db.select().from(pedidoTitular)
+		expect(lidos).toHaveLength(3)
+		for (const p of lidos)
+			expect(p).toMatchObject({
+				estado: 'RESPONDIDO',
+				respostaEmail: 'SEM_EMAIL',
+				respostaCanal: 'WHATSAPP',
+				meioConfirmacao: 'CONTATO_CADASTRADO',
+				pausadoEm: null,
+				leadId: null,
+			})
+		for (const outro of [recebida, pausada]) {
+			const respondido = (await pedidos.eventos(outro)).find(e => e.tipo === 'RESPONDIDO')
+			expect(respondido).toMatchObject({ texto: 'Apagamos os seus dados.', dados: { junto: id } })
+		}
+		const auditados = await eventosDe('responder_pedido_titular')
+		expect(Object.fromEntries(auditados.map(e => [e.entidadeId, e.dados]))).toEqual({
+			[id]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', leadApagado: true, respondidosJunto: 2 },
+			[recebida]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', junto: id },
+			[pausada]: { tipo: 'ELIMINACAO', email: 'SEM_EMAIL', junto: id },
+		})
+	})
+
+	it('pedido aberto de outro tipo segura: nem a eliminação nem a outra eliminação encerram', async () => {
+		const l = await criarLeadDaCaptura()
+		const id = await emAnalise({ clienteId: null, leadId: l.id })
+		const { id: outraEliminacao } = await criarPedidoTitular({
+			clienteId: null,
+			leadId: l.id,
+			registradoPor: ADMIN_ID,
+			tipo: 'ELIMINACAO',
+		})
+		await criarPedidoTitular({ clienteId: null, leadId: l.id, registradoPor: ADMIN_ID, tipo: 'CORRECAO' })
+
+		expect((await erroDe(responder(id))).code).toBe('OUTRO_PEDIDO_ABERTO')
+
+		expect(await existe(l.id)).toBe(true)
+		const [outra] = await db.select().from(pedidoTitular).where(eq(pedidoTitular.id, outraEliminacao))
+		expect(outra).toMatchObject({ estado: 'RECEBIDO', leadId: l.id })
+		expect(await eventosDe('responder_pedido_titular')).toEqual([])
 	})
 
 	it('com outro pedido dele em aberto, a resposta é recusada e nada muda', async () => {

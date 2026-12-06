@@ -11,8 +11,8 @@ import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import type { PedidoDoTitular } from '@titular/entities'
-import { CanalResposta, EnvioResposta, EstadoPedido, TipoPedido } from '@titular/enums'
+import type { EntregaDaResposta, PedidoDoTitular } from '@titular/entities'
+import { CanalResposta, EnvioResposta, EstadoPedido, type MeioConfirmacao, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { faltaNomearOBanco, MontadorDaCopia, RespostaAoTitular } from '@titular/objects'
@@ -107,9 +107,10 @@ export class ResponderPedido extends Handler<
 
 				const substituida =
 					nova && copiaPertoDeExpirar(pedido, agora) ? pedido.registrarCopia(nova, usuario.id, agora) : null
-				pedido.responder(input.texto, entregaPara(email, input.canal, pedido.id.value), usuario.id, agora)
+				const entrega = entregaPara(email, input.canal, pedido.id.value)
+				pedido.responder(input.texto, entrega, usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
-				const leadApagado = await this.apagarOLead(pedido, agora, tx)
+				const leadApagado = await this.apagarOLead(pedido, input.texto, entrega, agora, tx, ctx)
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
@@ -117,7 +118,9 @@ export class ResponderPedido extends Handler<
 					dados: {
 						tipo: pedido.tipo,
 						email: pedido.respostaEmail as string,
-						...(leadApagado ? { leadApagado: true as const } : {}),
+						...(leadApagado
+							? { leadApagado: true as const, respondidosJunto: leadApagado.respondidosJunto }
+							: {}),
 					},
 				})
 				return { pedido, para: email, substituida }
@@ -149,22 +152,46 @@ export class ResponderPedido extends Handler<
 
 	/**
 	 * D-35, item 7: a eliminação aceita de um lead sem cliente apaga o lead na mesma transação, com as conversas da Duda, os
-	 * envios e as notificações dele (`LeadRepository.apagarSemCliente`). Os pedidos dele ficam sem titular, e o pedido só fica
-	 * assim encerrado: com outro em aberto, a resposta é recusada até esse outro terminar. Quem tem cliente não sai por aqui.
+	 * envios e as notificações dele (`LeadRepository.apagarSemCliente`). Os pedidos dele ficam sem titular, e só encerrados:
+	 * as outras eliminações abertas do mesmo lead são respondidas junto, com o mesmo texto, cada uma com o seu evento e a sua
+	 * auditoria (P1 da #421, decisão do Gabriel de 05/12); um pedido aberto de outro tipo recusa a resposta até terminar. O lead
+	 * sem cliente não tem e-mail: nenhuma das respostas manda e-mail, e todas registram o canal que a equipe escolheu. Quem
+	 * tem cliente não sai por aqui.
 	 */
-	private async apagarOLead(pedido: PedidoDoTitular, agora: Date, tx: Transaction): Promise<boolean> {
-		if (pedido.tipo !== TipoPedido.ELIMINACAO || !pedido.leadId) return false
+	private async apagarOLead(
+		pedido: PedidoDoTitular,
+		texto: string,
+		entrega: EntregaDaResposta,
+		agora: Date,
+		tx: Transaction,
+		ctx: ExecutionContext,
+	): Promise<{ respondidosJunto: number } | null> {
+		if (pedido.tipo !== TipoPedido.ELIMINACAO || !pedido.leadId) return null
 		const leadId = pedido.leadId.value
 		const situacao = await this.leads.travarParaApagar(leadId, agora, tx)
-		if (!situacao || situacao.comCliente) return false
-		if (situacao.pedidosAbertos > 0) {
+		if (!situacao || situacao.comCliente) return null
+		const outros = (await this.pedidos.abertosDoLead(leadId, tx)).filter(o => !o.id.equals(pedido.id))
+		const deOutroTipo = outros.filter(o => o.tipo !== TipoPedido.ELIMINACAO)
+		if (deOutroTipo.length > 0) {
 			throw new BaseError<ApplicationErrors>('OUTRO_PEDIDO_ABERTO', {
 				id: pedido.id.value,
-				abertos: situacao.pedidosAbertos,
+				abertos: deOutroTipo.length,
+			})
+		}
+		const junto = { id: pedido.id.value, meio: pedido.props().meioConfirmacao as MeioConfirmacao }
+		const autorId = (ctx.usuario as AuthenticatedUser).id
+		for (const outro of outros) {
+			outro.responderJunto(texto, entrega, junto, autorId, agora)
+			await this.pedidos.save(outro, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'pedido_titular',
+				entidadeId: outro.id.value,
+				clienteId: null,
+				dados: { tipo: outro.tipo, email: outro.respostaEmail as string, junto: junto.id },
 			})
 		}
 		await this.leads.apagarSemCliente(leadId, agora, tx)
-		return true
+		return { respondidosJunto: outros.length }
 	}
 
 	/** O `responder` da entidade já exigiu a cópia viva; aqui só se pega o que assinar. */

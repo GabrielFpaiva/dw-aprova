@@ -274,5 +274,8 @@ por item.
 5. **Alcance:** todo lead sem cliente, venha da Duda, da página de captura ou do "Novo lead" do Hub.
 6. **Só conta, até o Gabriel ligar:** a rotina das 8 h conta os leads que sairiam e diz o número no resultado e no log. Ela só
    apaga com `LIMPEZA_DE_LEADS=apagar` no Render.
-7. **Eliminação:** a resposta a um pedido de eliminação de um lead sem cliente apaga o lead na mesma transação. Se ele tiver outro
-   pedido em aberto, a resposta é recusada até esse outro terminar.
+7. **Eliminação:** a resposta a um pedido de eliminação de um lead sem cliente apaga o lead na mesma transação. As outras
+   eliminações abertas do mesmo lead são respondidas junto, com o mesmo texto, cada uma com o seu evento na trilha e na
+   auditoria (decisão do Gabriel de 05/12, P1 da Vigia na #421: duas eliminações do mesmo lead travavam uma à outra). O lead
+   sem cliente não tem e-mail, então nenhuma delas manda e-mail: todas registram o canal que a equipe escolheu. Pedido aberto
+   de outro tipo (cópia, correção, compartilhamento) recusa a resposta até terminar.

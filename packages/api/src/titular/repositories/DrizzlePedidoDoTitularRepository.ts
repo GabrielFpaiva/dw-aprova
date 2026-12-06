@@ -2,17 +2,18 @@ import { db } from '@shared/db/drizzle'
 import { eventoPedidoTitular, pedidoTitular } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { PedidoDoTitular } from '@titular/entities'
-import type {
-	CanalPedido,
-	CanalResposta,
-	EnvioResposta,
-	EstadoPedido,
-	MeioConfirmacao,
-	MotivoRecusa,
-	TipoEventoPedido,
-	TipoPedido,
+import {
+	type CanalPedido,
+	type CanalResposta,
+	type EnvioResposta,
+	ESTADOS_FINAIS,
+	type EstadoPedido,
+	type MeioConfirmacao,
+	type MotivoRecusa,
+	type TipoEventoPedido,
+	type TipoPedido,
 } from '@titular/enums'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
 
@@ -130,6 +131,15 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 			.where(eq(pedidoTitular.leadId, leadId))
 			.returning({ id: pedidoTitular.id })
 		return linhas.map(l => l.id)
+	}
+
+	async abertosDoLead(leadId: string, tx?: Transaction): Promise<PedidoDoTitular[]> {
+		const linhas = await (tx ?? db)
+			.select()
+			.from(pedidoTitular)
+			.where(and(eq(pedidoTitular.leadId, leadId), notInArray(pedidoTitular.estado, [...ESTADOS_FINAIS])))
+			.orderBy(asc(pedidoTitular.id))
+		return linhas.map(toEntity)
 	}
 
 	async eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]> {

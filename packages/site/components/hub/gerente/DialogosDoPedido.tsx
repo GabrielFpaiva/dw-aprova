@@ -382,7 +382,8 @@ export function ResponderPedido(props: {
 			{props.apagaOLead && (
 				<Nota tom="warn" icone={Trash2}>
 					Enviar a resposta apaga de vez o cadastro deste lead, com o resumo e as conversas com a Duda. O
-					pedido fica, sem o titular.
+					pedido fica, sem o titular. Outros pedidos de eliminação abertos deste lead são respondidos junto,
+					com o mesmo texto.
 				</Nota>
 			)}
 			<Nota icone={Lock}>Depois de enviada, a resposta não pode ser editada.</Nota>

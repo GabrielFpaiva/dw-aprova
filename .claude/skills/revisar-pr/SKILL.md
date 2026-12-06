@@ -107,6 +107,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   Todo "pula" precisa de uma saída manual que aceite o estado que ficou (`jornadaJaLiberada`). E todo
   caminho que aplica o resultado (o app também, sem sessão) passa quem responde pelo efeito.
   *#158, `LiberarContinuacao` e `AvaliarCreditoDaJornada`.*
+- **Trava "nenhum outro aberto" que conta o irmão do mesmo tipo.** A eliminação de um lead recusava a resposta com outro
+  pedido dele em aberto, e a segunda eliminação da mesma pessoa contava como "outro": as duas se recusavam, e a única saída
+  era recusar uma, sem motivo que servisse. Quando a trava exige "nenhum outro", teste dois iguais. Aqui a decisão foi
+  responder junto as outras eliminações (D-35). *Vigia na #421, `ResponderPedido.apagarOLead`.*
 - **Leitura sem trava antes de gravar outro agregado.** Quem lê o lead a partir do cliente para mudá-lo
   (o crédito aprovado) trava a linha (`findByClienteIdForUpdate`), na ordem jornada → lead, senão um
   "Encerrar" simultâneo some. *#158, `AplicarResultadoDeCredito`.*

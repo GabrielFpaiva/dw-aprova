@@ -129,6 +129,9 @@ describe('hub · A16.4 enviar resposta: a eliminação de um lead sem cliente ap
 		const html = renderToStaticMarkup(<ResponderPedido {...base} apagaOLead />)
 		expect(html).toContain(aviso)
 		expect(html).toContain('O pedido fica, sem o titular')
+		expect(html).toContain(
+			'Outros pedidos de eliminação abertos deste lead são respondidos junto, com o mesmo texto.',
+		)
 		expect(renderToStaticMarkup(<ResponderPedido {...base} />)).not.toContain(aviso)
 	})
 })
