@@ -159,8 +159,10 @@ export function Privacidade() {
 			</p>
 			<p>
 				Se você ainda não é cliente da DW, o cadastro que a equipe usa também é apagado, com o resumo do que
-				você contou. Se você já é cliente, o cadastro fica. Cliente, aqui, é quem já tem o CPF cadastrado na
-				DW, pelo aplicativo ou pela equipe.
+				você contou. Se você já é cliente, o cadastro não sai junto com a conversa: a equipe analisa o que
+				pode ser apagado. Cliente, aqui, é quem já tem o CPF cadastrado na DW, pelo aplicativo ou pela equipe.
+				Quem tem conta no aplicativo encontra os passos em <a href="/excluir-conta">Excluir a conta do app</a>
+				.
 			</p>
 			<p>
 				O registro do pedido e da resposta fica guardado, para mostrar que a DW respondeu. A resposta da
