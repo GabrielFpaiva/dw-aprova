@@ -95,16 +95,23 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 			expect(texto).toContain(dado)
 	})
 
-	it('a exclusão diz o que sai e o que fica: a conversa sai, o cadastro com o resumo não sai junto', () => {
+	it('a exclusão diz o que sai e o que fica: a conversa sai; o cadastro sai só de quem ainda não é cliente (D-35)', () => {
 		expect(html).toContain(`href="${WHATSAPP}"`)
 		expect(texto).toContain('a conversa ligada ao seu cadastro é apagada do sistema da DW')
-		expect(texto).toContain('não é apagado junto com ela')
+		expect(texto).toContain('Se você ainda não é cliente da DW, o cadastro que a equipe usa também é apagado')
+		expect(texto).toContain('Se você já é cliente, o cadastro fica')
+		expect(texto).toContain('Cliente, aqui, é quem já tem o CPF cadastrado na DW')
+		expect(texto).toContain('O registro do pedido e da resposta fica guardado')
+		expect(texto).not.toContain('não é apagado junto com ela')
 		expect(texto).not.toContain('até a exclusão')
 	})
 
 	it('a guarda: com a última mensagem sai tudo o que a Duda anotou; o cadastro da equipe não tem prazo (D-32)', () => {
 		expect(texto).toContain('Quando a última mensagem sai, o resto da conversa sai junto')
 		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
+		// a rotina só conta os leads até LIMPEZA_DE_LEADS=apagar: a página não promete prazo para o cadastro
+		expect(texto).toContain('Hoje ele não tem prazo para sair')
+		expect(texto.match(/12 meses/g)).toHaveLength(2)
 	})
 
 	it('o cadastro nasce também na passagem para a equipe, com nome e WhatsApp (D-28), e a página diz nos dois lugares', () => {
