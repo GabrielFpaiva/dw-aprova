@@ -1,3 +1,6 @@
+import { limiteDaGuarda } from '@atendimento/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ApagarMensagensAntigas } from '@atendimento/usecases'
 import { diaNoNegocio } from '@followup/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Relogio } from '@hub/objects'
@@ -27,7 +30,7 @@ import { SinalizarProcessoParado } from './SinalizarProcessoParado'
 const DIA_MS = 24 * 60 * 60 * 1000
 
 /** Os códigos de "outra execução já fez isto": não é falha, é corrida perdida. */
-const PULADOS = new Set(['JA_SINALIZADO', 'COPIA_JA_EXPIRADA'])
+const PULADOS = new Set(['JA_SINALIZADO', 'COPIA_JA_EXPIRADA', 'MENSAGENS_JA_APAGADAS'])
 const HORA_MS = 60 * 60 * 1000
 
 /**
@@ -53,6 +56,10 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	copiasExpiradas: z.number(),
 	/** Arquivos do bucket de cópias que nenhum pedido aponta, com mais de um dia. */
 	copiasOrfas: z.number(),
+	/** Mensagens da Duda com mais de 12 meses, apagadas de vez (D-9 do atendimento). */
+	mensagensApagadas: z.number(),
+	/** Conversas da Duda que saíram inteiras, porque a última mensagem passou da guarda (D-32). */
+	conversasApagadas: z.number(),
 	/** Follow-ups mensais que venceram e foram avisados (task 71). */
 	followUpsAvisados: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
@@ -62,7 +69,7 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 /**
  * A rotina das 8 h (`pg_cron`, `0 11 * * *` UTC): detecta processos parados e clientes sem
  * contato, sinaliza cada um uma vez por parada, recolhe os uploads abandonados, expira as cópias
- * dos dados do titular (e varre as órfãs do bucket), avisa os follow-ups mensais do dia (task 71), e depois manda o
+ * dos dados do titular (e varre as órfãs do bucket), apaga as mensagens da Duda com mais de 12 meses, avisa os follow-ups mensais do dia (task 71), e depois manda o
  * resumo diário — depois, para o resumo já levar o que acabou de ser detectado.
  *
  * `somente-leitura` porque ela mesma não escreve nada do negócio: cada sinal passa por um usecase
@@ -93,6 +100,7 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly expirarCopia: ExpirarCopiaDoTitular,
 		private readonly varrerCopias: VarrerCopiasOrfas,
 		private readonly avisarFollowUp: AvisarFollowUpDoDia,
+		private readonly apagarMensagens: ApagarMensagensAntigas,
 	) {
 		super()
 	}
@@ -106,6 +114,8 @@ export class RodarRotinaDiaria extends Handler<
 			anexosRecolhidos: 0,
 			copiasExpiradas: 0,
 			copiasOrfas: 0,
+			mensagensApagadas: 0,
+			conversasApagadas: 0,
 			followUpsAvisados: 0,
 			pulados: 0,
 			falhas: 0,
@@ -175,6 +185,22 @@ export class RodarRotinaDiaria extends Handler<
 		})
 		if (varredura !== 'ok') contagem[varredura] += 1
 
+		// A guarda das mensagens da Duda (D-9). A leitura também passa pelo `tentar`: falhando, o resumo sai do mesmo jeito.
+		const antesDe = limiteDaGuarda(agora)
+		let comMensagemAntiga: string[] = []
+		const guarda = await this.tentar(async () => {
+			comMensagemAntiga = await this.candidatos.conversasComMensagemAntesDe(antesDe)
+		})
+		if (guarda !== 'ok') contagem[guarda] += 1
+		for (const conversaId of comMensagemAntiga) {
+			const resultado = await this.tentar(async () => {
+				const { apagadas, conversaApagada } = await this.apagarMensagens.execute({ conversaId, antesDe }, ctx)
+				contagem.mensagensApagadas += apagadas
+				if (conversaApagada) contagem.conversasApagadas += 1
+			})
+			if (resultado !== 'ok') contagem[resultado] += 1
+		}
+
 		// Antes do resumo, como os sinais: quem escolheu o resumo diário recebe o follow-up de hoje nele. A
 		// leitura também passa pelo `tentar`: falhando, conta como falha e o resumo sai (review da #191).
 		let followUpsDoDia: string[] = []
@@ -193,7 +219,7 @@ export class RodarRotinaDiaria extends Handler<
 	}
 
 	/**
-	 * Um item que falha não impede os outros. `JA_SINALIZADO` e `COPIA_JA_EXPIRADA` são pulados —
+	 * Um item que falha não impede os outros. Os códigos de `PULADOS` são pulados —
 	 * outra execução fez antes —, o resto vai ao log.
 	 */
 	private async tentar(sinalizar: () => Promise<unknown>): Promise<'ok' | 'pulados' | 'falhas'> {

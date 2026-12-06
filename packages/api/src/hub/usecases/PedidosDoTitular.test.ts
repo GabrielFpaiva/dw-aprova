@@ -6,7 +6,7 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { eventoPedidoTitular, pedidoTitular, preAnalise } from '@shared/db/drizzle/schema'
+import { conversa, eventoPedidoTitular, pedidoTitular, preAnalise } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -382,6 +382,58 @@ describe('hub · A15/A16 pedidos do titular', () => {
 			['RECEBIDO', 'Admin Geral de Teste', null],
 			['COMENTARIO', 'Admin Geral de Teste', 'ligar amanhã'],
 		])
+	})
+
+	describe('as conversas da Duda no pedido de eliminação (review da #419)', () => {
+		const WHATSAPP = '83998765432'
+		const conversaCom = (dados: { leadId?: string; telefone?: string }) =>
+			db.insert(conversa).values({
+				id: randomUUID(),
+				canal: 'INSTAGRAM',
+				contato: randomUUID(),
+				estado: 'COM_PESSOA',
+				...dados,
+			})
+		const ler = async (titular: { clienteId: string | null; leadId?: string }) => {
+			const pedido = await criarPedidoTitular({ ...titular, tipo: 'ELIMINACAO', registradoPor: ADMIN_ID })
+			return bed.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular).execute({ id: pedido.id }, admin)
+		}
+
+		it('do cliente: as do lead dele, e as do mesmo WhatsApp que ninguém ligou a ele', async () => {
+			// o telefone do cadastro pode ter DDI e máscara; o da conversa é só dígitos
+			const ana = await criarCliente({ nome: 'Ana', telefone: '+55 83 99876-5432' })
+			await conversaCom({ leadId: (await criarLead({ clienteId: ana.id })).id, telefone: WHATSAPP })
+			await conversaCom({ leadId: (await criarLeadDaCaptura({ telefone: WHATSAPP })).id, telefone: WHATSAPP })
+			await conversaCom({ telefone: WHATSAPP })
+			await conversaCom({ telefone: '83911112222' })
+			// a de outro cliente com o mesmo número já tem dono
+			const outro = await criarLead({ clienteId: (await criarCliente({ nome: 'Bia' })).id })
+			await conversaCom({ leadId: outro.id, telefone: WHATSAPP })
+
+			expect((await ler({ clienteId: ana.id })).conversasDaDuda).toEqual({ ligadas: 1, soltas: 2 })
+		})
+
+		it('do lead da captura, e de quem não tem telefone', async () => {
+			const lead = await criarLeadDaCaptura({ telefone: WHATSAPP })
+			await conversaCom({ leadId: lead.id, telefone: WHATSAPP })
+			await conversaCom({})
+			expect((await ler({ clienteId: null, leadId: lead.id })).conversasDaDuda).toEqual({
+				ligadas: 1,
+				soltas: 0,
+			})
+
+			const semTelefone = await criarCliente({ nome: 'Caio', telefone: null })
+			expect((await ler({ clienteId: semTelefone.id })).conversasDaDuda).toEqual({ ligadas: 0, soltas: 0 })
+		})
+
+		it('nos outros tipos de pedido não conta nada', async () => {
+			const ana = await criarCliente({ nome: 'Ana' })
+			const pedido = await criarPedidoTitular({ clienteId: ana.id, tipo: 'COPIA', registradoPor: ADMIN_ID })
+			const detalhe = await bed
+				.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+				.execute({ id: pedido.id }, admin)
+			expect(detalhe.conversasDaDuda).toBeNull()
+		})
 	})
 
 	it('sem negociação ativa, a situação traz só o corretor da carteira', async () => {

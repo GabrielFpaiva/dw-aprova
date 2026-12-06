@@ -581,6 +581,15 @@ export const DADOS_POR_ACAO = {
 		passagem: z.object({ desde: z.string(), motivo: z.string() }).optional(),
 	}),
 	/**
+	 * A rotina apagou as mensagens que passaram da guarda de 12 meses (D-9): quantas, e de antes de quando. `conversaApagada`:
+	 * era a última, e a conversa inteira saiu junto (D-32).
+	 */
+	apagar_mensagens_antigas: z.object({
+		apagadas: z.number(),
+		antesDe: z.string(),
+		conversaApagada: z.literal(true).optional(),
+	}),
+	/**
 	 * A Duda entregou o lead da conversa (entrega 5). `novo` falso: o WhatsApp já estava na fila, e o lead é o mesmo.
 	 * `voltouAFila`: era um lead `SEM_POSSIBILIDADE`, que voltou como `NOVO` (D-29). `passagem`: nasceu quando a conversa
 	 * passou para a equipe, com nome e WhatsApp anotados (D-28).
@@ -663,7 +672,12 @@ export const DADOS_POR_ACAO = {
 		avisados: z.array(z.string()),
 		noCadastro: z.array(z.string()).optional(),
 	}),
-	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
+	/** `conversasApagadas`: só na eliminação, as conversas do Instagram que saíram do banco junto com a resposta. */
+	responder_pedido_titular: z.object({
+		tipo: z.string(),
+		email: z.string(),
+		conversasApagadas: z.number().optional(),
+	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),
 	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram

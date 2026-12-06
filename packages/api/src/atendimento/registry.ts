@@ -15,13 +15,14 @@ import {
 	MockLlm,
 	MockMensagemRepository,
 } from './repositories'
-import { EntregarLead, EnviarMensagem, ReceberMensagem, Responder } from './usecases'
+import { ApagarMensagensAntigas, EntregarLead, EnviarMensagem, ReceberMensagem, Responder } from './usecases'
 
 const usecases = [
 	{ token: ReceberMensagem, instance: ReceberMensagem },
 	{ token: EnviarMensagem, instance: EnviarMensagem },
 	{ token: Responder, instance: Responder },
 	{ token: EntregarLead, instance: EntregarLead },
+	{ token: ApagarMensagensAntigas, instance: ApagarMensagensAntigas },
 	{ token: Atendente, instance: Atendente },
 	{ token: AvisoAoResponsavel, instance: AvisoAoResponsavel },
 ]

@@ -71,10 +71,12 @@ describe('rotas das rotinas', () => {
 			[
 				'anexosRecolhidos',
 				'clientesSemContato',
+				'conversasApagadas',
 				'copiasExpiradas',
 				'copiasOrfas',
 				'falhas',
 				'followUpsAvisados',
+				'mensagensApagadas',
 				'processosParados',
 				'pulados',
 				'resumos',

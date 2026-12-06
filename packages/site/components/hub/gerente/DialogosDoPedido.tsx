@@ -4,6 +4,7 @@ import {
 	Check,
 	Inbox,
 	Info,
+	Link2Off,
 	List,
 	Lock,
 	type LucideIcon,
@@ -17,6 +18,7 @@ import {
 	Send,
 	ShieldCheck,
 	Timer,
+	Trash2,
 } from 'lucide-react'
 import {
 	erroDoLimite,
@@ -316,6 +318,11 @@ export function ResponderPedido(props: {
 	email: string | null
 	texto: string
 	canal: CanalDaResposta | null
+	/**
+	 * Só no pedido de eliminação (fora do pen, só nesse caso): as conversas do Instagram que a API apaga junto com a resposta, e
+	 * as do mesmo WhatsApp que não estão ligadas ao titular e ficam. Sem o campo (a API de antes), nada é apagado.
+	 */
+	conversas?: { ligadas: number; soltas: number } | null
 	enviando?: boolean
 	erro?: string
 	aoEscrever?: (texto: string) => void
@@ -324,6 +331,7 @@ export function ResponderPedido(props: {
 	aoEnviar?: () => void
 }) {
 	const semEmail = props.email === null
+	const { conversas } = props
 	return (
 		<Dialogo
 			topo={161}
@@ -376,6 +384,22 @@ export function ResponderPedido(props: {
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
+			{conversas && (
+				<Nota tom="warn" icone={Trash2}>
+					{conversas.ligadas === 0
+						? 'Nenhuma conversa com a Duda está ligada a este titular. A resposta não apaga nenhum dado.'
+						: `Enviar a resposta apaga de vez ${conversas.ligadas === 1 ? 'a conversa' : `as ${conversas.ligadas} conversas`} do titular com a Duda no Instagram. Os outros dados não são apagados por aqui.`}
+				</Nota>
+			)}
+			{conversas && conversas.soltas > 0 && (
+				<Nota tom="warn" icone={Link2Off}>
+					{`${
+						conversas.soltas === 1
+							? '1 conversa com o mesmo WhatsApp não está ligada a este titular e vai ficar.'
+							: `${conversas.soltas} conversas com o mesmo WhatsApp não estão ligadas a este titular e vão ficar.`
+					} Confira se é dele: se houver um lead na fila, vincule o lead ao cliente antes de responder.`}
+				</Nota>
+			)}
 			<Nota icone={Lock}>Depois de enviada, a resposta não pode ser editada.</Nota>
 		</Dialogo>
 	)
