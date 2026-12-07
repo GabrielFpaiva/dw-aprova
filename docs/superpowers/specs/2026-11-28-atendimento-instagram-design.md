@@ -256,12 +256,18 @@ Cada uma é uma PR. A 1 e a 2 são independentes; as outras seguem a ordem.
 6. **Privacidade e limpeza:** página `/privacidade` (atendimento, separada dos `/termos` do app, que têm versão e aceite),
    rotina de 12 meses, e a conversa na exclusão pedida pelo titular.
 7. **Ir ao ar:** variáveis no Render, teste com contas de teste da Meta, app em modo Live, ligar a chave. No primeiro teste
-   real, guardar o eco cru para conferir se o `mid` é o `message_id` do envio (D-25). Duas travas antes de ligar a chave:
+   real, guardar o eco cru para conferir se o `mid` é o `message_id` do envio (D-25). Duas travas antes de ligar a chave, testadas com ela
+   **desligada** (a API grava o que chega e não responde) e com a conta da DW já assinada no webhook ("Antes do código", item 2).
+   Sem a assinatura não chega nada, e as duas travas dariam a conclusão errada:
    - **O eco da equipe tem de chegar no teste real.** Alguém da DW responde pelo app do Instagram, e a conversa tem de ir para
      `COM_PESSOA`. Sem o eco, a Duda não sabe que a equipe entrou e fala por cima do corretor. A documentação do login
      unificado não confirma o eco. Se ele não chegar, `ATENDIMENTO_LIGADO` continua desligada.
-   - **App Review em aberto.** Com o app publicado, mandar uma DM de uma conta **sem papel no app**: a mensagem tem de chegar e
-     a resposta tem de sair. Se uma das duas falhar por acesso, pedir o review. A Meta fala em até uma semana depois do envio.
+   - **App Review em aberto.** Com o app publicado, mandar uma DM de uma conta **sem papel no app**. A mensagem tem de chegar, e
+     uma resposta tem de sair para essa conta. A resposta vai por uma chamada manual ao caminho de `urlDoEnvio`, só para ela (o
+     id é o `contato` da conversa gravada): isso confirma também o caminho do envio, sem a Duda responder a mais ninguém. Se a
+     chegada ou o envio falhar por acesso, pedir o review. A Meta fala em até uma semana depois do envio.
+
+   Com as duas cumpridas, ligar a chave é decisão do Gabriel.
 
 ## Para quem constrói decidir
 
@@ -278,7 +284,8 @@ Atribuição pelo `contextInfo.externalAdReply.sourceId` da mensagem. Design pr�
 1. Verificação da empresa DW no Business Manager: concluída.
 2. App "DW Atendimento" criado na Meta em 07/12, com o login unificado. Falta ligar @dwimoveisjp, ligar "Permitir acesso às
    mensagens" na conta (sem isso a API recusa com o erro #200), gerar o token e pegar o id da conta
-   (`GET /me/assigned_instagram_accounts?fields=id,username`).
+   (`GET /me/assigned_instagram_accounts?fields=id,username`). Com o id, **assinar a conta no webhook**: configurar a URL no painel
+   não basta, falta o `POST graph.facebook.com/<versão>/<INSTAGRAM_ACCOUNT_ID>/subscribed_apps` com `subscribed_fields=messages`.
 3. Página `/privacidade` publicada (entrega 6; o app Live pede a URL).
 4. Variáveis no Render: `INSTAGRAM_APP_SECRET` (a chave do app da Meta, em Configurações do app > Básico, e não a do app do
    Instagram), `INSTAGRAM_VERIFY_TOKEN`, `INSTAGRAM_TOKEN`, `INSTAGRAM_ACCOUNT_ID` (só dígitos), `ANTHROPIC_API_KEY`,
