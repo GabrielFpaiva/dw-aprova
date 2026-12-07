@@ -85,8 +85,9 @@ jobs:
       # pelado aqui deixava de fora tudo que nao e banco: a migration 0003 so cria a FK para
       # auth.users onde o schema auth existe, entao ela nunca era exercida, e nao havia
       # Storage para os testes do bucket privado rodarem contra.
+      # sem o token, a consulta da versao mais nova e anonima e cai no limite da API do GitHub
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: latest, github-token: '${{ github.token }}' }
 
       # `supabase start` puxa cerca de dez imagens do ghcr.io. Sem autenticar, o pull e anonimo e
       # cai na cota do registry: em 23/09 toda execucao parou em `toomanyrequests`, inclusive as

@@ -1,6 +1,14 @@
 import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
+import { Atendente } from '@atendimento/Atendente'
+import { AvisoAoResponsavel } from '@atendimento/AvisoAoResponsavel'
+import { aoSubir } from '@atendimento/aoSubir'
+import { definirEmailDoAviso } from '@atendimento/emailDoAviso'
+import { webhookDoInstagram } from '@atendimento/handlers'
+import { atendimentoLigado } from '@atendimento/ligado'
+import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
+import { ReceberMensagem } from '@atendimento/usecases'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
@@ -54,6 +62,7 @@ import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
 import { rotasInternas as rotinaInterno } from '@rotina/handlers'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import { pool } from '@shared/db/drizzle/client'
+import { EmailProvider } from '@shared/email'
 import { createApp } from '@shared/http/App'
 import { appDoClienteAberto } from '@shared/http/middlewares/PortaDoApp'
 import { lerVersao } from '@shared/http/versao'
@@ -83,6 +92,7 @@ registerAll(container, META_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, ANOTACAO_REGISTRY.real)
+registerAll(container, ATENDIMENTO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
 registerAll(container, CONDUCAO_REGISTRY.real)
 registerAll(container, TITULAR_REGISTRY.real)
@@ -96,8 +106,12 @@ registerAll(container, REGRA_REGISTRY.real)
 registerAll(container, ROTINA_REGISTRY.real)
 registerAll(container, PRE_ANALISE_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
+definirEmailDoAviso(() => container.resolve<EmailProvider>(EmailProvider as never))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
+/** A fila da Duda: o webhook agenda, e ao subir retoma quem ficou sem resposta (Render reinicia a cada merge). */
+const atendente = container.resolve(Atendente)
+
 const app = createApp(
 	[
 		rotasJornada,
@@ -136,11 +150,22 @@ const app = createApp(
 		rotinaInterno,
 		preAnaliseInterno,
 	],
-	{ origens, versao: () => lerVersao(pool) },
+	{
+		origens,
+		versao: () => lerVersao(pool),
+		rotasCruas: [
+			webhookDoInstagram(
+				() => container.resolve(ReceberMensagem),
+				id => atendente.agendar(id),
+			),
+		],
+	},
 )
 const port = Number(process.env.PORT ?? 3333)
 
 const server = Bun.serve({ port, fetch: app.fetch })
 
 console.log(`api ouvindo em http://localhost:${server.port}`)
+
+void aoSubir({ atendente, aviso: container.resolve(AvisoAoResponsavel), ligado: atendimentoLigado() })
 console.info(`[api] rotas de escrita do app do cliente: ${appDoClienteAberto() ? 'abertas' : 'fechadas'}`)

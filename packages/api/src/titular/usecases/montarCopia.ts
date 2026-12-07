@@ -23,15 +23,17 @@ export interface OficinaDaCopia {
 }
 
 /** Quantas seções do PDF têm algo — é a contagem que o histórico e a auditoria guardam. */
-function secoesComDado(dados: DadosDoTitular): number {
+export function secoesComDado(dados: DadosDoTitular): number {
 	const listas = [
 		dados.jornada,
 		dados.lead,
+		dados.conversas,
 		dados.interesses,
 		dados.visitas,
 		dados.negociacoes,
 		dados.consultasDeCredito,
 		dados.financiamento,
+		dados.followUps,
 		dados.documentos,
 		[...dados.acessosAosDocumentos, ...dados.concessoesDeAcesso],
 		dados.registroDeAcoes,

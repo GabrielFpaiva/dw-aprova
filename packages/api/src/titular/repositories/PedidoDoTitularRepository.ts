@@ -40,6 +40,12 @@ export abstract class PedidoDoTitularRepository {
 	 */
 	abstract passarDoLeadAoCliente(leadId: string, clienteId: string, tx?: Transaction): Promise<string[]>
 
+	/**
+	 * Os pedidos ainda abertos do lead sem cliente, na ordem do id. Quem chama já os travou (`LeadRepository.travarParaApagar`):
+	 * é a eliminação respondida que encerra as outras eliminações dele (D-35, P1 da #421).
+	 */
+	abstract abertosDoLead(leadId: string, tx?: Transaction): Promise<PedidoDoTitular[]>
+
 	/** O histórico do pedido, na ordem em que aconteceu. */
 	abstract eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]>
 }

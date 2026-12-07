@@ -4,6 +4,7 @@ import {
 	Clock,
 	Copy,
 	Info,
+	Link2Off,
 	Mail,
 	MailWarning,
 	MapPin,
@@ -128,9 +129,9 @@ const LINKS: { arquivo: ArquivoDaCopia; nome: string }[] = [
 ]
 
 const SECOES =
-	'Entram: cadastro, jornada no app, acompanhamento comercial, interesses, visitas, negociações, ' +
-	'consultas de crédito, financiamento, documentos, quem acessou os documentos, registro de ações, ' +
-	'aparelhos e pedidos sobre os dados.'
+	'Entram: cadastro, jornada no app, acompanhamento comercial, conversas com a Duda, interesses, visitas, ' +
+	'negociações, consultas de crédito, financiamento, follow-up mensal, documentos, quem acessou os documentos, ' +
+	'registro de ações, aparelhos e pedidos sobre os dados.'
 
 /** A nota do painel, pelo estado: a guarda e o link, o telefone do titular sem e-mail, ou a expiração. */
 function notaDaCopia(
@@ -192,6 +193,8 @@ export function CopiaDosDados(props: {
 	ocupado?: boolean
 	erro?: string
 	aoCopiar?: (arquivo: ArquivoDaCopia) => void
+	/** Conversas da Duda com o mesmo WhatsApp que ninguém ligou ao titular: ficam fora do PDF (D-33). */
+	conversasSoltas?: number
 }) {
 	const { copia } = props
 	const situacao =
@@ -241,6 +244,15 @@ export function CopiaDosDados(props: {
 				<div className="dwhub-pedido-corpo">
 					<p>{SECOES}</p>
 					<Nota icone={nota.icone}>{nota.texto}</Nota>
+					{props.conversasSoltas ? (
+						<Nota tom="warn" icone={Link2Off}>
+							{`${
+								props.conversasSoltas === 1
+									? '1 conversa com o mesmo WhatsApp não está ligada a este titular e não entra na cópia.'
+									: `${props.conversasSoltas} conversas com o mesmo WhatsApp não estão ligadas a este titular e não entram na cópia.`
+							} Confira se é dele antes de responder.`}
+						</Nota>
+					) : null}
 					{props.erro ? (
 						<p className="dwhub-erro" role="alert">
 							{props.erro}

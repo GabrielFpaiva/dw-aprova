@@ -26,6 +26,11 @@ export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 			},
 		]
 	},
+	// os e-mails enviados antes da troca de logo apontam para o logo-aprova.png, desenhado a 48x48 no cabeçalho
+	// navy: reescrita, não redirecionamento (leitor de e-mail que não segue o 308 mostraria só o alt)
+	async rewrites() {
+		return [{ source: '/brand/logo-aprova.png', destination: '/brand/selo.png' }]
+	},
 	env: {
 		// A Vercel só expõe `NEXT_PUBLIC_VERCEL_ENV` se a opção "Automatically expose System
 		// Environment Variables" estiver ligada no projeto; `VERCEL_ENV` (só no servidor) sempre
@@ -41,9 +46,6 @@ export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 		NEXT_PUBLIC_VIDEO_LEGENDA_URL:
 			process.env.NEXT_PUBLIC_VIDEO_LEGENDA_URL ||
 			'https://bdvpuehruuycahqejnps.supabase.co/storage/v1/object/public/videos/lancamento.vtt',
-		NEXT_PUBLIC_APK_URL:
-			process.env.NEXT_PUBLIC_APK_URL ||
-			'https://bdvpuehruuycahqejnps.supabase.co/storage/v1/object/public/downloads/dw-aprova.apk',
 		NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? '',
 	},
 })

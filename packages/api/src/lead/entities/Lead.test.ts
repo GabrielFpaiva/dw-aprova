@@ -113,6 +113,50 @@ describe('Lead', () => {
 		})
 	})
 
+	describe('voltarPelaDuda (D-29)', () => {
+		const CORRETOR_QUE_ENCERROU = '8e1b5c3a-6d2f-4a97-b4e1-3c9d7f2a5b60'
+
+		it('o SEM_POSSIBILIDADE volta à fila como NOVO', () => {
+			const lead = em(EstadoLead.CONTATO_REALIZADO)
+			lead.encerrarSemPossibilidade()
+			lead.voltarPelaDuda()
+			expect(lead.estado).toBe(EstadoLead.NOVO)
+		})
+
+		it('volta para o Gerente distribuir: sem responsável, sem triagem e sem delegação de quem o encerrou', () => {
+			const em = new Date('2026-09-30T12:00:00Z')
+			const lead = Lead.restore({
+				id: '5c0d7e1a-2b3f-4a6c-9d8e-7f1a2b3c4d5e',
+				clienteId: null,
+				estado: EstadoLead.SEM_POSSIBILIDADE,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				nome: 'Carla',
+				telefone: '83998765432',
+				responsavelId: CORRETOR_QUE_ENCERROU,
+				triagem: TriagemDoLead.NOME_SUJO,
+				triadaPor: CORRETOR_QUE_ENCERROU,
+				triadaEm: em,
+				triagemDelegadaA: CORRETOR_QUE_ENCERROU,
+				triagemDelegadaEm: em,
+			})
+			lead.voltarPelaDuda()
+			expect([lead.responsavelId, lead.triagem, lead.triadaPor, lead.triagemDelegadaA]).toEqual([
+				null,
+				null,
+				null,
+				null,
+			])
+		})
+
+		it('de outro estado, recusa', () => {
+			for (const estado of [EstadoLead.NOVO, EstadoLead.EM_AVALIACAO, EstadoLead.RECUPERADO]) {
+				expect(() => em(estado).voltarPelaDuda()).toThrow('TRANSICAO_INVALIDA')
+			}
+		})
+	})
+
 	describe('encerrarSemPossibilidade', () => {
 		it('sai de qualquer etapa do fluxo', () => {
 			for (const estado of [

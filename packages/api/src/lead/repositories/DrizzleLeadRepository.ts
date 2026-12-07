@@ -3,13 +3,21 @@ import { Lead } from '@lead/entities'
 import type { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
 import { db } from '@shared/db/drizzle'
-import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
+import {
+	cliente as clienteTable,
+	conversa,
+	envioDeLead,
+	lead as leadTable,
+	notificacao,
+	pedidoTitular,
+} from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, asc, desc, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { LeadRepository } from './LeadRepository'
+import { ultimoContatoDoLead } from './contatoDoLead'
+import { type ApagadoComOLead, type LeadParaApagar, LeadRepository } from './LeadRepository'
 
 type Row = typeof leadTable.$inferSelect
 
@@ -253,6 +261,8 @@ export class DrizzleLeadRepository extends LeadRepository {
 					: {}),
 			})
 			.where(eq(leadTable.id, mantido.id.value))
+		// a conversa do atendimento segue a pessoa: sem isto, a FK recusaria apagar o descartado
+		await conn.update(conversa).set({ leadId: mantido.id.value }).where(eq(conversa.leadId, descartadoId))
 		await conn.delete(leadTable).where(eq(leadTable.id, descartadoId))
 	}
 
@@ -332,7 +342,7 @@ export class DrizzleLeadRepository extends LeadRepository {
 	 * o segundo envio (o formulário mandado de novo, a corrida de dois cliques) acha o que ficou. A
 	 * releitura acontece depois de a outra transação terminar, como no `insertOrFind`.
 	 */
-	async capturar(entity: Lead, tx?: Transaction): Promise<Lead> {
+	async capturar(entity: Lead, tx?: Transaction, tentativa = 1): Promise<Lead> {
 		const conn = tx ?? db
 		const [row] = await conn
 			.insert(leadTable)
@@ -346,13 +356,90 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.returning()
 		if (row) return toEntity(row)
 
+		// travado: a fusão (`fundir`) não apaga o lead entre esta leitura e a FK de quem o usa (a conversa da Duda)
 		const [existente] = await conn
 			.select()
 			.from(leadTable)
 			.where(and(eq(leadTable.telefone, entity.telefone ?? ''), isNull(leadTable.clienteId)))
 			.limit(1)
-		if (!existente) throw new Error('lead da captura não foi inserido nem encontrado')
-		return toEntity(existente)
+			.for('no key update')
+		if (existente) return toEntity(existente)
+		// sumiu enquanto a leitura esperava a trava (fundido no meio): o telefone ficou livre, e a captura nasce agora
+		if (tentativa < 2) return this.capturar(entity, tx, tentativa + 1)
+		throw new Error('lead da captura não foi inserido nem encontrado')
+	}
+
+	async trocarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db).update(leadTable).set({ observacao, updatedAt: new Date() }).where(eq(leadTable.id, id))
+	}
+
+	async completarObservacao(id: string, observacao: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(leadTable)
+			.set({ observacao, updatedAt: new Date() })
+			.where(and(eq(leadTable.id, id), isNull(leadTable.observacao)))
+	}
+
+	async travarParaApagar(id: string, agora: Date, tx: Transaction): Promise<LeadParaApagar | null> {
+		await tx.execute(sql`select id from pedido_titular where lead_id = ${id} order by id for update`)
+		const travado = await tx.execute<{ id: string }>(sql`select id from lead where id = ${id} for update`)
+		if (travado.rows.length === 0) return null
+		// a mensagem que o webhook está gravando entra na conta: ele trava a conversa antes de gravar
+		await tx.execute(sql`select id from conversa where lead_id = ${id} order by id for update`)
+
+		const { rows } = await tx.execute<{
+			com_cliente: boolean
+			ultimo_contato: string
+			envio_vivo: boolean
+			pedidos_abertos: number
+		}>(sql`
+			select l.cliente_id is not null as com_cliente,
+				${ultimoContatoDoLead(sql`l.id`, sql`l.created_at`)} as ultimo_contato,
+				exists (
+					select 1 from envio_de_lead e
+					where e.lead_id = l.id and e.aceita_em is null and e.recusada_em is null
+						and e.expira_em > ${agora.toISOString()}
+				) as envio_vivo,
+				(select count(*)::int from pedido_titular p
+					where p.lead_id = l.id and p.estado not in ('RESPONDIDO', 'RECUSADO')) as pedidos_abertos
+			from lead l where l.id = ${id}
+		`)
+		const linha = rows[0]
+		if (!linha) return null
+		return {
+			comCliente: linha.com_cliente,
+			ultimoContato: new Date(linha.ultimo_contato),
+			envioVivo: linha.envio_vivo,
+			pedidosAbertos: Number(linha.pedidos_abertos),
+		}
+	}
+
+	async apagarSemCliente(id: string, agora: Date, tx: Transaction): Promise<ApagadoComOLead> {
+		const conversas = await tx.delete(conversa).where(eq(conversa.leadId, id)).returning({ id: conversa.id })
+		const envios = await tx
+			.delete(envioDeLead)
+			.where(eq(envioDeLead.leadId, id))
+			.returning({ id: envioDeLead.id })
+		const notificacoes = await tx
+			.delete(notificacao)
+			.where(and(eq(notificacao.entidade, 'lead'), eq(notificacao.entidadeId, id)))
+			.returning({ id: notificacao.id })
+		const pedidos = await tx
+			.update(pedidoTitular)
+			.set({ leadId: null, titularApagadoEm: agora, updatedAt: agora })
+			.where(eq(pedidoTitular.leadId, id))
+			.returning({ id: pedidoTitular.id })
+		const apagado = await tx
+			.delete(leadTable)
+			.where(and(eq(leadTable.id, id), isNull(leadTable.clienteId)))
+			.returning({ id: leadTable.id })
+		if (apagado.length !== 1) throw new Error('só o lead sem cliente sai pela guarda (D-35)')
+		return {
+			conversas: conversas.length,
+			envios: envios.length,
+			notificacoes: notificacoes.length,
+			pedidos: pedidos.length,
+		}
 	}
 }
 

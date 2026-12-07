@@ -7,7 +7,7 @@
 
 /**
  * Task 119 A1: a caixa da logo da 01 · Abertura está medida no pen (96x96, 16 px abaixo da barra), mas a ARTE do pen
- * continua a antiga (`logo-dw-claro.png`); o código usa o lockup `logo-aprova.png` desde a 5d5e55e3 (23/10), e o Gabriel
+ * continua a antiga (`logo-dw-claro.png`); o código usa o lockup `dw-aprova-vertical-cores.png` (antes o `logo-aprova.png`, desde a 5d5e55e3, 23/10), e o Gabriel
  * decidiu em 21/10 não redesenhá-la. Só os tiles dentro da caixa (x 147-243, y 78-174 na vHulV) entram.
  */
 const LOGO_DA_ABERTURA = [

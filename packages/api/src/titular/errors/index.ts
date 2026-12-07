@@ -17,6 +17,8 @@ export type DomainErrors =
 	 * pedido que já não é do lead e alguém tenta passar ao cliente de novo.
 	 */
 	| 'PEDIDO_SEM_TITULAR'
+	/** O titular era um lead sem cliente e foi apagado (D-35): o pedido encerrado ficou, sem ninguém a quem mandar nada. */
+	| 'TITULAR_APAGADO'
 
 export type ApplicationErrors =
 	| 'PEDIDO_NAO_ENCONTRADO'
@@ -44,3 +46,8 @@ export type ApplicationErrors =
 	| 'TITULAR_SEM_EMAIL'
 	/** A rotina chegou e a cópia já não estava vencida (expirada por outra execução, ou gerada de novo). */
 	| 'COPIA_JA_EXPIRADA'
+	/**
+	 * A eliminação aceita apagaria o lead sem cliente (D-35), mas ele tem outro pedido em aberto, que ficaria sem titular. A
+	 * equipe responde ou recusa o outro antes.
+	 */
+	| 'OUTRO_PEDIDO_ABERTO'

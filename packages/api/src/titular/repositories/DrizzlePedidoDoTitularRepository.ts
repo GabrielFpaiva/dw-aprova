@@ -2,17 +2,18 @@ import { db } from '@shared/db/drizzle'
 import { eventoPedidoTitular, pedidoTitular } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { PedidoDoTitular } from '@titular/entities'
-import type {
-	CanalPedido,
-	CanalResposta,
-	EnvioResposta,
-	EstadoPedido,
-	MeioConfirmacao,
-	MotivoRecusa,
-	TipoEventoPedido,
-	TipoPedido,
+import {
+	type CanalPedido,
+	type CanalResposta,
+	type EnvioResposta,
+	ESTADOS_FINAIS,
+	type EstadoPedido,
+	type MeioConfirmacao,
+	type MotivoRecusa,
+	type TipoEventoPedido,
+	type TipoPedido,
 } from '@titular/enums'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
 
@@ -37,6 +38,7 @@ const toEntity = (row: Row): PedidoDoTitular =>
 		respostaCanal: row.respostaCanal as CanalResposta | null,
 		registradoPor: row.registradoPor,
 		encerradoEm: row.encerradoEm,
+		titularApagadoEm: row.titularApagadoEm,
 		/** O CHECK `pedido_titular_copia_inteira` garante as quatro juntas; basta olhar uma. */
 		copia:
 			row.copiaChavePdf && row.copiaChaveZip && row.copiaGeradaEm && row.copiaExpiraEm
@@ -69,9 +71,23 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 	async save(pedido: PedidoDoTitular, tx?: Transaction): Promise<void> {
 		if (!tx) return db.transaction(t => this.save(pedido, t))
 
-		/** O titular entra só no insert: quem o muda é o vínculo do lead ao cliente (`passarDoLeadAoCliente`). */
-		const { id, clienteId, leadId, tipo, canal, descricao, recebidoEm, registradoPor, copia, ...mutaveis } =
-			pedido.props()
+		/**
+		 * O titular entra só no insert: quem o muda é o vínculo do lead ao cliente (`passarDoLeadAoCliente`) e a exclusão do
+		 * lead sem cliente (`LeadRepository.apagarSemCliente`, D-35), que também grava `titular_apagado_em`.
+		 */
+		const {
+			id,
+			clienteId,
+			leadId,
+			titularApagadoEm: _,
+			tipo,
+			canal,
+			descricao,
+			recebidoEm,
+			registradoPor,
+			copia,
+			...mutaveis
+		} = pedido.props()
 		const valores = {
 			...mutaveis,
 			copiaChavePdf: copia?.chavePdf ?? null,
@@ -115,6 +131,15 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 			.where(eq(pedidoTitular.leadId, leadId))
 			.returning({ id: pedidoTitular.id })
 		return linhas.map(l => l.id)
+	}
+
+	async abertosDoLead(leadId: string, tx?: Transaction): Promise<PedidoDoTitular[]> {
+		const linhas = await (tx ?? db)
+			.select()
+			.from(pedidoTitular)
+			.where(and(eq(pedidoTitular.leadId, leadId), notInArray(pedidoTitular.estado, [...ESTADOS_FINAIS])))
+			.orderBy(asc(pedidoTitular.id))
+		return linhas.map(toEntity)
 	}
 
 	async eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]> {

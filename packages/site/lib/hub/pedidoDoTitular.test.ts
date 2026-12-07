@@ -14,6 +14,17 @@ import {
 
 const ACIMA_DO_LIMITE = 'O texto passou do limite de caracteres. Encurte e envie de novo.'
 
+describe('hub · A16 os erros da exclusão do lead sem cliente (D-35)', () => {
+	it('outro pedido em aberto e titular apagado têm texto próprio', () => {
+		expect(mensagemDoErroDoPedido(new ErroDaApi(409, 'OUTRO_PEDIDO_ABERTO'), 'resposta')).toBe(
+			'Este lead tem um pedido de cópia, correção ou compartilhamento em aberto. Responda ou recuse esse pedido antes: a eliminação apaga o lead.',
+		)
+		expect(mensagemDoErroDoPedido(new ErroDaApi(409, 'TITULAR_APAGADO'))).toBe(
+			'O titular deste pedido foi apagado: não há mais a quem mandar.',
+		)
+	})
+})
+
 describe('hub · A16 o erro de uma ação do pedido do titular', () => {
 	/** Task 101, A20: o 400 do zod caía no "Não foi possível concluir. Tente de novo.", e repetir dá o mesmo 400. */
 	it.each(['pausa', 'resposta', 'recusa', 'comentarios'])(

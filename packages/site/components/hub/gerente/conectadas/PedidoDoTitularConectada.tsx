@@ -86,6 +86,8 @@ interface DetalheLido {
 		telefone: string | null
 		endereco: string | null
 		ehLead: boolean
+		/** O titular, um lead sem cliente, foi apagado (D-35). A API de antes não manda. */
+		apagado?: boolean
 		negociacaoAtiva: boolean
 		situacao: {
 			negociacao: { id: string; etapa: string } | null
@@ -96,6 +98,8 @@ interface DetalheLido {
 		}
 	}
 	respostaSugerida: string | null
+	/** Só em pedido de eliminação; a API de antes não manda. */
+	conversasDaDuda?: { ligadas: number; soltas: number } | null
 	/** Só em pedido de cópia depois da primeira geração: contagens e datas, nunca o link. */
 	copia: {
 		geradaEm: Date
@@ -305,6 +309,18 @@ const PAPEL_AVISADO: Record<string, string> = {
 }
 
 /** "Correspondente e corretor avisados", "Corretor avisado" — quem recebeu o aviso de fato. */
+type ComConversas = { pedido: { tipo: string }; conversasDaDuda?: DetalheLido['conversasDaDuda'] }
+
+/** A contagem vai ao diálogo de resposta só na eliminação: na cópia, ele diria que a resposta apaga a conversa. */
+export function conversasDaResposta(d: ComConversas): DetalheLido['conversasDaDuda'] | null {
+	return d.pedido.tipo === 'ELIMINACAO' ? (d.conversasDaDuda ?? null) : null
+}
+
+/** No painel da cópia, só as soltas: as que ficam fora do PDF (D-33). A API de antes não manda a contagem. */
+export function conversasSoltasDaCopia(d: ComConversas): number | undefined {
+	return d.pedido.tipo === 'COPIA' ? d.conversasDaDuda?.soltas : undefined
+}
+
 export function quemFoiAvisado(dados: Record<string, unknown>): string {
 	const papeis = [
 		...new Set(((dados.avisados as { papel: string }[]) ?? []).map(a => PAPEL_AVISADO[a.papel] ?? a.papel)),
@@ -460,7 +476,7 @@ export function PedidoDoTitularConectada({
 
 	const d = leitura.dados
 	const p = d.pedido
-	const nome = d.titular.nome ?? 'Titular sem nome'
+	const nome = d.titular.apagado ? 'Titular apagado' : (d.titular.nome ?? 'Titular sem nome')
 	/** O lead da página de contato (task 75) não tem CPF nem cliente: o WhatsApp o identifica. */
 	const doLead = !d.titular.clienteId
 	const titular = doLead
@@ -593,6 +609,7 @@ export function PedidoDoTitularConectada({
 				erro={dialogo === null ? erro : undefined}
 				respondido={p.estado === 'RESPONDIDO'}
 				aoCopiar={copiarLink}
+				conversasSoltas={conversasSoltasDaCopia(d)}
 			/>
 		) : null
 
@@ -703,8 +720,11 @@ export function PedidoDoTitularConectada({
 					<ResponderPedido
 						titular={titular}
 						email={d.titular.email}
+						// a API de antes não manda `apagado`, e não apaga o lead
+						apagaOLead={p.tipo === 'ELIMINACAO' && !!d.titular.leadId && d.titular.apagado !== undefined}
 						texto={texto}
 						canal={canal}
+						conversas={conversasDaResposta(d)}
 						enviando={enviando}
 						erro={erro}
 						aoEscrever={setTexto}

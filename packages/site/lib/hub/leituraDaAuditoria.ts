@@ -145,6 +145,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
+	apagar_lead_sem_contato: { titulo: 'Lead apagado depois de 12 meses sem contato', tipo: 'ACESSO_NEGADO' },
 	// o envio do lead, com aceite em 5 minutos (task 63); o destino pode ser outra gerente (task 118)
 	enviar_lead: { titulo: 'Lead enviado para aceite', tipo: 'LEAD_LIBERADO' },
 	aceitar_lead: { titulo: 'Lead aceito', tipo: 'LEAD_LIBERADO' },
@@ -216,6 +217,14 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		titulo: 'Alertas por e-mail alterados',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
 	},
+	receber_mensagem: { titulo: 'Mensagem recebida no Instagram', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_mensagem: { titulo: 'Envio de resposta da Duda no Instagram', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	responder: { titulo: 'Rodada da Duda no Instagram', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	apagar_mensagens_antigas: {
+		titulo: 'Mensagens do Instagram apagadas no prazo',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	entregar_lead: { titulo: 'Lead do Instagram entregue pela Duda', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	registrar_dispositivo: { titulo: 'Celular registrado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	remover_dispositivo: { titulo: 'Celular removido do app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	enviar_lembrete_de_visita: { titulo: 'Lembrete da visita enviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

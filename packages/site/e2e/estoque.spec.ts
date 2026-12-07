@@ -27,6 +27,11 @@ interface Empreendimento {
 	publicado: boolean
 	/** O valor do prédio (task 93). */
 	valor?: string | null
+	/** O que o atendimento do Instagram informa (Duda, D-17). */
+	parcelaAPartirDe?: string | null
+	quartos?: string | null
+	metragem?: string | null
+	entrega?: string | null
 }
 
 interface Unidade {
@@ -359,6 +364,53 @@ test.describe('Hub · cadastro do estoque', () => {
 		const linha = page.getByRole('article', { name: 'Mirante do Cabo Branco' })
 		await expect(linha).toContainText('R$ 281.000')
 		await expect(linha).toContainText('Pré-lançamento')
+	})
+
+	/** Duda, D-17: a parcela, os quartos, a metragem e a entrega, que o atendimento do Instagram informa. */
+	test('cria com os campos do atendimento, e a edição os mostra e apaga o que ficou em branco', async ({
+		page,
+	}) => {
+		const api = await entrar(page, PERFIL.GERENTE)
+		await page.goto('/dwhub/imoveis/novo')
+		await page.getByLabel('Nome do empreendimento').fill('Mirante do Cabo Branco')
+		await page.getByLabel('Parcela a partir de').fill('1.050,50')
+		await page.getByLabel('Quartos').fill('2 ou 3 quartos')
+		await page.getByLabel('Metragem').fill('45 a 52 m²')
+		await page.getByLabel('Entrega').fill('Pronto para morar')
+		await page.getByRole('button', { name: 'Criar empreendimento' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
+		expect(api.corpos('POST', '/empreendimentos')[0]).toMatchObject({
+			parcelaAPartirDe: '1050.50',
+			quartos: '2 ou 3 quartos',
+			metragem: '45 a 52 m²',
+			entrega: 'Pronto para morar',
+		})
+
+		const [e] = api.empreendimentos
+		await page.goto(`/dwhub/imoveis/${e?.id}/editar`)
+		await expect(page.getByLabel('Parcela a partir de')).toHaveValue('1.050,50')
+		await expect(page.getByLabel('Quartos')).toHaveValue('2 ou 3 quartos')
+		await expect(page.getByLabel('Metragem')).toHaveValue('45 a 52 m²')
+		await expect(page.getByLabel('Entrega')).toHaveValue('Pronto para morar')
+		await page.getByLabel('Entrega').fill('')
+		await page.getByRole('button', { name: 'Salvar alterações' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
+		expect(api.corpos('PUT', `/empreendimentos/${e?.id}`)[0]).toMatchObject({
+			parcelaAPartirDe: '1050.50',
+			entrega: null,
+		})
+	})
+
+	test('parcela e texto longo demais mostram o erro no campo e não chamam a API', async ({ page }) => {
+		const api = await entrar(page, PERFIL.GERENTE)
+		const e = empreendimentoPronto(api)
+		await page.goto(`/dwhub/imoveis/${e.id}/editar`)
+		await page.getByLabel('Parcela a partir de').fill('0')
+		await page.getByLabel('Quartos').fill('x'.repeat(41))
+		await page.getByRole('button', { name: 'Salvar alterações' }).click()
+		await expect(page.getByText('Parcela inválida. Use só números, como 850,00.')).toBeVisible()
+		await expect(page.getByText('Quartos passa de 40 caracteres.')).toBeVisible()
+		expect(api.corpos('PUT', `/empreendimentos/${e.id}`)).toEqual([])
 	})
 
 	test('valor do empreendimento fora do formato mostra erro no campo e não chama a API', async ({ page }) => {

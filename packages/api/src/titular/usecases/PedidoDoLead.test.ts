@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockConversaRepository } from '@atendimento/repositories'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { MockSessaoRepository } from '@identificacao/repositories'
@@ -162,6 +163,8 @@ describe('titular · o lead da captura como titular (task 75)', () => {
 				{} as any,
 				// biome-ignore lint/suspicious/noExplicitAny: idem
 				{} as any,
+				new MockConversaRepository(),
+				leads,
 			).execute({ id, texto: 'Apagamos o seu contato.', ...(canal ? { canal } : {}) }, admin)
 
 		const { error } = await tryCatchAsync(() => responder())

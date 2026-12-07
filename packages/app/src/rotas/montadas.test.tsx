@@ -28,9 +28,8 @@ import { criarRouterDoApp } from './arvore'
  * As rotas montadas de verdade, com o router em memória e a API de mentira: a 05 em `StrictMode` e a `RotaDoCodigo`.
  * O DOM é o do happy-dom, e só neste arquivo: o resto da bateria roda sem `document`.
  *
- * **Um arquivo só monta rotas no DOM.** O scheduler do React guarda o temporizador da primeira janela do happy-dom; num
- * segundo arquivo, com a janela anterior fechada pelo `unregister`, o React não renderiza mais (os dois arquivos
- * passavam sozinhos e falhavam juntos). Teste novo de rota montada entra aqui.
+ * **Teste novo de rota montada entra aqui.** Outro arquivo pode montar no DOM (a `Abertura.test.tsx` monta), porque o
+ * `tests/setup.ts` importa o React DOM antes de todos; sem ele, o resultado dependia de qual arquivo rodava primeiro.
  */
 const intervaloOriginal = globalThis.setInterval
 beforeAll(() => {

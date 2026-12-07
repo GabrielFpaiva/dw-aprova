@@ -1,6 +1,8 @@
+import { MockLeadRepository } from '@lead/repositories'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockConversaRepository } from '@atendimento/repositories'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { EmailProvider, type EnvioDeEmail, LOGO_DO_EMAIL, MockEmailProvider } from '@shared/email'
@@ -98,6 +100,8 @@ describe('titular · resposta ao titular', () => {
 			new MockMontadorDaCopia(),
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
+			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto, canal }, admin)
 
 	it('manda a resposta ao e-mail do titular e anexa o texto ao pedido', async () => {

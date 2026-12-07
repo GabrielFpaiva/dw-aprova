@@ -1,7 +1,7 @@
 'use client'
 
 import { UserRoundCheck } from 'lucide-react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { comecarAtividade } from '@/lib/hub/atividade'
@@ -30,7 +30,7 @@ import {
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
-import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
+import { type MudancaDeFiltros, textoDaBusca } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
 	ATRIBUICOES_DA_FILA,
@@ -46,6 +46,7 @@ import {
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
 	ORIGENS_DA_FILA,
+	type OrdemNaFila,
 	type OrigemNaFila,
 	recorteNaTela,
 	responsavelDeTodos,
@@ -69,6 +70,7 @@ import {
 } from '@/lib/hub/triagem'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
+import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import {
 	avisoDoVinculo,
 	caminhoDoVinculo,
@@ -318,27 +320,23 @@ export function mudancaDaBarra(mudancas: MudancaDeFiltros): Partial<FiltrosDosLe
  */
 export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const router = useRouter()
-	const consulta = useSearchParams()
+	const { consulta, trocar: trocarNaUrl } = useFiltrosNaUrl()
 	const filtros = lerFiltrosDosLeads(consulta)
 	const [texto, setTexto] = useState(filtros.busca)
 
 	/**
-	 * Os filtros da URL de agora, e não os do render em que a busca foi agendada: a aba trocada nos
-	 * 300 ms da espera sumia quando a busca chegava à URL (review da task 53).
+	 * Parte do que já foi pedido, e não só da URL: a aba trocada na espera da busca sumia quando a busca chegava
+	 * (review da task 53), e num aparelho lento a segunda troca apagava a primeira (#408). O `corretor` de um link
+	 * antigo sai da URL na primeira troca.
 	 */
-	const atuais = useRef(filtros)
-	atuais.current = filtros
-
-	const trocar = (mudanca: Partial<FiltrosDosLeads>) =>
-		// sem rolar para o topo: quem troca a aba está olhando a lista
-		router.replace(rotaDosLeads({ ...atuais.current, ...mudanca }), { scroll: false })
+	const trocar = (mudanca: Partial<FiltrosDosLeads>) => trocarNaUrl({ corretor: null, ...mudanca })
 	const trocarAgora = useRef(trocar)
 	trocarAgora.current = trocar
 
 	const [fila] = useState(() =>
 		criarBuscaDaFila({
 			escrever: setTexto,
-			aplicar: busca => trocarAgora.current({ busca }),
+			aplicar: busca => trocarAgora.current({ busca: textoDaBusca(busca) }),
 		}),
 	)
 	useEffect(() => fila.cancelar, [fila])
@@ -357,6 +355,20 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	useEffect(() => {
 		if (leitura.estado !== 'carregando') barraJaApareceu.current = true
 	}, [leitura.estado])
+	/**
+	 * A API desta tela ordena (a última leitura pronta trouxe o campo `ordem` no `recorte`). A falha da leitura não traz
+	 * `recorte`, e o botão da ordem tem de seguir montado nela, com o foco: a ordem trocada é a que pode ter causado a falha.
+	 */
+	const apiOrdena = useRef(false)
+	const lidaComOrdem = leitura.estado === 'pronta' ? leitura.dados.recorte?.ordem !== undefined : null
+	useEffect(() => {
+		if (lidaComOrdem !== null) apiOrdena.current = lidaComOrdem
+	}, [lidaComOrdem])
+	/** O botão "Mais recentes / Mais antigos": o mesmo valor e o mesmo `aoTrocar` na fila e na tela da falha. */
+	const botaoDaOrdem = {
+		ordem: filtros.ordem ?? ORDEM_PADRAO_DOS_LEADS,
+		aoTrocar: (nova: OrdemNaFila) => trocar({ ordem: ordemNaUrl(nova) }),
+	}
 	const irParaPagina = (n: number) => {
 		const rota = rotaDosLeads(filtros)
 		router.push(`${rota}${rota.includes('?') ? '&' : '?'}pagina=${n}`, { scroll: false })
@@ -541,7 +553,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	if (leitura.estado === 'erro' || (leitura.estado === 'carregando' && barraJaApareceu.current))
 		// a leitura falhou, ou corre depois de a barra já ter aparecido (o ✕ do chip na tela de erro, o erro em cache
 		// relido): a mesma tela da fila (`LeadsParaRecuperar` com `erro`) sob a mesma raiz, com a barra e os chips à vista
-		// para desfazer o filtro (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando, `erro` nulo); a
+		// para desfazer o filtro, e o botão da ordem, se a API ordena (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando, `erro` nulo); a
 		// barra não remonta, e o painel aberto e o foco ficam. Os filhos seguem as posições da fila: o 2º (os diálogos da
 		// triagem) e o 3º (o novo lead).
 		return (
@@ -555,6 +567,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					aoBuscar={fila.buscar}
 					aoTrocarFiltros={trocaDaBarraDaFila(fila, trocar)}
 					filtros={filtrosDaLeituraFalhada(filtros)}
+					ordem={apiOrdena.current ? botaoDaOrdem : undefined}
 				/>
 				{null}
 				{novoLead.dialogo}
@@ -578,9 +591,13 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const temTriagem = correspondentes !== undefined
 	/**
 	 * A API de antes da task 72 não filtra pela triagem nem pela atribuição (ver `recorte`): sem ele, `null`.
-	 * O filtro da URL só aparece escolhido se a leitura diz que o aplicou (review da #192).
+	 * O filtro da URL só aparece escolhido se a leitura diz que o aplicou (review da #192) — e, enquanto a leitura do
+	 * pedido novo corre com a lista do anterior à vista, é o pedido em voo que vale, o da URL: o painel, o chip e o
+	 * "(n)" mostram o que a pessoa acabou de escolher, e o eco só decide quando a resposta chega.
 	 */
-	const aplicado = recorteNaTela(filtros, leitura.dados.recorte)
+	const aplicado = recorteNaTela(filtros, leitura.dados.recorte, leitura.doCaminhoAnterior)
+	/** O que a lista à vista foi lida com: a frase da lista vazia descreve ela, não o pedido em voo. */
+	const daLista = recorteNaTela(filtros, leitura.dados.recorte)
 	const porId = (id: string) => leads.find(l => l.id === id)
 	/**
 	 * A lista velha à vista enquanto a do recorte novo lê (`manterAoTrocar`): as ações dela esperam. A
@@ -799,22 +816,15 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				prazoDeContatoDias={prazoDeContatoDias}
 				vazio={vazioDaFila({
 					...filtros,
-					triagem: aplicado?.triagem ?? null,
-					atribuicao: aplicado?.atribuicao ?? null,
-					origem: aplicado?.origem ?? null,
-					credito: aplicado?.credito ?? null,
+					triagem: daLista?.triagem ?? null,
+					atribuicao: daLista?.atribuicao ?? null,
+					origem: daLista?.origem ?? null,
+					credito: daLista?.credito ?? null,
 				})}
-				// o escolhido é o que a leitura diz ter aplicado (`recorteNaTela`), e só ele (review da #192)
+				// o escolhido é o que a leitura diz ter aplicado, ou o pedido em voo enquanto a nova lê (`recorteNaTela`)
 				filtros={aplicado ? filtrosDaBarra(aplicado) : undefined}
 				// task 95 e o botão de 17/11: só com a API que ordena (o `recorte` traz o campo `ordem`)
-				ordem={
-					aplicado?.comOrdem
-						? {
-								ordem: filtros.ordem ?? ORDEM_PADRAO_DOS_LEADS,
-								aoTrocar: nova => trocar({ ordem: ordemNaUrl(nova) }),
-							}
-						: undefined
-				}
+				ordem={aplicado?.comOrdem ? botaoDaOrdem : undefined}
 				paginacao={{ pagina: leitura.dados.pagina, aoIrPara: irParaPagina }}
 				leads={leads.map(l => ({
 					id: l.id,
