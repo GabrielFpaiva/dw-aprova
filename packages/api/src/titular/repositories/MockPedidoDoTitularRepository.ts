@@ -1,4 +1,5 @@
 import { PedidoDoTitular } from '@titular/entities'
+import { ESTADOS_FINAIS } from '@titular/enums'
 import { injectable } from 'tsyringe-neo'
 import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
 
@@ -13,6 +14,13 @@ export class MockPedidoDoTitularRepository extends PedidoDoTitularRepository {
 	async findById(id: string): Promise<PedidoDoTitular | null> {
 		const guardado = this.registros.get(id)
 		return guardado ? copiar(guardado) : null
+	}
+
+	async abertosDoLead(leadId: string): Promise<PedidoDoTitular[]> {
+		return [...this.registros.values()]
+			.filter(p => p.leadId?.value === leadId && !ESTADOS_FINAIS.has(p.estado))
+			.sort((a, b) => a.id.value.localeCompare(b.id.value))
+			.map(copiar)
 	}
 
 	async save(pedido: PedidoDoTitular): Promise<void> {

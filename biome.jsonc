@@ -16,6 +16,8 @@
 			// o mesmo, do app do cliente (task 29, frente 3), e o projeto Android que o `cap add` gera
 			"!**/design/fidelity-app",
 			"!**/packages/app/android",
+			// o catálogo de imagens do iOS: o Xcode regrava os Contents.json no formato dele a cada vez que abre
+			"!**/*.xcassets",
 			// o que o Playwright do app grava a cada rodada (o e2e da entrada e do explorar)
 			"!**/packages/app/test-results",
 			"!**/packages/app/playwright-report",

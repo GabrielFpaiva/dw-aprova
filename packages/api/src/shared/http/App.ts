@@ -16,10 +16,17 @@ export interface AppOptions {
 	origens?: string[]
 	/** Quando passado, expõe `GET /version`. O `/health` não muda: o Render o usa para decidir se a instância serve. */
 	versao?: LerVersao
+	/**
+	 * Rotas fora do `Router`, montadas antes do CORS e da autenticação: o webhook da Meta, que confere a assinatura do
+	 * corpo cru e não tem sessão.
+	 */
+	rotasCruas?: ((app: Hono<HonoEnv>) => void)[]
 }
 
 export function createApp(registrars: RouteRegistrar[], opcoes: AppOptions = {}): Hono<HonoEnv> {
 	const app = new Hono<HonoEnv>()
+
+	for (const montar of opcoes.rotasCruas ?? []) montar(app)
 
 	if (opcoes.origens?.length) {
 		app.use('*', cors({ origin: opcoes.origens, credentials: true }))

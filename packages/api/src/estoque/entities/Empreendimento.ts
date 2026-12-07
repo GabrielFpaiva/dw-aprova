@@ -12,7 +12,20 @@ export interface Endereco {
 	cep: string
 }
 
-export interface EmpreendimentoProps {
+/**
+ * O que o atendimento do Instagram informa (spec da Duda, D-17), preenchido pelo Gerente. Nulo: o
+ * atendimento diz que o corretor passa a informação.
+ */
+export interface InformacoesDoAtendimento {
+	/** A parcela mensal "a partir de", em texto decimal com duas casas. Nunca o preço total. */
+	parcelaAPartirDe: string | null
+	/** Texto de quem preenche: "2 ou 3 quartos". Ninguém cadastra unidade (task 93). */
+	quartos: string | null
+	metragem: string | null
+	entrega: string | null
+}
+
+export interface EmpreendimentoProps extends Partial<InformacoesDoAtendimento> {
 	id: string
 	nome: string
 	endereco: Endereco
@@ -39,6 +52,16 @@ function validarValor(valor: string | null): string | null {
 	return normalizado
 }
 
+function informacoes(props: Partial<InformacoesDoAtendimento>): InformacoesDoAtendimento {
+	const texto = (valor?: string | null) => valor?.trim() || null
+	return {
+		parcelaAPartirDe: validarValor(props.parcelaAPartirDe ?? null),
+		quartos: texto(props.quartos),
+		metragem: texto(props.metragem),
+		entrega: texto(props.entrega),
+	}
+}
+
 function validarEndereco(endereco: Endereco): void {
 	if (!/^(?:[A-Za-z]{2})?$/.test(endereco.uf) || !/^(?:\d{5}-?\d{3})?$/.test(endereco.cep)) {
 		throw new BaseError<DomainErrors>('EMPREENDIMENTO_CORROMPIDO', { motivo: 'endereço inválido', endereco })
@@ -61,8 +84,25 @@ export class Empreendimento extends AggregateRoot {
 		readonly galeria: string[],
 		private publicadoAtual: boolean,
 		readonly valor: string | null,
+		readonly informacoes: InformacoesDoAtendimento,
 	) {
 		super(id)
+	}
+
+	get parcelaAPartirDe(): string | null {
+		return this.informacoes.parcelaAPartirDe
+	}
+
+	get quartos(): string | null {
+		return this.informacoes.quartos
+	}
+
+	get metragem(): string | null {
+		return this.informacoes.metragem
+	}
+
+	get entrega(): string | null {
+		return this.informacoes.entrega
 	}
 
 	static criar(props: NovoEmpreendimento): Empreendimento {
@@ -77,6 +117,7 @@ export class Empreendimento extends AggregateRoot {
 			[...props.galeria],
 			false,
 			validarValor(props.valor ?? null),
+			informacoes(props),
 		)
 	}
 
@@ -97,6 +138,7 @@ export class Empreendimento extends AggregateRoot {
 			[...props.galeria],
 			props.publicado,
 			validarValor(props.valor ?? null),
+			informacoes(props),
 		)
 	}
 

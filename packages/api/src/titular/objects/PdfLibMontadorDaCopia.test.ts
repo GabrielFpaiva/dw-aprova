@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { AutorMensagem, Canal, EstadoConversa } from '@atendimento/enums'
 import { EtapaProcesso } from '@financiamento/enums'
 import { etapaDoProcesso } from '@shared/notificacao/textos'
 import { erroDe } from '@test/support/erro'
@@ -6,12 +7,21 @@ import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
 import { unzipSync } from 'fflate'
 import { decodePDFRawStream, PDFDocument, PDFRawStream } from 'pdf-lib'
 import { nomeNoZip } from './MontadorDaCopia'
-import { NADA_REGISTRADO, PdfLibMontadorDaCopia, TITULO_DO_QUE_FALTOU } from './PdfLibMontadorDaCopia'
+import {
+	NADA_REGISTRADO,
+	NOTA_DO_QUE_FICA_DE_FORA,
+	nomeDoCanal,
+	PdfLibMontadorDaCopia,
+	quemEscreveu,
+	situacaoDaConversa,
+	TITULO_DO_QUE_FALTOU,
+} from './PdfLibMontadorDaCopia'
 
 const SECOES = [
 	'Cadastro',
 	'Jornada no app',
 	'Acompanhamento comercial',
+	'Conversas com a Duda',
 	'Interesses',
 	'Visitas',
 	'Negociações',
@@ -44,6 +54,7 @@ function vazio(): DadosDoTitular {
 		},
 		jornada: [],
 		lead: [],
+		conversas: [],
 		interesses: [],
 		visitas: [],
 		negociacoes: [],
@@ -86,6 +97,23 @@ function cheio(): DadosDoTitular {
 				triagemDescricao: 'pendência pequena',
 				nome: null,
 				telefone: null,
+			},
+		],
+		conversas: [
+			{
+				canal: 'INSTAGRAM',
+				contato: '1784',
+				estado: 'ENTREGUE',
+				desde: DIA,
+				anuncio: null,
+				nome: 'Ana',
+				telefone: null,
+				rendaCentavos: null,
+				carteiraAssinada: null,
+				fgts: null,
+				restricaoNoNome: null,
+				interesse: null,
+				mensagens: [{ autor: 'PESSOA', texto: 'oi', em: DIA }],
 			},
 		],
 		interesses: [
@@ -275,8 +303,10 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		]
 		const texto = await textoDoPdf(await montador.pdf(dados, DIA))
 		expect(texto.some(t => t.startsWith('CPF'))).toBe(false)
-		expect(texto).toContain('Como chegou: Pela página de contato do site (nome e WhatsApp, sem CPF)')
-		expect(texto).toContain('WhatsApp deixado na página de contato: 83998765432')
+		// o lead da Duda também não tem CPF, e não veio pela página de contato: o rótulo não diz por onde
+		expect(texto).toContain('Como chegou: Deixou o nome e o WhatsApp, sem CPF')
+		expect(texto).toContain('WhatsApp deixado no primeiro contato: 83998765432')
+		expect(corridoDe(texto)).not.toContain('página de contato')
 		expect(texto).toContain('Campanha: lancamento')
 	})
 
@@ -301,7 +331,7 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 	it('com tudo preenchido, nenhuma seção vazia; o que a fonte não desenha vira "?"', async () => {
 		const texto = await textoDoPdf(await montador.pdf(cheio(), DIA))
 		expect(texto).not.toContain(NADA_REGISTRADO)
-		expect(texto).toContain('Observação: quer varanda ?')
+		expect(texto).toContain('Observação: quer varanda [emoji]')
 		// O que o "Novo lead" guardou é dado do titular (task 18): origem com rótulo e a observação.
 		expect(texto).toContain('Origem: Plantão/loja')
 		expect(texto).toContain('Observação: liga depois das 18h')
@@ -427,6 +457,126 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 	/** Toda etapa do enum tem texto: etapa nova sem rótulo chegaria crua ao PDF do titular. */
 	it('toda etapa do processo tem texto por extenso', () => {
 		for (const etapa of Object.values(EtapaProcesso)) expect(etapaDoProcesso(etapa)).not.toBe(etapa)
+	})
+})
+
+describe('PdfLibMontadorDaCopia · a conversa com a Duda (D-33)', () => {
+	const montador = new PdfLibMontadorDaCopia()
+	const conversa = (
+		dados: Partial<DadosDoTitular['conversas'][number]> = {},
+	): DadosDoTitular['conversas'][number] => ({
+		canal: 'INSTAGRAM',
+		contato: '17841400000000001',
+		estado: 'ENTREGUE',
+		desde: DIA,
+		anuncio: '120210 · Mangabeira 2 quartos',
+		nome: 'Carla Souza',
+		telefone: '83998765432',
+		rendaCentavos: 480000,
+		carteiraAssinada: true,
+		fgts: false,
+		restricaoNoNome: false,
+		interesse: '2 quartos em Mangabeira',
+		mensagens: [
+			{ autor: 'PESSOA', texto: 'quero um apê', em: DIA },
+			{ autor: 'BOT', texto: 'Qual a renda da família?', em: DIA },
+			{ autor: 'EQUIPE', texto: 'Oi, sou o corretor', em: DIA },
+		],
+		...dados,
+	})
+	const pdfCom = async (conversas: DadosDoTitular['conversas']) =>
+		corridoDe(await textoDoPdf(await montador.pdf({ ...vazio(), conversas }, DIA)))
+
+	it('mostra o que a Duda anotou, o anúncio e o número da conta no Instagram', async () => {
+		const texto = await pdfCom([conversa()])
+		for (const trecho of [
+			'Instagram',
+			'Situação: Passada a um corretor',
+			'Número da conta no Instagram: 17841400000000001',
+			'Anúncio: 120210 · Mangabeira 2 quartos',
+			'Nome: Carla Souza',
+			'WhatsApp: 83998765432',
+			'Renda da família: R$ 4.800,00',
+			'Carteira assinada: Sim',
+			'FGTS: Não',
+			'Restrição no nome: Não',
+			'O que procura: 2 quartos em Mangabeira',
+		])
+			expect(texto).toContain(trecho)
+	})
+
+	it('cada mensagem com a hora e quem escreveu', async () => {
+		const texto = await pdfCom([conversa()])
+		const hora = '10/09/2026, 12:00'
+		expect(texto).toContain(`${hora} · Você: quero um apê`)
+		expect(texto).toContain(`${hora} · Duda (assistente automática): Qual a renda da família?`)
+		expect(texto).toContain(`${hora} · Equipe da DW: Oi, sou o corretor`)
+	})
+
+	it('o que ninguém respondeu some da linha, e a conversa do WhatsApp diz o número dela', async () => {
+		const texto = await pdfCom([
+			conversa({
+				canal: 'WHATSAPP',
+				contato: '83998765432',
+				anuncio: null,
+				rendaCentavos: null,
+				carteiraAssinada: null,
+				fgts: null,
+				restricaoNoNome: null,
+				interesse: null,
+			}),
+		])
+		expect(texto).toContain('WhatsApp da conversa: 83998765432')
+		for (const sumiu of [
+			'Anúncio',
+			'Renda da família',
+			'Carteira assinada',
+			'FGTS',
+			'Restrição no nome',
+			'O que procura',
+		])
+			expect(texto).not.toContain(sumiu)
+	})
+
+	it('todo autor, canal e estado tem rótulo (valor novo da API não chega cru ao titular)', () => {
+		for (const autor of Object.values(AutorMensagem)) expect(quemEscreveu(autor)).not.toBe(autor)
+		for (const canal of Object.values(Canal)) expect(nomeDoCanal(canal)).not.toBe(canal)
+		for (const estado of Object.values(EstadoConversa)) expect(situacaoDaConversa(estado)).not.toBe(estado)
+		// o desconhecido sai legível, sem quebrar o PDF
+		expect(quemEscreveu('ROBO_NOVO')).toBe('Robo novo')
+	})
+
+	it('emoji vira [emoji], um por desenho, e o resto que a fonte não desenha continua ?', async () => {
+		const texto = await pdfCom([
+			conversa({
+				mensagens: [
+					{ autor: 'PESSOA', texto: 'tenho 👍🏽 e 👨‍👩‍👧 🇧🇷 1️⃣ ❤️', em: DIA },
+					// "ã" escrito com o til separado, e uma letra de outro alfabeto
+					{ autor: 'PESSOA', texto: 'na\u0303o sei, Ж', em: DIA },
+					// © e ™ a fonte desenha: ficam
+					{ autor: 'BOT', texto: 'DW© Imóveis™', em: DIA },
+				],
+			}),
+		])
+		expect(texto).toContain('Você: tenho [emoji] e [emoji] [emoji] [emoji] [emoji]')
+		expect(texto).toContain('Você: não sei, ?')
+		expect(texto).toContain('DW© Imóveis™')
+	})
+
+	it('uma conversa longa (5 mil mensagens) sai inteira', async () => {
+		const longa = Array.from({ length: 5000 }, (_, i) => ({
+			autor: i % 2 ? 'BOT' : 'PESSOA',
+			texto: `mensagem ${i} ${'palavra '.repeat(25)}`,
+			em: DIA,
+		}))
+		longa.push({ autor: 'PESSOA', texto: 'fim da conversa', em: DIA })
+		const texto = await pdfCom([conversa({ mensagens: longa })])
+		expect(texto).toContain('Você: fim da conversa')
+	}, 30_000)
+
+	it('a nota do fim diz o que fica fora da conversa e como sai o emoji', () => {
+		expect(NOTA_DO_QUE_FICA_DE_FORA).toContain('[emoji]')
+		expect(NOTA_DO_QUE_FICA_DE_FORA).toContain('o registro técnico de cada mensagem da conversa com a Duda')
 	})
 })
 

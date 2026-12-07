@@ -9,6 +9,8 @@ const PRIORIDADE: Record<string, number> = {
 	'/colaboradores': 0.6,
 	// o texto que a 03 · Consentimento do app linka (task 29, frente 3)
 	'/termos': 0.3,
+	// o atendimento pelo Instagram: a Duda manda o link, e o cadastro do app na Meta pede a URL
+	'/privacidade': 0.3,
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {

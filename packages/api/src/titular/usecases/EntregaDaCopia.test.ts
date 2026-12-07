@@ -1,5 +1,7 @@
+import { MockLeadRepository } from '@lead/repositories'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockConversaRepository } from '@atendimento/repositories'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
@@ -50,6 +52,7 @@ class LeiturasVazias extends LeiturasDaCopia {
 			},
 			jornada: [],
 			lead: [],
+			conversas: [],
 			interesses: [],
 			visitas: [],
 			negociacoes: [],
@@ -122,6 +125,8 @@ describe('titular · a cópia chega ao titular', () => {
 			montador,
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
+			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto: 'Segue a cópia.', canal }, admin)
 	const reenviarLink = (id: string) =>
 		new ReenviarLinkDaCopia(pedidos, clientes, resposta(), ...oficina()).execute({ id }, admin)
@@ -436,6 +441,8 @@ describe('titular · a cópia chega ao titular', () => {
 			montador,
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
+			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto: 'Segue a cópia.' }, admin)
 		await vencer(id)
 
@@ -496,6 +503,8 @@ describe('titular · a cópia chega ao titular', () => {
 			montador,
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
+			new MockConversaRepository(),
+			new MockLeadRepository(new MockClienteRepository()),
 		).execute({ id, texto: 'Segue a cópia.' }, admin)
 
 		expect(email.enviados.at(-1)?.para).toBe('ana.nova@dw.com')

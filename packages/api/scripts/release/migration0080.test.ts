@@ -8,7 +8,7 @@ const sql = readFileSync(
 	'utf8',
 )
 
-/** O Actions está parado e o `manual.ts` não aplica `hold`: a 0080 tem de passar sozinha, statement por statement. */
+/** O Actions está parado e o `manual.ts` não aplica `hold` sem o código do Gabriel: a 0080 tem de passar sozinha, statement por statement. */
 describe('migration 0080 · pedido de exclusão pelo app', () => {
 	it('a migration inteira é auto', () => {
 		expect(classifyMigration(sql)).toMatchObject({ verdict: 'auto' })

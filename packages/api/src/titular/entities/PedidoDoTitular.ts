@@ -45,6 +45,11 @@ export interface PedidoDoTitularProps {
 	encerradoEm: Date | null
 	/** A cópia viva do pedido `COPIA` (entrega 2); nula antes de gerar e depois que a rotina apaga. */
 	copia: CopiaDoPedido | null
+	/**
+	 * Quando o titular, um lead sem cliente, foi apagado (D-35). Só o pedido encerrado fica assim, sem cliente nem lead: é a
+	 * prova de que a DW respondeu. Ausente vale nulo.
+	 */
+	titularApagadoEm?: Date | null
 }
 
 /** As chaves da cópia no bucket de cópias. A URL assinada nunca entra aqui. */
@@ -125,6 +130,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		private canalDaResposta: CanalResposta | null,
 		private encerrado: Date | null,
 		private copiaAtual: CopiaDoPedido | null,
+		private apagadoEm: Date | null = null,
 	) {
 		super(id)
 	}
@@ -194,8 +200,12 @@ export class PedidoDoTitular extends AggregateRoot {
 			corromper('só pedido de cópia tem cópia', props.tipo)
 		}
 		const leadId = props.leadId ?? null
-		if (!umTitular(props.clienteId, leadId)) {
+		const titularApagadoEm = props.titularApagadoEm ?? null
+		if (titularApagadoEm === null && !umTitular(props.clienteId, leadId)) {
 			corromper('o titular é um cliente ou um lead, nunca os dois', { clienteId: props.clienteId, leadId })
+		}
+		if (titularApagadoEm !== null && (props.clienteId !== null || leadId !== null || !final)) {
+			corromper('só o pedido encerrado fica sem titular depois de apagado', { estado: props.estado })
 		}
 
 		return new PedidoDoTitular(
@@ -217,6 +227,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			props.respostaCanal,
 			props.encerradoEm,
 			props.copia,
+			titularApagadoEm,
 		)
 	}
 
@@ -240,6 +251,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			registradoPor: this.registradoPor.value,
 			encerradoEm: this.encerrado,
 			copia: this.copiaAtual,
+			titularApagadoEm: this.apagadoEm,
 		}
 	}
 
@@ -253,8 +265,14 @@ export class PedidoDoTitular extends AggregateRoot {
 		return this.lead
 	}
 
-	/** O titular numa referência só: é o que a cópia dos dados lê. */
+	/** Quando o titular, um lead sem cliente, foi apagado (D-35); nulo enquanto ele existe. */
+	get titularApagadoEm(): Date | null {
+		return this.apagadoEm
+	}
+
+	/** O titular numa referência só: é o que a cópia dos dados lê. O apagado (D-35) não tem mais o que ler. */
 	get titular(): TitularDoPedido {
+		if (this.apagadoEm) throw new BaseError<DomainErrors>('TITULAR_APAGADO', { id: this.id.value })
 		return this.cliente
 			? { tipo: 'CLIENTE', id: this.cliente.value }
 			: { tipo: 'LEAD', id: (this.lead as Id).value }
@@ -589,6 +607,38 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.copiaAtual = null
 		this.anotar(TipoEventoPedido.COPIA_EXPIRADA, null, agora)
 		return { chavePdf, chaveZip }
+	}
+
+	/**
+	 * A eliminação respondida responde junto as outras eliminações abertas do mesmo lead, com o mesmo texto (D-35, decisão do
+	 * Gabriel de 05/12, P1 da #421): a pessoa que pediu pelo Direct e por e-mail não fica com um pedido que nenhuma resposta
+	 * encerra. A identidade conferida no principal vale aqui, porque o titular é o mesmo; a pausa, se havia, termina. Cada
+	 * evento leva o principal em `junto`.
+	 */
+	responderJunto(
+		texto: string,
+		entrega: EntregaDaResposta,
+		principal: { id: string; meio: MeioConfirmacao },
+		autorId: string,
+		agora = new Date(),
+	): void {
+		if (this.tipo !== TipoPedido.ELIMINACAO || ESTADOS_FINAIS.has(this.estadoAtual)) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+			})
+		}
+		exigirTexto(texto)
+		if (this.estadoAtual === EstadoPedido.AGUARDANDO_TITULAR) this.encerrarPausa()
+		if (this.meio === null) {
+			this.meio = principal.meio
+			this.anotar(TipoEventoPedido.IDENTIDADE_CONFIRMADA, autorId, agora, null, {
+				meio: principal.meio,
+				junto: principal.id,
+			})
+		}
+		this.encerrar(EstadoPedido.RESPONDIDO, entrega, agora)
+		this.anotar(TipoEventoPedido.RESPONDIDO, autorId, agora, texto, { junto: principal.id })
 	}
 
 	private encerrar(estado: EstadoPedido, entrega: EntregaDaResposta, agora: Date): void {

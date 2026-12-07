@@ -1,7 +1,7 @@
 'use client'
 
 import { UserRoundCheck } from 'lucide-react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { comecarAtividade } from '@/lib/hub/atividade'
@@ -30,7 +30,7 @@ import {
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
-import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
+import { type MudancaDeFiltros, textoDaBusca } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
 	ATRIBUICOES_DA_FILA,
@@ -70,6 +70,7 @@ import {
 } from '@/lib/hub/triagem'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
+import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import {
 	avisoDoVinculo,
 	caminhoDoVinculo,
@@ -313,27 +314,23 @@ export function mudancaDaBarra(mudancas: MudancaDeFiltros): Partial<FiltrosDosLe
  */
 export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const router = useRouter()
-	const consulta = useSearchParams()
+	const { consulta, trocar: trocarNaUrl } = useFiltrosNaUrl()
 	const filtros = lerFiltrosDosLeads(consulta)
 	const [texto, setTexto] = useState(filtros.busca)
 
 	/**
-	 * Os filtros da URL de agora, e não os do render em que a busca foi agendada: a aba trocada nos
-	 * 300 ms da espera sumia quando a busca chegava à URL (review da task 53).
+	 * Parte do que já foi pedido, e não só da URL: a aba trocada na espera da busca sumia quando a busca chegava
+	 * (review da task 53), e num aparelho lento a segunda troca apagava a primeira (#408). O `corretor` de um link
+	 * antigo sai da URL na primeira troca.
 	 */
-	const atuais = useRef(filtros)
-	atuais.current = filtros
-
-	const trocar = (mudanca: Partial<FiltrosDosLeads>) =>
-		// sem rolar para o topo: quem troca a aba está olhando a lista
-		router.replace(rotaDosLeads({ ...atuais.current, ...mudanca }), { scroll: false })
+	const trocar = (mudanca: Partial<FiltrosDosLeads>) => trocarNaUrl({ corretor: null, ...mudanca })
 	const trocarAgora = useRef(trocar)
 	trocarAgora.current = trocar
 
 	const [fila] = useState(() =>
 		criarBuscaDaFila({
 			escrever: setTexto,
-			aplicar: busca => trocarAgora.current({ busca }),
+			aplicar: busca => trocarAgora.current({ busca: textoDaBusca(busca) }),
 		}),
 	)
 	useEffect(() => fila.cancelar, [fila])

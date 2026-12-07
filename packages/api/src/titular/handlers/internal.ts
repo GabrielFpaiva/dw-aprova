@@ -22,6 +22,8 @@ const DO_PEDIDO = {
 	PEDIDO_NAO_ENCONTRADO: 404,
 	PEDIDO_EM_ESTADO_INVALIDO: 409,
 	TEXTO_OBRIGATORIO: 422,
+	/** O lead sem cliente titular foi apagado (D-35): o pedido encerrado ficou, sem ninguém a quem mandar a cópia. */
+	TITULAR_APAGADO: 409,
 } as const
 
 /** Os erros das ações que tocam a cópia dos dados (entrega 2). */
@@ -75,6 +77,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			CLIENTE_NAO_ENCONTRADO: 404,
 			RESPOSTA_SEM_CANAL: 422,
 			RESPOSTA_SEM_NOME_DO_BANCO: 422,
+			OUTRO_PEDIDO_ABERTO: 409,
 		},
 	})
 	rota.post('/titular/pedidos/:id/recusa', RecusarPedido, {

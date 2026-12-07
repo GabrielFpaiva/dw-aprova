@@ -1,5 +1,6 @@
 export * from './AbrirLead'
 export * from './AceitarLead'
+export * from './ApagarLeadSemContato'
 export * from './CadastrarLeadPeloHub'
 export * from './CapturarLead'
 export * from './DelegarTriagem'

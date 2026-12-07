@@ -138,6 +138,36 @@ test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarr
 })
 
 /**
+ * Num aparelho lento a primeira troca ainda não chegou à URL quando a segunda sai, e a segunda apagava a
+ * primeira (#408). Os dois cliques no mesmo tick fazem isso em qualquer máquina.
+ */
+test('duas trocas antes de a primeira chegar à URL: valem as duas', async ({ page }) => {
+	await entrarComoGerente(page)
+	const pedidos: string[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		const url = new URL(route.request().url())
+		pedidos.push(url.pathname + url.search)
+		const ordem = url.searchParams.get('ordem') === 'ANTIGOS' ? 'ANTIGOS' : 'RECENTES'
+		return json(route, {
+			...FILA,
+			recorte: { triagem: null, atribuicao: null, origem: null, credito: null, ordem },
+		})
+	})
+	await page.goto('/dwhub/leads')
+	await expect(page.locator('[data-slot="ordem-da-lista"] button')).toBeVisible()
+
+	await page.evaluate(() => {
+		const aba = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(e =>
+			e.textContent?.includes('Novo'),
+		)
+		aba?.click()
+		document.querySelector<HTMLElement>('[data-slot="ordem-da-lista"] button')?.click()
+	})
+
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&ordem=ANTIGOS&pagina=1')
+})
+
+/**
  * Task 95 (reunião de 08/10) e o botão de 17/11 (pedido da Jhulyenne): a A02 abre pelos mais recentes, e o botão
  * "Mais recentes / Mais antigos", ao lado da busca, inverte com um clique. A ordem vai sempre à API, que ordena; a
  * URL só guarda a que não é a padrão. O botão só aparece quando a leitura diz a ordem que aplicou (`recorte.ordem`).

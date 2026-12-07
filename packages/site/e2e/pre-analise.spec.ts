@@ -104,7 +104,12 @@ test('com a API de antes (sem a chave preAnalises), o painel não aparece', asyn
 	await entrar(page, route => json(route, visaoGeral()))
 
 	// a C01 já carregou (a saudação do correspondente), só o painel das pré-análises não
-	await expect(page.getByText(/Rodrigo/).first()).toBeVisible()
+	await expect(
+		page
+			.getByText(/Rodrigo/)
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible()
 	await expect(painel(page)).toHaveCount(0)
 	await expect(page.getByText('Nenhuma pré-análise com você.')).toHaveCount(0)
 })
