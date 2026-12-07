@@ -60,7 +60,7 @@ Quem roda é o Gabriel, ou alguém com o ok dele.
    `false`: outro valor (`1`, `TRUE`) é recusado.
 3. O mesmo comando sem `DRY_RUN` aplica. Só segue se **todas** as pendentes forem `auto`, ou com o código da retida
    (abaixo), com os mesmos prazos do release (10 s esperando lock, 2 minutos por comando, 5 minutos para a transação
-   inteira). Depois de aplicar, confere cada uma pelo `created_at` e pelo hash do arquivo.
+   inteira). Depois de aplicar, confere cada uma pelo `created_at` e pelo hash do SQL lido antes.
 4. **Só mescle com a saída 0 e a linha "`<tag>` (created_at N) está aplicada em produção, com o mesmo SQL do journal".**
    Com `EXPECT_MIGRATION`, a saída 0 só sai assim, em qualquer modo (sem ela, o `DRY_RUN` sai 0: é só o plano).
    O número de migrations no `/version` não basta: uma migration de outra PR já aplicada deixa a contagem igual sem a
@@ -77,15 +77,19 @@ O script **para sem aplicar nada** (saída 1) quando:
 
 Ele também sai 1, **mas as pendentes que podiam ir já foram aplicadas**, quando a migration da PR está em produção com
 outro SQL (a PR mudou a migration depois de aplicada) ou o nome em `EXPECT_MIGRATION` não está no journal. O ensaio
-mostra os dois casos antes.
+mostra os dois casos antes. E se a conferência de depois do `apply` não bate (contagem, `created_at` ou hash do SQL
+conferido antes), a saída avisa que o banco pode já ter mudado: não mescle nem rode de novo, fale com o Gabriel.
 
 **Migration retida (`hold`).** O ensaio e a parada mostram o código das pendentes, o mesmo do `approve_hold` do release
 (ex.: `0064_renda_sai_do_cliente@a1b2c3d4`):
 
-1. Mande ao Gabriel o código, o SQL das pendentes e o motivo da retenção. **O código só se usa com o ok dele para aquele
-   código**: ver o código na tela não é ter o ok.
-2. Com o ok, rode o comando do passo 3 com `APPROVE_HOLD='<código>'`. Ele aplica **todas** as pendentes, não só a retida.
-3. O código vem do nome e do SQL de todas as pendentes. Se o script parar e mostrar outro, o SQL ou a fila mudou depois
+1. Confira se a **API que está no ar** funciona com o banco depois da migration: ela continua atendendo até alguém
+   mesclar e o Render terminar o deploy. Se não funciona (um `DROP COLUMN` de coluna que ela lê), não aplique por aqui:
+   primeiro sai a PR que para de usar a coluna, depois a que a apaga.
+2. Mande ao Gabriel o código, o SQL das pendentes, o motivo da retenção e o resultado do item 1. **O código só se usa com
+   o ok dele para aquele código**: ver o código na tela não é ter o ok.
+3. Com o ok, rode o comando sem `DRY_RUN` e com `APPROVE_HOLD='<código>'`. Ele aplica **todas** as pendentes, não só a retida.
+4. O código vem do nome e do SQL de todas as pendentes. Se o script parar e mostrar outro, o SQL ou a fila mudou depois
    do ok: volte ao item 1 com o código novo. Só o nome, sem o hash, não libera.
 
 O código só libera o `hold`. As outras paradas valem com ele, o `DRY_RUN` com ele não aplica nada, e a saída

@@ -147,6 +147,15 @@ describe('migração à mão: onde para sem aplicar nada', () => {
 		const r = await manualMigrate(c.deps, { dryRun: false })
 		expect(r.status).toBe('drift')
 		expect(summarizeManual(r)).toContain('0002_segura')
+		// o apply já rodou: dizer "nada foi aplicado" mandaria a pessoa embora com o banco mudado
+		expect(summarizeManual(r)).not.toContain('Nada foi aplicado')
+	})
+
+	it('depois de aplicar, a contagem não é a do journal: deriva, sem dizer que nada foi aplicado', async () => {
+		const c = montar([BASE, EXTRA, SEGURA], [linha(BASE), linha(EXTRA)], { aplicarComo: () => [] })
+		const r = await manualMigrate(c.deps, { dryRun: false })
+		expect(r.status).toBe('drift')
+		expect(summarizeManual(r)).not.toContain('Nada foi aplicado')
 	})
 })
 
@@ -223,6 +232,22 @@ describe('migração à mão: retida com o código do Gabriel (APPROVE_HOLD)', (
 		})
 		expect(r.status).toBe('applied')
 		expect(manualExitCode(r)).toBe(1)
+	})
+
+	it('o SQL muda entre a conferência do código e o apply (o drizzle relê o arquivo): deriva, não saída 0', async () => {
+		const retida = { ...CHECK }
+		const journal = [BASE, EXTRA, retida]
+		const approveHold = await codigoDe(journal)
+		const c = montar(journal, noAr, {
+			aplicarComo: () => {
+				retida.sql = DROP.sql
+				return [linha(retida)]
+			},
+		})
+		const r = await manualMigrate(c.deps, { dryRun: false, approveHold, expect: '0003_check' })
+		expect(r.status).toBe('drift')
+		expect(manualExitCode(r)).toBe(1)
+		expect(summarizeManual(r)).toContain('0003_check')
 	})
 
 	it('DRY_RUN com o código certo: não aplica, e mostra o código', async () => {

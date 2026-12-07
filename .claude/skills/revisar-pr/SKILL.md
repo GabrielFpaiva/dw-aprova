@@ -1281,6 +1281,13 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Modo de ensaio que só entende uma grafia.** `DRY_RUN === 'true'` lê `DRY_RUN=1` e `TRUE` como "aplique". Enquanto a
   retida parava sempre, o estrago era pequeno; com um código que a libera, quem pediu o plano aplicaria um `DROP`. A
   variável que separa ensaio de produção recusa o valor que não conhece. *#422, `parseManualConfig`.*
+- **Trava aberta num roteiro feito para o caso leve.** O passo a passo da migração à mão supunha migration que só
+  acrescenta: aplica antes do merge, e a API antiga segue no ar. Com a retida liberada por ele, um `DROP COLUMN` quebraria
+  essa API até o deploy. Quem abre uma trava relê o roteiro inteiro com o caso novo, inclusive as mensagens ("Nada foi
+  aplicado" saía depois do `apply`). *Vigia na #422, `docs/release-pipeline.md` e `summarizeManual`.*
+- **Aprovação conferida num arquivo que é relido na hora de usar.** O código vale para o SQL lido antes, e o drizzle relê
+  o `.sql`: trocado no meio, o SQL novo entrava e a conferência, que também relia, dava certo. Guarde o hash do que foi
+  aprovado e compare com ele depois. *Vigia na #422, `manualMigrate`.*
 - **Trava de recurso compartilhado solta só no caminho feliz.** O wrapper do e2e soltava a trava do 5437 no fim e
   no Ctrl+C, mas um agente encerrado por tempo (`SIGTERM`) a deixaria presa, e todos os outros esperariam para
   sempre. Quem toma uma trava entre processos a solta em todo sinal de encerramento, e o teste usa uma trava de

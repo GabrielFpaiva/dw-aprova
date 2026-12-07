@@ -65,7 +65,8 @@ export type ManualResult =
 			expected?: Expected
 	  }
 	| { status: 'held'; pending: PendingReport[]; held: string[]; approveWith: string; expected?: Expected }
-	| { status: 'drift'; reason: string }
+	/** `afterApply`: achada depois do `apply`, com o banco já mudado. */
+	| { status: 'drift'; reason: string; afterApply?: true }
 	/** Linhas de `drizzle.__drizzle_migrations` cujo `created_at` o journal desta branch não tem. */
 	| { status: 'unknown'; createdAt: number[] }
 
@@ -143,22 +144,24 @@ export async function manualMigrate(deps: ManualDeps, options: ManualOptions): P
 		}
 	}
 
+	// O drizzle relê o arquivo ao aplicar: a conferência de depois é com o SQL classificado e aprovado, não com o do disco.
+	const checked = new Map(pending.map(p => [p.tag, sha256(files.migrationSql(p.tag))]))
 	await database.apply()
 	const after = await database.appliedHashes()
 	if (after.length !== journal.entries.length) {
 		return {
 			status: 'drift',
+			afterApply: true,
 			reason: `depois de aplicar, o banco registra ${after.length} migrations e o journal tem ${journal.entries.length}`,
 		}
 	}
 	const migrated = found.kind === 'pending' ? found.migrations : []
-	const wrong = migrated.filter(
-		m => after.find(row => row.createdAt === m.when)?.hash !== sha256(files.migrationSql(m.tag)),
-	)
+	const wrong = migrated.filter(m => after.find(row => row.createdAt === m.when)?.hash !== checked.get(m.tag))
 	if (wrong.length) {
 		return {
 			status: 'drift',
-			reason: `depois de aplicar, ${list(wrong.map(m => m.tag))} não está registrada com o created_at e o hash do arquivo`,
+			afterApply: true,
+			reason: `depois de aplicar, ${list(wrong.map(m => m.tag))} não está registrada com o created_at e o hash do SQL conferido antes`,
 		}
 	}
 	log('migrations aplicadas')
@@ -260,7 +263,7 @@ export function summarizeManual(result: ManualResult): string {
 			break
 		case 'drift':
 			parts.push(
-				`Parado por divergência: ${result.reason}. Nada foi aplicado; produção e repositório não contam a mesma história. Fale com o Gabriel.`,
+				`Parado por divergência: ${result.reason}. ${result.afterApply ? 'O banco pode já ter mudado' : 'Nada foi aplicado'}; produção e repositório não contam a mesma história. ${result.afterApply ? 'Não mescle nem rode de novo: fale' : 'Fale'} com o Gabriel.`,
 			)
 			break
 		case 'unknown':
