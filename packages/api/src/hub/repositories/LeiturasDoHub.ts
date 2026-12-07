@@ -1336,6 +1336,8 @@ export interface DetalheDoPedidoLido {
 		telefone: string | null
 		endereco: string | null
 		ehLead: boolean
+		/** O titular, um lead sem cliente, foi apagado (D-35). */
+		apagado: boolean
 		/** Há negociação ativa: a correção avisa o correspondente e o corretor dela (`avisadosDaCorrecao`). */
 		negociacaoAtiva: boolean
 		/**

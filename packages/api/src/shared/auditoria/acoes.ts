@@ -190,6 +190,17 @@ export const DADOS_POR_ACAO = {
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
 	/**
+	 * A rotina apagou o lead sem cliente sem contato desde `antesDe` (D-35): quantas conversas, envios e notificações saíram
+	 * com ele, e quantos pedidos do titular ficaram sem titular. Sem nome nem telefone.
+	 */
+	apagar_lead_sem_contato: z.object({
+		antesDe: z.string(),
+		conversas: z.number(),
+		envios: z.number(),
+		notificacoes: z.number(),
+		pedidos: z.number(),
+	}),
+	/**
 	 * O envio do lead a um corretor, com aceite em 5 minutos (task 63). `corretorNome` é da equipe, para a
 	 * A12 dizer para quem sem outra leitura; `expiraEm` em ISO.
 	 */
@@ -672,11 +683,19 @@ export const DADOS_POR_ACAO = {
 		avisados: z.array(z.string()),
 		noCadastro: z.array(z.string()).optional(),
 	}),
-	/** `conversasApagadas`: só na eliminação, as conversas do Instagram que saíram do banco junto com a resposta. */
+	/**
+	 * `conversasApagadas`: só na eliminação, as conversas do Instagram que saíram do banco junto com a resposta. `leadApagado`: a
+	 * eliminação de um lead sem cliente o apagou na mesma transação (D-35, item 7).
+	 */
 	responder_pedido_titular: z.object({
 		tipo: z.string(),
 		email: z.string(),
 		conversasApagadas: z.number().optional(),
+		leadApagado: z.literal(true).optional(),
+		/** Com `leadApagado`: quantas outras eliminações abertas do lead foram respondidas junto (P1 da #421). */
+		respondidosJunto: z.number().optional(),
+		/** Respondida junto com esta eliminação, do mesmo lead (D-35, P1 da #421). */
+		junto: z.string().optional(),
 	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),

@@ -377,6 +377,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 		telefone: string | null
 		endereco: string | null
 		eh_lead: boolean
+		apagado: boolean
 		negociacao_ativa: boolean
 		responsavel: string | null
 		copia_expira_em: string | null
@@ -385,6 +386,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
 			p.cliente_id, p.lead_id, coalesce(c.nome, l.nome) as nome, c.cpf, c.email,
 			coalesce(c.telefone, l.telefone) as telefone, c.endereco, (p.lead_id is not null or ${EH_LEAD}) as eh_lead,
+			p.titular_apagado_em is not null as apagado,
 			exists (
 				select 1 from negociacao n
 				where n.cliente_id = c.id
@@ -443,6 +445,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 			telefone: p.telefone,
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
+			apagado: p.apagado,
 			negociacaoAtiva: p.negociacao_ativa,
 			/**
 			 * O lead da captura não negocia nem tem processo: a situação dele é o responsável (task 63), se o

@@ -1,5 +1,6 @@
 /**
- * Por quanto tempo as mensagens da Duda ficam guardadas (D-9). A rotina diária apaga as mais velhas, e a página
+ * Por quanto tempo as mensagens da Duda ficam guardadas (D-9), e o lead sem cliente fica sem contato antes de sair (D-35, que usa
+ * o mesmo `limiteDaGuarda`). A rotina diária apaga as mensagens mais velhas, e a página
  * `/privacidade` do site lê o número daqui: por isso este arquivo não importa nada (um teste confere).
  */
 export const MESES_DE_GUARDA = 12

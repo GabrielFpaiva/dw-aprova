@@ -257,6 +257,7 @@ describe('hub · A15/A16 pedidos do titular', () => {
 				telefone: '83998765432',
 				endereco: null,
 				ehLead: true,
+				apagado: false,
 				negociacaoAtiva: false,
 				situacao: {
 					negociacao: null,
@@ -522,6 +523,26 @@ describe('hub · A15/A16 pedidos do titular', () => {
 			.set({ copiaChavePdf: null, copiaChaveZip: null, copiaGeradaEm: null, copiaExpiraEm: null })
 			.where(eq(pedidoTitular.id, pedido.id))
 		expect((await detalhe()).copia?.expirada).toBe(true)
+	})
+
+	it('o pedido cujo titular foi apagado (D-35) segue na fila e no detalhe, sem nome e com o titular apagado', async () => {
+		const { id } = await criarPedidoTitular({
+			...CONFIRMADO,
+			clienteId: null,
+			tipo: 'ELIMINACAO',
+			estado: 'RESPONDIDO',
+			encerradoEm: diasAtras(2, AGORA),
+			respostaEmail: 'SEM_EMAIL',
+			respostaCanal: 'WHATSAPP',
+			titularApagadoEm: diasAtras(2, AGORA),
+		})
+
+		expect((await fila({ aba: 'RESPONDIDOS' })).pedidos.map(p => p.id)).toContain(id)
+		const detalhe = await bed
+			.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+			.execute({ id }, admin)
+		expect(detalhe.titular).toMatchObject({ clienteId: null, leadId: null, nome: null, apagado: true })
+		expect(detalhe.pedido.estado as string).toBe('RESPONDIDO')
 	})
 
 	it('pedido que não existe', async () => {

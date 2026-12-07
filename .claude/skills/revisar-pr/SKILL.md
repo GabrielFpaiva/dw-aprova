@@ -107,6 +107,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   Todo "pula" precisa de uma saída manual que aceite o estado que ficou (`jornadaJaLiberada`). E todo
   caminho que aplica o resultado (o app também, sem sessão) passa quem responde pelo efeito.
   *#158, `LiberarContinuacao` e `AvaliarCreditoDaJornada`.*
+- **Trava "nenhum outro aberto" que conta o irmão do mesmo tipo.** A eliminação de um lead recusava a resposta com outro
+  pedido dele em aberto, e a segunda eliminação da mesma pessoa contava como "outro": as duas se recusavam, e a única saída
+  era recusar uma, sem motivo que servisse. Quando a trava exige "nenhum outro", teste dois iguais. Aqui a decisão foi
+  responder junto as outras eliminações (D-35). *Vigia na #421, `ResponderPedido.apagarOLead`.*
+- **Ação que trava a sua linha e depois as irmãs.** A resposta travava o seu pedido e só então os outros do lead: duas
+  respostas ao mesmo tempo, uma em cada eliminação, davam 40P01. Quem vai mexer em todas as irmãs trava todas primeiro, numa
+  ordem fixa, e só depois lê a sua com trava. *#421, `ResponderPedido.travarOLead`.*
 - **Leitura sem trava antes de gravar outro agregado.** Quem lê o lead a partir do cliente para mudá-lo
   (o crédito aprovado) trava a linha (`findByClienteIdForUpdate`), na ordem jornada → lead, senão um
   "Encerrar" simultâneo some. *#158, `AplicarResultadoDeCredito`.*
@@ -486,6 +493,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **O mesmo alvo com dois destinos (e-mail e sino).** `caminhoNoHub` (`shared/notificacao/email.ts`) e
   `destinoDaNotificacao` (`site/lib/hub/notificacoes.ts`) são cópias: corrigir um pede o outro, com o mesmo
   teste de papel nos dois. *#349 (task 118), aviso de documento.*
+- **Régua de "contato" que lê um lado só da conversa.** A guarda de 12 meses do lead contava só a mensagem da pessoa, e a
+  equipe respondendo pelo Direct (autor `EQUIPE`) não segurava o lead: o lead que a equipe atendia sairia. Quando a regra
+  diz "contato" ou "ação de alguém", liste cada autor que a tabela guarda e decida um por um (aqui, a Duda é o sistema e não
+  conta). *Revisão antes de abrir a #421, `ultimoContatoDoLead`.*
 
 ### 3. Estado assíncrono na tela
 
@@ -1060,6 +1071,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Texto público que promete uma exclusão que o código não faz.** "Fica guardado até você pedir a exclusão" valia para a
   conversa, mas o lead continuava com o nome, o WhatsApp e o resumo. Para cada dado que a página de privacidade cita, siga
   onde ele está gravado (a cópia no outro agregado também) e quem apaga cada um. *Vigia na #419, `Privacidade`.*
+- **Duas páginas públicas que respondem diferente à mesma pessoa.** "Se você já é cliente, o cadastro fica" negava a
+  `/excluir-conta`, o link do Google Play. Quem muda o texto de uma exclusão lê as outras: `/privacidade`, `/excluir-conta`,
+  `/termos`, a captura e o Perfil do app. *Vigia na #421, `Privacidade`.*
 - **Exclusão que procura só pelo vínculo e não diz o que deixou.** O dado da pessoa que ninguém ligou ao cadastro fica, e
   quem respondeu não vê. Apagar por um sinal fraco (o telefone) é pior: mostre antes do envio quantos saem e quantos
   parecem ser dela e ficam. *Vigia na #419, `apagarDoTitular`.*

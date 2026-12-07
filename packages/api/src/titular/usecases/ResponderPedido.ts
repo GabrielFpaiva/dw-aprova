@@ -2,6 +2,8 @@
 import { ConversaRepository } from '@atendimento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { type LeadParaApagar, LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Carimbador } from '@shared/pdf'
@@ -10,8 +12,9 @@ import { CopiaStorage, DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import type { PedidoDoTitular } from '@titular/entities'
-import { CanalResposta, EnvioResposta, EstadoPedido, TipoPedido } from '@titular/enums'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import type { EntregaDaResposta, PedidoDoTitular } from '@titular/entities'
+import { CanalResposta, EnvioResposta, EstadoPedido, type MeioConfirmacao, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { faltaNomearOBanco, MontadorDaCopia, RespostaAoTitular } from '@titular/objects'
@@ -52,7 +55,8 @@ export const ResponderPedidoInputSchema = z.object({
  * `RESPONDIDO` — e sai por e-mail ao titular depois do commit.
  *
  * Responder uma **eliminação** apaga de vez a conversa dele com a Duda no Instagram (spec do atendimento, entrega 6), na mesma
- * transação. É a única coisa que a resposta apaga: o resto a equipe trata à mão. Recusar não apaga nada.
+ * transação. Se o titular é um lead sem cliente, o lead sai junto (D-35, `apagarOLead`). De quem tem cliente, só a conversa
+ * sai: o resto a equipe trata à mão. Recusar não apaga nada.
  */
 @injectable()
 export class ResponderPedido extends Handler<
@@ -75,6 +79,7 @@ export class ResponderPedido extends Handler<
 		documentos: DocumentoStorage,
 		carimbador: Carimbador,
 		private readonly conversas: ConversaRepository,
+		private readonly leads: LeadRepository,
 	) {
 		super()
 		this.oficina = { leituras, montador, documentos, carimbador, copias }
@@ -104,18 +109,25 @@ export class ResponderPedido extends Handler<
 		}
 		try {
 			resultado = await this.withTransaction(ctx, async tx => {
+				const situacaoDoLead = await this.travarOLead(input.id, agora, tx)
 				const pedido = await carregarPedido(this.pedidos, input.id, tx)
 				const email = await emailDoTitular(this.clientes, pedido, tx)
 
 				const substituida =
 					nova && copiaPertoDeExpirar(pedido, agora) ? pedido.registrarCopia(nova, usuario.id, agora) : null
-				pedido.responder(input.texto, entregaPara(email, input.canal, pedido.id.value), usuario.id, agora)
+				const entrega = entregaPara(email, input.canal, pedido.id.value)
+				pedido.responder(input.texto, entrega, usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
-				const { tipo: doQue, id } = pedido.titular
-				const conversasApagadas =
-					pedido.tipo === TipoPedido.ELIMINACAO
-						? await this.conversas.apagarDoTitular(doQue === 'LEAD' ? { leadId: id } : { clienteId: id }, tx)
-						: undefined
+				const leadApagado = await this.apagarOLead(
+					pedido,
+					situacaoDoLead,
+					input.texto,
+					entrega,
+					agora,
+					tx,
+					ctx,
+				)
+				const conversasApagadas = leadApagado?.conversas ?? (await this.apagarConversas(pedido, tx))
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
@@ -124,6 +136,9 @@ export class ResponderPedido extends Handler<
 						tipo: pedido.tipo,
 						email: pedido.respostaEmail as string,
 						...(conversasApagadas === undefined ? {} : { conversasApagadas }),
+						...(leadApagado
+							? { leadApagado: true as const, respondidosJunto: leadApagado.respondidosJunto }
+							: {}),
 					},
 				})
 				return { pedido, para: email, substituida }
@@ -151,6 +166,71 @@ export class ResponderPedido extends Handler<
 			this.daCopia(pedido),
 		)
 		return { estado: pedido.estado, respostaEmail }
+	}
+
+	/**
+	 * A eliminação de um lead mexe em todos os pedidos dele: trava todos, na ordem do id, antes de travar o seu. Com o seu
+	 * primeiro, duas respostas ao mesmo tempo, uma em cada eliminação do lead, esperavam uma pela outra (40P01). O pedido é lido
+	 * sem trava só para achar o lead; quem decide é a leitura travada, depois.
+	 */
+	private async travarOLead(id: string, agora: Date, tx: Transaction): Promise<LeadParaApagar | null> {
+		const lido = await this.pedidos.findById(id, tx)
+		if (lido?.tipo !== TipoPedido.ELIMINACAO || !lido.leadId) return null
+		return this.leads.travarParaApagar(lido.leadId.value, agora, tx)
+	}
+
+	/**
+	 * D-35, item 7: a eliminação aceita de um lead sem cliente apaga o lead na mesma transação, com as conversas da Duda, os
+	 * envios e as notificações dele (`LeadRepository.apagarSemCliente`). Os pedidos dele ficam sem titular, e só encerrados:
+	 * as outras eliminações abertas do mesmo lead são respondidas junto, com o mesmo texto, cada uma com o seu evento e a sua
+	 * auditoria (P1 da #421, decisão do Gabriel de 05/12); um pedido aberto de outro tipo recusa a resposta até terminar. O lead
+	 * sem cliente não tem e-mail: nenhuma das respostas manda e-mail, e todas registram o canal que a equipe escolheu. Quem
+	 * tem cliente não sai por aqui.
+	 */
+	private async apagarOLead(
+		pedido: PedidoDoTitular,
+		situacao: LeadParaApagar | null,
+		texto: string,
+		entrega: EntregaDaResposta,
+		agora: Date,
+		tx: Transaction,
+		ctx: ExecutionContext,
+	): Promise<{ conversas: number; respondidosJunto: number } | null> {
+		if (pedido.tipo !== TipoPedido.ELIMINACAO || !pedido.leadId || !situacao || situacao.comCliente)
+			return null
+		const leadId = pedido.leadId.value
+		const outros = (await this.pedidos.abertosDoLead(leadId, tx)).filter(o => !o.id.equals(pedido.id))
+		const deOutroTipo = outros.filter(o => o.tipo !== TipoPedido.ELIMINACAO)
+		if (deOutroTipo.length > 0) {
+			throw new BaseError<ApplicationErrors>('OUTRO_PEDIDO_ABERTO', {
+				id: pedido.id.value,
+				abertos: deOutroTipo.length,
+			})
+		}
+		const junto = { id: pedido.id.value, meio: pedido.props().meioConfirmacao as MeioConfirmacao }
+		const autorId = (ctx.usuario as AuthenticatedUser).id
+		for (const outro of outros) {
+			outro.responderJunto(texto, entrega, junto, autorId, agora)
+			await this.pedidos.save(outro, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'pedido_titular',
+				entidadeId: outro.id.value,
+				clienteId: null,
+				dados: { tipo: outro.tipo, email: outro.respostaEmail as string, junto: junto.id },
+			})
+		}
+		const { conversas } = await this.leads.apagarSemCliente(leadId, agora, tx)
+		return { conversas, respondidosJunto: outros.length }
+	}
+
+	/**
+	 * A eliminação de quem tem cliente: só as conversas com a Duda saem. O lead sem cliente não passa por aqui: o `apagarOLead`
+	 * leva as conversas dele depois de travar os pedidos e o lead, e apagá-las antes inverteria a ordem das travas.
+	 */
+	private async apagarConversas(pedido: PedidoDoTitular, tx: Transaction): Promise<number | undefined> {
+		if (pedido.tipo !== TipoPedido.ELIMINACAO) return undefined
+		const { tipo, id } = pedido.titular
+		return this.conversas.apagarDoTitular(tipo === 'LEAD' ? { leadId: id } : { clienteId: id }, tx)
 	}
 
 	/** O `responder` da entidade já exigiu a cópia viva; aqui só se pega o que assinar. */

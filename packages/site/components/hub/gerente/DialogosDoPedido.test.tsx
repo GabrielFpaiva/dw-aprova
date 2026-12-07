@@ -121,6 +121,32 @@ describe('hub · diálogos do pedido do titular: o primário durante o envio', (
 	})
 })
 
+describe('hub · A16.4 enviar resposta: a eliminação de um lead sem cliente apaga o lead (D-35)', () => {
+	const base = { titular: 'Rafael Menezes', email: null, texto: 'Apagamos.', canal: 'WHATSAPP' as const }
+	const aviso = 'Enviar a resposta apaga de vez o cadastro deste lead'
+
+	it('avisa antes, porque não tem volta; nos outros pedidos, não', () => {
+		const html = renderToStaticMarkup(<ResponderPedido {...base} apagaOLead />)
+		expect(html).toContain(aviso)
+		expect(html).toContain('O pedido fica, sem o titular')
+		expect(html).toContain(
+			'Outros pedidos de eliminação abertos deste lead são respondidos junto, com o mesmo texto.',
+		)
+		expect(renderToStaticMarkup(<ResponderPedido {...base} />)).not.toContain(aviso)
+	})
+
+	it('com o lead saindo, as notas da conversa não dizem o contrário nem mandam vincular (junção com a #419)', () => {
+		const html = renderToStaticMarkup(
+			<ResponderPedido {...base} apagaOLead conversas={{ ligadas: 0, soltas: 1 }} />,
+		)
+		expect(html).not.toContain('não apaga nenhum dado')
+		expect(html).not.toContain('Os outros dados não são apagados')
+		expect(html).not.toContain('vincule o lead')
+		expect(html).toContain('1 conversa com o mesmo WhatsApp não está ligada a este lead')
+		expect(html).toContain('12 meses depois da última mensagem')
+	})
+})
+
 describe('hub · A16.4 enviar resposta: a conversa do Instagram na eliminação', () => {
 	const base = { titular: 'Rafael Menezes', email: 'rafael@dw.com', texto: 'Apagamos.', canal: null }
 	const html = (conversas?: ComponentProps<typeof ResponderPedido>['conversas']) =>

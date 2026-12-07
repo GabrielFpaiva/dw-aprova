@@ -164,6 +164,7 @@ describe('titular · o lead da captura como titular (task 75)', () => {
 				// biome-ignore lint/suspicious/noExplicitAny: idem
 				{} as any,
 				new MockConversaRepository(),
+				leads,
 			).execute({ id, texto: 'Apagamos o seu contato.', ...(canal ? { canal } : {}) }, admin)
 
 		const { error } = await tryCatchAsync(() => responder())
