@@ -38,6 +38,55 @@ const secaoDoLead = (l: Linha): DadosDoTitular['lead'][number] => ({
 	telefone: texto(l.telefone),
 })
 
+const simNao = (valor: unknown): boolean | null =>
+	valor === null || valor === undefined ? null : Boolean(valor)
+
+/**
+ * As conversas da Duda cujo lead é o do titular, com as mensagens. Duas consultas, agrupadas por um `Map`: um `filter` por
+ * conversa seria quadrático numa conversa longa. A mensagem atrasada (o eco que a Meta manda depois) sai pela hora dela.
+ */
+async function conversasDoTitular(
+	leitor: Leitor,
+	doTitular: ReturnType<typeof sql>,
+): Promise<DadosDoTitular['conversas']> {
+	const { rows: conversas } = await leitor.execute<Linha>(sql`
+		select v.id, v.canal, v.contato, v.estado, v.created_at, v.anuncio_id, v.anuncio_titulo, v.nome, v.telefone,
+			v.renda_centavos, v.carteira_assinada, v.fgts, v.restricao_no_nome, v.interesse
+		from conversa v join lead l on l.id = v.lead_id
+		where ${doTitular}
+		order by v.created_at, v.id
+	`)
+	if (conversas.length === 0) return []
+	const { rows: mensagens } = await leitor.execute<Linha>(sql`
+		select m.conversa_id, m.autor, m.texto, m.em
+		from mensagem m join conversa v on v.id = m.conversa_id join lead l on l.id = v.lead_id
+		where ${doTitular}
+		-- pela hora, que o PDF imprime; no empate (as partes do bot no mesmo milissegundo), pela ordem gravada
+		order by m.em, m.ordem
+	`)
+	const porConversa = new Map<unknown, DadosDoTitular['conversas'][number]['mensagens']>()
+	for (const m of mensagens) {
+		const lista = porConversa.get(m.conversa_id) ?? []
+		lista.push({ autor: String(m.autor), texto: String(m.texto), em: data(m.em) })
+		porConversa.set(m.conversa_id, lista)
+	}
+	return conversas.map(v => ({
+		canal: String(v.canal),
+		contato: String(v.contato),
+		estado: String(v.estado),
+		desde: data(v.created_at),
+		anuncio: v.anuncio_id ? [v.anuncio_id, v.anuncio_titulo].filter(Boolean).join(' · ') : null,
+		nome: texto(v.nome),
+		telefone: texto(v.telefone),
+		rendaCentavos: v.renda_centavos === null ? null : Number(v.renda_centavos),
+		carteiraAssinada: simNao(v.carteira_assinada),
+		fgts: simNao(v.fgts),
+		restricaoNoNome: simNao(v.restricao_no_nome),
+		interesse: texto(v.interesse),
+		mensagens: porConversa.get(v.id) ?? [],
+	}))
+}
+
 const registroDeAcao = (a: Linha): DadosDoTitular['registroDeAcoes'][number] => ({
 	acao: String(a.acao),
 	quem: texto(a.autor_nome),
@@ -94,7 +143,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			from lead where id = ${leadId}
 		`)
 		if (!l) return null
-		const [acoes, pedidos, respostas] = await Promise.all([
+		const [acoes, pedidos, respostas, conversas] = await Promise.all([
 			linhas(sql`select acao, autor_nome, autor_papel, em from evento_auditoria
 				where (entidade = 'lead' and entidade_id = ${leadId})
 					or (entidade = 'pedido_titular' and entidade_id in (select id from pedido_titular where lead_id = ${leadId}))
@@ -104,6 +153,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select e.pedido_id, e.texto, e.em from evento_pedido_titular e
 				join pedido_titular p on p.id = e.pedido_id
 				where p.lead_id = ${leadId} and e.tipo in ('RESPONDIDO', 'RECUSADO') order by e.em, e.ordem`),
+			conversasDoTitular(leitor, sql`l.id = ${leadId}`),
 		])
 		return {
 			cadastro: {
@@ -121,6 +171,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			},
 			jornada: [],
 			lead: [secaoDoLead(l)],
+			conversas,
 			interesses: [],
 			visitas: [],
 			negociacoes: [],
@@ -168,6 +219,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			pedidos,
 			respostas,
 			followUps,
+			conversas,
 		] = await Promise.all([
 			// A renda saiu da jornada (spec 2026-09-28-documentos-em-duas-levas): vai no cadastro.
 			linhas(sql`select estado, documentos_enviados, created_at from jornada
@@ -305,6 +357,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select f.motivo, f.estado, f.proximo_contato_em::text as proximo_contato_em, f.contatos,
 					f.criado_em, f.encerrado_em, f.encerramento, ${RETOMADO} as retomado
 				from follow_up f where f.cliente_id = ${clienteId} order by f.criado_em, f.id`),
+			conversasDoTitular(leitor, sql`l.cliente_id = ${clienteId}`),
 		])
 
 		return {
@@ -327,6 +380,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(j.created_at),
 			})),
 			lead: lead.map(secaoDoLead),
+			conversas,
 			interesses: interesses.map(i => ({
 				imovel: String(i.imovel),
 				estado: String(i.estado),

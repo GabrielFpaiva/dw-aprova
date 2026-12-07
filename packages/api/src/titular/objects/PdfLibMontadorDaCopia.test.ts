@@ -44,6 +44,7 @@ function vazio(): DadosDoTitular {
 		},
 		jornada: [],
 		lead: [],
+		conversas: [],
 		interesses: [],
 		visitas: [],
 		negociacoes: [],
