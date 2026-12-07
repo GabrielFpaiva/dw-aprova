@@ -427,9 +427,20 @@ describe('hub · A15/A16 pedidos do titular', () => {
 			expect((await ler({ clienteId: semTelefone.id })).conversasDaDuda).toEqual({ ligadas: 0, soltas: 0 })
 		})
 
-		it('nos outros tipos de pedido não conta nada', async () => {
-			const ana = await criarCliente({ nome: 'Ana' })
+		it('na cópia também conta (D-33): a solta não entra no PDF, e quem atende precisa saber', async () => {
+			const ana = await criarCliente({ nome: 'Ana', telefone: WHATSAPP })
+			await conversaCom({ leadId: (await criarLead({ clienteId: ana.id })).id, telefone: WHATSAPP })
+			await conversaCom({ telefone: WHATSAPP })
 			const pedido = await criarPedidoTitular({ clienteId: ana.id, tipo: 'COPIA', registradoPor: ADMIN_ID })
+			const detalhe = await bed
+				.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+				.execute({ id: pedido.id }, admin)
+			expect(detalhe.conversasDaDuda).toEqual({ ligadas: 1, soltas: 1 })
+		})
+
+		it.each(['CORRECAO', 'COMPARTILHAMENTO'] as const)('em %s não conta nada', async tipo => {
+			const ana = await criarCliente({ nome: 'Ana' })
+			const pedido = await criarPedidoTitular({ clienteId: ana.id, tipo, registradoPor: ADMIN_ID })
 			const detalhe = await bed
 				.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
 				.execute({ id: pedido.id }, admin)
