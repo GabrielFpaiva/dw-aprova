@@ -56,10 +56,11 @@ Quem roda é o Gabriel, ou alguém com o ok dele.
    ```
 
    Ele mostra as pendentes e o veredito de cada uma, sem tocar no banco, e sai 1 com "pendente: rode sem DRY_RUN"
-   enquanto a migration da PR não estiver em produção: o ensaio nunca libera o merge.
-3. O mesmo comando sem `DRY_RUN` aplica. Só segue se **todas** as pendentes forem `auto`, com os mesmos prazos do
-   release (10 s esperando lock, 2 minutos por comando, 5 minutos para a transação inteira). Depois de aplicar, confere
-   cada uma pelo `created_at` e pelo hash do arquivo.
+   enquanto a migration da PR não estiver em produção: o ensaio nunca libera o merge. `DRY_RUN` só aceita `true` ou
+   `false`: outro valor (`1`, `TRUE`) é recusado.
+3. O mesmo comando sem `DRY_RUN` aplica. Só segue se **todas** as pendentes forem `auto`, ou com o código da retida
+   (abaixo), com os mesmos prazos do release (10 s esperando lock, 2 minutos por comando, 5 minutos para a transação
+   inteira). Depois de aplicar, confere cada uma pelo `created_at` e pelo hash do arquivo.
 4. **Só mescle com a saída 0 e a linha "`<tag>` (created_at N) está aplicada em produção, com o mesmo SQL do journal".**
    Com `EXPECT_MIGRATION`, a saída 0 só sai assim, em qualquer modo (sem ela, o `DRY_RUN` sai 0: é só o plano).
    O número de migrations no `/version` não basta: uma migration de outra PR já aplicada deixa a contagem igual sem a
@@ -67,14 +68,28 @@ Quem roda é o Gabriel, ou alguém com o ok dele.
 
 O script **para sem aplicar nada** (saída 1) quando:
 - alguma pendente é `hold`, inclusive `CHECK`, `UNIQUE`, chave estrangeira, trigger, policy e o resto de "O que o
-  verificador segura". A retida espera o Gabriel, e com uma retida na fila nenhuma vai (o drizzle aplica todas as
-  pendentes de uma vez);
+  verificador segura", e `APPROVE_HOLD` não traz o código destas pendentes. A retida espera o Gabriel, e com uma retida
+  na fila nenhuma vai (o drizzle aplica todas as pendentes de uma vez);
 - produção tem migration que o journal da branch não tem (de outra PR, ou aplicada à mão). Atualize a branch com a
   `main`;
 - produção e journal divergem: migration que pela data já deveria estar aplicada e não está, contagem que não bate,
-  banco sem registro;
-- a migration da PR está em produção com outro SQL (a PR mudou a migration depois de aplicada), ou o nome em
-  `EXPECT_MIGRATION` não está no journal.
+  banco sem registro.
+
+Ele também sai 1, **mas as pendentes que podiam ir já foram aplicadas**, quando a migration da PR está em produção com
+outro SQL (a PR mudou a migration depois de aplicada) ou o nome em `EXPECT_MIGRATION` não está no journal. O ensaio
+mostra os dois casos antes.
+
+**Migration retida (`hold`).** O ensaio e a parada mostram o código das pendentes, o mesmo do `approve_hold` do release
+(ex.: `0064_renda_sai_do_cliente@a1b2c3d4`):
+
+1. Mande ao Gabriel o código, o SQL das pendentes e o motivo da retenção. **O código só se usa com o ok dele para aquele
+   código**: ver o código na tela não é ter o ok.
+2. Com o ok, rode o comando do passo 3 com `APPROVE_HOLD='<código>'`. Ele aplica **todas** as pendentes, não só a retida.
+3. O código vem do nome e do SQL de todas as pendentes. Se o script parar e mostrar outro, o SQL ou a fila mudou depois
+   do ok: volte ao item 1 com o código novo. Só o nome, sem o hash, não libera.
+
+O código só libera o `hold`. As outras paradas valem com ele, o `DRY_RUN` com ele não aplica nada, e a saída
+0 continua dependendo do `EXPECT_MIGRATION`.
 
 Ele só aceita `RELEASE_DATABASE_URL` (nunca `DATABASE_URL`, nem o `.env` da raiz), recusa banco local, o pooler de
 transação (6543) e URL sem `sslmode=verify-full` com um `sslrootcert` que exista. No `pg` 8.23, `verify-full` confere a

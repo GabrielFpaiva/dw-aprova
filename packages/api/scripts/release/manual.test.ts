@@ -8,7 +8,7 @@ import {
 	summarizeManual,
 } from './manual'
 import type { Journal } from './pending'
-import type { Database, Files } from './release'
+import { approvalCode, type Database, type Files } from './release'
 
 const sha = (sql: string) => createHash('sha256').update(sql).digest('hex')
 
@@ -150,6 +150,119 @@ describe('migração à mão: onde para sem aplicar nada', () => {
 	})
 })
 
+describe('migração à mão: retida com o código do Gabriel (APPROVE_HOLD)', () => {
+	const noAr = [linha(BASE), linha(EXTRA)]
+
+	/** O código que a parada mostra para estas pendentes. */
+	async function codigoDe(journal: Migration[]): Promise<string> {
+		const r = await manualMigrate(montar(journal, noAr).deps, { dryRun: false })
+		if (r.status !== 'held') throw new Error('o cenário deveria ficar retido')
+		return r.approveWith
+	}
+
+	it('sem o código: para, e mostra o mesmo código que o release mostraria', async () => {
+		const c = montar([BASE, EXTRA, SEGURA, CHECK], noAr)
+		const r = await manualMigrate(c.deps, { dryRun: false })
+		expect(c.applies()).toBe(0)
+		if (r.status !== 'held') throw new Error(`parou como ${r.status}`)
+		expect(r.approveWith).toMatch(/^0003_check@[0-9a-f]{8}$/)
+		expect(r.approveWith).toBe(approvalCode(r.pending, c.deps.files))
+		expect(summarizeManual(r)).toContain(`APPROVE_HOLD='${r.approveWith}'`)
+	})
+
+	it.each([
+		['só o nome, sem o hash', () => '0003_check'],
+		['o nome com outro hash', () => '0003_check@00000000'],
+		['o hash certo com outro nome', (certo: string) => certo.replace('0003_check', '0002_segura')],
+		['o código certo com sobra', (certo: string) => `${certo}0`],
+	])('%s: para sem aplicar nada', async (_, codigo) => {
+		const journal = [BASE, EXTRA, SEGURA, CHECK]
+		const c = montar(journal, noAr)
+		const r = await manualMigrate(c.deps, { dryRun: false, approveHold: codigo(await codigoDe(journal)) })
+		expect(c.applies()).toBe(0)
+		expect(r.status).toBe('held')
+		expect(manualExitCode(r)).toBe(1)
+	})
+
+	it.each([
+		['da retida', [BASE, EXTRA, SEGURA, { ...CHECK, sql: 'ALTER TABLE "a" DROP COLUMN "b";' }]],
+		['de outra pendente, que passa sozinha', [BASE, EXTRA, { ...SEGURA, sql: `${SEGURA.sql} ` }, CHECK]],
+	])('o SQL %s mudou depois do código: o ok antigo não vale, e o código novo é outro', async (_, mudado) => {
+		const revisado = await codigoDe([BASE, EXTRA, SEGURA, CHECK])
+		const c = montar(mudado, noAr)
+		const r = await manualMigrate(c.deps, { dryRun: false, approveHold: revisado })
+		expect(c.applies()).toBe(0)
+		if (r.status !== 'held') throw new Error(`parou como ${r.status}`)
+		expect(r.approveWith).not.toBe(revisado)
+	})
+
+	it('o código certo: aplica todas e confere a migration da PR', async () => {
+		const journal = [BASE, EXTRA, SEGURA, CHECK]
+		const c = montar(journal, noAr)
+		const r = await manualMigrate(c.deps, {
+			dryRun: false,
+			approveHold: await codigoDe(journal),
+			expect: '0003_check',
+		})
+		expect(c.applies()).toBe(1)
+		expect(r).toMatchObject({
+			status: 'applied',
+			migrated: [{ tag: '0002_segura' }, { tag: '0003_check' }],
+			expected: { tag: '0003_check', state: 'applied' },
+		})
+		expect(manualExitCode(r)).toBe(0)
+	})
+
+	it('o código certo não dispensa o EXPECT_MIGRATION: aplicada a retida, nome errado sai 1', async () => {
+		const journal = [BASE, EXTRA, CHECK]
+		const c = montar(journal, noAr)
+		const r = await manualMigrate(c.deps, {
+			dryRun: false,
+			approveHold: await codigoDe(journal),
+			expect: '0099_nao_existe',
+		})
+		expect(r.status).toBe('applied')
+		expect(manualExitCode(r)).toBe(1)
+	})
+
+	it('DRY_RUN com o código certo: não aplica, e mostra o código', async () => {
+		const journal = [BASE, EXTRA, SEGURA, CHECK]
+		const codigo = await codigoDe(journal)
+		const c = montar(journal, noAr)
+		const r = await manualMigrate(c.deps, { dryRun: true, approveHold: codigo, expect: '0003_check' })
+		expect(c.applies()).toBe(0)
+		expect(r.status).toBe('dry-run')
+		expect(manualExitCode(r)).toBe(1)
+		expect(summarizeManual(r)).toContain(`APPROVE_HOLD='${codigo}'`)
+	})
+
+	it('DRY_RUN sem retida não mostra código nenhum', async () => {
+		const c = montar([BASE, EXTRA, SEGURA], noAr)
+		const r = await manualMigrate(c.deps, { dryRun: true })
+		expect(summarizeManual(r)).not.toContain('APPROVE_HOLD')
+	})
+
+	it('o código certo não passa por cima de migration desconhecida, deriva nem hash errado depois de aplicar', async () => {
+		const journal = [BASE, EXTRA, CHECK]
+		const approveHold = await codigoDe(journal)
+		const outraPr = { createdAt: 250, hash: 'x' }
+
+		const desconhecida = montar(journal, [...noAr, outraPr])
+		expect((await manualMigrate(desconhecida.deps, { dryRun: false, approveHold })).status).toBe('unknown')
+		expect(desconhecida.applies()).toBe(0)
+
+		const deriva = montar(journal, [linha(EXTRA)])
+		expect((await manualMigrate(deriva.deps, { dryRun: false, approveHold })).status).toBe('drift')
+		expect(deriva.applies()).toBe(0)
+
+		const outroHash = montar(journal, noAr, {
+			aplicarComo: pendentes => pendentes.map(m => ({ createdAt: m.when, hash: 'outro' })),
+		})
+		expect((await manualMigrate(outroHash.deps, { dryRun: false, approveHold })).status).toBe('drift')
+		expect(outroHash.applies()).toBe(1)
+	})
+})
+
 describe('migração à mão: a migration da PR (EXPECT_MIGRATION)', () => {
 	it('aplicada agora, com o mesmo created_at e o mesmo hash do journal: confere', async () => {
 		const c = montar([BASE, EXTRA, SEGURA], [linha(BASE), linha(EXTRA)])
@@ -223,10 +336,32 @@ describe('migração à mão: configuração', () => {
 	const url = `postgres://postgres.abc:pw@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=${ca}`
 	const existe = (p: string) => p === ca
 
-	it('lê só RELEASE_DATABASE_URL, DRY_RUN e EXPECT_MIGRATION', () => {
+	it('lê só RELEASE_DATABASE_URL, DRY_RUN, EXPECT_MIGRATION e APPROVE_HOLD', () => {
 		expect(
-			parseManualConfig({ RELEASE_DATABASE_URL: url, DRY_RUN: 'true', EXPECT_MIGRATION: ' 0075_x ' }, existe),
-		).toEqual({ databaseUrl: url, dryRun: true, expect: '0075_x' })
+			parseManualConfig(
+				{
+					RELEASE_DATABASE_URL: url,
+					DRY_RUN: 'true',
+					EXPECT_MIGRATION: ' 0075_x ',
+					APPROVE_HOLD: ' 0075_x@a1b2c3d4 ',
+				},
+				existe,
+			),
+		).toEqual({ databaseUrl: url, dryRun: true, expect: '0075_x', approveHold: '0075_x@a1b2c3d4' })
+	})
+
+	it('APPROVE_HOLD vazio é o mesmo que não ter código', () => {
+		expect(
+			parseManualConfig({ RELEASE_DATABASE_URL: url, APPROVE_HOLD: ' ' }, existe).approveHold,
+		).toBeUndefined()
+	})
+
+	it.each(['1', 'TRUE', 'yes', 'true '])('DRY_RUN=%p: recusa, em vez de aplicar de verdade', valor => {
+		expect(() => parseManualConfig({ RELEASE_DATABASE_URL: url, DRY_RUN: valor }, existe)).toThrow('DRY_RUN')
+	})
+
+	it.each([undefined, '', 'false'])('DRY_RUN=%p: não é ensaio', valor => {
+		expect(parseManualConfig({ RELEASE_DATABASE_URL: url, DRY_RUN: valor }, existe).dryRun).toBe(false)
 	})
 
 	it('nunca cai no DATABASE_URL (o .env da raiz é o remoto)', () => {

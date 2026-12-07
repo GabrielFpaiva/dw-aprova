@@ -6,13 +6,14 @@ import { PostgresDatabase } from './database'
 import { MigrationFiles } from './files'
 import { assertProductionDatabase, assertVerifiedTls } from './guard'
 import { discoverPending, type Journal } from './pending'
-import { type Database, editedMigrations, type Files, type PendingReport } from './release'
+import { approvalCode, type Database, editedMigrations, type Files, type PendingReport } from './release'
 
 /**
  * A migração de produção à mão, enquanto o Actions está parado (cobrança, desde 09/10) e o Render publica a `main`
  * sozinho: o mesmo caminho do release até o deploy, e nada depois dele. Lê o banco, confere que ele conta a mesma
  * história do journal (cada migration pelo `created_at` e pelo hash, não só a contagem), aplica só o que o
- * classificador deixa passar sozinho (`auto`) e para em qualquer `hold`, deriva ou migration desconhecida.
+ * classificador deixa passar sozinho (`auto`) e para em qualquer `hold`, deriva ou migration desconhecida. Só o `hold`
+ * tem saída: o código do release em `APPROVE_HOLD`, com o ok do Gabriel para aquele código.
  *
  * Sem Render e sem GitHub. Rode de dentro de `packages/api`:
  *
@@ -35,6 +36,8 @@ export interface ManualOptions {
 	dryRun: boolean
 	/** A migration da PR, pelo nome (`tag` do journal). */
 	expect?: string
+	/** O código das pendentes (`approvalCode`) que o Gabriel liberou: nome e hash do SQL de todas. */
+	approveHold?: string
 }
 
 export interface MigrationIdentity {
@@ -53,8 +56,15 @@ export interface Expected {
 export type ManualResult =
 	| { status: 'applied'; migrated: MigrationIdentity[]; edited: string[]; expected?: Expected }
 	| { status: 'up-to-date'; last: MigrationIdentity | null; edited: string[]; expected?: Expected }
-	| { status: 'dry-run'; pending: PendingReport[]; edited: string[]; expected?: Expected }
-	| { status: 'held'; pending: PendingReport[]; held: string[]; expected?: Expected }
+	/** `approveWith` só vem com alguma retida na fila. */
+	| {
+			status: 'dry-run'
+			pending: PendingReport[]
+			edited: string[]
+			approveWith?: string
+			expected?: Expected
+	  }
+	| { status: 'held'; pending: PendingReport[]; held: string[]; approveWith: string; expected?: Expected }
 	| { status: 'drift'; reason: string }
 	/** Linhas de `drizzle.__drizzle_migrations` cujo `created_at` o journal desta branch não tem. */
 	| { status: 'unknown'; createdAt: number[] }
@@ -111,11 +121,17 @@ export async function manualMigrate(deps: ManualDeps, options: ManualOptions): P
 	)
 	const expected = expectedState(options.expect, journal, rows, files)
 
-	if (options.dryRun) return { status: 'dry-run', pending, edited, expected }
-
 	const held = pending.filter(p => p.verdict === 'hold').map(p => p.tag)
-	// O migrator aplica todas as pendentes numa transação só: com uma retida na fila, nenhuma vai.
-	if (held.length) return { status: 'held', pending, held, expected }
+	const approveWith = approvalCode(pending, files)
+
+	if (options.dryRun) {
+		return { status: 'dry-run', pending, edited, ...(held.length ? { approveWith } : {}), expected }
+	}
+
+	// O migrator aplica todas as pendentes numa transação só: com uma retida na fila sem o código, nenhuma vai.
+	if (held.length && options.approveHold !== approveWith) {
+		return { status: 'held', pending, held, approveWith, expected }
+	}
 
 	if (!pending.length) {
 		const newest = [...journal.entries].sort((a, b) => a.when - b.when).at(-1)
@@ -202,6 +218,11 @@ function pendingTable(pending: PendingReport[]): string {
 		.join('\n')
 }
 
+function approveLine(code: string | undefined): string | null {
+	if (!code) return null
+	return `Para aplicar a retida, só com o ok do Gabriel para este código: rode sem DRY_RUN e com APPROVE_HOLD='${code}'. Ele vem do SQL de todas as pendentes: se o SQL mudar, o código muda e o ok antigo não vale.`
+}
+
 export function summarizeManual(result: ManualResult): string {
 	const parts: (string | null)[] = []
 	switch (result.status) {
@@ -224,6 +245,7 @@ export function summarizeManual(result: ManualResult): string {
 			parts.push(
 				'Ensaio (DRY_RUN): nada foi aplicado.',
 				pendingTable(result.pending),
+				approveLine(result.approveWith),
 				editedLine(result.edited),
 				expectedLine(result.expected, true),
 			)
@@ -232,6 +254,7 @@ export function summarizeManual(result: ManualResult): string {
 			parts.push(
 				`Parado: ${list(result.held)} espera o Gabriel (pode recusar escrita da API que está no ar ou apagar o que ela usa). Nada foi aplicado.`,
 				pendingTable(result.pending),
+				approveLine(result.approveWith),
 				expectedLine(result.expected),
 			)
 			break
@@ -253,6 +276,7 @@ export interface ManualConfig {
 	databaseUrl: string
 	dryRun: boolean
 	expect?: string
+	approveHold?: string
 }
 
 /** Só `RELEASE_DATABASE_URL`, nunca `DATABASE_URL` (o `.env` da raiz é o remoto), e só com o certificado conferido. */
@@ -261,10 +285,15 @@ export function parseManualConfig(
 	fileExists: (path: string) => boolean,
 ): ManualConfig {
 	const url = assertVerifiedTls(assertProductionDatabase(env.RELEASE_DATABASE_URL?.trim()), fileExists)
+	// `DRY_RUN=1` era lido como "não é ensaio": com o código ao lado, aplicaria a retida de quem só queria o plano.
+	if (env.DRY_RUN && env.DRY_RUN !== 'true' && env.DRY_RUN !== 'false') {
+		throw new Error(`DRY_RUN só aceita true ou false (veio "${env.DRY_RUN}")`)
+	}
 	return {
 		databaseUrl: url,
 		dryRun: env.DRY_RUN === 'true',
 		expect: env.EXPECT_MIGRATION?.trim() || undefined,
+		approveHold: env.APPROVE_HOLD?.trim() || undefined,
 	}
 }
 
@@ -280,7 +309,7 @@ async function main(): Promise<number> {
 	try {
 		const result = await manualMigrate(
 			{ database, files: new MigrationFiles(MIGRATIONS), log: line => console.log(line) },
-			{ dryRun: config.dryRun, expect: config.expect },
+			{ dryRun: config.dryRun, expect: config.expect, approveHold: config.approveHold },
 		)
 		console.log(summarizeManual(result))
 		return manualExitCode(result)

@@ -1278,6 +1278,9 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   migration da PR pendente, e o `CLAUDE.md` punha "DRY_RUN" e "saída 0" na mesma frase: quem gateia pelo código de
   saída mesclaria antes da migration. Quando a saída é o sinal de uma decisão, ela vale o mesmo em todo modo.
   *Review da #283.*
+- **Modo de ensaio que só entende uma grafia.** `DRY_RUN === 'true'` lê `DRY_RUN=1` e `TRUE` como "aplique". Enquanto a
+  retida parava sempre, o estrago era pequeno; com um código que a libera, quem pediu o plano aplicaria um `DROP`. A
+  variável que separa ensaio de produção recusa o valor que não conhece. *#422, `parseManualConfig`.*
 - **Trava de recurso compartilhado solta só no caminho feliz.** O wrapper do e2e soltava a trava do 5437 no fim e
   no Ctrl+C, mas um agente encerrado por tempo (`SIGTERM`) a deixaria presa, e todos os outros esperariam para
   sempre. Quem toma uma trava entre processos a solta em todo sinal de encerramento, e o teste usa uma trava de
