@@ -25,9 +25,11 @@ export const TITULO_DO_QUE_FALTOU = 'Documentos que não entraram no documentos.
  */
 export const NOTA_DO_QUE_FICA_DE_FORA =
 	'Fora desta cópia: as notificações internas da equipe, que são mensagens entre funcionários e ' +
-	'cujo conteúdo já aparece em "Registro de ações"; os comentários internos dos seus pedidos; e o ' +
-	'código de notificação dos seus aparelhos, que é técnico e não diz nada sobre você. Os ' +
-	'documentos que você enviou estão no arquivo documentos.zip, que acompanha esta cópia.'
+	'cujo conteúdo já aparece em "Registro de ações"; os comentários internos dos seus pedidos; o ' +
+	'código de notificação dos seus aparelhos, que é técnico e não diz nada sobre você; e o registro ' +
+	'técnico de cada mensagem da conversa com a Duda, cujo texto está em "Conversas com a Duda". Os ' +
+	'emojis das mensagens aparecem como [emoji]. Os documentos que você enviou estão no arquivo ' +
+	'documentos.zip, que acompanha esta cópia.'
 
 /** DW Imóveis opera em João Pessoa, como no carimbo. */
 const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
@@ -53,7 +55,8 @@ function porExtenso(valor: string): string {
 const COMO_CHEGOU: Record<string, string> = {
 	APP: 'Pelo app',
 	HUB: 'Cadastrado pela equipe no Hub',
-	CAPTURA: 'Pela página de contato do site (nome e WhatsApp, sem CPF)',
+	// a página de contato e a Duda: os dois deixam só o nome e o WhatsApp
+	CAPTURA: 'Deixou o nome e o WhatsApp, sem CPF',
 }
 
 /** De onde o lead veio (`OrigemDoLead`), como o "Novo lead" do Hub mostra. */
@@ -114,6 +117,31 @@ const RESULTADO_DA_ANALISE: Record<string, string> = {
 	RECUSADO: 'Recusado',
 	CONDICIONADO: 'Condicionado',
 }
+
+/** Quem escreveu cada mensagem da conversa (`AutorMensagem`), como o titular lê. */
+const AUTOR_DA_MENSAGEM: Record<string, string> = {
+	PESSOA: 'Você',
+	BOT: 'Duda (assistente automática)',
+	EQUIPE: 'Equipe da DW',
+}
+
+const CANAL_DA_CONVERSA: Record<string, string> = { INSTAGRAM: 'Instagram', WHATSAPP: 'WhatsApp' }
+
+/** Onde a conversa está (`EstadoConversa`). */
+const SITUACAO_DA_CONVERSA: Record<string, string> = {
+	QUALIFICANDO: 'Em atendimento pela Duda',
+	ENTREGUE: 'Passada a um corretor',
+	BARRADA: 'Encerrada pela Duda sem passar a um corretor',
+	COM_PESSOA: 'Com a equipe',
+	ENCERRADA: 'Encerrada, sem interesse',
+}
+
+export const quemEscreveu = (autor: string): string => AUTOR_DA_MENSAGEM[autor] ?? porExtenso(autor)
+export const nomeDoCanal = (canal: string): string => CANAL_DA_CONVERSA[canal] ?? porExtenso(canal)
+export const situacaoDaConversa = (estado: string): string =>
+	SITUACAO_DA_CONVERSA[estado] ?? porExtenso(estado)
+
+const simOuNao = (valor: boolean | null): string | null => (valor === null ? null : valor ? 'Sim' : 'Não')
 
 const TIPO_DO_PEDIDO: Record<string, string> = {
 	COPIA: 'Cópia dos dados',
@@ -189,8 +217,29 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Link de chegada', l.link),
 					par('Triagem', l.triagem && (TRIAGEM_DO_LEAD[l.triagem] ?? porExtenso(l.triagem))),
 					par('Sobre a triagem', l.triagemDescricao),
-					par('Nome deixado na página de contato', l.nome),
-					par('WhatsApp deixado na página de contato', l.telefone),
+					par('Nome deixado no primeiro contato', l.nome),
+					par('WhatsApp deixado no primeiro contato', l.telefone),
+				]),
+			),
+		},
+		{
+			titulo: 'Conversas com a Duda',
+			itens: d.conversas.map(v =>
+				limpo([
+					juntar(nomeDoCanal(v.canal), `desde ${quando(v.desde)}`),
+					par('Situação', situacaoDaConversa(v.estado)),
+					v.canal === 'INSTAGRAM'
+						? par('Número da conta no Instagram', v.contato)
+						: par('WhatsApp da conversa', v.contato),
+					par('Anúncio', v.anuncio),
+					par('Nome', v.nome),
+					par('WhatsApp', v.telefone),
+					par('Renda da família', v.rendaCentavos === null ? null : reais(String(v.rendaCentavos / 100))),
+					par('Carteira assinada', simOuNao(v.carteiraAssinada)),
+					par('FGTS', simOuNao(v.fgts)),
+					par('Restrição no nome', simOuNao(v.restricaoNoNome)),
+					par('O que procura', v.interesse),
+					...v.mensagens.map(m => `${quando(m.em)} · ${quemEscreveu(m.autor)}: ${m.texto}`),
 				]),
 			),
 		},
@@ -368,6 +417,10 @@ function secoes(d: DadosDoTitular): Secao[] {
 	]
 }
 
+const GRAFEMAS = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' })
+/** Desenho de emoji, bandeira (dois indicadores regionais) e tecla (`1️⃣`, com o U+20E3). */
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u
+
 const A4: [number, number] = [595, 842]
 const MARGEM = 48
 const LARGURA_UTIL = A4[0] - MARGEM * 2
@@ -401,13 +454,21 @@ class Folha {
 
 	/**
 	 * A Helvetica padrão só desenha o que o WinAnsi tem; um emoji no nome ou na observação
-	 * derrubaria a cópia inteira. O que ela não sabe desenhar vira `?`.
+	 * derrubaria a cópia inteira. O emoji vira `[emoji]`, um por desenho (com tom de pele, família
+	 * e bandeira juntos): um `?` no lugar de "tenho 👍" pareceria pergunta. O resto que ela não
+	 * desenha vira `?`, letra por letra. O til escrito separado da letra se junta a ela antes.
 	 */
 	private desenhavel(texto: string, fonte: PDFFont): string {
 		const conhecidos = this.caracteres(fonte)
-		return Array.from(texto.replace(/\s+/g, ' '))
-			.map(caractere => (conhecidos.has(caractere.codePointAt(0) ?? 0) ? caractere : '?'))
-			.join('')
+		const desenha = (caractere: string) => conhecidos.has(caractere.codePointAt(0) ?? 0)
+		let saida = ''
+		for (const { segment } of GRAFEMAS.segment(texto.normalize('NFC').replace(/\s+/g, ' '))) {
+			const caracteres = Array.from(segment)
+			if (caracteres.every(desenha)) saida += segment
+			else if (EMOJI.test(segment)) saida += '[emoji]'
+			else saida += caracteres.map(c => (desenha(c) ? c : '?')).join('')
+		}
+		return saida
 	}
 
 	private caracteres(fonte: PDFFont): Set<number> {
