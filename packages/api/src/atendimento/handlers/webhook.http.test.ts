@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import { ReceberMensagem } from '@atendimento/usecases'
@@ -184,6 +184,49 @@ describe('webhook do Instagram', () => {
 			} finally {
 				console.error = original
 			}
+		})
+
+		describe('assinado e sem evento lido', () => {
+			const emChanges = JSON.stringify({
+				object: 'instagram',
+				entry: Array(3).fill({
+					id: '17841400000000000',
+					changes: [
+						{
+							field: 'messages',
+							value: {
+								sender: { id: '1784140000000001' },
+								message: { mid: 'mid.x', text: 'minha renda é 2800' },
+							},
+						},
+					],
+				}),
+			})
+			let log: ReturnType<typeof spyOn<typeof console, 'log'>>
+			beforeEach(() => {
+				log = spyOn(console, 'log').mockImplementation(() => {})
+			})
+			afterEach(() => {
+				log.mockRestore()
+			})
+
+			it('responde 200, não grava e deixa uma linha só, com o formato e sem nada do conteúdo', async () => {
+				const resposta = await postar(emChanges)
+				expect(resposta.status).toBe(200)
+				expect(await linhas()).toHaveLength(0)
+				expect(log.mock.calls).toEqual([
+					[
+						'[atendimento] webhook assinado sem evento lido: objeto=instagram campos=entry.changes,field:messages,evento.sender,evento.message,message.mid,message.text',
+					],
+				])
+			})
+
+			it('com evento lido, com a assinatura errada ou com JSON inválido, nenhuma linha', async () => {
+				await postar(corpoDe())
+				await postar(emChanges, assinar(emChanges, 'outro'))
+				await postar('{nao e json')
+				expect(log).not.toHaveBeenCalled()
+			})
 		})
 
 		it('a rota não pede sessão nem passa pelo CORS do Hub', async () => {

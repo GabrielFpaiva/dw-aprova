@@ -213,6 +213,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Auditoria que diz "feito" gravada antes do efeito externo.** O evento entra na transação, o envio vem depois e pode
   falhar: a A12 dizia "Duda respondeu" de uma mensagem que nunca saiu. O título diz que é a tentativa, e a entrega fica
   onde o resultado é gravado (o `id_externo` da mensagem). *Codex na #412, `enviar_mensagem`.*
+- **Formato desconhecido descartado em silêncio.** O webhook respondia 200 à mensagem que não sabia ler, sem gravar nem logar:
+  no teste real, igual a "não chegou". Quem descarta o que não entende deixa uma linha por pedido, montada de uma lista fechada
+  de nomes, e nunca com valor ou nome de campo vindo do corpo. *Vigia na #423, `webhookDoInstagram`.*
 - **Ferramenta da IA que muda o estado e a IA cala.** O laço executa `barrar` ou `sem_interesse` na última volta e acaba sem
   texto: a conversa fecha, e a pessoa não recebe nada. A última volta é só para responder (`tool_choice: none`), e rodada
   sem texto não grava a mudança de estado: a equipe assume, com o texto fixo. *Codex na #413, `Responder`.*
