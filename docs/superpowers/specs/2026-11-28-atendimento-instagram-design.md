@@ -260,7 +260,8 @@ Cada uma é uma PR. A 1 e a 2 são independentes; as outras seguem a ordem.
    **desligada** (a API grava o que chega e não responde) e com a conta da DW já assinada no webhook ("Antes do código", item 2).
    Sem a assinatura não chega nada, e as duas travas dariam a conclusão errada:
    - **O eco da equipe tem de chegar no teste real.** Alguém da DW responde pelo app do Instagram, e a conversa tem de ir para
-     `COM_PESSOA`. Sem o eco, a Duda não sabe que a equipe entrou e fala por cima do corretor. A documentação do login
+     `COM_PESSOA`, com **essa** mensagem gravada como `EQUIPE`. A chamada manual da outra trava também volta como eco e deixa a
+     conversa igual: ela não cumpre esta. Sem o eco, a Duda não sabe que a equipe entrou e fala por cima do corretor. A documentação do login
      unificado não confirma o eco. Se ele não chegar, `ATENDIMENTO_LIGADO` continua desligada.
    - **App Review em aberto.** Com o app publicado, mandar uma DM de uma conta **sem papel no app**. A mensagem tem de chegar, e
      uma resposta tem de sair para essa conta. A resposta vai por uma chamada manual ao caminho de `urlDoEnvio`, só para ela (o
