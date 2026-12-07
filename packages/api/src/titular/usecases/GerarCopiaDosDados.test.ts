@@ -17,6 +17,7 @@ import { MockMontadorDaCopia } from '@titular/objects'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import { type DadosDoTitular, LeiturasDaCopia, MockPedidoDoTitularRepository } from '@titular/repositories'
 import { GerarCopiaDosDados } from './GerarCopiaDosDados'
+import { secoesComDado } from './montarCopia'
 import { VarrerCopiasOrfas } from './VarrerCopiasOrfas'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
@@ -38,6 +39,7 @@ const DADOS: DadosDoTitular = {
 	},
 	jornada: [],
 	lead: [],
+	conversas: [],
 	interesses: [],
 	visitas: [],
 	negociacoes: [],
@@ -311,5 +313,39 @@ describe('titular · gerar a cópia dos dados', () => {
 		expect(copias.guardadas.size).toBe(0)
 		expect((await pedidos.findById(id))?.copiaViva()).toBeNull()
 		expect(await eventosDe('gerar_copia_do_titular')).toHaveLength(0)
+	})
+})
+
+describe('titular · a contagem de seções da cópia', () => {
+	const umaConversa: DadosDoTitular['conversas'][number] = {
+		canal: 'INSTAGRAM',
+		contato: '1784',
+		estado: 'ENTREGUE',
+		desde: new Date(),
+		anuncio: null,
+		nome: null,
+		telefone: null,
+		rendaCentavos: null,
+		carteiraAssinada: null,
+		fgts: null,
+		restricaoNoNome: null,
+		interesse: null,
+		mensagens: [],
+	}
+	const umFollowUp: DadosDoTitular['followUps'][number] = {
+		motivo: 'CREDITO_CONDICIONADO',
+		estado: 'ATIVO',
+		proximoContatoEm: '2026-12-10',
+		contatos: 0,
+		desde: new Date(),
+		encerradoEm: null,
+		encerramento: null,
+		retomado: false,
+	}
+
+	it('a conversa com a Duda (D-33) e o follow-up, que o PDF mostra, contam como seção com dado', () => {
+		expect(secoesComDado(DADOS)).toBe(2)
+		expect(secoesComDado({ ...DADOS, conversas: [umaConversa] })).toBe(3)
+		expect(secoesComDado({ ...DADOS, followUps: [umFollowUp] })).toBe(3)
 	})
 })

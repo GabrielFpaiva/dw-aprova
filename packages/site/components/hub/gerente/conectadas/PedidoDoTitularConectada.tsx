@@ -309,6 +309,18 @@ const PAPEL_AVISADO: Record<string, string> = {
 }
 
 /** "Correspondente e corretor avisados", "Corretor avisado" — quem recebeu o aviso de fato. */
+type ComConversas = { pedido: { tipo: string }; conversasDaDuda?: DetalheLido['conversasDaDuda'] }
+
+/** A contagem vai ao diálogo de resposta só na eliminação: na cópia, ele diria que a resposta apaga a conversa. */
+export function conversasDaResposta(d: ComConversas): DetalheLido['conversasDaDuda'] | null {
+	return d.pedido.tipo === 'ELIMINACAO' ? (d.conversasDaDuda ?? null) : null
+}
+
+/** No painel da cópia, só as soltas: as que ficam fora do PDF (D-33). A API de antes não manda a contagem. */
+export function conversasSoltasDaCopia(d: ComConversas): number | undefined {
+	return d.pedido.tipo === 'COPIA' ? d.conversasDaDuda?.soltas : undefined
+}
+
 export function quemFoiAvisado(dados: Record<string, unknown>): string {
 	const papeis = [
 		...new Set(((dados.avisados as { papel: string }[]) ?? []).map(a => PAPEL_AVISADO[a.papel] ?? a.papel)),
@@ -597,6 +609,7 @@ export function PedidoDoTitularConectada({
 				erro={dialogo === null ? erro : undefined}
 				respondido={p.estado === 'RESPONDIDO'}
 				aoCopiar={copiarLink}
+				conversasSoltas={conversasSoltasDaCopia(d)}
 			/>
 		) : null
 
@@ -711,7 +724,7 @@ export function PedidoDoTitularConectada({
 						apagaOLead={p.tipo === 'ELIMINACAO' && !!d.titular.leadId && d.titular.apagado !== undefined}
 						texto={texto}
 						canal={canal}
-						conversas={d.conversasDaDuda}
+						conversas={conversasDaResposta(d)}
 						enviando={enviando}
 						erro={erro}
 						aoEscrever={setTexto}

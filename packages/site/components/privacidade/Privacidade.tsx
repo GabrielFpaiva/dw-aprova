@@ -2,7 +2,7 @@ import { WHATSAPP } from '@/lib/conteudo'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 
 /** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
-export const PRIVACIDADE_VIGENTE = '2026-12.2'
+export const PRIVACIDADE_VIGENTE = '2026-12.3'
 
 /** D-34: só o canal. Se um dia houver nome, ele entra na linha do contato, abaixo da empresa. */
 const CONTATO_DE_PRIVACIDADE = 'suporte@dwimoveisjp.com.br'
@@ -148,8 +148,14 @@ export function Privacidade() {
 				por onde você pediu.
 			</p>
 			<p>
-				A cópia traz o cadastro que a equipe usa, com o resumo do que você contou. As mensagens da conversa
-				ainda não entram na cópia.
+				A cópia traz o cadastro que a equipe usa, com o resumo do que você contou, e a conversa ligada a ele:
+				as mensagens que ainda estão guardadas, o que a Duda anotou, o anúncio e o número da sua conta no
+				Instagram. No arquivo, os emojis aparecem como [emoji].
+			</p>
+			<p>
+				{/* o `GUARDA_DA_COPIA_DIAS` da API: o enum importa aliases que o site não resolve, e o teste confere o número */}
+				O arquivo da cópia fica no sistema da DW por 7 dias. Depois disso, uma rotina diária o apaga, mesmo
+				que a conversa já tenha sido apagada antes.
 			</p>
 
 			<h2>Como pedir a exclusão</h2>
@@ -169,7 +175,7 @@ export function Privacidade() {
 				equipe diz o que mais ficou e por quê. As mensagens que estão no Instagram seguem as regras da Meta.
 			</p>
 
-			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 6 de dezembro de 2026</p>
+			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 7 de dezembro de 2026</p>
 		</article>
 	)
 }

@@ -52,6 +52,7 @@ class LeiturasVazias extends LeiturasDaCopia {
 			},
 			jornada: [],
 			lead: [],
+			conversas: [],
 			interesses: [],
 			visitas: [],
 			negociacoes: [],

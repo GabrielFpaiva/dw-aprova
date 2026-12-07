@@ -1349,8 +1349,9 @@ export interface DetalheDoPedidoLido {
 	/** Só em "com quem compartilhamos": o texto fixo que o diálogo de resposta já traz preenchido. */
 	respostaSugerida: string | null
 	/**
-	 * Só em pedido `ELIMINACAO`: as conversas com a Duda que a resposta apaga (`ligadas`, pelo lead do titular), e as do mesmo
-	 * WhatsApp que não são de cliente nenhum (`soltas`), que ficam: o telefone sozinho não prova que são dele (review da #419).
+	 * Só em pedido `ELIMINACAO` e `COPIA`: as conversas com a Duda ligadas ao lead do titular (`ligadas`), que a eliminação apaga
+	 * e a cópia traz (D-33), e as do mesmo WhatsApp que não são de cliente nenhum (`soltas`), que ficam e não entram na cópia: o
+	 * telefone sozinho não prova que são dele (review da #419).
 	 */
 	conversasDaDuda: { ligadas: number; soltas: number } | null
 	/**

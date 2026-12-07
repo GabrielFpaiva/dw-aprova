@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from '@/lib/hub/api'
-import { mensagemDoErroDoPedido, quemFoiAvisado } from './PedidoDoTitularConectada'
+import {
+	conversasDaResposta,
+	conversasSoltasDaCopia,
+	mensagemDoErroDoPedido,
+	quemFoiAvisado,
+} from './PedidoDoTitularConectada'
 
 describe('hub · A16 o envio da resposta recusado', () => {
 	/**
@@ -28,5 +33,20 @@ describe('hub · A16 quem foi avisado', () => {
 				],
 			}),
 		).toBe('Gerente avisado')
+	})
+})
+
+describe('hub · A16 as conversas da Duda por tipo de pedido', () => {
+	const conversasDaDuda = { ligadas: 2, soltas: 1 }
+
+	it('só a eliminação leva a contagem ao diálogo de resposta: na cópia, ele diria que a resposta apaga a conversa', () => {
+		expect(conversasDaResposta({ pedido: { tipo: 'ELIMINACAO' }, conversasDaDuda })).toEqual(conversasDaDuda)
+		expect(conversasDaResposta({ pedido: { tipo: 'COPIA' }, conversasDaDuda })).toBeNull()
+	})
+
+	it('o painel da cópia recebe só as soltas, e a API de antes, sem a contagem, não quebra', () => {
+		expect(conversasSoltasDaCopia({ pedido: { tipo: 'COPIA' }, conversasDaDuda })).toBe(1)
+		expect(conversasSoltasDaCopia({ pedido: { tipo: 'ELIMINACAO' }, conversasDaDuda })).toBeUndefined()
+		expect(conversasSoltasDaCopia({ pedido: { tipo: 'COPIA' } })).toBeUndefined()
 	})
 })

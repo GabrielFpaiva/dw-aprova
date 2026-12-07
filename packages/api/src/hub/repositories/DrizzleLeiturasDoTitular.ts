@@ -466,7 +466,10 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 			p.tipo === TipoPedido.COMPARTILHAMENTO
 				? respostaDeCompartilhamento(p.cliente_id ? await bancosDoTitular(leitor, p.cliente_id) : [])
 				: null,
-		conversasDaDuda: p.tipo === TipoPedido.ELIMINACAO ? await conversasDaDuda(leitor, p) : null,
+		conversasDaDuda:
+			p.tipo === TipoPedido.ELIMINACAO || p.tipo === TipoPedido.COPIA
+				? await conversasDaDuda(leitor, p)
+				: null,
 		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
 		historico: eventos.map(e => ({
 			id: e.id,

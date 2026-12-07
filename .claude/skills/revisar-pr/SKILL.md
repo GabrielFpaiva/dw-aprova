@@ -1074,6 +1074,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Duas páginas públicas que respondem diferente à mesma pessoa.** "Se você já é cliente, o cadastro fica" negava a
   `/excluir-conta`, o link do Google Play. Quem muda o texto de uma exclusão lê as outras: `/privacidade`, `/excluir-conta`,
   `/termos`, a captura e o Perfil do app. *Vigia na #421, `Privacidade`.*
+- **Lista de "seções com dado" escrita à mão ao lado da lista que o PDF desenha.** A contagem da cópia esqueceu o follow-up
+  mensal, que o PDF mostrava: a auditoria e o histórico diziam uma seção a menos. Seção nova entra nas duas, com um teste que
+  conta cada uma. *PR da D-33, `secoesComDado`.*
+- **Troca que muda o sentido do texto.** A fonte do PDF não desenha emoji, e cada um virava `?`: "tenho 👍" saía "tenho ?", que
+  parece pergunta. O que se troca numa mensagem da pessoa vira uma marca que não se confunde com o texto (`[emoji]`), um por
+  desenho, e a página de privacidade diz como ela aparece. *PR da D-33, `Folha.desenhavel`.*
 - **Exclusão que procura só pelo vínculo e não diz o que deixou.** O dado da pessoa que ninguém ligou ao cadastro fica, e
   quem respondeu não vê. Apagar por um sinal fraco (o telefone) é pior: mostre antes do envio quantos saem e quantos
   parecem ser dela e ficam. *Vigia na #419, `apagarDoTitular`.*
