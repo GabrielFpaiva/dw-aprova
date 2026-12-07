@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { assinaturaValida, eventosDoWebhook } from '@atendimento/objects'
+import { assinaturaValida, eventosDoWebhook, formatoDoWebhook } from '@atendimento/objects'
 import type { ReceberMensagem } from '@atendimento/usecases'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
@@ -49,8 +49,12 @@ export const webhookDoInstagram =
 				const lido = tryCatch(() => JSON.parse(new TextDecoder().decode(corpo)) as unknown)
 				if (lido.error) return c.text('JSON_INVALIDO', 400)
 
+				const eventos = eventosDoWebhook(lido.data)
+				if (eventos.length === 0) {
+					console.log(`[atendimento] webhook assinado sem evento lido: ${formatoDoWebhook(lido.data)}`)
+				}
 				const usecase = receber()
-				for (const evento of eventosDoWebhook(lido.data)) {
+				for (const evento of eventos) {
 					const feito = await tryCatchAsync(() => usecase.execute(evento))
 					if (feito.error) {
 						const codigo = feito.error instanceof BaseError ? feito.error.code : 'ERRO_INESPERADO'
