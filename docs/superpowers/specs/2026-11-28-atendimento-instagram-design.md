@@ -286,6 +286,7 @@ Atribuição pelo `contextInfo.externalAdReply.sourceId` da mensagem. Design pr�
 
 ## Em aberto
 
-- Se a DW precisa de App Review para atender qualquer pessoa. A leitura de 28/11 dizia que não; a de 07/12 achou páginas da Meta
-  que se contradizem. O teste de "Ir ao ar" responde. Se precisar, o código não muda; muda o prazo.
 - Se o token gerado no painel serve em produção e quando vence. A Meta o chama de token de teste.
+- Se a DW precisa de App Review para atender qualquer pessoa. A leitura de 28/11 dizia que não; a de 07/12 achou páginas da Meta
+  que se contradizem. O teste de "Ir ao ar" responde. Se pedir, o
+  código não muda; muda o prazo.
