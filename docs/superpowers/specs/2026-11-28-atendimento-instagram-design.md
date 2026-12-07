@@ -228,6 +228,10 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   apagada.
 - **D-33 · A conversa com a Duda entra no PDF da cópia dos dados do titular**, em PR separada, depois da entrega 6 e antes de ligar
   a Duda. A mesma PR troca a frase da página `/privacidade` que diz que as mensagens ainda não entram na cópia.
+  **Feito (07/12):** entra a conversa ligada ao lead do titular, pela régua da eliminação, com o que a Duda anotou, o anúncio, o
+  número da conta no Instagram e as mensagens ainda guardadas, pela hora. O emoji sai como `[emoji]`. Ficam fora o `mid` da Meta
+  e os eventos de auditoria da conversa. A conversa do mesmo WhatsApp que ninguém ligou ao titular não entra, e o painel da cópia
+  na A16 avisa quantas são. O arquivo da cópia que já existe não é apagado na eliminação: sai em 7 dias, e a página diz isso.
 - **D-34 (decisão do Gabriel, 04/12, como a D-35 e a D-36) · A `/privacidade` sai sem nome de encarregado, só com o canal
   `suporte@dwimoveisjp.com.br`**, pela dispensa de pequeno porte (Resolução CD/ANPD 2/2022, art. 11). Ressalva: nenhum advogado
   conferiu se a DW se encaixa. A página não diz que a DW é dispensada nem chama o e-mail de encarregado: é o contato para
