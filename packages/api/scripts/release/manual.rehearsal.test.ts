@@ -50,13 +50,13 @@ describe('migração à mão (Postgres local)', () => {
 
 	function rodar(
 		entradas: { tag: string; sql: string }[],
-		opcoes: { dryRun?: boolean; expect?: string } = {},
+		opcoes: { dryRun?: boolean; expect?: string; approveHold?: string } = {},
 	) {
 		const dir = pasta(entradas)
 		banco = new PostgresDatabase(scratch.url, dir, { lockTimeoutMs: 300 })
 		return manualMigrate(
 			{ database: banco, files: new MigrationFiles(dir), log: () => {} },
-			{ dryRun: opcoes.dryRun ?? false, expect: opcoes.expect },
+			{ dryRun: false, ...opcoes },
 		)
 	}
 
@@ -93,6 +93,22 @@ describe('migração à mão (Postgres local)', () => {
 		expect(r).toMatchObject({ status: 'held', held: ['0002_check'] })
 		expect(manualExitCode(r)).toBe(1)
 		expect((await banco?.applied())?.count).toBe(2)
+	})
+
+	it('CHECK com o código que a parada mostrou: o DRY_RUN não aplica, a rodada sem ele aplica', async () => {
+		const parada = await rodar([BASE, EXTRA, CHECK])
+		if (parada.status !== 'held') throw new Error(`parou como ${parada.status}`)
+		await banco?.close()
+		const opcoes = { approveHold: parada.approveWith, expect: '0002_check' }
+
+		expect((await rodar([BASE, EXTRA, CHECK], { ...opcoes, dryRun: true })).status).toBe('dry-run')
+		expect((await banco?.applied())?.count).toBe(2)
+		await banco?.close()
+
+		const r = await rodar([BASE, EXTRA, CHECK], opcoes)
+		expect(r).toMatchObject({ status: 'applied', expected: { tag: '0002_check', state: 'applied' } })
+		expect(manualExitCode(r)).toBe(0)
+		expect((await banco?.applied())?.count).toBe(3)
 	})
 
 	it('migration de outra branch já em produção: para, mesmo com a contagem que o journal desta prevê', async () => {

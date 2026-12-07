@@ -187,7 +187,7 @@ export async function editedMigrations(
  * O que o Gabriel digita para liberar migration retida: o nome da última pendente e um hash curto do SQL de TODAS as
  * pendentes. Se o SQL mudar depois da revisão, o código muda e a aprovação antiga deixa de valer.
  */
-function approvalCode(pending: PendingReport[], files: Files): string {
+export function approvalCode(pending: PendingReport[], files: Files): string {
 	const material = pending.map(p => `${p.tag}\n${files.migrationSql(p.tag)}`).join('\n--\n')
 	return `${pending.at(-1)?.tag ?? ''}@${createHash('sha256').update(material).digest('hex').slice(0, 8)}`
 }
