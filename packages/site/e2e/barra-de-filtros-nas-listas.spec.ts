@@ -393,6 +393,40 @@ test.describe('A02', () => {
 		// a barra segue à vista com a leitura ainda falhando
 		await expect(filtrar(page)).toBeVisible()
 	})
+
+	/**
+	 * A ordem trocada é a que pode ter causado a falha: o botão da ordem fica montado na tela da falha e o foco fica nele,
+	 * em vez de cair no `body`. E a ordem se desfaz dali.
+	 */
+	test('A02 a ordem trocada que falha mantém o foco no botão da ordem', async ({ page }) => {
+		await entrarComoGerente(page)
+		await filaDoGerente(page)
+		// a leitura com `ordem=ANTIGOS` falha; as outras seguem para a fila de cima
+		await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
+			new URL(route.request().url()).searchParams.get('ordem') === 'ANTIGOS'
+				? route.fulfill({ status: 500, body: '' })
+				: route.fallback(),
+		)
+		await page.goto('/dwhub/leads')
+		await expect(linhas(page)).toHaveCount(9)
+		const botao = barra(page).locator('[data-slot="ordem-da-lista"] button')
+		await expect(botao).toHaveText('Mais recentes')
+
+		await clicar(botao)
+		await expect(page).toHaveURL(/\/dwhub\/leads\?ordem=ANTIGOS$/)
+		await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+		expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+		await expect(botao).toBeFocused()
+		await expect(botao).toHaveText('Mais antigos')
+
+		// a ordem se desfaz dali: a leitura de antes volta, e o foco segue no botão
+		await clicar(botao)
+		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		await expect(linhas(page)).toHaveCount(9)
+		await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
+		await expect(botao).toHaveText('Mais recentes')
+		await expect(botao).toBeFocused()
+	})
 })
 
 test('o N de M muda com a busca', async ({ page }) => {

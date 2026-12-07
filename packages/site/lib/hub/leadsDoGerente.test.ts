@@ -218,6 +218,44 @@ describe('hub · leads do Gerente', () => {
 			})
 		})
 
+		/**
+		 * P2 da revisão final da 125-A: a escolha no painel se desfazia enquanto a lista relia (a leitura velha, à vista,
+		 * não aplicou o filtro novo). Com a lista do caminho anterior à vista, vale o pedido em voo, o da URL; o eco do
+		 * `recorte` volta a decidir quando a leitura do pedido chega (`doCaminhoAnterior` falso).
+		 */
+		it('com a leitura do caminho anterior à vista, o filtro da URL é o que a tela mostra escolhido', () => {
+			const velha = { triagem: null, atribuicao: null, origem: null, credito: null, ordem: 'RECENTES' }
+			const pedido = {
+				...nada,
+				triagem: 'NAO_TRIADO',
+				atribuicao: 'SEM_CORRETOR',
+				origem: 'INSTAGRAM',
+				credito: 'RECUSADO',
+			} as const
+			expect(recorteNaTela(pedido, velha, true)).toEqual({
+				triagem: 'NAO_TRIADO',
+				atribuicao: 'SEM_CORRETOR',
+				origem: 'INSTAGRAM',
+				credito: 'RECUSADO',
+				comOrigemECredito: true,
+				// a ordem é a da lista à vista, a velha
+				ordem: 'RECENTES',
+				comOrdem: true,
+			})
+			// a leitura do pedido que chegou: o eco decide, e o que a API não aplicou volta para "Todas"
+			expect(recorteNaTela(pedido, velha, false)).toMatchObject({
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+			})
+			expect(recorteNaTela(pedido, velha)).toMatchObject({ triagem: null, credito: null })
+			// sem o `recorte` (a API de antes), a tela não oferece os filtros nem durante a releitura
+			expect(recorteNaTela(pedido, undefined, true)).toBeNull()
+			// sem filtro na URL, nada a mostrar escolhido
+			expect(recorteNaTela(nada, velha, true)).toMatchObject({ triagem: null, credito: null })
+		})
+
 		/** A lista filtrada não é a fila: um lead some dela sem sair da fila (review da #192). */
 		it('a lista é a fila inteira só sem filtro nenhum aplicado', () => {
 			const inteiro = { triagem: null, atribuicao: null }

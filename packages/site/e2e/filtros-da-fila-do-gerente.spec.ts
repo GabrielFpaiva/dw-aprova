@@ -457,6 +457,102 @@ test('a triagem da URL que a leitura não aplicou não aparece escolhida', async
 	await expect(page.getByRole('button', { name: /^Tirar o filtro/ })).toHaveCount(0)
 })
 
+/**
+ * Segura a resposta da A02 com `triagem=NAO_TRIADO` até o teste soltá-la: a lista do pedido anterior fica à vista, a
+ * barra do topo avisa, e é a hora em que a escolha no painel não pode se desfazer. `recorteDaResposta` é o que a API diz
+ * ter aplicado quando a resposta chega.
+ */
+async function filaComARespostaSegura(
+	page: Page,
+	recorteDaResposta: (triagem: string | null) => { triagem: string | null; atribuicao: string | null },
+) {
+	let solta: () => void = () => {}
+	const soltura = new Promise<void>(resolve => {
+		solta = resolve
+	})
+	const estado = { seguraram: 0 }
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, async route => {
+		const triagem = new URL(route.request().url()).searchParams.get('triagem')
+		if (triagem === 'NAO_TRIADO') {
+			estado.seguraram++
+			await soltura
+		}
+		const leads = triagem === 'NAO_TRIADO' ? FILA.leads.filter(l => !l.triagem) : FILA.leads
+		return json(route, {
+			...FILA,
+			leads,
+			contagem: { ...FILA.contagem, TODOS: leads.length, NOVO: leads.length },
+			recorte: recorteDaResposta(triagem),
+		})
+	})
+	return { soltar: solta, seguraram: () => estado.seguraram }
+}
+
+test('A02 durante a releitura o painel e o chip mostram o filtro escolhido', async ({ page }) => {
+	await entrarComoGerente(page)
+	const resposta = await filaComARespostaSegura(page, triagem => ({ triagem, atribuicao: null }))
+	try {
+		await page.goto('/dwhub/leads')
+		await expect(linhas(page)).toHaveCount(2)
+
+		await filtrar(page).click()
+		const painel = page.getByRole('dialog', { name: 'Filtros' })
+		await painel.getByText('Não triado', { exact: true }).click()
+		await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO$/)
+		// a resposta do pedido novo está em voo, e a lista de antes segue à vista
+		await expect.poll(resposta.seguraram).toBe(1)
+		await expect(linhas(page)).toHaveCount(2)
+
+		await expect(painel.getByRole('radio', { name: 'Não triado' })).toBeChecked()
+		await expect(painel.getByRole('radio', { name: 'Todas as triagens' })).not.toBeChecked()
+		await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+		await expect(painel).toHaveCount(0)
+		await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
+		await expect(filtrar(page)).toContainText('Filtrar (1)')
+		// e o painel reaberto ainda diz a escolha, sem esperar a resposta
+		await filtrar(page).click()
+		await expect(painel.getByRole('radio', { name: 'Não triado' })).toBeChecked()
+		await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+		await expect(painel).toHaveCount(0)
+		await expect(linhas(page)).toHaveCount(2)
+
+		resposta.soltar()
+		await expect(linhas(page)).toHaveCount(1)
+		await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
+		await expect(filtrar(page)).toContainText('Filtrar (1)')
+		await filtrar(page).click()
+		await expect(painel.getByRole('radio', { name: 'Não triado' })).toBeChecked()
+	} finally {
+		resposta.soltar()
+	}
+})
+
+/**
+ * O controle da #192: a escolha que vale durante a releitura é a do pedido em voo; quando a resposta chega dizendo que a
+ * API não o aplicou, o eco do `recorte` decide, e a tela volta para "Todas as triagens".
+ */
+test('A02 a resposta que não aplicou o filtro pedido o desfaz quando chega', async ({ page }) => {
+	await entrarComoGerente(page)
+	const resposta = await filaComARespostaSegura(page, () => ({ triagem: null, atribuicao: null }))
+	try {
+		await page.goto('/dwhub/leads')
+		await expect(linhas(page)).toHaveCount(2)
+		await escolherNoPainel(page, 'Não triado')
+		await expect.poll(resposta.seguraram).toBe(1)
+		await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
+
+		resposta.soltar()
+		await expect(page.getByRole('button', { name: /^Tirar o filtro/ })).toHaveCount(0)
+		await expect(filtrar(page)).not.toContainText('(')
+		await filtrar(page).click()
+		await expect(
+			page.getByRole('dialog', { name: 'Filtros' }).getByRole('radio', { name: 'Todas as triagens' }),
+		).toBeChecked()
+	} finally {
+		resposta.soltar()
+	}
+})
+
 const cliente = (id: string, nome: string, credito: string | null) => ({
 	id,
 	nome,

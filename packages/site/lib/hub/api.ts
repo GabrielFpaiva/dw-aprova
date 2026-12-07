@@ -689,6 +689,11 @@ export function useLeitura<T>(
 	 * referência de `dados`): quem precisa saber que a releitura chegou olha esta conta, não o objeto.
 	 */
 	leiturasBemSucedidas: number
+	/**
+	 * O dado à vista é o do caminho anterior (`manterAoTrocar`): o novo ainda lê. O que ele traz diz do pedido de antes,
+	 * não do que está em voo (quem ecoa o filtro que a leitura aplicou usa isto: `recorteNaTela`, `creditoNaTela`).
+	 */
+	doCaminhoAnterior: boolean
 	recarregar: () => Promise<void>
 	recarregarComResultado: () => Promise<boolean>
 	atualizarCache: (transformar: (dados: T | undefined) => T | undefined) => Promise<void>
@@ -760,6 +765,7 @@ export function useLeitura<T>(
 		recarregando,
 		relendo: isValidating,
 		leiturasBemSucedidas,
+		doCaminhoAnterior: doAnterior !== undefined,
 		recarregar,
 		recarregarComResultado,
 		atualizarCache,

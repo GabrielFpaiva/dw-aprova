@@ -47,12 +47,16 @@ export function vazioDoCredito(credito: CreditoNaCarteira): string {
 }
 
 /**
- * O crédito que a tela mostra escolhido: o da URL, só se a leitura diz que o aplicou (review da #192). A
- * leitura de outro recorte (a velha, à vista enquanto a nova lê) mostra "Todo crédito".
+ * O crédito que a tela mostra escolhido: o da URL, só se a leitura diz que o aplicou (review da #192).
+ *
+ * `doCaminhoAnterior`: a leitura à vista é a do caminho anterior (`manterAoTrocar`, a nova ainda lê). O que ela aplicou
+ * não diz nada do pedido em voo, e o eco desfazia na hora a escolha no painel: enquanto a nova lê, vale o crédito da
+ * URL. Quando a leitura do pedido chega, o eco volta a decidir.
  */
 export function creditoNaTela(
 	credito: CreditoNaCarteira | null,
 	recorte: { credito: string | null },
+	doCaminhoAnterior = false,
 ): CreditoNaCarteira | null {
-	return credito !== null && recorte.credito === credito ? credito : null
+	return credito !== null && (doCaminhoAnterior || recorte.credito === credito) ? credito : null
 }
