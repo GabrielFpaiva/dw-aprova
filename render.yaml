@@ -55,6 +55,16 @@ services:
         sync: false
       - key: RESEND_FROM_EMAIL
         sync: false
+      # Duda, o atendimento pelo Direct do Instagram (login unificado da Meta). A API sobe sem elas; o que é cada uma está no
+      # `.env.example`. ACCOUNT_ID só aceita dígitos.
+      - key: INSTAGRAM_APP_SECRET
+        sync: false
+      - key: INSTAGRAM_VERIFY_TOKEN
+        sync: false
+      - key: INSTAGRAM_TOKEN
+        sync: false
+      - key: INSTAGRAM_ACCOUNT_ID
+        sync: false
       # Identidade do app no celular (task 29, frente 4): `true` liga, depois dos termos de 2026-12 aprovados pela DW;
       # sem ela, a identidade fica desligada (ProvaDeVidaNaoConfigurada).
       - key: IDENTIDADE_NO_CELULAR

@@ -23,14 +23,19 @@ DW Hub, com o anúncio de onde ele veio. Ninguém digita lead à mão.
 
 ## Restrições
 
-- **Meta** ([messaging API](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api),
-  [webhooks](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup),
+- **Meta** ([login unificado](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started),
+  lido pela Farol em 07/12/2026, com o resto na nota "Duda Meta";
+  [webhooks](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) e
   [app review](https://developers.facebook.com/docs/instagram-platform/app-review), lidos em 28/11/2026):
-  - App da Meta com "Instagram API with Instagram Login", permissões `instagram_business_basic` e
-    `instagram_business_manage_messages`. App de um negócio que a própria DW gerencia **não passa por App Review**
-    (Standard Access basta para a conta que você gerencia).
+  - O app "DW Atendimento" usa o **login unificado**: app novo não entra mais com o login do Instagram. Permissões
+    `instagram_basic` e `instagram_manage_messages`. Não precisa de Página do Facebook.
+  - O envio sai por `graph.facebook.com`, com o id da conta do Instagram da DW no caminho (`INSTAGRAM_ACCOUNT_ID`). `/me` não
+    serve: é o usuário do sistema. Para a DM comum, esse caminho é **leitura provável, não confirmada**: a Meta só o documenta
+    para a resposta a comentário. Está num lugar só, `urlDoEnvio` em `GraphInstagramMessenger.ts`. O perfil da pessoa, no mesmo
+    host, também não está confirmado com este token; se falhar, o e-mail ao Gabriel sai sem o @.
+  - **App Review: em aberto.** A Meta se contradiz sobre o app que só atende a conta da própria empresa (ver "Ir ao ar").
   - Webhook só chega com o app **Live**, e a tabela de setup diz "Business Verification: required for production access".
-    **Caminho crítico: verificação da empresa DW no Business Manager** (ainda não feita em 28/11).
+    **Caminho crítico: verificação da empresa DW no Business Manager** (concluída; visto no painel em 07/12).
   - Janela de 24 h desde a última mensagem da pessoa; quem chega por anúncio "Click to Instagram Direct" abre até 7 dias.
     Fora da janela o bot não manda nada.
   - Texto de saída ≤ 1000 bytes UTF-8 por mensagem.
@@ -106,7 +111,7 @@ Pessoa no Direct ──▶ Meta ──webhook──▶ POST /webhooks/instagram 
 - **handlers/external.ts** — `GET /webhooks/instagram` (handshake `hub.challenge` com `hub.verify_token`) e
   `POST /webhooks/instagram` (confere `X-Hub-Signature-256` = `sha256=` HMAC do corpo cru com o App Secret, antes de
   qualquer parse; assinatura errada = 401 e nada gravado). Fora do `Handler` com zod se ele não expuser o corpo cru.
-- **Adaptadores (infra, inglês):** `InstagramMessenger` (Send API `POST graph.instagram.com/<versão>/me/messages`),
+- **Adaptadores (infra, inglês):** `InstagramMessenger` (`POST graph.facebook.com/<versão>/<INSTAGRAM_ACCOUNT_ID>/messages`),
   `ClaudeLlm` (SDK `@anthropic-ai/sdk`, dependência nova; modelo por `ATENDIMENTO_MODELO`). Mocks no `registry.ts`.
 - Migration nova, só aditiva: tabelas `conversa` e `mensagem`, e quatro colunas anuláveis em `empreendimento` (D-17).
 - **Chave geral:** `ATENDIMENTO_LIGADO=false` grava o que chega e não responde nada. Nasce desligada.
@@ -251,7 +256,19 @@ Cada uma é uma PR. A 1 e a 2 são independentes; as outras seguem a ordem.
 6. **Privacidade e limpeza:** página `/privacidade` (atendimento, separada dos `/termos` do app, que têm versão e aceite),
    rotina de 12 meses, e a conversa na exclusão pedida pelo titular.
 7. **Ir ao ar:** variáveis no Render, teste com contas de teste da Meta, app em modo Live, ligar a chave. No primeiro teste
-   real, guardar o eco cru para conferir se o `mid` é o `message_id` do envio (D-25).
+   real, guardar o eco cru para conferir se o `mid` é o `message_id` do envio (D-25). Duas travas antes de ligar a chave, testadas com ela
+   **desligada** (a API grava o que chega e não responde) e com a conta da DW já assinada no webhook ("Antes do código", item 2).
+   Sem a assinatura não chega nada, e as duas travas dariam a conclusão errada:
+   - **O eco da equipe tem de chegar no teste real.** Alguém da DW responde pelo app do Instagram, e a conversa tem de ir para
+     `COM_PESSOA`, com **essa** mensagem gravada como `EQUIPE`. A chamada manual da outra trava também volta como eco e deixa a
+     conversa igual: ela não cumpre esta. Sem o eco, a Duda não sabe que a equipe entrou e fala por cima do corretor. A documentação do login
+     unificado não confirma o eco. Se ele não chegar, `ATENDIMENTO_LIGADO` continua desligada.
+   - **App Review em aberto.** Com o app publicado, mandar uma DM de uma conta **sem papel no app**. A mensagem tem de chegar, e
+     uma resposta tem de sair para essa conta. A resposta vai por uma chamada manual ao caminho de `urlDoEnvio`, só para ela (o
+     id é o `contato` da conversa gravada): isso confirma também o caminho do envio, sem a Duda responder a mais ninguém. Se a
+     chegada ou o envio falhar por acesso, pedir o review. A Meta fala em até uma semana depois do envio.
+
+   Com as duas cumpridas, ligar a chave é decisão do Gabriel.
 
 ## Para quem constrói decidir
 
@@ -265,15 +282,21 @@ Atribuição pelo `contextInfo.externalAdReply.sourceId` da mensagem. Design pr�
 
 ## Antes do código (fora do repo)
 
-1. Verificação da empresa DW no Business Manager (Gabriel).
-2. Criar o app na Meta com a conta que gerencia a DW, adicionar o produto Instagram, ligar @dwimoveisjp, gerar o token.
+1. Verificação da empresa DW no Business Manager: concluída.
+2. App "DW Atendimento" criado na Meta em 07/12, com o login unificado. Falta ligar @dwimoveisjp, ligar "Permitir acesso às
+   mensagens" na conta (sem isso a API recusa com o erro #200), gerar o token e pegar o id da conta
+   (`GET /me/assigned_instagram_accounts?fields=id,username`). Com o id, **assinar a conta no webhook**: configurar a URL no painel
+   não basta, falta o `POST graph.facebook.com/<versão>/<INSTAGRAM_ACCOUNT_ID>/subscribed_apps` com `subscribed_fields=messages`.
 3. Página `/privacidade` publicada (entrega 6; o app Live pede a URL).
-4. Variáveis no Render: `INSTAGRAM_APP_SECRET`, `INSTAGRAM_VERIFY_TOKEN`, `INSTAGRAM_TOKEN`, `ANTHROPIC_API_KEY`,
-   `ATENDIMENTO_MODELO`, `ATENDIMENTO_LIGADO`.
+4. Variáveis no Render: `INSTAGRAM_APP_SECRET` (a chave do app da Meta, em Configurações do app > Básico, e não a do app do
+   Instagram), `INSTAGRAM_VERIFY_TOKEN`, `INSTAGRAM_TOKEN`, `INSTAGRAM_ACCOUNT_ID` (só dígitos), `ANTHROPIC_API_KEY`,
+   `ATENDIMENTO_MODELO`, `ATENDIMENTO_AVISO_PARA`, `ATENDIMENTO_LIGADO`.
 
 ## Em aberto
 
-- Confirmar, ao criar o app, se a conta da própria DW recebe o webhook sem App Review (a leitura de 28/11 diz que sim). Se pedir, o
+- Se o token gerado no painel serve em produção e quando vence. A Meta o chama de token de teste.
+- Se a DW precisa de App Review para atender qualquer pessoa. A leitura de 28/11 dizia que não; a de 07/12 achou páginas da Meta
+  que se contradizem. O teste de "Ir ao ar" responde. Se pedir, o
   código não muda; muda o prazo.
 
 ## Lead sem cliente: guarda e exclusão (D-35)
