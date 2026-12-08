@@ -7,7 +7,7 @@ import type { AcaoDoErro } from '../telas/acaoDoErro'
  * da entrada (o navegador o guarda por entrada, também depois de recarregar): sem ele, a tela foi aberta por link
  * direto e não há o que desfazer.
  */
-export type Atras = { explorar?: number; detalhe?: number; compra?: number }
+export type Atras = { explorar?: number; detalhe?: number; compra?: number; origem?: number }
 
 declare module '@tanstack/react-router' {
 	interface HistoryState {
@@ -99,6 +99,15 @@ export function voltarAMinhaCompra(router: Router) {
 	const { compra } = atrasDaqui(router)
 	if (compra) return router.history.go(-compra)
 	return router.navigate({ to: '/minha-compra', replace: true, state: { transicao: 'voltar' } })
+}
+
+/** A Duda abre por cima do Perfil ou do Explorar, e a seta desfaz; aberta por link direto, dá lugar ao Explorar. */
+export const abrirDuda = (router: Router) => router.navigate({ to: '/duda', state: { atras: { origem: 1 } } })
+
+export function voltarDaDuda(router: Router) {
+	const { origem } = atrasDaqui(router)
+	if (origem) return router.history.go(-origem)
+	return router.navigate({ to: '/explorar', replace: true, state: { transicao: 'voltar' } })
 }
 
 /**

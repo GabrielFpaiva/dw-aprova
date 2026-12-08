@@ -1,5 +1,6 @@
 import {
 	ChatCircle,
+	ChatCircleDots,
 	FileText,
 	Hourglass,
 	type Icon,
@@ -46,6 +47,8 @@ type Props = {
 	 * aviso conta dali). Sem ele, o sino vazio e fechado: o das stories medidas na régua.
 	 */
 	sino?: SinoDoExplorar
+	/** O botão da Duda, por cima da lista. Ausente com o chat desligado na API, e nas stories medidas na régua. */
+	aoAbrirDuda?: () => void
 }
 
 export type SinoDoExplorar = {
@@ -189,6 +192,7 @@ export function Explorar({
 	aoIrPara,
 	saudacao = SAUDACAO_DO_DESENHO,
 	sino = SINO_VAZIO,
+	aoAbrirDuda,
 }: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
@@ -318,6 +322,18 @@ export function Explorar({
 					</section>
 				</div>
 			</div>
+			{aoAbrirDuda && (
+				<div className="relative">
+					<button
+						type="button"
+						onClick={aoAbrirDuda}
+						className="absolute right-6 bottom-4 flex h-12 items-center gap-2 rounded-full bg-green-dark px-5 font-bold text-corpo text-surface shadow-cartao"
+					>
+						<ChatCircleDots weight="bold" size={22} aria-hidden="true" />
+						Tirar dúvida
+					</button>
+				</div>
+			)}
 			<BarraDeBaixo ativa="explorar" aoIr={aoIrPara} />
 		</main>
 	)

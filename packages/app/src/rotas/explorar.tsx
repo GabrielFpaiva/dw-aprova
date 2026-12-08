@@ -28,6 +28,7 @@ import { Detalhe } from '../telas/Detalhe'
 import { Explorar, type SinoDoExplorar } from '../telas/Explorar'
 import { ResultadoPodeContinuar } from '../telas/ResultadoPodeContinuar'
 import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
+import { useAbrirDuda } from './duda'
 
 /**
  * As rotas da análise e do explorar ligam as telas puras à API. O contexto vem do router com o tipo declarado, e as
@@ -130,6 +131,7 @@ export function RotaDoExplorar(): JSX.Element {
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	// task 114: o nome é enfeite da saudação; a leitura que falha só a deixa sem nome, e a tela segue
 	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
+	const aoAbrirDuda = useAbrirDuda()
 	const [frase] = useState(() => fraseDestaAbertura())
 	const digitar = useDigitarUmaVez()
 	// o toque num aviso leva aonde leva o toque na notificação; é a aba Minha compra, então troca a entrada
@@ -160,6 +162,7 @@ export function RotaDoExplorar(): JSX.Element {
 			aoIrPara={caminho => void irParaAba(router, caminho)}
 			saudacao={{ nome: primeiroNome(dados.data?.nome ?? null), frase, digitar, aguardando: dados.isPending }}
 			sino={sino}
+			aoAbrirDuda={aoAbrirDuda}
 		/>
 	)
 }

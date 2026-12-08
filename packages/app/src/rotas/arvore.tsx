@@ -20,6 +20,7 @@ import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
 import { InstalarNoCelular } from '../ui/InstalarNoCelular'
 import { RotaDaMinhaCompra, RotaDoPerfil, RotaDosMeusDocumentos } from './compra'
+import { RotaDaDuda } from './duda'
 import {
 	RotaDaAbertura,
 	RotaDoCodigo,
@@ -207,6 +208,7 @@ export const rotas = {
 	minhaCompra: protegida('/minha-compra', RotaDaMinhaCompra),
 	meusDocumentos: protegida('/minha-compra/documentos', RotaDosMeusDocumentos),
 	perfil: protegida('/perfil', RotaDoPerfil),
+	duda: protegida('/duda', RotaDaDuda),
 	identidade: protegida('/identidade', RotaDaIdentidade),
 	capturaDaIdentidade: protegida('/identidade/captura', RotaDaCaptura),
 	identidadeNaoConfirmada: createRoute({

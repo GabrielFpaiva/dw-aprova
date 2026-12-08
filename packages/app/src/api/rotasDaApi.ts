@@ -67,6 +67,14 @@ export function criarApi(c: Cliente) {
 		 */
 		encerrarSessao: (refreshToken: string) =>
 			c.pedir<{ encerrada: true }>('/clientes/sessao/encerrar', post({ refreshToken }), publico),
+		/** O chat da Duda vai sem o token: a conversa não se liga ao cadastro (C-6 da spec dela). */
+		situacaoDoChat: () => c.pedir<{ ligado: boolean }>('/chat', {}, publico),
+		conversarNoChat: (p: { texto: string; sessao?: string }) =>
+			c.pedir<{ sessao: string; respostas: string[]; whatsapp: boolean }>(
+				'/chat/mensagens',
+				{ ...post({ canal: 'APP', ...p }), signal: AbortSignal.timeout(60_000) },
+				publico,
+			),
 		listarMeusDocumentos: () => c.pedir<RespostaDosMeusDocumentos>('/meus-documentos'),
 		iniciarEnvioDaLeva: (p: {
 			tipo: string

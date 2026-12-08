@@ -2,7 +2,7 @@ import { WHATSAPP } from '@/lib/conteudo'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 
 /** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
-export const PRIVACIDADE_VIGENTE = '2026-12.4'
+export const PRIVACIDADE_VIGENTE = '2026-12.5'
 
 /** D-34: só o canal. Se um dia houver nome, ele entra na linha do contato, abaixo da empresa. */
 const CONTATO_DE_PRIVACIDADE = 'suporte@dwimoveisjp.com.br'
@@ -19,12 +19,12 @@ export function Privacidade() {
 	return (
 		<article className="termos" data-versao={PRIVACIDADE_VIGENTE}>
 			<header className="termos-topo">
-				<h1>Privacidade no Instagram e no chat do site</h1>
+				<h1>Privacidade no Instagram e no chat da Duda</h1>
 				<span className="fim-da-capa" data-fim-da-capa aria-hidden="true" />
 			</header>
 			<p>
 				Esta página vale para quem conversa com a DW Imóveis pelo Direct do Instagram, no perfil @dwimoveisjp,
-				ou pelo chat da Duda neste site. O aplicativo da DW tem um texto próprio, nos{' '}
+				ou pelo chat da Duda, neste site e no aplicativo. O aplicativo da DW tem um texto próprio, nos{' '}
 				<a href="/termos">termos do app</a>.
 			</p>
 			<p>Responsável pelos dados: DW IMOVEIS LTDA, CNPJ 63.428.505/0001-71, João Pessoa (PB).</p>
@@ -76,7 +76,7 @@ export function Privacidade() {
 				</li>
 			</ul>
 
-			<h2>O que muda no chat do site</h2>
+			<h2>O que muda no chat</h2>
 			<ul>
 				<li>
 					Você não precisa se identificar, e a Duda não pergunta a sua renda. Se quiser que a DW chame você,
@@ -86,6 +86,11 @@ export function Privacidade() {
 					O seu navegador recebe um código que liga as suas mensagens à mesma conversa. O sistema da DW guarda
 					só uma versão embaralhada dele, que não diz quem você é. No navegador, o código e a conversa ficam
 					até você fechar a aba.
+				</li>
+				<li>
+					No aplicativo, a conversa não fica ligada ao seu cadastro. A Duda não vê o seu CPF, os seus
+					documentos nem a sua compra, e não anota o seu contato. A conversa sai do celular quando você fecha
+					o aplicativo ou sai da conta.
 				</li>
 				<li>As mensagens do chat não passam pela Meta.</li>
 				<li>
