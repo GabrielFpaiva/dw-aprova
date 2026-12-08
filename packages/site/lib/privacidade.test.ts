@@ -153,8 +153,9 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		)
 		expect(usecase).toContain("createHash('sha256').update(sessao)")
 		const doSite = readFileSync(join(import.meta.dir, 'chat.ts'), 'utf8')
-		expect(doSite).toContain('sessionStorage.setItem')
-		expect(doSite).not.toContain('localStorage.setItem')
+		// a conversa vai para a aba; o `localStorage` guarda só que o balão já foi visto
+		expect(doSite).toContain('sessionStorage.setItem(CHAVE,')
+		expect(doSite).not.toContain('localStorage.setItem(CHAVE,')
 	})
 
 	it('diz que a Anthropic também recebe o anúncio', () => {
