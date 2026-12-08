@@ -135,6 +135,28 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).toContain(`Se a Duda passou você ${quando} o cadastro`)
 	})
 
+	it('diz o que muda no chat do site: sem identificação, o código embaralhado e como achar a conversa', () => {
+		const chat = texto.slice(texto.indexOf('O que muda no chat do site'), texto.indexOf('Para que servem'))
+		expect(texto).toContain('ou pelo chat da Duda neste site')
+		for (const trecho of [
+			'a Duda não pergunta a sua renda',
+			'só uma versão embaralhada dele',
+			'até você fechar a aba',
+			'não passam pela Meta',
+			'conte o dia, a hora e o que você escreveu',
+		])
+			expect(chat).toContain(trecho)
+		// o que a página afirma é o que o código faz: o hash na API e o armazenamento da aba no site
+		const usecase = readFileSync(
+			join(import.meta.dir, '../../api/src/atendimento/usecases/ConversarNoChat.ts'),
+			'utf8',
+		)
+		expect(usecase).toContain("createHash('sha256').update(sessao)")
+		const doSite = readFileSync(join(import.meta.dir, 'chat.ts'), 'utf8')
+		expect(doSite).toContain('sessionStorage.setItem')
+		expect(doSite).not.toContain('localStorage.setItem')
+	})
+
 	it('diz que a Anthropic também recebe o anúncio', () => {
 		expect(texto).toMatch(/Anthropic[^.]*\. Para escrever as respostas, ela recebe[^.]*anúncio/)
 	})
