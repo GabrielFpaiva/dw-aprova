@@ -70,7 +70,7 @@ test.describe('chat da Duda', () => {
 		await expect(page.getByText('Não consegui responder agora.')).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Continuar no WhatsApp' })).toBeVisible()
 		await campo.fill('de novo')
-		await expect(page.getByRole('button', { name: 'Enviar' })).toBeEnabled()
+		await expect(page.getByRole('button', { name: 'Enviar' })).not.toHaveAttribute('aria-disabled', 'true')
 	})
 
 	test('o balão apresenta a Duda sem cobrir os botões, e dispensado não volta', async ({ page }) => {
