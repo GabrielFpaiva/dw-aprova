@@ -7,6 +7,7 @@ export const ESPERA_DO_CHAT_MS = 60_000
 
 export const TEXTOS_DO_CHAT = {
 	abrir: 'Tirar dúvida',
+	balao: 'Oi, eu sou a Duda! Posso ajudar?',
 	titulo: 'Duda',
 	apresentacao: 'Assistente automática da DW',
 	saudacao: 'Oi! Sou a Duda. Pode perguntar sobre os imóveis da DW ou sobre como comprar o seu.',
@@ -93,6 +94,27 @@ export async function perguntar(
 		return { sessao: lida.sessao, falas: [...falas, ...novas] }
 	} catch {
 		return semResposta
+	}
+}
+
+const CHAVE_DO_BALAO = 'dw-chat-balao'
+/** O balão espera a pessoa olhar a página antes de chamar. */
+export const ESPERA_DO_BALAO_MS = 4000
+
+/** Se o balão da Duda já foi fechado ou usado neste navegador. Sem armazenamento, conta como visto: não insiste a cada página. */
+export function balaoVisto(): boolean {
+	try {
+		return localStorage.getItem(CHAVE_DO_BALAO) === '1'
+	} catch {
+		return true
+	}
+}
+
+export function dispensarBalao(): void {
+	try {
+		localStorage.setItem(CHAVE_DO_BALAO, '1')
+	} catch {
+		// sem armazenamento, `balaoVisto` já responde que sim
 	}
 }
 
