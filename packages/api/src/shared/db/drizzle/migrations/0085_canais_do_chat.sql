@@ -1,0 +1,2 @@
+ALTER TABLE "conversa" DROP CONSTRAINT "conversa_canal_valido";--> statement-breakpoint
+ALTER TABLE "conversa" ADD CONSTRAINT "conversa_canal_valido" CHECK ("conversa"."canal" in ('INSTAGRAM', 'WHATSAPP', 'SITE', 'APP'));

@@ -15,7 +15,15 @@ import {
 	MockLlm,
 	MockMensagemRepository,
 } from './repositories'
-import { ApagarMensagensAntigas, EntregarLead, EnviarMensagem, ReceberMensagem, Responder } from './usecases'
+import {
+	ApagarMensagensAntigas,
+	ConversarNoChat,
+	EntregarLead,
+	EnviarMensagem,
+	ReceberMensagem,
+	Responder,
+	SituacaoDoChat,
+} from './usecases'
 
 const usecases = [
 	{ token: ReceberMensagem, instance: ReceberMensagem },
@@ -23,6 +31,8 @@ const usecases = [
 	{ token: Responder, instance: Responder },
 	{ token: EntregarLead, instance: EntregarLead },
 	{ token: ApagarMensagensAntigas, instance: ApagarMensagensAntigas },
+	{ token: ConversarNoChat, instance: ConversarNoChat },
+	{ token: SituacaoDoChat, instance: SituacaoDoChat },
 	{ token: Atendente, instance: Atendente },
 	{ token: AvisoAoResponsavel, instance: AvisoAoResponsavel },
 ]

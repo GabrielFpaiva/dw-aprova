@@ -1,3 +1,4 @@
+import { ehDoChat } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConversaRepository } from '@atendimento/repositories'
@@ -31,7 +32,7 @@ export const EntregarLeadOutputSchema = z.object({ leadId: z.string(), novo: z.b
 
 /**
  * O lead da conversa qualificada, na fila do Gerente ("O lead no Hub" da spec): `NOVO`, sem cliente, de origem
- * `INSTAGRAM`, com o anúncio e o resumo da qualificação na observação (D-6, D-18). O mesmo WhatsApp já na fila é o mesmo
+ * `INSTAGRAM` (`SITE`, no chat), com o anúncio e o resumo da qualificação na observação (D-6, D-18). O mesmo WhatsApp já na fila é o mesmo
  * lead (`LeadRepository.capturar`), e a observação dele só é preenchida se estiver vazia. O lead parado como
  * `SEM_POSSIBILIDADE` volta à fila como `NOVO`, com o resumo da Duda (D-29).
  *
@@ -70,7 +71,7 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 			nome: nome ?? '',
 			telefone: telefone ?? '',
 			observacao,
-			origem: OrigemDoLead.INSTAGRAM,
+			origem: ehDoChat(conversa.canal) ? OrigemDoLead.SITE : OrigemDoLead.INSTAGRAM,
 			anuncio,
 		})
 		const gravado = await this.leads.capturar(recebido, tx)
