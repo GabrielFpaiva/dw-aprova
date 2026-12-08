@@ -177,6 +177,15 @@ describe('a identidade do celular na jornada', () => {
 		expect(storage.enviados.size).toBe(0)
 	})
 
+	it('a 2026-12 e a 2026-12.2 valem como aceite do rosto: a troca dos termos não trava ninguém', async () => {
+		// a segunda passa pelos termos e para adiante, porque a jornada já andou com a primeira
+		for (const versao of ['2026-12', '2026-12.2']) {
+			const comVersao = { ...corpo(), consentimento: { versao } }
+			const r = (await registrar.execute(comVersao, CTX).catch(e => e)) as { code?: string }
+			expect(r.code).not.toBe('TERMOS_DESATUALIZADOS')
+		}
+	})
+
 	it('consentimento de versão antiga: TERMOS_DESATUALIZADOS, antes de qualquer upload', async () => {
 		const velho = { ...corpo(), consentimento: { versao: '2026-10' } }
 		expect(await codigo(registrar.execute(velho, CTX))).toBe('TERMOS_DESATUALIZADOS')
