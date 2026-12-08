@@ -4,9 +4,16 @@ import { cliqueSimples } from '../lib/clique'
 
 export type Aba = 'explorar' | 'compra' | 'duda' | 'perfil'
 
-const ABAS: { aba: Aba; rotulo: string; caminho: string; icone: Icon; peso?: 'bold' }[] = [
+const ABAS: {
+	aba: Aba
+	rotulo: string /** Com quatro abas, o nome inteiro não cabe numa linha. */
+	curto?: string
+	caminho: string
+	icone: Icon
+	peso?: 'bold'
+}[] = [
 	{ aba: 'explorar', rotulo: 'Explorar', caminho: '/explorar', icone: MagnifyingGlass, peso: 'bold' },
-	{ aba: 'compra', rotulo: 'Minha compra', caminho: '/minha-compra', icone: ClipboardText },
+	{ aba: 'compra', rotulo: 'Minha compra', curto: 'Compra', caminho: '/minha-compra', icone: ClipboardText },
 	{ aba: 'duda', rotulo: 'Duda', caminho: '/duda', icone: ChatCircleDots },
 	{ aba: 'perfil', rotulo: 'Perfil', caminho: '/perfil', icone: User },
 ]
@@ -20,7 +27,6 @@ export const ChatLigado = createContext(false)
  * não tem a aba Notificações (fora da 31, decisão 4).
  */
 export function BarraDeBaixo({ ativa, aoIr }: { ativa: Aba; aoIr: (caminho: string) => void }) {
-	// com quatro abas, a largura vai pelo nome: em partes iguais, "Minha compra" quebrava em duas linhas
 	const comDuda = useContext(ChatLigado) || ativa === 'duda'
 	return (
 		<nav
@@ -28,22 +34,25 @@ export function BarraDeBaixo({ ativa, aoIr }: { ativa: Aba; aoIr: (caminho: stri
 			className="barra-de-baixo pe-da-barra-de-baixo flex w-full shrink-0 items-start rounded-t-3xl border-divider border-t bg-surface px-2 pt-3"
 		>
 			{ABAS.filter(({ aba }) => aba !== 'duda' || comDuda).map(
-				({ aba, rotulo, caminho, icone: Icone, peso }) => {
+				({ aba, rotulo, curto, caminho, icone: Icone, peso }) => {
 					const atual = aba === ativa
 					return (
 						<a
 							key={aba}
 							href={caminho}
+							aria-label={rotulo}
 							aria-current={atual ? 'page' : undefined}
 							onClick={e => {
 								if (!cliqueSimples(e)) return
 								e.preventDefault()
 								if (!atual) aoIr(caminho)
 							}}
-							className={`flex ${comDuda ? 'flex-auto whitespace-nowrap' : 'flex-1'} flex-col items-center gap-1.25 rounded-aba px-2 py-1.75 ${atual ? 'bg-green-dark text-surface' : 'text-ink-mute'}`}
+							className={`flex flex-1 flex-col items-center gap-1.25 rounded-aba px-2 py-1.75 ${atual ? 'bg-green-dark text-surface' : 'text-ink-mute'}`}
 						>
 							<Icone weight={peso} size={24} aria-hidden="true" />
-							<span className={`text-aba ${atual ? 'font-extrabold' : 'font-medium'}`}>{rotulo}</span>
+							<span className={`text-aba ${atual ? 'font-extrabold' : 'font-medium'}`}>
+								{(comDuda && curto) || rotulo}
+							</span>
 						</a>
 					)
 				},

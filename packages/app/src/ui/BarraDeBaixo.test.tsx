@@ -21,6 +21,6 @@ describe('BarraDeBaixo', () => {
 				).matchAll(/<span[^>]*>([^<]+)</g),
 			].map(m => m[1])
 		expect(rotulos(false)).toEqual(['Explorar', 'Minha compra', 'Perfil'])
-		expect(rotulos(true)).toEqual(['Explorar', 'Minha compra', 'Duda', 'Perfil'])
+		expect(rotulos(true)).toEqual(['Explorar', 'Compra', 'Duda', 'Perfil'])
 	})
 })
