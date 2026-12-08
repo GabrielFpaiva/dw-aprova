@@ -488,6 +488,17 @@ describe('hub · ordem da fila do Gerente (task 95)', () => {
 		)
 	})
 
+	it('a aba Vencendo o prazo do site é o valor que a API aceita', () => {
+		const fonte = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+			'utf-8',
+		)
+		const bloco = (
+			fonte.match(/export const FILTROS_DE_PRAZO = \[([^\]]+)\]/) as RegExpMatchArray
+		)[1] as string
+		expect([ABA_VENCENDO as string]).toEqual([...bloco.matchAll(/'([A-Z_]+)'/g)].map(m => m[1]))
+	})
+
 	it('a tela diz a ordem que a leitura aplicou; sem o campo, não oferece o botão', () => {
 		const inteiro = { triagem: null, atribuicao: null, origem: null, credito: null }
 		expect(recorteNaTela({ ...nada, ordem: 'ANTIGOS' }, { ...inteiro, ordem: 'ANTIGOS' })).toMatchObject({

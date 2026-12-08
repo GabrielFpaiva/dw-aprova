@@ -2114,7 +2114,9 @@ test('a 1440 o cabeçalho preso não cobre o menu ⋯ aberto', async ({ page }) 
 
 for (const largura of [901, 920, 960, 1024]) {
 	for (const papel of ['A02', 'B02'] as const) {
-		test(`${papel} a ${largura} px a tabela rola de lado no cartão, o thead não prende e a ação e o ⋯ da 1ª linha chegam à vista`, async ({
+		const rolagem =
+			papel === 'B02' ? 'a tabela rola de lado no cartão' : 'o cartão rola de lado se a tabela passar'
+		test(`${papel} a ${largura} px ${rolagem}, o thead não prende e a ação e o ⋯ da 1ª linha chegam à vista`, async ({
 			page,
 		}) => {
 			await abrirListaD(page, papel, largura, 500)
