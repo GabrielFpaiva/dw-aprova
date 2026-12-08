@@ -378,7 +378,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 				}
 				rodada.entregar = true
 				return ehDoChat(copia.canal)
-					? 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso.'
+					? 'Pronto: o contato foi passado à equipe da DW, que chama no WhatsApp. Diga isso.'
 					: 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso e mande o app.'
 			case 'barrar':
 				aplicar(conversa => conversa.barrada(chamada.motivo))
