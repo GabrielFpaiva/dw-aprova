@@ -19,7 +19,6 @@ import { Botao } from '../ui/Botao'
 import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { SemSituacao, useFocoNoTitulo } from '../ui/SemSituacao'
-import { useAbrirDuda } from './duda'
 
 /** O contexto do router, com o tipo declarado: a árvore importa este arquivo (M13 da frente 3). */
 const useContexto = (): Contexto => useRouter().options.context as Contexto
@@ -355,7 +354,6 @@ export function RotaDoPerfil(): JSX.Element {
 		queryKey: CHAVES.pedidoDeExclusao,
 		queryFn: () => api.obterMeuPedidoDeExclusao(),
 	})
-	const aoAbrirDuda = useAbrirDuda()
 	const [confirmando, setConfirmando] = useState(false)
 	const [erroDaExclusao, setErroDaExclusao] = useState<string | null>(null)
 	const encerrarSessao = async () => {
@@ -386,7 +384,6 @@ export function RotaDoPerfil(): JSX.Element {
 			dados={dados.data}
 			aoIr={caminho => void irParaAba(router, caminho)}
 			aoAbrirDocumentos={() => void abrirDocumentos(router, false)}
-			aoAbrirDuda={aoAbrirDuda}
 			aoSair={() => void sairAgora.executar()}
 			saindo={sairAgora.ocupado}
 			exclusao={{

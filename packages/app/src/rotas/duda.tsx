@@ -4,21 +4,8 @@ import type { JSX } from 'react'
 import { CHAVES, type Contexto } from '../contexto'
 import { lerMinhaCompra } from '../lib/compra'
 import { CONVERSA_VAZIA, type ConversaComADuda, esperandoADuda, perguntar, whatsappDaDuda } from '../lib/duda'
-import { abrirDuda, voltarDaDuda } from '../lib/navegacao'
+import { irParaAba } from '../lib/navegacao'
 import { AvisoDaDuda, Duda } from '../telas/Duda'
-
-/** O que abre a Duda, ou `undefined` com o chat desligado na API. A leitura que falha também esconde: nada depende dela. */
-export function useAbrirDuda(): (() => void) | undefined {
-	const router = useRouter()
-	const { api } = router.options.context as Contexto
-	const { data } = useQuery({
-		queryKey: CHAVES.chatLigado,
-		queryFn: () => api.situacaoDoChat(),
-		retry: false,
-		staleTime: 5 * 60_000,
-	})
-	return data?.ligado ? () => void abrirDuda(router) : undefined
-}
 
 /**
  * `/duda`: o chat (spec `2026-12-08-duda-no-site-e-no-app-design.md`). A conversa mora no cache das leituras, que o "Sair" limpa.
@@ -50,11 +37,11 @@ export function RotaDaDuda(): JSX.Element {
 		if (desta && guardada() === desta) queryClient.setQueryData(CHAVES.duda, respondida)
 	}
 
-	const aoVoltar = () => void voltarDaDuda(router)
+	const aoIr = (caminho: string) => void irParaAba(router, caminho)
 	if (!conversa.aceitou)
 		return (
 			<AvisoDaDuda
-				aoVoltar={aoVoltar}
+				aoIr={aoIr}
 				aoAceitar={() => queryClient.setQueryData(CHAVES.duda, { ...conversa, aceitou: true })}
 			/>
 		)
@@ -63,7 +50,7 @@ export function RotaDaDuda(): JSX.Element {
 			conversa={conversa}
 			urlDoWhatsapp={whatsappDaDuda(compra.data)}
 			aoEnviar={texto => void enviar(texto)}
-			aoVoltar={aoVoltar}
+			aoIr={aoIr}
 		/>
 	)
 }

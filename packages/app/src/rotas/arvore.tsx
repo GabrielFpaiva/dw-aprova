@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import {
 	createRootRouteWithContext,
 	createRoute,
@@ -18,6 +19,7 @@ import { rotaDaTela } from '../lib/telas'
 import { tiposParaORoteador } from '../lib/transicoes'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import { ChatLigado } from '../ui/BarraDeBaixo'
 import { InstalarNoCelular } from '../ui/InstalarNoCelular'
 import { RotaDaMinhaCompra, RotaDoPerfil, RotaDosMeusDocumentos } from './compra'
 import { RotaDaDuda } from './duda'
@@ -44,13 +46,24 @@ function ErroDaRota({ error }: { error: unknown }) {
 	return <TelaDeErro erro={error} aoAgir={acao => void agirNoErro(router, acao)} />
 }
 
-/** O aviso de instalar é global (vem do link da landing, em qualquer rota): a raiz é o único ponto sem tocar rota. */
+/**
+ * O aviso de instalar é global (vem do link da landing, em qualquer rota): a raiz é o único ponto sem tocar rota. A aba da
+ * Duda também se decide aqui, uma vez para todas as telas com a barra.
+ */
 function RaizDoApp() {
+	const { api } = raiz.useRouteContext()
+	// a leitura que falha só deixa a aba da Duda de fora
+	const chat = useQuery({
+		queryKey: CHAVES.chatLigado,
+		queryFn: () => api.situacaoDoChat(),
+		retry: false,
+		staleTime: 5 * 60_000,
+	})
 	return (
-		<>
+		<ChatLigado value={chat.data?.ligado === true}>
 			<Outlet />
 			<InstalarNoCelular />
-		</>
+		</ChatLigado>
 	)
 }
 

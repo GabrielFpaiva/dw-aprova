@@ -7,9 +7,9 @@ import {
 	PAGINA_DE_PRIVACIDADE,
 	TAMANHO_DA_MENSAGEM,
 } from '../lib/duda'
-import { BarraDeApp } from '../ui/BarraDeApp'
+import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Botao, BotaoLink } from '../ui/Botao'
-import { Apoio, Tela, Titulo } from '../ui/Tela'
+import { Apoio, Titulo } from '../ui/Tela'
 
 const PARA_FORA = { target: '_blank', rel: 'noopener noreferrer' }
 
@@ -17,21 +17,11 @@ const PARA_FORA = { target: '_blank', rel: 'noopener noreferrer' }
  * O aviso antes da conversa. A Apple (5.1.2(i)) pede dizer para onde o dado vai e ter a permissão antes de mandá-lo a uma IA
  * de terceiro: nada sai do aparelho antes do "Concordo".
  */
-export function AvisoDaDuda({ aoAceitar, aoVoltar }: { aoAceitar: () => void; aoVoltar: () => void }) {
+export function AvisoDaDuda({ aoAceitar, aoIr }: { aoAceitar: () => void; aoIr: (caminho: string) => void }) {
 	return (
-		<Tela
-			voltar={aoVoltar}
-			acoes={
-				<>
-					<Botao onClick={aoAceitar}>Concordo e quero conversar</Botao>
-					<Botao variante="secundario" onClick={aoVoltar}>
-						Agora não
-					</Botao>
-				</>
-			}
-		>
-			<div className="flex flex-col gap-4 px-6 pt-4 pb-6">
-				<Titulo>Antes de falar com a Duda</Titulo>
+		<main className="topo-seguro flex h-full flex-col bg-bg-warm">
+			<div data-rola className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-8 pb-6">
+				<Titulo menor>Antes de falar com a Duda</Titulo>
 				<Apoio>
 					A Duda é uma assistente de inteligência artificial. Ela tira dúvidas sobre os imóveis e sobre a
 					compra, e pode errar.
@@ -50,8 +40,12 @@ export function AvisoDaDuda({ aoAceitar, aoVoltar }: { aoAceitar: () => void; ao
 				>
 					Como cuidamos dos seus dados
 				</a>
+				<div className="mt-auto">
+					<Botao onClick={aoAceitar}>Concordo e quero conversar</Botao>
+				</div>
 			</div>
-		</Tela>
+			<BarraDeBaixo ativa="duda" aoIr={aoIr} />
+		</main>
 	)
 }
 
@@ -60,12 +54,12 @@ export function Duda({
 	conversa,
 	urlDoWhatsapp,
 	aoEnviar,
-	aoVoltar,
+	aoIr,
 }: {
 	conversa: ConversaComADuda
 	urlDoWhatsapp: string
 	aoEnviar: (texto: string) => void
-	aoVoltar: () => void
+	aoIr: (caminho: string) => void
 }) {
 	const [texto, setTexto] = useState('')
 	const fim = useRef<HTMLDivElement>(null)
@@ -84,9 +78,8 @@ export function Duda({
 	}
 	const parado = esperando || !texto.trim()
 	return (
-		<main className="topo-seguro pe-seguro flex h-full flex-col bg-bg-warm">
-			<BarraDeApp voltar={aoVoltar} />
-			<header className="shrink-0 px-6 pb-3">
+		<main className="topo-seguro flex h-full flex-col bg-bg-warm">
+			<header className="shrink-0 px-6 pt-4 pb-3">
 				<h1 className="font-bold text-ink text-titulo-menor">Duda</h1>
 				<p className="text-ink-soft text-nota">Assistente automática da DW</p>
 			</header>
@@ -148,6 +141,7 @@ export function Duda({
 			>
 				Falar com uma pessoa no WhatsApp
 			</a>
+			<BarraDeBaixo ativa="duda" aoIr={aoIr} />
 		</main>
 	)
 }

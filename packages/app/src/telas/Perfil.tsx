@@ -1,6 +1,5 @@
 import {
 	CaretRight,
-	ChatCircleDots,
 	EnvelopeSimple,
 	FileText,
 	HouseLine,
@@ -79,7 +78,6 @@ export function Perfil({
 	dados,
 	aoIr,
 	aoAbrirDocumentos,
-	aoAbrirDuda,
 	aoSair,
 	saindo,
 	exclusao,
@@ -87,8 +85,6 @@ export function Perfil({
 	dados: MeusDados | undefined
 	aoIr: (caminho: string) => void
 	aoAbrirDocumentos: () => void
-	/** Ausente com o chat desligado na API. */
-	aoAbrirDuda?: () => void
 	aoSair: () => void
 	saindo: boolean
 	exclusao: ExclusaoDaConta
@@ -108,9 +104,6 @@ export function Perfil({
 	const atalhos: { icone: Icon; texto: string; aoTocar: () => void }[] = [
 		{ icone: FileText, texto: 'Meus documentos', aoTocar: aoAbrirDocumentos },
 		{ icone: HouseLine, texto: 'Minha compra', aoTocar: () => aoIr('/minha-compra') },
-		...(aoAbrirDuda
-			? [{ icone: ChatCircleDots, texto: 'Tirar dúvida com a Duda', aoTocar: aoAbrirDuda }]
-			: []),
 	]
 	return (
 		<main className="flex h-full flex-col bg-bg-warm">

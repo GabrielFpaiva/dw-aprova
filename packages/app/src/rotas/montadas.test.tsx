@@ -752,6 +752,10 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			[...raiz.querySelectorAll('button')].find(
 				b => b.textContent?.trim() === rotulo || b.getAttribute('aria-label') === rotulo,
 			)
+		const aba = (raiz: HTMLElement, rotulo: string) =>
+			[...raiz.querySelectorAll('nav a')].find(a => a.textContent?.trim() === rotulo) as
+				| HTMLAnchorElement
+				| undefined
 		const apiDaDuda = (responder: () => Promise<unknown>, corretor: unknown = null) => {
 			const mandadas: unknown[] = []
 			const api = {
@@ -790,14 +794,14 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			enviar.click()
 		}
 
-		it('do Perfil, com o chat ligado: nada vai antes do "Concordo", e a seta volta ao Perfil', async () => {
+		it('com o chat ligado, a barra tem a aba dela: nada vai antes do "Concordo", e a conversa fica ao trocar de aba', async () => {
 			const { api, mandadas } = apiDaDuda(async () => ({
 				sessao: 's1',
 				respostas: ['Pode.'],
 				whatsapp: false,
 			}))
 			const { raiz, router, desmontar } = await montarEm('/perfil', api)
-			const atalho = await esperarAte(() => botao(raiz, 'Tirar dúvida com a Duda'))
+			const atalho = await esperarAte(() => aba(raiz, 'Duda'))
 			atalho.click()
 			await esperarAte(() =>
 				raiz.textContent?.includes('vão para a Anthropic, uma empresa dos Estados Unidos'),
@@ -807,18 +811,21 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			await escrever(raiz, 'Posso usar o FGTS?')
 			await esperarAte(() => raiz.textContent?.includes('Pode.'))
 			expect(mandadas).toEqual([{ texto: 'Posso usar o FGTS?' }])
-			botao(raiz, 'Voltar')?.click()
-			await esperarAte(() => router.state.location.pathname === '/perfil')
+			aba(raiz, 'Perfil')?.click()
+			await esperarAte(() => router.state.location.pathname === '/perfil' && aba(raiz, 'Duda'))
+			aba(raiz, 'Duda')?.click()
+			await esperarAte(() => raiz.textContent?.includes('Pode.'))
 			await desmontar()
 		})
 
-		it('com o chat desligado, o atalho não aparece', async () => {
+		it('com o chat desligado, a aba não aparece', async () => {
 			const { api } = apiDaDuda(async () => ({}))
 			const desligada = { ...api, situacaoDoChat: async () => ({ ligado: false }) } as Api
 			const { raiz, desmontar } = await montarEm('/perfil', desligada)
 			await esperarAte(() => botao(raiz, 'Meus documentos'))
 			await assentar()
-			expect(botao(raiz, 'Tirar dúvida com a Duda')).toBeUndefined()
+			expect(aba(raiz, 'Perfil')).toBeDefined()
+			expect(aba(raiz, 'Duda')).toBeUndefined()
 			await desmontar()
 		})
 
