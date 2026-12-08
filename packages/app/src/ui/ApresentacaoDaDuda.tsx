@@ -47,8 +47,8 @@ export function ApresentacaoDaDuda({ aoConversar }: { aoConversar: () => void })
 			onClose={fechar}
 			className="m-auto max-h-[90dvh] w-[calc(100%-48px)] max-w-85.5 overflow-y-auto rounded-dialogo bg-surface outline-none backdrop:bg-veu"
 		>
-			<div className="flex h-44 justify-center overflow-hidden bg-green-soft pt-4">
-				<img src="/mascote/cliente-explorar.png" alt="" className="h-full object-contain object-bottom" />
+			<div className="flex h-52 justify-center overflow-hidden bg-green-soft pt-3">
+				<img src="/mascote/duda-acenando.png" alt="" className="h-full object-contain object-bottom" />
 			</div>
 			<div className="flex flex-col gap-3 px-6 pt-5 pb-4">
 				<h2 id="duda-apresentacao" className="font-bold text-ink text-titulo-do-dialogo">
