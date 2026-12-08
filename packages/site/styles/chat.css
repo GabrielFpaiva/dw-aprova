@@ -6,6 +6,51 @@
 	/* acima do conteúdo e abaixo da barra (20) */
 	z-index: 15;
 }
+/* ao lado do botão, e não em cima: no celular, em cima fica o "Falar com um corretor" da home */
+.chat-balao {
+	position: fixed;
+	right: calc(max(16px, env(safe-area-inset-right)) + 164px);
+	bottom: calc(16px + env(safe-area-inset-bottom));
+	z-index: 15;
+	display: flex;
+	align-items: center;
+	min-height: 48px;
+	max-width: calc(100vw - 196px);
+	border-radius: 16px 16px 4px;
+	background: var(--color-surface);
+	color: var(--color-ink);
+	box-shadow: 0 12px 32px -8px rgb(11 27 51 / 0.45);
+}
+.chat-balao button {
+	min-height: 48px;
+	padding: 4px 0 4px 14px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.25;
+	text-align: left;
+	cursor: pointer;
+}
+.chat-balao .chat-balao-fechar {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 44px;
+	padding: 0;
+	color: var(--color-ink-soft);
+}
+.chat-balao :focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 2px;
+}
+@media (max-width: 359px) {
+	.chat-balao {
+		display: none;
+	}
+}
 .chat {
 	position: fixed;
 	inset: auto 24px 24px auto;

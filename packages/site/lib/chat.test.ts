@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+	balaoVisto,
 	CONVERSA_VAZIA,
 	chatLigado,
+	dispensarBalao,
 	gravarConversa,
 	lerConversa,
 	perguntar,
@@ -114,5 +116,10 @@ describe('a conversa no aparelho', () => {
 		Reflect.deleteProperty(globalThis, 'sessionStorage')
 		expect(lerConversa()).toEqual(CONVERSA_VAZIA)
 		gravarConversa(pergunta)
+	})
+
+	it('sem armazenamento, o balão conta como visto', () => {
+		expect(balaoVisto()).toBe(true)
+		dispensarBalao()
 	})
 })

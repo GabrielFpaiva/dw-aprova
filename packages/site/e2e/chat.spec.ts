@@ -73,6 +73,40 @@ test.describe('chat da Duda', () => {
 		await expect(page.getByRole('button', { name: 'Enviar' })).toBeEnabled()
 	})
 
+	test('o balão apresenta a Duda sem cobrir os botões, e dispensado não volta', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await comChat(page, true)
+		await page.goto('/')
+		const balao = page.getByRole('button', { name: 'Oi, eu sou a Duda! Posso ajudar?' })
+		await expect(balao).toBeVisible({ timeout: 15_000 })
+		const caixa = async (seletor: string) => {
+			const c = await page.locator(seletor).first().boundingBox()
+			if (!c) throw new Error(`${seletor} sem caixa`)
+			return c
+		}
+		const doBalao = await caixa('.chat-balao')
+		const abrir = await caixa('.chat-abrir')
+		expect(doBalao.x).toBeGreaterThanOrEqual(0)
+		expect(doBalao.x + doBalao.width).toBeLessThanOrEqual(abrir.x)
+		expect(doBalao.y).toBeGreaterThanOrEqual(
+			(await caixa('.lp-hero-acao')).y + (await caixa('.lp-hero-acao')).height,
+		)
+		await page.getByRole('button', { name: 'Dispensar a Duda' }).click()
+		await expect(balao).toHaveCount(0)
+		await page.reload()
+		await page.getByRole('button', { name: 'Tirar dúvida' }).waitFor()
+		await page.waitForTimeout(5000)
+		await expect(balao).toHaveCount(0)
+	})
+
+	test('tocar no balão abre a conversa', async ({ page }) => {
+		await comChat(page, true)
+		await page.goto('/duvidas')
+		await page.getByRole('button', { name: 'Oi, eu sou a Duda! Posso ajudar?' }).click({ timeout: 15_000 })
+		await expect(page.getByRole('dialog', { name: 'Duda' })).toBeVisible()
+		await expect(page.locator('.chat-balao')).toHaveCount(0)
+	})
+
 	test('a 390 px ocupa a tela sem rolagem lateral, e o Esc devolve o foco ao botão', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 })
 		await comChat(page, true)

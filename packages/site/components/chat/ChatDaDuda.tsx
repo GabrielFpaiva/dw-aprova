@@ -4,9 +4,12 @@ import { MessageCircle, Send, X } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { IconeZap } from '@/components/hero/icones'
 import {
+	balaoVisto,
 	CONVERSA_VAZIA,
 	type ConversaNoAparelho,
 	chatLigado,
+	dispensarBalao,
+	ESPERA_DO_BALAO_MS,
 	gravarConversa,
 	lerConversa,
 	perguntar,
@@ -29,11 +32,18 @@ export function ChatDaDuda() {
 	const [conversa, setConversa] = useState<ConversaNoAparelho>(CONVERSA_VAZIA)
 	const [texto, setTexto] = useState('')
 	const [esperando, setEsperando] = useState(false)
+	const [balao, setBalao] = useState(false)
 
 	useEffect(() => {
 		setConversa(lerConversa())
 		chatLigado().then(setLigado)
 	}, [])
+
+	useEffect(() => {
+		if (!ligado || balaoVisto()) return
+		const espera = setTimeout(() => setBalao(true), ESPERA_DO_BALAO_MS)
+		return () => clearTimeout(espera)
+	}, [ligado])
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: rola quando chega fala nova ou a espera começa
 	useEffect(() => {
@@ -41,6 +51,17 @@ export function ChatDaDuda() {
 	}, [conversa, esperando])
 
 	if (!ligado) return null
+
+	const fecharBalao = () => {
+		setBalao(false)
+		dispensarBalao()
+	}
+	const abrir = () => {
+		// quem abre antes de o balão aparecer já conheceu a Duda: a espera que sobrou não o mostra por cima
+		fecharBalao()
+		dialogo.current?.showModal()
+		fim.current?.scrollIntoView({ block: 'end' })
+	}
 
 	const guardar = (nova: ConversaNoAparelho) => {
 		setConversa(nova)
@@ -78,14 +99,26 @@ export function ChatDaDuda() {
 				type="button"
 				className="chat-abrir btn btn-cta btn-pill"
 				aria-haspopup="dialog"
-				onClick={() => {
-					dialogo.current?.showModal()
-					fim.current?.scrollIntoView({ block: 'end' })
-				}}
+				onClick={abrir}
 			>
 				<MessageCircle size={22} aria-hidden="true" />
 				{T.abrir}
 			</button>
+			{balao && !balaoVisto() && (
+				<div className="chat-balao">
+					<button type="button" onClick={abrir}>
+						{T.balao}
+					</button>
+					<button
+						type="button"
+						className="chat-balao-fechar"
+						aria-label="Dispensar a Duda"
+						onClick={fecharBalao}
+					>
+						<X size={18} aria-hidden="true" />
+					</button>
+				</div>
+			)}
 
 			{/* biome-ignore lint/a11y/useKeyWithClickEvents: o clique é no fundo; pelo teclado, o Esc do <dialog> fecha */}
 			<dialog
