@@ -197,8 +197,13 @@ describe('ConversarNoChat', () => {
 			{ ferramentas: [{ nome: 'entregar_lead', entrada: {} }] },
 			{ texto: 'Pronto! Um corretor vai chamar você.' },
 		)
-		const { respostas } = await usecase.execute({ canal: Canal.SITE, texto: 'sou a Carla, me chamem' })
+		const { respostas, whatsapp } = await usecase.execute({
+			canal: Canal.SITE,
+			texto: 'sou a Carla, me chamem',
+		})
 		expect(respostas).toEqual(['Pronto! Um corretor vai chamar você.'])
+		// quem não quer esperar, ou cujo WhatsApp já tinha lead parado, tem o botão
+		expect(whatsapp).toBe(true)
 		const [gravado] = await db.select().from(lead)
 		expect(gravado).toMatchObject({
 			nome: 'Carla Mendes',
