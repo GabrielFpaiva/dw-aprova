@@ -187,7 +187,7 @@
 	background: var(--color-green-dark);
 	color: #fff;
 }
-.chat-campo button:disabled {
+.chat-campo button[aria-disabled="true"] {
 	background: var(--color-divider);
 	color: var(--color-ink-soft);
 	cursor: default;

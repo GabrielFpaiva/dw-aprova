@@ -611,6 +611,8 @@ export const DADOS_POR_ACAO = {
 		novo: z.boolean(),
 		voltouAFila: z.literal(true).optional(),
 		passagem: z.literal(true).optional(),
+		/** Só no chat: o WhatsApp já tinha lead, e a conversa não se ligou a ele. */
+		jaExistia: z.literal(true).optional(),
 	}),
 	/**
 	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de

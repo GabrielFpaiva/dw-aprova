@@ -28,7 +28,7 @@ export const EntregarLeadInputSchema = z.object({
 	/** A conversa passou para a equipe com nome e WhatsApp: o lead nasce, e a conversa fica com a equipe (D-28). */
 	passagem: z.literal(true).optional(),
 })
-export const EntregarLeadOutputSchema = z.object({ leadId: z.string(), novo: z.boolean() })
+export const EntregarLeadOutputSchema = z.object({ leadId: z.string().nullable(), novo: z.boolean() })
 
 /**
  * O lead da conversa qualificada, na fila do Gerente ("O lead no Hub" da spec): `NOVO`, sem cliente, de origem
@@ -76,6 +76,17 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 		})
 		const gravado = await this.leads.capturar(recebido, tx)
 		const novo = gravado.id.value === recebido.id.value
+		// no chat ninguém prova que o WhatsApp é seu: o lead que já existe fica como está, e a conversa não se liga a ele.
+		// Senão o anônimo reabria o lead parado de outra pessoa e entrava na cópia dos dados dela (Vigia na #426)
+		if (ehDoChat(conversa.canal) && !novo) {
+			await this.auditar(tx, ctx, {
+				entidade: 'conversa',
+				entidadeId: conversa.id.value,
+				clienteId: null,
+				dados: { novo: false, jaExistia: true },
+			})
+			return { leadId: null, novo: false }
+		}
 		const voltouAFila = gravado.estado === EstadoLead.SEM_POSSIBILIDADE
 		if (voltouAFila) {
 			// D-29: a pessoa voltou a procurar a DW; o lead volta à fila com o resumo da Duda

@@ -1,4 +1,5 @@
 import { WHATSAPP } from '@/lib/conteudo'
+import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 import { TERMOS_VIGENTES } from '../../../api/src/identificacao/objects/termos'
 
 /**
@@ -60,7 +61,7 @@ export function Termos() {
 				A Duda é uma assistente de inteligência artificial que tira dúvidas sobre os imóveis e sobre a compra.
 				Usar é opcional, e ela pede a sua autorização antes da primeira mensagem. Para responder, as suas
 				mensagens vão para a Anthropic, uma empresa dos Estados Unidos. Elas ficam guardadas no sistema da DW
-				por 12 meses.
+				por {MESES_DE_GUARDA} meses.
 			</p>
 			<p>
 				A conversa não fica ligada ao seu cadastro: a Duda não vê o seu CPF, os seus documentos nem a sua

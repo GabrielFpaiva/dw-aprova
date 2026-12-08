@@ -186,7 +186,8 @@ export function ChatDaDuda() {
 							onChange={evento => setTexto(evento.target.value)}
 							onKeyDown={aoTeclar}
 						/>
-						<button type="submit" aria-label="Enviar" disabled={esperando || !texto.trim()}>
+						{/* `aria-disabled`, e não `disabled`: o nativo tira o foco do botão no meio da espera (Vigia na #427) */}
+						<button type="submit" aria-label="Enviar" aria-disabled={esperando || !texto.trim() || undefined}>
 							<Send size={20} aria-hidden="true" />
 						</button>
 					</form>

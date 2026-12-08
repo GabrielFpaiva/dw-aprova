@@ -209,6 +209,31 @@ describe('ConversarNoChat', () => {
 		expect(linha).toMatchObject({ estado: EstadoConversa.ENTREGUE, leadId: gravado?.id })
 	})
 
+	it('o WhatsApp que já tem lead: nada muda nele, e a conversa não se liga (Vigia na #426)', async () => {
+		const [parado] = await db
+			.insert(lead)
+			.values({
+				id: '0b0b0b0b-0000-4000-8000-000000000001',
+				nome: 'Outra Pessoa',
+				telefone: '83998761234',
+				estado: 'SEM_POSSIBILIDADE',
+				observacao: 'nota da equipe',
+			})
+			.returning()
+		llm.roteiro(
+			{ ferramentas: [{ nome: 'salvar_qualificacao', entrada: CONTATO }] },
+			{ ferramentas: [{ nome: 'entregar_lead', entrada: {} }] },
+			{ texto: 'Pronto.' },
+		)
+		await usecase.execute({ canal: Canal.SITE, texto: 'me chamem no 83 99876-1234' })
+		const leads = await db.select().from(lead)
+		expect(leads).toHaveLength(1)
+		expect(leads[0]).toMatchObject({ estado: 'SEM_POSSIBILIDADE', observacao: 'nota da equipe' })
+		const [linha] = await db.select().from(conversa)
+		expect(linha).toMatchObject({ estado: EstadoConversa.QUALIFICANDO, leadId: null })
+		expect(parado?.id).toBeString()
+	})
+
 	it('sem o nome, o lead não nasce', async () => {
 		llm.roteiro(
 			{ ferramentas: [{ nome: 'salvar_qualificacao', entrada: { ...CONTATO, nome: null } }] },
