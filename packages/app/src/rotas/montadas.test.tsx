@@ -818,6 +818,36 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			await desmontar()
 		})
 
+		it('no Explorar, a apresentação aparece uma vez por aparelho, e o botão leva à aba dela', async () => {
+			localStorage.removeItem('dw.duda.apresentada')
+			const { api } = apiDaDuda(async () => ({}))
+			const comExplorar = (ligado: boolean) =>
+				({
+					...api,
+					situacaoDoChat: async () => ({ ligado }),
+					vitrine: async () => ({ empreendimentos: [] }),
+					obterJornada: async () => ({ estado: 'PODE_CONTINUAR', telaAtual: '13-explorar' }),
+				}) as unknown as Api
+
+			const desligado = await montarEm('/explorar', comExplorar(false))
+			await esperarAte(() => desligado.raiz.textContent?.includes('Todos os apartamentos'))
+			await assentar()
+			expect(desligado.raiz.textContent).not.toContain('Oi, eu sou a Duda!')
+			await desligado.desmontar()
+
+			const primeira = await montarEm('/explorar', comExplorar(true))
+			;(await esperarAte(() => botao(primeira.raiz, 'Conversar com a Duda'))).click()
+			await esperarAte(() => primeira.router.state.location.pathname === '/duda')
+			await esperarAte(() => botao(primeira.raiz, 'Concordo e quero conversar'))
+			await primeira.desmontar()
+
+			const segunda = await montarEm('/explorar', comExplorar(true))
+			await esperarAte(() => aba(segunda.raiz, 'Compra'))
+			await assentar()
+			expect(segunda.raiz.textContent).not.toContain('Oi, eu sou a Duda!')
+			await segunda.desmontar()
+		})
+
 		it('com o chat desligado, a aba não aparece', async () => {
 			const { api } = apiDaDuda(async () => ({}))
 			const desligada = { ...api, situacaoDoChat: async () => ({ ligado: false }) } as Api
