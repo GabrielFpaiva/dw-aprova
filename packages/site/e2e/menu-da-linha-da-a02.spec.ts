@@ -681,6 +681,103 @@ test('o CPF da 2ª linha não quebra no meio a 901', async ({ page }) => {
 	expect(falhas).toEqual([])
 })
 
+/**
+ * 125-BC-fix6: o WhatsApp da 2ª linha do nome (B04, A02 da captura, D04/A03) segue a linha de base e a altura de linha
+ * do texto dela. O link da `main` é um `inline-flex` com o ícone de 17 px: dentro da 2ª linha de 14 px a linha de base
+ * do link passava a ser a do ícone, o texto "WhatsApp" subia ~4 px e a linha da tabela saía com 70 px contra 66 no pen.
+ * O par da prova é o mesmo lead com e sem cliente (sem cliente a 2ª linha leva o WhatsApp), com a origem e o CPF ao
+ * lado: o texto do link fica na linha de base do CPF vizinho, e a linha da tabela tem a altura da que não o tem.
+ */
+test('a 1440 o WhatsApp da 2ª linha fica na linha de base do texto', async ({ page }) => {
+	const falsa = await abrirA02(page, 1440)
+	const igual = { origem: 'INSTAGRAM', cpf: '•••.702.•••-••', estado: 'CONTATO_PENDENTE', ...COM_CAMILA }
+	falsa.antes = [
+		lead('l0a', 'Patrícia Com Whatsapp', { ...igual, clienteId: null }),
+		lead('l0b', 'Patrícia Sem Whatsapp', igual),
+	]
+	await page.reload()
+	await expect(linha(page, 'Patrícia Com Whatsapp')).toBeVisible()
+	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+
+	const medida = async (nome: string) =>
+		linha(page, nome).evaluate(tr => {
+			// o texto de uma parte da 2ª linha: o fundo da caixa do texto (mesma fonte, mesmo corpo) é o da linha de base
+			const fundoDoTexto = (no: Element | null) => {
+				const texto = [...(no?.childNodes ?? [])]
+					.reverse()
+					.find(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+				if (!texto) return null
+				const faixa = document.createRange()
+				faixa.selectNodeContents(texto)
+				return faixa.getBoundingClientRect().bottom
+			}
+			const segunda = tr.querySelector('[data-slot="segunda-linha"]')
+			return {
+				linha: tr.getBoundingClientRect().height,
+				segunda: segunda?.getBoundingClientRect().height ?? null,
+				larguraDaCelula: tr.querySelector('td')?.getBoundingClientRect().width,
+				link: fundoDoTexto(tr.querySelector('.dwhub-link-whatsapp')),
+				cpf: fundoDoTexto(tr.querySelector('[data-slot="cpf-do-lead"]')),
+			}
+		})
+	const com = await medida('Patrícia Com Whatsapp')
+	const sem = await medida('Patrícia Sem Whatsapp')
+
+	expect(com.link, 'o link do WhatsApp na 2ª linha da captura').not.toBeNull()
+	expect(sem.link, 'o lead com cliente não leva o WhatsApp').toBeNull()
+	expect(
+		Math.abs((com.link ?? 0) - (com.cpf ?? 0)),
+		`o texto do WhatsApp (${com.link}) e o CPF (${com.cpf})`,
+	).toBeLessThanOrEqual(1)
+	expect(
+		Math.abs((com.segunda ?? 0) - (sem.segunda ?? 0)),
+		`a 2ª linha com (${com.segunda}) e sem (${sem.segunda}), célula de ${com.larguraDaCelula}`,
+	).toBeLessThanOrEqual(1)
+	expect(
+		Math.abs(com.linha - sem.linha),
+		`a linha da tabela com (${com.linha}) e sem (${sem.linha}) o WhatsApp`,
+	).toBeLessThanOrEqual(1)
+})
+
+/**
+ * O controle do fix6: o link de WhatsApp fora da 2ª linha do nome (a coluna CONTATO do follow-up mensal) segue com o
+ * tamanho do pen (GEpDd): texto 16 px (`--texto-3`), ícone de 17 px, `inline-flex`.
+ */
+test('o link do WhatsApp fora da 2ª linha mantém o tamanho do pen', async ({ page }) => {
+	await abrirA02(page, 1440)
+	await page.route(`${API}/follow-ups`, route =>
+		json(route, {
+			itens: [
+				{
+					id: 'f1',
+					clienteId: 'c1',
+					cliente: 'Jéssica Oliveira',
+					telefone: '83999124477',
+					motivo: 'CREDITO_CONDICIONADO',
+					condicao: 'Entrada de 20%',
+					proximoContatoEm: '2026-10-30',
+					situacao: 'HOJE',
+					contatos: 0,
+					ultimoContatoEm: null,
+					corretor: { id: RODRIGO, nome: 'Rodrigo Caldas' },
+					daCarteira: true,
+				},
+			],
+			contagem: { total: 1, hoje: 1, atrasados: 0 },
+		}),
+	)
+	await page.goto('/dwhub/follow-ups')
+	const link = page.locator('.dwhub-tabela-linha').getByRole('link', { name: 'WhatsApp' })
+	await expect(link).toBeVisible()
+	const m = await link.evaluate(el => ({
+		dentroDaSegundaLinha: !!el.closest('[data-slot="segunda-linha"]'),
+		display: getComputedStyle(el).display,
+		fonte: getComputedStyle(el).fontSize,
+		icone: el.querySelector('svg')?.getBoundingClientRect().width,
+	}))
+	expect(m).toEqual({ dentroDaSegundaLinha: false, display: 'inline-flex', fonte: '16px', icone: 17 })
+})
+
 test('o clique no contêiner do menu não navega', async ({ page }) => {
 	await abrirA02(page, 1440)
 

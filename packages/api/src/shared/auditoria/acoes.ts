@@ -190,6 +190,17 @@ export const DADOS_POR_ACAO = {
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
 	/**
+	 * A rotina apagou o lead sem cliente sem contato desde `antesDe` (D-35): quantas conversas, envios e notificações saíram
+	 * com ele, e quantos pedidos do titular ficaram sem titular. Sem nome nem telefone.
+	 */
+	apagar_lead_sem_contato: z.object({
+		antesDe: z.string(),
+		conversas: z.number(),
+		envios: z.number(),
+		notificacoes: z.number(),
+		pedidos: z.number(),
+	}),
+	/**
 	 * O envio do lead a um corretor, com aceite em 5 minutos (task 63). `corretorNome` é da equipe, para a
 	 * A12 dizer para quem sem outra leitura; `expiraEm` em ISO.
 	 */
@@ -557,6 +568,53 @@ export const DADOS_POR_ACAO = {
 		/** Só quando o RG novo reavaliou a pré-análise que o cliente já tinha (task 106.5, o R4). */
 		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
+	// atendimento (Duda): nem texto, nem IGSID, nem anúncio; a entidade é a `conversa`
+	/** Mensagem do Direct que o webhook recebeu. `nova` falso: a Meta reentregou, ou era o eco do próprio bot. */
+	receber_mensagem: z.object({
+		autor: z.string(),
+		nova: z.boolean(),
+		estado: z.string(),
+	}),
+	/**
+	 * Uma rodada da Duda. `resultado`: `resposta`, `texto_fixo` (a IA falhou ou o teto de 40 respostas em 24 h, no
+	 * `motivo`), `desistiu` (a equipe entrou ou a pessoa escreveu de novo enquanto a IA pensava), `eco_corrigido` (a
+	 * conversa tinha ido para a equipe por um eco do próprio bot, e voltou) ou `nada`. `ferramentas`:
+	 * as que deram certo, na ordem.
+	 * Gravado antes de enviar: a entrega de cada parte está no `id_externo` da mensagem. `passagem`: a rodada passou a
+	 * conversa para a equipe (a hora e o motivo, sem dado pessoal); é dela que o e-mail ao Gabriel é reenviado ao subir.
+	 */
+	responder: z.object({
+		resultado: z.string(),
+		ferramentas: z.array(z.string()),
+		estado: z.string(),
+		partes: z.number(),
+		motivo: z.string().optional(),
+		passagem: z.object({ desde: z.string(), motivo: z.string() }).optional(),
+	}),
+	/**
+	 * A rotina apagou as mensagens que passaram da guarda de 12 meses (D-9): quantas, e de antes de quando. `conversaApagada`:
+	 * era a última, e a conversa inteira saiu junto (D-32).
+	 */
+	apagar_mensagens_antigas: z.object({
+		apagadas: z.number(),
+		antesDe: z.string(),
+		conversaApagada: z.literal(true).optional(),
+	}),
+	/**
+	 * A Duda entregou o lead da conversa (entrega 5). `novo` falso: o WhatsApp já estava na fila, e o lead é o mesmo.
+	 * `voltouAFila`: era um lead `SEM_POSSIBILIDADE`, que voltou como `NOVO` (D-29). `passagem`: nasceu quando a conversa
+	 * passou para a equipe, com nome e WhatsApp anotados (D-28).
+	 */
+	entregar_lead: z.object({
+		novo: z.boolean(),
+		voltouAFila: z.literal(true).optional(),
+		passagem: z.literal(true).optional(),
+	}),
+	/**
+	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de
+	 * enviar; a entrega de cada parte está no `id_externo` da mensagem. `ecoCorrigido`: como no `responder`.
+	 */
+	enviar_mensagem: z.object({ partes: z.number(), ecoCorrigido: z.literal(true).optional() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),
@@ -625,7 +683,20 @@ export const DADOS_POR_ACAO = {
 		avisados: z.array(z.string()),
 		noCadastro: z.array(z.string()).optional(),
 	}),
-	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
+	/**
+	 * `conversasApagadas`: só na eliminação, as conversas do Instagram que saíram do banco junto com a resposta. `leadApagado`: a
+	 * eliminação de um lead sem cliente o apagou na mesma transação (D-35, item 7).
+	 */
+	responder_pedido_titular: z.object({
+		tipo: z.string(),
+		email: z.string(),
+		conversasApagadas: z.number().optional(),
+		leadApagado: z.literal(true).optional(),
+		/** Com `leadApagado`: quantas outras eliminações abertas do lead foram respondidas junto (P1 da #421). */
+		respondidosJunto: z.number().optional(),
+		/** Respondida junto com esta eliminação, do mesmo lead (D-35, P1 da #421). */
+		junto: z.string().optional(),
+	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),
 	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram

@@ -267,12 +267,16 @@ export const abaDaUrl = (
 
 /**
  * A triagem e a atribuição que a tela mostra escolhidas: as da URL que a leitura diz ter aplicado, e só
- * elas (review da #192) — a leitura de outro recorte (a velha, à vista enquanto a nova lê) mostra "Todas".
- * Sem o `recorte` (a API de antes, que ignora os dois), `null`: a tela não oferece os filtros.
+ * elas (review da #192). Sem o `recorte` (a API de antes, que ignora os dois), `null`: a tela não oferece os filtros.
+ *
+ * `doCaminhoAnterior`: a leitura à vista é a do caminho anterior (`manterAoTrocar`, a nova ainda lê). O que ela aplicou
+ * não diz nada do pedido em voo, e o eco desfazia na hora a escolha no painel: enquanto a nova lê, vale o filtro da
+ * URL. Quando a leitura do pedido chega, o eco volta a decidir (a API que recusou ou normalizou o valor).
  */
 export function recorteNaTela(
 	filtros: FiltrosDosLeads,
 	recorte: RecorteDosLeads | undefined,
+	doCaminhoAnterior = false,
 ): {
 	triagem: TriagemNaFila | null
 	atribuicao: AtribuicaoNaFila | null
@@ -293,11 +297,13 @@ export function recorteNaTela(
 	const atribuicao = filtros.atribuicao ?? null
 	const origem = filtros.origem ?? null
 	const credito = filtros.credito ?? null
+	const vale = <T extends string>(pedido: T | null, aplicado: string | null | undefined): T | null =>
+		pedido !== null && (doCaminhoAnterior || aplicado === pedido) ? pedido : null
 	return {
-		triagem: triagem !== null && recorte.triagem === triagem ? triagem : null,
-		atribuicao: atribuicao !== null && recorte.atribuicao === atribuicao ? atribuicao : null,
-		origem: origem !== null && recorte.origem === origem ? origem : null,
-		credito: credito !== null && recorte.credito === credito ? credito : null,
+		triagem: vale(triagem, recorte.triagem),
+		atribuicao: vale(atribuicao, recorte.atribuicao),
+		origem: vale(origem, recorte.origem),
+		credito: vale(credito, recorte.credito),
 		comOrigemECredito: recorte.origem !== undefined && recorte.credito !== undefined,
 		ordem: umaDas(ORDENS_DA_FILA, recorte.ordem ?? null),
 		comOrdem: recorte.ordem !== undefined,

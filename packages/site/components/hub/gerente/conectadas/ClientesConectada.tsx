@@ -170,8 +170,11 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				// o `pagina.total` é o do recorte (aba, corretor, crédito e busca); enquanto a lista relê, sem número (D-2)
 				total={leitura.recarregando ? undefined : leitura.dados.pagina?.total}
 				filtroDeCredito={
-					// o crédito da URL só aparece escolhido se a leitura diz que o aplicou (review da #192)
-					leitura.dados.recorte ? { escolhido: creditoNaTela(credito, leitura.dados.recorte) } : undefined
+					// o crédito da URL só aparece escolhido se a leitura diz que o aplicou (review da #192); com a lista do
+					// caminho anterior à vista, é o pedido em voo (o da URL) que vale
+					leitura.dados.recorte
+						? { escolhido: creditoNaTela(credito, leitura.dados.recorte, leitura.doCaminhoAnterior) }
+						: undefined
 				}
 				clientes={leitura.dados.clientes.map(c => ({
 					id: c.id,

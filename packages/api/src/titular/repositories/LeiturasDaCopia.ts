@@ -49,6 +49,28 @@ export interface DadosDoTitular {
 		nome: string | null
 		telefone: string | null
 	}[]
+	/**
+	 * As conversas com a Duda ligadas ao lead do titular (D-33), pela mesma régua da eliminação (`apagarDoTitular`): a do
+	 * mesmo WhatsApp que ninguém ligou a ele fica de fora. As mensagens são as que ainda estão guardadas (D-9), na ordem em
+	 * que foram gravadas. Nunca o `mid` da Meta nem o eco.
+	 */
+	conversas: {
+		canal: string
+		/** O número da conta no Instagram (IGSID), ou o telefone no WhatsApp. */
+		contato: string
+		estado: string
+		desde: Date
+		/** "<id> · <título>", como no lead. */
+		anuncio: string | null
+		nome: string | null
+		telefone: string | null
+		rendaCentavos: number | null
+		carteiraAssinada: boolean | null
+		fgts: boolean | null
+		restricaoNoNome: boolean | null
+		interesse: string | null
+		mensagens: { autor: string; texto: string; em: Date }[]
+	}[]
 	interesses: {
 		imovel: string
 		estado: string

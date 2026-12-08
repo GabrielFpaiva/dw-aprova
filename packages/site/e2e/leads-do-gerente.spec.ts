@@ -289,7 +289,8 @@ test('trocar a aba enquanto a busca espera mantém as duas, e o espaço digitado
 	await expect
 		.poll(() => pedidos.at(-1))
 		.toBe('/hub/dono/leads?estado=NOVO&busca=Ana&ordem=RECENTES&pagina=1')
-	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO&busca=Ana$/)
+	// a que chega primeiro à URL depende da máquina: valem as duas ordens
+	await expect(page).toHaveURL(/\/dwhub\/leads\?(estado=NOVO&busca=Ana|busca=Ana&estado=NOVO)$/)
 	await expect(campo).toHaveValue('Ana ')
 })
 

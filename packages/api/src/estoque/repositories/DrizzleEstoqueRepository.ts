@@ -25,6 +25,10 @@ const toEmpreendimento = (r: typeof empreendimento.$inferSelect) =>
 		galeria: r.galeria,
 		publicado: r.publicado,
 		valor: r.valor,
+		parcelaAPartirDe: r.parcelaAPartirDe,
+		quartos: r.quartos,
+		metragem: r.metragem,
+		entrega: r.entrega,
 	})
 const toUnidade = (r: typeof unidade.$inferSelect) =>
 	Unidade.restore({
@@ -84,6 +88,7 @@ export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
 				galeria: e.galeria,
 				publicado: e.publicado,
 				valor: e.valor,
+				...e.informacoes,
 			})
 			.onConflictDoUpdate({
 				target: empreendimento.id,
@@ -95,6 +100,7 @@ export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
 					galeria: e.galeria,
 					publicado: e.publicado,
 					valor: e.valor,
+					...e.informacoes,
 					updatedAt: new Date(),
 				},
 			})
@@ -109,6 +115,7 @@ export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
 				caracteristicas: e.caracteristicas,
 				galeria: e.galeria,
 				valor: e.valor,
+				...e.informacoes,
 				updatedAt: new Date(),
 			})
 			.where(eq(empreendimento.id, e.id.value))

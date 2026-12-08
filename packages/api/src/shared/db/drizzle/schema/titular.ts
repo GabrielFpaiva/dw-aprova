@@ -97,6 +97,9 @@ export const tipoEventoPedidoTitular = pgEnum('tipo_evento_pedido_titular', [
  * `cliente_id` ou `lead_id`, nunca os dois (CHECK `pedido_titular_um_titular`). Quando o lead da captura
  * ganha cliente (`VincularLeadAoCliente`), os pedidos dele passam ao cliente na mesma transação: o pedido
  * aponta sempre para onde os dados da pessoa estão agora.
+ *
+ * O lead sem cliente apagado (D-35, 12 meses sem contato ou eliminação aceita) deixa os pedidos dele sem titular, com
+ * `titular_apagado_em`: o pedido é a prova de que a DW respondeu e fica. Só o pedido encerrado fica assim.
  */
 export const pedidoTitular = pgTable(
 	'pedido_titular',
@@ -121,6 +124,8 @@ export const pedidoTitular = pgTable(
 			.notNull()
 			.references(() => usuario.id),
 		encerradoEm: timestamp('encerrado_em', { withTimezone: true }),
+		/** Quando o titular (o lead sem cliente) foi apagado (D-35). Com ela, `cliente_id` e `lead_id` ficam nulos. */
+		titularApagadoEm: timestamp('titular_apagado_em', { withTimezone: true }),
 		/**
 		 * A cópia viva (entrega 2): as chaves no bucket de cópias, não no de documentos. Nulas quando
 		 * não há cópia, ou depois que a rotina a apaga. A URL assinada nunca é gravada.
@@ -136,7 +141,10 @@ export const pedidoTitular = pgTable(
 		index('pedido_titular_fila_idx').on(t.estado, t.venceEm),
 		index('pedido_titular_cliente_idx').on(t.clienteId),
 		index('pedido_titular_lead_idx').on(t.leadId),
-		check('pedido_titular_um_titular', sql`(${t.clienteId} is null) <> (${t.leadId} is null)`),
+		check(
+			'pedido_titular_um_titular',
+			sql`(${t.titularApagadoEm} is null and (${t.clienteId} is null) <> (${t.leadId} is null)) or (${t.titularApagadoEm} is not null and ${t.clienteId} is null and ${t.leadId} is null and ${t.estado} in ('RESPONDIDO', 'RECUSADO'))`,
+		),
 		check(
 			'pedido_titular_pausa_coerente',
 			sql`(${t.estado} = 'AGUARDANDO_TITULAR') = (${t.pausadoEm} is not null and ${t.estadoAntesDaPausa} is not null)`,

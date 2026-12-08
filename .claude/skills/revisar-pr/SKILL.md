@@ -107,6 +107,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   Todo "pula" precisa de uma saída manual que aceite o estado que ficou (`jornadaJaLiberada`). E todo
   caminho que aplica o resultado (o app também, sem sessão) passa quem responde pelo efeito.
   *#158, `LiberarContinuacao` e `AvaliarCreditoDaJornada`.*
+- **Trava "nenhum outro aberto" que conta o irmão do mesmo tipo.** A eliminação de um lead recusava a resposta com outro
+  pedido dele em aberto, e a segunda eliminação da mesma pessoa contava como "outro": as duas se recusavam, e a única saída
+  era recusar uma, sem motivo que servisse. Quando a trava exige "nenhum outro", teste dois iguais. Aqui a decisão foi
+  responder junto as outras eliminações (D-35). *Vigia na #421, `ResponderPedido.apagarOLead`.*
+- **Ação que trava a sua linha e depois as irmãs.** A resposta travava o seu pedido e só então os outros do lead: duas
+  respostas ao mesmo tempo, uma em cada eliminação, davam 40P01. Quem vai mexer em todas as irmãs trava todas primeiro, numa
+  ordem fixa, e só depois lê a sua com trava. *#421, `ResponderPedido.travarOLead`.*
 - **Leitura sem trava antes de gravar outro agregado.** Quem lê o lead a partir do cliente para mudá-lo
   (o crédito aprovado) trava a linha (`findByClienteIdForUpdate`), na ordem jornada → lead, senão um
   "Encerrar" simultâneo some. *#158, `AplicarResultadoDeCredito`.*
@@ -199,6 +206,33 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   conexão e as travas enquanto o provedor demora (sem prazo, para sempre), e o e-mail entregue antes de um
   rollback leva um código que nunca verifica. Grave, faça o commit, entregue depois com prazo (`entregarCodigo`),
   e diga o que acontece quando a entrega falha. *#269, `enviarCodigoDoDesafio`.*
+- **Rede "depois do commit" com a transação de quem chama.** O `withTransaction` reusa o `ctx.tx`: no usecase aninhado, o
+  fim do callback não é o commit, e o envio logo abaixo sai antes dele; um rollback apaga a linha do que já foi à pessoa.
+  Usecase que fala com a rede depois de gravar recusa rodar com `ctx.tx` (`ENVIO_DENTRO_DE_TRANSACAO`). *Codex na #412,
+  `EnviarMensagem`; o `Responder` tinha o mesmo.*
+- **Auditoria que diz "feito" gravada antes do efeito externo.** O evento entra na transação, o envio vem depois e pode
+  falhar: a A12 dizia "Duda respondeu" de uma mensagem que nunca saiu. O título diz que é a tentativa, e a entrega fica
+  onde o resultado é gravado (o `id_externo` da mensagem). *Codex na #412, `enviar_mensagem`.*
+- **Formato desconhecido descartado em silêncio.** O webhook respondia 200 à mensagem que não sabia ler, sem gravar nem logar:
+  no teste real, igual a "não chegou". Quem descarta o que não entende deixa uma linha por pedido, montada de uma lista fechada
+  de nomes, e nunca com valor ou nome de campo vindo do corpo. *Vigia na #423, `webhookDoInstagram`.*
+- **Ferramenta da IA que muda o estado e a IA cala.** O laço executa `barrar` ou `sem_interesse` na última volta e acaba sem
+  texto: a conversa fecha, e a pessoa não recebe nada. A última volta é só para responder (`tool_choice: none`), e rodada
+  sem texto não grava a mudança de estado: a equipe assume, com o texto fixo. *Codex na #413, `Responder`.*
+- **Teto de custo contado pelo que ficou gravado.** A rodada que desiste e a que o provedor recusou pagam a IA e não deixam
+  linha: 45 rodadas, 45 chamadas, 0 no teto. Conte a chamada que custa, no momento em que ela vai sair. *Vigia na #413,
+  `Responder.cabeNoTeto`.*
+- **Erro de depois do envio lido como falha do envio.** O mesmo `try` em volta de mandar e de gravar o id: o `UNIQUE` na
+  gravação apagava as partes seguintes de uma mensagem que tinha saído. Um `try` para cada passo. E o efeito que depende da
+  entrega ("já perguntei") só se grava depois dela. *Vigia na #413, `despachar` e `contarTentativa`.*
+- **Dois avisos do mesmo fato, em qualquer ordem.** O eco chega antes da resposta do envio e é lido como de outra pessoa. O
+  segundo aviso, quando vem com o mesmo id, desfaz o que o primeiro causou e reaplica o que chegou de verdade depois.
+  *Vigia na #413, `despachar.confirmar`.*
+- **Linha achada por um índice e usada depois, sem trava, enquanto outro caminho a apaga.** O `capturar` achava o lead pelo
+  telefone (`onConflictDoNothing` e depois um `select`), e a fusão (`fundir`) o apagava antes de a conversa gravar a FK: 23503
+  e a rodada inteira no chão. Quem lê para depois referenciar trava a linha (`FOR NO KEY UPDATE`), e, se ela sumiu enquanto a
+  leitura esperava, tenta de novo. Prove com uma transação de fora que trava e apaga. *Vigia no plano da entrega 5,
+  `DrizzleLeadRepository.capturar`.*
 - **Orçamento conferido em linhas diferentes.** A trava de linha não serializa quem conta "quantos deste CPF"
   e grava cada um no seu registro novo: cinco pedidos leem a mesma contagem e passam todos. Trave a chave comum
   (`pg_advisory_xact_lock` pelo hash) antes de contar. *#269, envios do código.*
@@ -224,6 +258,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   SHARE`) espera quem reescreve e não segura o filho novo da FK, que pede só `KEY SHARE`. Procure todo caminho
   que decide pela mesma régua: a sinalização (`SinalizarDocumentacaoAnexada`) tinha o mesmo, e abria o processo sem
   os contracheques da renda nova. *Codex na #297, `conferirLevas`; a sinalização, na revisão da mesma PR.*
+- **Apagar o pai quando a última filha sai, sem travar o pai.** A rotina conta as mensagens, vê zero e apaga a conversa;
+  a mensagem que o webhook gravou e ainda não confirmou não entra na conta, e o `ON DELETE CASCADE` a leva junto. Trave o
+  pai antes de contar, com a mesma trava de quem grava a filha. E quem esperava essa trava acorda sem o pai: abre outro,
+  em vez de falhar. Teste os dois lados da corrida. *D-32 na #419, `ApagarMensagensAntigas` × `ReceberMensagem`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -458,6 +496,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **O mesmo alvo com dois destinos (e-mail e sino).** `caminhoNoHub` (`shared/notificacao/email.ts`) e
   `destinoDaNotificacao` (`site/lib/hub/notificacoes.ts`) são cópias: corrigir um pede o outro, com o mesmo
   teste de papel nos dois. *#349 (task 118), aviso de documento.*
+- **Régua de "contato" que lê um lado só da conversa.** A guarda de 12 meses do lead contava só a mensagem da pessoa, e a
+  equipe respondendo pelo Direct (autor `EQUIPE`) não segurava o lead: o lead que a equipe atendia sairia. Quando a regra
+  diz "contato" ou "ação de alguém", liste cada autor que a tabela guarda e decida um por um (aqui, a Duda é o sistema e não
+  conta). *Revisão antes de abrir a #421, `ultimoContatoDoLead`.*
 
 ### 3. Estado assíncrono na tela
 
@@ -1029,6 +1071,21 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   derruba a ação inteira com 500, dentro da transação, em vez de ser descartada. O grafo não liga o usecase ao
   catálogo (a ligação é pelo nome da ação): procure o nome da ação em `acoes.ts`. *#316, `marcar_todas_como_lidas`
   com `tipos` (pegou na pré-revisão do plano).*
+- **Texto público que promete uma exclusão que o código não faz.** "Fica guardado até você pedir a exclusão" valia para a
+  conversa, mas o lead continuava com o nome, o WhatsApp e o resumo. Para cada dado que a página de privacidade cita, siga
+  onde ele está gravado (a cópia no outro agregado também) e quem apaga cada um. *Vigia na #419, `Privacidade`.*
+- **Duas páginas públicas que respondem diferente à mesma pessoa.** "Se você já é cliente, o cadastro fica" negava a
+  `/excluir-conta`, o link do Google Play. Quem muda o texto de uma exclusão lê as outras: `/privacidade`, `/excluir-conta`,
+  `/termos`, a captura e o Perfil do app. *Vigia na #421, `Privacidade`.*
+- **Lista de "seções com dado" escrita à mão ao lado da lista que o PDF desenha.** A contagem da cópia esqueceu o follow-up
+  mensal, que o PDF mostrava: a auditoria e o histórico diziam uma seção a menos. Seção nova entra nas duas, com um teste que
+  conta cada uma. *PR da D-33, `secoesComDado`.*
+- **Troca que muda o sentido do texto.** A fonte do PDF não desenha emoji, e cada um virava `?`: "tenho 👍" saía "tenho ?", que
+  parece pergunta. O que se troca numa mensagem da pessoa vira uma marca que não se confunde com o texto (`[emoji]`), um por
+  desenho, e a página de privacidade diz como ela aparece. *PR da D-33, `Folha.desenhavel`.*
+- **Exclusão que procura só pelo vínculo e não diz o que deixou.** O dado da pessoa que ninguém ligou ao cadastro fica, e
+  quem respondeu não vê. Apagar por um sinal fraco (o telefone) é pior: mostre antes do envio quantos saem e quantos
+  parecem ser dela e ficam. *Vigia na #419, `apagarDoTitular`.*
 
 ### 8. Stories e régua de fidelidade
 
@@ -1161,6 +1218,14 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   cliente`; a saída real (`CarteiraDoCorretor.transferir`) muda negociação, interesse, visita e lead, e o teste
   exigia um resultado exato que era um estado impossível (negociação aberta em nome do corretor antigo). Chame a
   escrita real. *#349 (task 118), `IniciarNegociacao.corrida`.*
+- **Módulo que decide pelo ambiente ao ser importado.** O `react-dom/client` olha se há `document` uma vez só: importado
+  no topo de um teste, antes do happy-dom, ele para de ouvir o `input` em todo arquivo que roda depois. A ordem dos
+  arquivos no `bun test` é a do disco, então passava no Mac e caía no CI às vezes. Import desses vai no `preload`, e se
+  prova rodando as duas ordens e com `--randomize --seed`. *#408, `packages/app/tests/setup.ts`.*
+- **Um teste que estraga o servidor para os seguintes.** No `next dev`, o pedido cancelado enquanto o otimizador gera a
+  imagem prende aquela imagem até reiniciar. O teste que acabava no meio do `aquecerCapas` passava, e 11 outros, em 390 px,
+  estouravam os 30 s. Quando muitos testes caem juntos no `goto`, procure o que o anterior deixou no servidor, e não no
+  teste que caiu. *#408, `packages/site/e2e/prepararImagens.ts`.*
 - **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
   `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
   exato de cada lado. *#349 (task 118), corridas da gerente.*
@@ -1236,6 +1301,16 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   migration da PR pendente, e o `CLAUDE.md` punha "DRY_RUN" e "saída 0" na mesma frase: quem gateia pelo código de
   saída mesclaria antes da migration. Quando a saída é o sinal de uma decisão, ela vale o mesmo em todo modo.
   *Review da #283.*
+- **Modo de ensaio que só entende uma grafia.** `DRY_RUN === 'true'` lê `DRY_RUN=1` e `TRUE` como "aplique". Enquanto a
+  retida parava sempre, o estrago era pequeno; com um código que a libera, quem pediu o plano aplicaria um `DROP`. A
+  variável que separa ensaio de produção recusa o valor que não conhece. *#422, `parseManualConfig`.*
+- **Trava aberta num roteiro feito para o caso leve.** O passo a passo da migração à mão supunha migration que só
+  acrescenta: aplica antes do merge, e a API antiga segue no ar. Com a retida liberada por ele, um `DROP COLUMN` quebraria
+  essa API até o deploy. Quem abre uma trava relê o roteiro inteiro com o caso novo, inclusive as mensagens ("Nada foi
+  aplicado" saía depois do `apply`). *Vigia na #422, `docs/release-pipeline.md` e `summarizeManual`.*
+- **Aprovação conferida num arquivo que é relido na hora de usar.** O código vale para o SQL lido antes, e o drizzle relê
+  o `.sql`: trocado no meio, o SQL novo entrava e a conferência, que também relia, dava certo. Guarde o hash do que foi
+  aprovado e compare com ele depois. *Vigia na #422, `manualMigrate`.*
 - **Trava de recurso compartilhado solta só no caminho feliz.** O wrapper do e2e soltava a trava do 5437 no fim e
   no Ctrl+C, mas um agente encerrado por tempo (`SIGTERM`) a deixaria presa, e todos os outros esperariam para
   sempre. Quem toma uma trava entre processos a solta em todo sinal de encerramento, e o teste usa uma trava de

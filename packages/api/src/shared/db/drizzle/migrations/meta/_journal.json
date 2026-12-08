@@ -554,6 +554,34 @@
       "when": 1795175696583,
       "tag": "0080_pedido_eliminacao_do_app",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796322226094,
+      "tag": "0081_campos_do_empreendimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796323971952,
+      "tag": "0082_atendimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796392909555,
+      "tag": "0083_eco_da_mensagem",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796419404997,
+      "tag": "0084_titular_apagado",
+      "breakpoints": true
     }
   ]
 }

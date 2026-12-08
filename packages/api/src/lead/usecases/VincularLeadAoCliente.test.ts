@@ -10,7 +10,7 @@ import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, envioDeLead, interesse, lead, pedidoTitular } from '@shared/db/drizzle/schema'
+import { cliente, conversa, envioDeLead, interesse, lead, pedidoTitular } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import {
@@ -347,6 +347,25 @@ describe('VincularLeadAoCliente (task 75)', () => {
 			const [linha] = await db.select().from(pedidoTitular).where(eq(pedidoTitular.id, pedido.id))
 			expect(linha).toMatchObject({ clienteId: existente.id, leadId: null })
 			expect((await eventosDe('vincular_lead'))[0]?.dados).toMatchObject({ envios: 1, pedidosDoTitular: 1 })
+		})
+
+		it('a conversa do atendimento passa ao lead que fica', async () => {
+			const existente = await criarCliente({ cpf: cpfValido() })
+			const capturado = await criarLeadDaCaptura()
+			const doCliente = await criarLead({ clienteId: existente.id })
+			const conversaId = crypto.randomUUID()
+			await db.insert(conversa).values({
+				id: conversaId,
+				canal: 'INSTAGRAM',
+				contato: '1784',
+				estado: 'ENTREGUE',
+				leadId: capturado.id,
+			})
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			const [linha] = await db.select().from(conversa).where(eq(conversa.id, conversaId))
+			expect(linha?.leadId).toBe(doCliente.id)
 		})
 
 		it('a triagem da captura vale quando é a mais recente', async () => {

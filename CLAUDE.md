@@ -73,7 +73,9 @@ aconteceu: o banco remoto foi truncado por um `bun run test` da raiz.
   (lock 10 s, comando 2 min, transação 5 min), o mesmo classificador e a conferência de cada migration pelo
   `created_at` e pelo hash. Ele **para sem aplicar nada** em `hold` (o que apaga ou muda tipo, e também `CHECK`,
   `UNIQUE`, chave estrangeira, trigger, policy e o resto de "O que o verificador segura" em `docs/release-pipeline.md`),
-  em divergência e em migration que o journal da branch não tem. `hold` espera o Gabriel. Nunca `drizzle-kit migrate`
+  em divergência e em migration que o journal da branch não tem. `hold` espera o Gabriel: o ensaio e a parada mostram o
+  código das pendentes (nome e hash do SQL), e `APPROVE_HOLD='<código>'` só se usa **com o ok dele para aquele código**.
+  Se o código mudou, o ok antigo não vale: peça outro. Nunca `drizzle-kit migrate`
   direto em produção, nunca `sslmode=require` sem a CA, nunca `bun x nx run api:migrate:dev` (o `.env` da raiz é o
   remoto). Passo a passo em `docs/release-pipeline.md`, "Migração à mão enquanto o Actions está parado".
   **Saída deste modo:** antes de religar o Actions ou o `RELEASE_ENABLED`, desligar o auto-deploy do Render

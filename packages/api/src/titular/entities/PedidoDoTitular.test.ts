@@ -532,6 +532,77 @@ describe('PedidoDoTitular · titular lead da captura (task 75)', () => {
 		)
 	})
 
+	it('a eliminação respondida responde junto a outra do mesmo lead (D-35, P1 da #421): mesmo texto, eventos próprios', () => {
+		const principal = doLead()
+		principal.confirmarIdentidade(MeioConfirmacao.DOCUMENTO_CONFERIDO, ADMIN, AGORA)
+		principal.iniciarAnalise(ADMIN, AGORA)
+		principal.responder('Apagamos.', { canal: CanalResposta.WHATSAPP }, ADMIN, AGORA)
+		const junto = { id: principal.id.value, meio: MeioConfirmacao.DOCUMENTO_CONFERIDO }
+
+		// a outra ainda sem identidade: a do principal vale, porque é a mesma pessoa
+		const recebida = doLead()
+		recebida.marcarEventosGravados()
+		recebida.responderJunto('Apagamos.', { canal: CanalResposta.WHATSAPP }, junto, ADMIN, AGORA)
+		expect(recebida.estado).toBe(EstadoPedido.RESPONDIDO)
+		expect(recebida.respostaEmail).toBe(EnvioResposta.SEM_EMAIL)
+		expect(recebida.props().meioConfirmacao).toBe(MeioConfirmacao.DOCUMENTO_CONFERIDO)
+		expect(recebida.eventosNovos.map(e => [e.tipo, e.texto, e.dados])).toEqual([
+			[
+				TipoEventoPedido.IDENTIDADE_CONFIRMADA,
+				null,
+				{ meio: MeioConfirmacao.DOCUMENTO_CONFERIDO, junto: junto.id },
+			],
+			[TipoEventoPedido.RESPONDIDO, 'Apagamos.', { junto: junto.id }],
+		])
+		expect(PedidoDoTitular.restore(recebida.props()).props()).toEqual(recebida.props())
+
+		// a pausada sai da pausa encerrada, com a identidade que já tinha
+		const pausada = doLead()
+		pausada.confirmarIdentidade(MeioConfirmacao.CONTATO_CADASTRADO, ADMIN, AGORA)
+		pausada.pausar('esperando o documento', ADMIN, AGORA)
+		pausada.marcarEventosGravados()
+		pausada.responderJunto('Apagamos.', { canal: CanalResposta.WHATSAPP }, junto, ADMIN, AGORA)
+		expect(pausada.estado).toBe(EstadoPedido.RESPONDIDO)
+		expect(pausada.props()).toMatchObject({
+			pausadoEm: null,
+			meioConfirmacao: MeioConfirmacao.CONTATO_CADASTRADO,
+		})
+		expect(tiposDosEventos(pausada)).toEqual([TipoEventoPedido.RESPONDIDO])
+		expect(PedidoDoTitular.restore(pausada.props()).props()).toEqual(pausada.props())
+
+		// só eliminação aberta entra junto
+		expect(erro(() => pedido().responderJunto('x', { canal: null }, junto, ADMIN, AGORA))).toBe(
+			'PEDIDO_EM_ESTADO_INVALIDO',
+		)
+		expect(erro(() => principal.responderJunto('x', { canal: null }, junto, ADMIN, AGORA))).toBe(
+			'PEDIDO_EM_ESTADO_INVALIDO',
+		)
+	})
+
+	it('o titular apagado (D-35): só o pedido encerrado fica sem titular, e quem pede o titular ouve TITULAR_APAGADO', () => {
+		const respondido = emAnalise()
+		respondido.responder('feito', { canal: null }, ADMIN, AGORA)
+		const semTitular = { clienteId: null, leadId: null, titularApagadoEm: AGORA }
+
+		const apagado = PedidoDoTitular.restore({ ...respondido.props(), ...semTitular })
+		expect(apagado.titularApagadoEm).toEqual(AGORA)
+		expect(apagado.clienteId).toBeNull()
+		expect(erro(() => apagado.titular)).toBe('TITULAR_APAGADO')
+		expect(PedidoDoTitular.restore(apagado.props()).props()).toEqual(apagado.props())
+
+		// o aberto ainda vai ser respondido a alguém; com titular, a data não cabe; sem os dois, falta a data
+		expect(erro(() => PedidoDoTitular.restore({ ...emAnalise().props(), ...semTitular }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(erro(() => PedidoDoTitular.restore({ ...respondido.props(), titularApagadoEm: AGORA }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(erro(() => PedidoDoTitular.restore({ ...respondido.props(), clienteId: null }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(respondido.titularApagadoEm).toBeNull()
+	})
+
 	it('o lead vinculado ao cliente leva o pedido: o titular passa a ser o cliente, sem evento no histórico', () => {
 		const p = doLead()
 		p.marcarEventosGravados()

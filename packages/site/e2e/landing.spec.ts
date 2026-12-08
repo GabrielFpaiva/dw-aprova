@@ -21,6 +21,61 @@ test.describe('home', () => {
 		}
 	})
 
+	for (const [aparelho, userAgent, destino] of [
+		[
+			'Android',
+			'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0 Mobile',
+			'https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
+		],
+		[
+			'iPhone',
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+			'https://apps.apple.com/br/app/dw-aprova/id6836589472',
+		],
+		[
+			'computador',
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0',
+			'https://dw-aprova-app.vercel.app/?instalar=1',
+		],
+	] as const) {
+		test(`"Baixar o app" no ${aparelho} leva ao lugar certo`, async ({ browser }) => {
+			const contexto = await browser.newContext({ userAgent })
+			const page = await contexto.newPage()
+			await page.goto('/')
+			await expect(page.getByRole('link', { name: /Baixar o app e ver todos/ })).toHaveAttribute(
+				'href',
+				destino,
+			)
+			await contexto.close()
+		})
+	}
+
+	for (const [aparelho, userAgent, ordem] of [
+		[
+			'iPhone',
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+			['Baixar na App Store', 'Baixar na Google Play', 'Usar versão web'],
+		],
+		[
+			'Android',
+			'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0 Mobile',
+			['Baixar na Google Play', 'Baixar na App Store', 'Usar versão web'],
+		],
+	] as const) {
+		test(`"Baixe o app" vem depois dos passos e, no ${aparelho}, abre pela loja dele`, async ({
+			browser,
+		}) => {
+			const contexto = await browser.newContext({ userAgent })
+			const page = await contexto.newPage()
+			await page.goto('/')
+			await expect(
+				page.locator('.lp-passos + section').getByRole('heading', { level: 2, name: 'Baixe o app' }),
+			).toBeVisible()
+			await expect(page.getByRole('region', { name: 'Baixe o app' }).getByRole('link')).toHaveText([...ordem])
+			await contexto.close()
+		})
+	}
+
 	test('a home não tem botão flutuante do WhatsApp', async ({ page }) => {
 		await page.goto('/')
 		await expect(page.locator('.zap')).toHaveCount(0)
@@ -32,7 +87,9 @@ test.describe('home', () => {
 		['Ver todas as dúvidas', '/duvidas'],
 	] as const) {
 		test(`"${nome}" leva a ${destino}`, async ({ page }) => {
-			await page.goto('/')
+			// sem movimento: o link sobe 56 px ao entrar na tela, e na máquina lenta do CI ele saía de baixo do
+			// ponteiro entre apertar e soltar (#408)
+			await page.goto('/?motion=0')
 			await page.getByRole('link', { name: new RegExp(nome) }).click()
 			await expect(page).toHaveURL(destino)
 		})
@@ -748,10 +805,10 @@ test.describe('a barra sobre a imagem do topo', () => {
 					.filter(img => getComputedStyle(img).display !== 'none')
 					.map(img => img.getAttribute('src') ?? ''),
 			)
-		expect((await visivel()).join()).toContain('monograma-branco')
+		expect((await visivel()).join()).toContain('dw-imoveis-horizontal-branco')
 		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
 		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
-		expect((await visivel()).join()).toContain('monograma-cores')
+		expect((await visivel()).join()).toContain('dw-imoveis-horizontal-cores')
 	})
 })
 
@@ -907,12 +964,12 @@ test.describe('larguras de tablet', () => {
 		expect(await colunas(1180)).toBe(3)
 	})
 
-	test('o logo da barra mede 79×44 e o do /contato não é esticado', async ({ page }) => {
+	test('o logo da barra mede 175×44 e o do /contato não é esticado', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 })
 		await page.goto('/')
 		// a home abre com o logo branco (a barra sobre a foto): mede o que está à vista
 		const barra = await page.locator('.barra .marca-dw img').filter({ visible: true }).first().boundingBox()
-		expect(Math.round(barra?.width ?? 0)).toBe(79)
+		expect(Math.round(barra?.width ?? 0)).toBe(175)
 		expect(Math.round(barra?.height ?? 0)).toBe(44)
 		await page.goto('/contato')
 		const logo = await page.locator('.marca-dw img').first().boundingBox()

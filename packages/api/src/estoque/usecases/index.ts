@@ -5,6 +5,7 @@ import {
 	chavesDaGaleria,
 	galeriaKey,
 	PREFIXO_DA_FOTO,
+	parcelaAceita,
 	urlsDaGaleria,
 	urlsPublicasDaGaleria,
 	valorDaUnidadeAceito,
@@ -51,6 +52,17 @@ const empreendimentoInput = {
 	 * não manda, e a edição sem ele mantém o que estava.
 	 */
 	valor: z.string().refine(valorDaUnidadeAceito).nullish(),
+	/** O que o atendimento do Instagram informa (spec da Duda, D-17). Como o `valor`: ausente mantém, nulo apaga. */
+	parcelaAPartirDe: z.string().refine(parcelaAceita).nullish(),
+	quartos: z.string().trim().max(40).nullish(),
+	metragem: z.string().trim().max(40).nullish(),
+	entrega: z.string().trim().max(60).nullish(),
+}
+const informacoesView = {
+	parcelaAPartirDe: z.string().nullable(),
+	quartos: z.string().nullable(),
+	metragem: z.string().nullable(),
+	entrega: z.string().nullable(),
 }
 const unidadeInput = {
 	empreendimentoId: z.uuid(),
@@ -128,6 +140,7 @@ const viewEmpreendimento = async (e: Empreendimento, documentos: DocumentoStorag
 	galeriaChaves: chavesDaGaleria(e.galeria),
 	publicado: e.publicado,
 	valor: e.valor,
+	...e.informacoes,
 })
 
 export const CriarEmpreendimentoInputSchema = z.object(empreendimentoInput)
@@ -172,6 +185,7 @@ export const EditarEmpreendimentoOutputSchema = z.object({
 		galeria: z.array(z.string()),
 		publicado: z.boolean(),
 		valor: z.string().nullable(),
+		...informacoesView,
 	}),
 })
 @injectable()
@@ -195,6 +209,11 @@ export class EditarEmpreendimento extends Handler<
 				...input,
 				publicado: atual.publicado,
 				valor: input.valor === undefined ? atual.valor : input.valor,
+				parcelaAPartirDe:
+					input.parcelaAPartirDe === undefined ? atual.parcelaAPartirDe : input.parcelaAPartirDe,
+				quartos: input.quartos === undefined ? atual.quartos : input.quartos,
+				metragem: input.metragem === undefined ? atual.metragem : input.metragem,
+				entrega: input.entrega === undefined ? atual.entrega : input.entrega,
 			})
 			await this.repo.updateMetadata(e, tx)
 			await this.auditar(tx, ctx, {
@@ -216,6 +235,7 @@ export class EditarEmpreendimento extends Handler<
 				galeria: e.galeria,
 				publicado: e.publicado,
 				valor: e.valor,
+				...e.informacoes,
 			},
 		}
 	}
@@ -321,6 +341,7 @@ const empreendimentoViewSchema = z.object({
 	publicado: z.boolean(),
 	/** O valor do prédio (task 93). */
 	valor: z.string().nullable(),
+	...informacoesView,
 })
 export const ListarEmpreendimentosOutputSchema = z.object({
 	empreendimentos: z.array(empreendimentoViewSchema),

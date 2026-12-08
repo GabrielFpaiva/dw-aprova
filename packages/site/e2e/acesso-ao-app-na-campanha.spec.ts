@@ -8,7 +8,7 @@ test.describe('app e vídeo na LP de anúncio', () => {
 		await page.reload()
 		await expect(page.getByRole('button', { name: 'Assistir ao vídeo' })).toBeEnabled()
 		await expect(page.locator('dialog.lp-video')).toBeHidden()
-		await expect(page.getByRole('link', { name: 'Baixar para Android' })).toHaveCount(0)
+		await expect(page.getByRole('link', { name: 'Baixar na Google Play' })).toHaveCount(0)
 		await page.getByRole('button', { name: 'Assistir ao vídeo' }).click()
 		await expect(page.locator('dialog.lp-video')).toBeVisible()
 	})
@@ -19,6 +19,11 @@ test.describe('app e vídeo na LP de anúncio', () => {
 			localStorage.setItem('dw-acesso-liberado', '1')
 		})
 		await page.goto('/seu-apartamento')
+		await expect(page.getByRole('link', { name: 'Baixar na Google Play' })).toHaveAttribute(
+			'href',
+			'https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
+		)
+		await expect(page.getByRole('link', { name: 'Baixar na App Store' })).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Usar versão web' })).toBeVisible()
 	})
 })

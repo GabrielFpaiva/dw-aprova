@@ -2,6 +2,7 @@ import type { Banco } from '@financiamento/enums'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { semDdi } from '@shared/objects/Telefone'
 import {
 	type CanalPedido,
 	type CanalResposta,
@@ -335,6 +336,24 @@ export function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<Detal
 	})
 }
 
+/** As `ligadas` são as que o `ConversaRepository.apagarDoTitular` apaga: a mesma régua, o lead do titular. */
+async function conversasDaDuda(
+	leitor: Leitor,
+	titular: { cliente_id: string | null; lead_id: string | null; telefone: string | null },
+): Promise<{ ligadas: number; soltas: number }> {
+	const doTitular = titular.cliente_id
+		? sql`l.cliente_id = ${titular.cliente_id}`
+		: sql`l.id = ${titular.lead_id}`
+	const { rows } = await leitor.execute<{ ligadas: number; soltas: number }>(sql`
+		select count(*) filter (where ${doTitular})::int as ligadas,
+			count(*) filter (
+				where (${doTitular}) is not true and l.cliente_id is null and v.telefone = ${semDdi(titular.telefone ?? '')}
+			)::int as soltas
+		from conversa v left join lead l on l.id = v.lead_id
+	`)
+	return rows[0] ?? { ligadas: 0, soltas: 0 }
+}
+
 async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
 	const { rows } = await leitor.execute<{
 		id: string
@@ -358,6 +377,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 		telefone: string | null
 		endereco: string | null
 		eh_lead: boolean
+		apagado: boolean
 		negociacao_ativa: boolean
 		responsavel: string | null
 		copia_expira_em: string | null
@@ -366,6 +386,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
 			p.cliente_id, p.lead_id, coalesce(c.nome, l.nome) as nome, c.cpf, c.email,
 			coalesce(c.telefone, l.telefone) as telefone, c.endereco, (p.lead_id is not null or ${EH_LEAD}) as eh_lead,
+			p.titular_apagado_em is not null as apagado,
 			exists (
 				select 1 from negociacao n
 				where n.cliente_id = c.id
@@ -424,6 +445,7 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 			telefone: p.telefone,
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
+			apagado: p.apagado,
 			negociacaoAtiva: p.negociacao_ativa,
 			/**
 			 * O lead da captura não negocia nem tem processo: a situação dele é o responsável (task 63), se o
@@ -443,6 +465,10 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 		respostaSugerida:
 			p.tipo === TipoPedido.COMPARTILHAMENTO
 				? respostaDeCompartilhamento(p.cliente_id ? await bancosDoTitular(leitor, p.cliente_id) : [])
+				: null,
+		conversasDaDuda:
+			p.tipo === TipoPedido.ELIMINACAO || p.tipo === TipoPedido.COPIA
+				? await conversasDaDuda(leitor, p)
 				: null,
 		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
 		historico: eventos.map(e => ({

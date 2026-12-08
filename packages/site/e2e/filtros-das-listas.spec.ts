@@ -378,6 +378,85 @@ test('A03 a leitura que falha com o painel aberto mantém o painel', async ({ pa
 	await expect(painel).not.toContainText('Não foi possível contar')
 })
 
+/**
+ * A escolha no painel não se desfaz enquanto a lista relê: a carteira de antes fica à vista (a barra do topo avisa), e o
+ * crédito que a pessoa acabou de escolher continua marcado, no painel e no chip, até a resposta chegar.
+ */
+test('D04 durante a releitura o crédito escolhido continua marcado', async ({ page }) => {
+	await entrarComo(page, 'GERENTE', 'Gabriel Fernandes')
+	let solta: () => void = () => {}
+	const soltura = new Promise<void>(resolve => {
+		solta = resolve
+	})
+	let seguraram = 0
+	const cliente = (id: string, nome: string, credito: string | null) => ({
+		id,
+		nome,
+		cpf: '•••.318.•••-••',
+		unidade: null,
+		corretor: 'Camila Rocha',
+		correspondente: null,
+		processoId: null,
+		atualizadoEm: '2026-09-28T12:00:00.000Z',
+		etapa: 'FINANCIAMENTO',
+		credito,
+	})
+	const todos = [cliente('g1', 'Ana Esperando', 'AGUARDANDO_ANALISE'), cliente('g2', 'Bruno na Caixa', null)]
+	await page.route(new RegExp(`^${API}/hub/admin/clientes`), async route => {
+		const credito = new URL(route.request().url()).searchParams.get('credito')
+		if (credito) {
+			seguraram++
+			await soltura
+		}
+		const clientes = credito ? todos.filter(c => c.credito === credito) : todos
+		return json(route, {
+			contagem: {
+				TODOS: clientes.length,
+				EM_NEGOCIACAO: 0,
+				FINANCIAMENTO: clientes.length,
+				CONTRATO_ASSINADO: 0,
+				SEM_NEGOCIACAO: 0,
+			},
+			corretores: [],
+			clientes,
+			recorte: { credito },
+		})
+	})
+	try {
+		await page.goto('/dwhub/clientes')
+		await expect(linhasDaLista(page)).toHaveCount(2)
+
+		await filtrar(page).click()
+		const painel = painelDosFiltros(page)
+		await painel.getByText('Aguardando análise de crédito', { exact: true }).click()
+		await expect(page).toHaveURL(/\/dwhub\/clientes\?credito=AGUARDANDO_ANALISE$/)
+		// a resposta do pedido novo está em voo, e a carteira de antes segue à vista
+		await expect.poll(() => seguraram).toBe(1)
+		await expect(linhasDaLista(page)).toHaveCount(2)
+
+		await expect(painel.getByRole('radio', { name: 'Aguardando análise de crédito' })).toBeChecked()
+		await expect(painel.getByRole('radio', { name: 'Todo crédito' })).not.toBeChecked()
+		await painel.getByRole('button', { name: 'Fechar os filtros' }).click()
+		await expect(painel).toHaveCount(0)
+		await expect(
+			page.getByRole('button', { name: 'Tirar o filtro Crédito: Aguardando análise de crédito' }),
+		).toBeVisible()
+		await expect(filtrar(page)).toContainText('Filtrar (1)')
+		await expect(linhasDaLista(page)).toHaveCount(2)
+
+		solta()
+		await expect(linhasDaLista(page)).toHaveCount(1)
+		await expect(
+			page.getByRole('button', { name: 'Tirar o filtro Crédito: Aguardando análise de crédito' }),
+		).toBeVisible()
+		await expect(filtrar(page)).toContainText('Filtrar (1)')
+		await filtrar(page).click()
+		await expect(painel.getByRole('radio', { name: 'Aguardando análise de crédito' })).toBeChecked()
+	} finally {
+		solta()
+	}
+})
+
 test('B04 o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page }) => {
 	await entrarComo(page, 'CORRETOR', 'Marina Souza')
 	await carteiraDoCorretorQueFalhaComAEtapa(page)

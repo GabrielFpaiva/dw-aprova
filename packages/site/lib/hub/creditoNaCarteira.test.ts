@@ -49,4 +49,16 @@ describe('hub · crédito na carteira', () => {
 		expect(creditoNaTela('AGUARDANDO_ANALISE', { credito: 'NAO_APROVADO' })).toBeNull()
 		expect(creditoNaTela(null, { credito: null })).toBeNull()
 	})
+
+	/**
+	 * P2 da revisão final da 125-A: com a leitura do caminho anterior à vista (a nova ainda lê), vale o crédito da URL, o
+	 * pedido em voo; o eco só decide quando a leitura do pedido chega.
+	 */
+	it('com a leitura do caminho anterior à vista, o crédito da URL continua escolhido', () => {
+		expect(creditoNaTela('AGUARDANDO_ANALISE', { credito: null }, true)).toBe('AGUARDANDO_ANALISE')
+		expect(creditoNaTela('AGUARDANDO_ANALISE', { credito: 'NAO_APROVADO' }, true)).toBe('AGUARDANDO_ANALISE')
+		expect(creditoNaTela(null, { credito: 'NAO_APROVADO' }, true)).toBeNull()
+		// a leitura do pedido que chegou: o eco decide de novo
+		expect(creditoNaTela('AGUARDANDO_ANALISE', { credito: null }, false)).toBeNull()
+	})
 })

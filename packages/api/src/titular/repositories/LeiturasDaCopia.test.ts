@@ -6,12 +6,14 @@ import {
 	acessoDocumento,
 	cliente as clienteTable,
 	consultaSerasa,
+	conversa as conversaTable,
 	dispositivo,
 	documentoPersonalizado,
 	eventoDocumento,
 	eventoPedidoTitular,
 	followUp,
 	jornada,
+	mensagem as mensagemTable,
 	negociacao as negociacaoTabela,
 	preAnalise,
 } from '@shared/db/drizzle/schema'
@@ -48,6 +50,36 @@ import { DrizzleLeiturasDaCopia } from './DrizzleLeiturasDaCopia'
 
 const doCliente = (id: string) => ({ tipo: 'CLIENTE' as const, id })
 
+/** Uma conversa da Duda ligada ao lead, com as mensagens na ordem dada. Nunca com o `mid` no texto. */
+async function conversaDaDuda(
+	leadId: string | null,
+	marca: string,
+	mensagens: { autor: 'PESSOA' | 'BOT' | 'EQUIPE'; texto: string; em?: Date }[] = [],
+	dados: Partial<typeof conversaTable.$inferInsert> = {},
+) {
+	const id = randomUUID()
+	await db.insert(conversaTable).values({
+		id,
+		canal: 'INSTAGRAM',
+		contato: `igsid-${marca}`,
+		estado: 'ENTREGUE',
+		leadId,
+		...dados,
+	})
+	for (const [i, m] of mensagens.entries()) {
+		await db.insert(mensagemTable).values({
+			id: randomUUID(),
+			conversaId: id,
+			autor: m.autor,
+			texto: m.texto,
+			idExterno: `mid-${marca}-${i}`,
+			ecoMid: m.autor === 'BOT' ? `eco-${marca}-${i}` : null,
+			em: m.em ?? new Date(`2026-11-0${i + 1}T12:00:00Z`),
+		})
+	}
+	return id
+}
+
 async function titularCompleto(marca: string) {
 	const cliente = await criarCliente({
 		nome: `Titular ${marca}`,
@@ -56,7 +88,11 @@ async function titularCompleto(marca: string) {
 		endereco: `Rua ${marca}, 1`,
 		corretorId: CORRETOR_ID,
 	})
-	await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
+	const leadDoTitular = await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
+	// a conversa com a Duda (D-33) leva a marca no contato, no interesse e no texto: entra no teste do vazamento
+	await conversaDaDuda(leadDoTitular.id, marca, [{ autor: 'PESSOA', texto: `oi, aqui é ${marca}` }], {
+		interesse: `2 quartos para ${marca}`,
+	})
 	// o que o "Novo lead" guarda (task 18) também é dado do titular
 	await db.execute(
 		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`},
@@ -273,6 +309,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			{ quem: 'Corretor de Teste', motivo: 'acesso de ana', ate: expect.any(Date) },
 		])
 		expect(dados?.pedidos[0]?.respostas.map(r => r.texto)).toEqual(['resposta ana'])
+		expect(dados?.conversas.map(c => c.mensagens.map(m => m.texto))).toEqual([['oi, aqui é ana']])
 	})
 
 	it('o zip leva só os arquivos que existem no storage', async () => {
@@ -846,5 +883,142 @@ describe('LeiturasDaCopia · o lead da página de captura (task 75)', () => {
 			'triar_lead',
 			'vincular_lead',
 		])
+	})
+})
+
+describe('LeiturasDaCopia · a conversa com a Duda (D-33)', () => {
+	const leituras = new DrizzleLeiturasDaCopia()
+	const doLead = (id: string) => ({ tipo: 'LEAD' as const, id })
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+	})
+	afterAll(() => truncar(TABELAS))
+
+	it('do cliente: o que a Duda anotou, o anúncio e as mensagens das três vozes, sem o mid da Meta', async () => {
+		const c = await criarCliente({ nome: 'Carla' })
+		const lead = await criarLead({ clienteId: c.id })
+		await conversaDaDuda(
+			lead.id,
+			'carla',
+			[
+				{ autor: 'PESSOA', texto: 'quero um apê' },
+				{ autor: 'BOT', texto: 'Qual a renda da família?' },
+				{ autor: 'EQUIPE', texto: 'Oi, sou o corretor' },
+			],
+			{
+				estado: 'COM_PESSOA',
+				comPessoaDesde: new Date('2026-11-03T12:00:00Z'),
+				rendaCentavos: 480000,
+				carteiraAssinada: true,
+				fgts: false,
+				restricaoNoNome: false,
+				nome: 'Carla Souza',
+				telefone: '83998765432',
+				interesse: '2 quartos em Mangabeira',
+				anuncioId: '120210',
+				anuncioTitulo: 'Mangabeira 2 quartos',
+			},
+		)
+		// a segunda começou depois: sai depois
+		await conversaDaDuda(lead.id, 'carla-whats', [{ autor: 'PESSOA', texto: 'sou eu de novo' }], {
+			canal: 'WHATSAPP',
+			estado: 'QUALIFICANDO',
+		})
+
+		const dados = await leituras.dadosDoTitular(doCliente(c.id))
+
+		expect(dados?.conversas).toEqual([
+			{
+				canal: 'INSTAGRAM',
+				contato: 'igsid-carla',
+				estado: 'COM_PESSOA',
+				desde: expect.any(Date),
+				anuncio: '120210 · Mangabeira 2 quartos',
+				nome: 'Carla Souza',
+				telefone: '83998765432',
+				rendaCentavos: 480000,
+				carteiraAssinada: true,
+				fgts: false,
+				restricaoNoNome: false,
+				interesse: '2 quartos em Mangabeira',
+				mensagens: [
+					{ autor: 'PESSOA', texto: 'quero um apê', em: new Date('2026-11-01T12:00:00Z') },
+					{ autor: 'BOT', texto: 'Qual a renda da família?', em: new Date('2026-11-02T12:00:00Z') },
+					{ autor: 'EQUIPE', texto: 'Oi, sou o corretor', em: new Date('2026-11-03T12:00:00Z') },
+				],
+			},
+			expect.objectContaining({ canal: 'WHATSAPP', contato: 'igsid-carla-whats', anuncio: null, fgts: null }),
+		])
+		const texto = JSON.stringify(dados)
+		for (const interno of ['mid-carla', 'eco-carla']) expect(texto).not.toContain(interno)
+	})
+
+	it('do lead sem cliente: a conversa dele, e não a de outro lead nem a sem lead, ainda que do mesmo WhatsApp', async () => {
+		const lead = await criarLeadDaCaptura({ nome: 'Carla', telefone: '83998765432' })
+		await conversaDaDuda(lead.id, 'dela', [{ autor: 'PESSOA', texto: 'oi' }], { telefone: '83998765432' })
+		const outro = await criarLeadDaCaptura({ nome: 'Bia', telefone: '83911112222' })
+		await conversaDaDuda(outro.id, 'da-bia', [{ autor: 'PESSOA', texto: 'de outra' }])
+		await conversaDaDuda(null, 'solta', [{ autor: 'PESSOA', texto: 'sem lead' }], { telefone: '83998765432' })
+
+		const dados = await leituras.dadosDoTitular(doLead(lead.id))
+
+		expect(dados?.conversas.map(c => c.contato)).toEqual(['igsid-dela'])
+		const texto = JSON.stringify(dados)
+		expect(texto).not.toContain('de outra')
+		expect(texto).not.toContain('sem lead')
+	})
+
+	it('o pedido feito ainda como lead, que já ganhou cliente: a conversa vem pelo cliente', async () => {
+		const c = await criarCliente({ nome: 'Carla Cliente' })
+		const capturado = await criarLeadDaCaptura({ nome: 'Carla da Captura' })
+		await db.execute(sql`update lead set cliente_id = ${c.id} where id = ${capturado.id}`)
+		await conversaDaDuda(capturado.id, 'antes', [{ autor: 'PESSOA', texto: 'antes do cadastro' }])
+
+		const dados = await leituras.dadosDoTitular(doLead(capturado.id))
+
+		expect(dados?.conversas.map(c => c.mensagens[0]?.texto)).toEqual(['antes do cadastro'])
+	})
+
+	it('três mensagens do bot no mesmo milissegundo saem na ordem em que foram gravadas', async () => {
+		const lead = await criarLeadDaCaptura({ nome: 'Carla' })
+		const mesmo = new Date('2026-11-05T12:00:00Z')
+		const partes = ['primeira', 'segunda', 'terceira', 'quarta', 'quinta'].map(texto => ({
+			autor: 'BOT' as const,
+			texto,
+			em: mesmo,
+		}))
+		await conversaDaDuda(lead.id, 'partes', partes)
+
+		const dados = await leituras.dadosDoTitular(doLead(lead.id))
+
+		expect(dados?.conversas[0]?.mensagens.map(m => m.texto)).toEqual([
+			'primeira',
+			'segunda',
+			'terceira',
+			'quarta',
+			'quinta',
+		])
+	})
+
+	it('a mensagem que chegou atrasada sai pela hora dela, como o PDF a imprime', async () => {
+		const lead = await criarLeadDaCaptura({ nome: 'Carla' })
+		await conversaDaDuda(lead.id, 'atraso', [
+			{ autor: 'BOT', texto: 'resposta da Duda', em: new Date('2026-11-05T12:00:05Z') },
+			{ autor: 'EQUIPE', texto: 'escrita antes, gravada depois', em: new Date('2026-11-05T12:00:03Z') },
+		])
+
+		const dados = await leituras.dadosDoTitular(doLead(lead.id))
+
+		expect(dados?.conversas[0]?.mensagens.map(m => m.texto)).toEqual([
+			'escrita antes, gravada depois',
+			'resposta da Duda',
+		])
+	})
+
+	it('sem conversa, a lista vem vazia', async () => {
+		const c = await criarCliente({ nome: 'Sem Duda' })
+		expect((await leituras.dadosDoTitular(doCliente(c.id)))?.conversas).toEqual([])
 	})
 })

@@ -31,6 +31,11 @@ export type CampoDoEmpreendimento =
 	| 'caracteristicas'
 	/** O valor do prédio (task 93): dele saem simulação, VGV e comissão, já que ninguém cadastra unidade. */
 	| 'valor'
+	/** O que o atendimento do Instagram informa (spec da Duda, D-17). Opcionais, como na API. */
+	| 'parcelaAPartirDe'
+	| 'quartos'
+	| 'metragem'
+	| 'entrega'
 
 export type ValoresDoEmpreendimento = Record<CampoDoEmpreendimento, string>
 
@@ -52,6 +57,10 @@ export const EMPREENDIMENTO_VAZIO: ValoresDoEmpreendimento = {
 	descricao: '',
 	caracteristicas: '',
 	valor: '',
+	parcelaAPartirDe: '',
+	quartos: '',
+	metragem: '',
+	entrega: '',
 }
 
 /** "58038-000", montado enquanto se digita. */
@@ -91,8 +100,23 @@ export function validarEmpreendimento(v: ValoresDoEmpreendimento): ErrosDe<Campo
 			mensagem: 'Valor inválido. Use só números, como 281.000,00.',
 			pendencia: 'Valor inválido',
 		}
+	if (v.parcelaAPartirDe.trim() && !parcelaDigitada(v.parcelaAPartirDe))
+		erros.parcelaAPartirDe = {
+			mensagem: 'Parcela inválida. Use só números, como 850,00.',
+			pendencia: 'Parcela inválida',
+		}
+	for (const [campo, rotulo, maximo] of TEXTOS_DO_ATENDIMENTO)
+		if (v[campo].trim().length > maximo)
+			erros[campo] = { mensagem: `${rotulo} passa de ${maximo} caracteres.`, pendencia: 'Texto longo demais' }
 	return erros
 }
+
+/** Os limites do `empreendimentoInput` da API, depois do `trim()`. */
+const TEXTOS_DO_ATENDIMENTO = [
+	['quartos', 'Quartos', 40],
+	['metragem', 'Metragem', 40],
+	['entrega', 'Entrega', 60],
+] as const
 
 /** O corpo de `POST /empreendimentos` e de `PUT /empreendimentos/:id` (sem o id). */
 export function corpoDoEmpreendimento(v: ValoresDoEmpreendimento, galeria: ImagemDaGaleria[]) {
@@ -112,6 +136,10 @@ export function corpoDoEmpreendimento(v: ValoresDoEmpreendimento, galeria: Image
 		galeria: galeria.map(imagem => imagem.chave),
 		// em branco é null: a edição sem valor apaga o que estava, como o Gerente pediu
 		valor: valorDigitado(v.valor),
+		parcelaAPartirDe: parcelaDigitada(v.parcelaAPartirDe),
+		quartos: v.quartos.trim() || null,
+		metragem: v.metragem.trim() || null,
+		entrega: v.entrega.trim() || null,
 	}
 }
 
@@ -129,6 +157,11 @@ export interface EmpreendimentoLido {
 	publicado: boolean
 	/** O valor do prédio (task 93); a API de antes não manda. */
 	valor?: string | null
+	/** Os campos do atendimento (Duda); a API de antes não manda. */
+	parcelaAPartirDe?: string | null
+	quartos?: string | null
+	metragem?: string | null
+	entrega?: string | null
 }
 
 /** "281000.00" vira "281.000", e "281000.50" vira "281.000,50": o formato de quem digita. */
@@ -152,6 +185,10 @@ export function valoresDoEmpreendimento(e: EmpreendimentoLido): ValoresDoEmpreen
 		descricao: e.descricao,
 		caracteristicas: e.caracteristicas.join('\n'),
 		valor: e.valor ? valorNaEdicao(e.valor) : '',
+		parcelaAPartirDe: e.parcelaAPartirDe ? valorNaEdicao(e.parcelaAPartirDe) : '',
+		quartos: e.quartos ?? '',
+		metragem: e.metragem ?? '',
+		entrega: e.entrega ?? '',
 	}
 }
 
@@ -224,4 +261,10 @@ export function mensagemDoEnvioDaImagem(nome: string, erro: unknown): string {
 export function valorDigitado(texto: string): string | null {
 	const decimal = decimalDigitado(texto)
 	return decimal && /^\d{1,10}(\.\d{1,2})?$/.test(decimal) && Number(decimal) > 0 ? decimal : null
+}
+
+/** A parcela que a API aceita (`parcelaAceita`): até 8 dígitos inteiros e 2 de centavos, mais que zero. */
+export function parcelaDigitada(texto: string): string | null {
+	const decimal = decimalDigitado(texto)
+	return decimal && /^\d{1,8}(\.\d{1,2})?$/.test(decimal) && Number(decimal) > 0 ? decimal : null
 }
