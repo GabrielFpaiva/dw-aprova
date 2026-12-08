@@ -377,9 +377,13 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 					throw new BaseError('QUALIFICACAO_INCOMPLETA', { falta: oQueFalta(copia) })
 				}
 				rodada.entregar = true
-				return ehDoChat(copia.canal)
-					? 'Pronto: o contato foi passado à equipe da DW, que chama no WhatsApp. Diga isso.'
-					: 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso e mande o app.'
+				if (ehDoChat(copia.canal)) {
+					// o WhatsApp que já tinha lead não se liga à conversa e não avisa ninguém (Vigia na #426): o botão é a saída
+					// de quem não quer esperar, ou de quem a equipe não vai chamar
+					rodada.whatsapp = true
+					return 'Pronto: o contato foi passado à equipe da DW. Diga isso e que, para falar agora, é só tocar no botão do WhatsApp embaixo.'
+				}
+				return 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso e mande o app.'
 			case 'barrar':
 				aplicar(conversa => conversa.barrada(chamada.motivo))
 				return 'Feito. Despeça-se com educação e diga que o site e esta conversa continuam abertos.'
