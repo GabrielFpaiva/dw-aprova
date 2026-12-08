@@ -79,8 +79,8 @@ export function Privacidade() {
 			<h2>O que muda no chat</h2>
 			<ul>
 				<li>
-					Você não precisa se identificar, e a Duda não pergunta a sua renda. Se quiser que a DW chame você,
-					ela anota o seu nome, o seu WhatsApp e o que você contar.
+					Você não precisa se identificar, e a Duda não pergunta a sua renda. No site, se quiser que a DW
+					chame você, ela anota o seu nome, o seu WhatsApp e o que você contar.
 				</li>
 				<li>
 					O seu navegador recebe um código que liga as suas mensagens à mesma conversa. O sistema da DW guarda
