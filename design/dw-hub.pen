@@ -151338,14 +151338,14 @@
                           "type": "ref",
                           "ref": "uOouB",
                           "name": "Etapa",
-                          "fill": "$info-soft",
+                          "fill": "$warn-soft",
                           "descendants": {
                             "qdCQD": {
-                              "fill": "$info"
+                              "fill": "$warn"
                             },
                             "WKzlG": {
                               "content": "Financiamento em andamento",
-                              "fill": "$info"
+                              "fill": "$warn-dark"
                             }
                           }
                         }
@@ -153234,14 +153234,14 @@
                           "type": "ref",
                           "ref": "uOouB",
                           "name": "Etapa",
-                          "fill": "$info-soft",
+                          "fill": "$warn-soft",
                           "descendants": {
                             "qdCQD": {
-                              "fill": "$info"
+                              "fill": "$warn"
                             },
                             "WKzlG": {
                               "content": "Financiamento em andamento",
-                              "fill": "$info"
+                              "fill": "$warn-dark"
                             }
                           }
                         }
@@ -162081,7 +162081,7 @@
           "name": "A02 · Leads para recuperar",
           "clip": true,
           "width": 1440,
-          "height": 1155,
+          "height": 1141,
           "fill": "$bg",
           "layout": "vertical",
           "gap": "$espaco-10",
@@ -162574,7 +162574,7 @@
                       "strokeAlignment": "inner",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -162648,24 +162648,31 @@
                               "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "MNdiM",
-                                  "name": "Ponto",
-                                  "fill": "$info",
-                                  "content": "●",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "hQuTn",
-                                  "name": "Triagem",
-                                  "fill": "$text-secondary",
-                                  "content": " Não triado",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
+                                  "type": "frame",
+                                  "id": "D2IpO",
+                                  "name": "Triagem do lead",
+                                  "gap": 7,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "OcVQB",
+                                      "name": "Ponto",
+                                      "fill": "$info",
+                                      "width": 7,
+                                      "height": 7
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Sl18e",
+                                      "name": "Triagem",
+                                      "fill": "$text-secondary",
+                                      "content": "Não triado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-1",
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -162764,7 +162771,7 @@
                       "strokeAlignment": "inner",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -162838,24 +162845,31 @@
                               "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "YOyPe",
-                                  "name": "Ponto",
-                                  "fill": "$warn",
-                                  "content": "●",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "hp135",
-                                  "name": "Triagem",
-                                  "fill": "$text-secondary",
-                                  "content": " Pendente",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
+                                  "type": "frame",
+                                  "id": "ojyUG",
+                                  "name": "Triagem do lead",
+                                  "gap": 7,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "xund6",
+                                      "name": "Ponto",
+                                      "fill": "$warn",
+                                      "width": 7,
+                                      "height": 7
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "L0A5qM",
+                                      "name": "Triagem",
+                                      "fill": "$text-secondary",
+                                      "content": "Pendente",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-1",
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -162943,7 +162957,7 @@
                       "width": "fill_container",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -163017,24 +163031,31 @@
                               "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "KgRvI",
-                                  "name": "Ponto",
-                                  "fill": "$info",
-                                  "content": "●",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "C8c9H",
-                                  "name": "Triagem",
-                                  "fill": "$text-secondary",
-                                  "content": " Não triado",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
+                                  "type": "frame",
+                                  "id": "EMwl1",
+                                  "name": "Triagem do lead",
+                                  "gap": 7,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "vnzMw",
+                                      "name": "Ponto",
+                                      "fill": "$info",
+                                      "width": 7,
+                                      "height": 7
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "SQM41",
+                                      "name": "Triagem",
+                                      "fill": "$text-secondary",
+                                      "content": "Não triado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-1",
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -163110,7 +163131,7 @@
                       "width": "fill_container",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -163190,24 +163211,31 @@
                                   "alignItems": "center",
                                   "children": [
                                     {
-                                      "type": "text",
-                                      "id": "kPX1M",
-                                      "name": "Ponto",
-                                      "fill": "$info",
-                                      "content": "●",
-                                      "fontFamily": "$font",
-                                      "fontSize": "$texto-1",
-                                      "fontWeight": "normal"
-                                    },
-                                    {
-                                      "type": "text",
-                                      "id": "U5MswD",
-                                      "name": "Triagem",
-                                      "fill": "$text-secondary",
-                                      "content": " Não triado",
-                                      "fontFamily": "$font",
-                                      "fontSize": "$texto-1",
-                                      "fontWeight": "normal"
+                                      "type": "frame",
+                                      "id": "uIE9Y",
+                                      "name": "Triagem do lead",
+                                      "gap": 7,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "ellipse",
+                                          "id": "vrL4t",
+                                          "name": "Ponto",
+                                          "fill": "$info",
+                                          "width": 7,
+                                          "height": 7
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "JkRRH",
+                                          "name": "Triagem",
+                                          "fill": "$text-secondary",
+                                          "content": "Não triado",
+                                          "fontFamily": "$font",
+                                          "fontSize": "$texto-1",
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
                                     },
                                     {
                                       "type": "text",
@@ -163305,7 +163333,7 @@
                       "width": "fill_container",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -163408,24 +163436,31 @@
                               "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "Yw2q5",
-                                  "name": "Ponto",
-                                  "fill": "$info",
-                                  "content": "●",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "Iko0d",
-                                  "name": "Triagem",
-                                  "fill": "$text-secondary",
-                                  "content": " Não triado",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
+                                  "type": "frame",
+                                  "id": "H0EgE",
+                                  "name": "Triagem do lead",
+                                  "gap": 7,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "aZSoQ",
+                                      "name": "Ponto",
+                                      "fill": "$info",
+                                      "width": 7,
+                                      "height": 7
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "BbVS2",
+                                      "name": "Triagem",
+                                      "fill": "$text-secondary",
+                                      "content": "Não triado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-1",
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -163501,7 +163536,7 @@
                       "width": "fill_container",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -163575,24 +163610,31 @@
                               "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "U7bSz",
-                                  "name": "Ponto",
-                                  "fill": "$info",
-                                  "content": "●",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "HFoh8",
-                                  "name": "Triagem",
-                                  "fill": "$text-secondary",
-                                  "content": " Não triado",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
+                                  "type": "frame",
+                                  "id": "rsQxB",
+                                  "name": "Triagem do lead",
+                                  "gap": 7,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "HCQs2",
+                                      "name": "Ponto",
+                                      "fill": "$info",
+                                      "width": 7,
+                                      "height": 7
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Yts2y",
+                                      "name": "Triagem",
+                                      "fill": "$text-secondary",
+                                      "content": "Não triado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-1",
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -163668,7 +163710,7 @@
                       "width": "fill_container",
                       "gap": "$espaco-4",
                       "padding": [
-                        "$espaco-4",
+                        "$espaco-2",
                         "$espaco-10"
                       ],
                       "alignItems": "center",
@@ -163742,24 +163784,31 @@
                               "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "text",
-                                  "id": "g6F8cL",
-                                  "name": "Ponto",
-                                  "fill": "$info",
-                                  "content": "●",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "EZxHu",
-                                  "name": "Triagem",
-                                  "fill": "$text-secondary",
-                                  "content": " Não triado",
-                                  "fontFamily": "$font",
-                                  "fontSize": "$texto-1",
-                                  "fontWeight": "normal"
+                                  "type": "frame",
+                                  "id": "s3QuG",
+                                  "name": "Triagem do lead",
+                                  "gap": 7,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "YK6bw",
+                                      "name": "Ponto",
+                                      "fill": "$info",
+                                      "width": 7,
+                                      "height": 7
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Lpbfq",
+                                      "name": "Triagem",
+                                      "fill": "$text-secondary",
+                                      "content": "Não triado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-1",
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
                                 }
                               ]
                             }

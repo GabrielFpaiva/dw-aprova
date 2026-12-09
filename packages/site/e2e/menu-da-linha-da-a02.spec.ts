@@ -738,6 +738,54 @@ test('a 1440 o WhatsApp da 2ª linha fica na linha de base do texto', async ({ p
 })
 
 /**
+ * 125-BC-fix7: o ponto da triagem na 2ª linha da Situação é uma forma de tamanho fixo (o `::before` de 7 px do selo), não
+ * o caractere "●" de texto: o glifo vinha de outra fonte, 12 px na caixa do pen e 6 px no Chrome, e a linha da tabela
+ * saía com 77 px contra 78 do pen (a soma estourava nas linhas 6 e 7 do `usvJ9`). A prova é a altura da 2ª linha da
+ * Situação, a mesma nas linhas sem triagem (Ana, "Não triado") e com ela (Diego, Fábio, Gina, Elisa) e a da 2ª linha
+ * só de texto do nome da própria linha (o CPF, que não tem ponto): o ponto não muda a altura de linha nenhuma.
+ */
+test('a 1440 a 2ª linha da Situação tem a mesma altura com e sem triagem', async ({ page }) => {
+	await abrirA02(page, 1440)
+	const sem = [ANA]
+	const com = [DIEGO, ELISA, FABIO, GINA]
+	const medida = async (nome: string) =>
+		linha(page, nome).evaluate(tr => ({
+			situacao: tr
+				.querySelector('td[data-papel="estado"] [data-slot="segunda-linha"]')
+				?.getBoundingClientRect().height,
+			ponto: (() => {
+				const ponto = tr.querySelector('.dwhub-triagem-ponto')
+				if (!ponto) return null
+				const forma = getComputedStyle(ponto, '::before')
+				return { texto: ponto.textContent, forma: `${forma.width} x ${forma.height}` }
+			})(),
+			doNome: tr.querySelector('td[data-papel="titulo"] [data-slot="segunda-linha"]')?.getBoundingClientRect()
+				.height,
+		}))
+	const medidas = new Map<string, Awaited<ReturnType<typeof medida>>>()
+	for (const nome of [...sem, ...com]) medidas.set(nome, await medida(nome))
+
+	const ana = medidas.get(ANA)
+	expect(ana?.situacao, 'a 2ª linha da Situação da Ana (sem triagem)').toBeGreaterThan(0)
+	for (const nome of com) {
+		const m = medidas.get(nome)
+		expect(
+			Math.abs((m?.situacao ?? 0) - (ana?.situacao ?? 0)),
+			`${nome} (com triagem) ${m?.situacao} px contra a Ana (sem) ${ana?.situacao} px`,
+		).toBeLessThanOrEqual(1)
+	}
+	for (const [nome, m] of medidas) {
+		// meio pixel, não um: o glifo "●" de outra fonte crescia a linha em 1 px, e era isso que o 1 px de folga deixava passar
+		expect(
+			Math.abs((m.situacao ?? 0) - (m.doNome ?? 0)),
+			`${nome}: a 2ª linha da Situação ${m.situacao} px contra a do nome ${m.doNome} px (só texto)`,
+		).toBeLessThanOrEqual(0.5)
+		// o ponto é uma forma de 7 px (o `::before`), não um caractere: sem texto, e aria-hidden
+		expect(m.ponto, `${nome}: o ponto da triagem`).toEqual({ texto: '', forma: '7px x 7px' })
+	}
+})
+
+/**
  * O controle do fix6: o link de WhatsApp fora da 2ª linha do nome (a coluna CONTATO do follow-up mensal) segue com o
  * tamanho do pen (GEpDd): texto 16 px (`--texto-3`), ícone de 17 px, `inline-flex`.
  */
