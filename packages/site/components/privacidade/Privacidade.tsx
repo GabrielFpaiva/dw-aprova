@@ -94,8 +94,9 @@ export function Privacidade() {
 				</li>
 				<li>As mensagens do chat não passam pela Meta.</li>
 				<li>
-					Se você não deixou o seu nome e o seu WhatsApp, a equipe não sabe qual conversa é a sua. Para pedir
-					a cópia ou a exclusão dela, conte o dia, a hora e o que você escreveu.
+					Se você não deixou o seu nome e o seu WhatsApp, a conversa não fica ligada a ninguém, e a equipe não
+					tem como encontrá-la para mandar uma cópia ou apagar antes do prazo. Ela é apagada sozinha depois de{' '}
+					{MESES_DE_GUARDA} meses.
 				</li>
 			</ul>
 

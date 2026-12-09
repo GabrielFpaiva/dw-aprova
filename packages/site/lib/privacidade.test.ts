@@ -126,7 +126,8 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
 		// a rotina só conta os leads até LIMPEZA_DE_LEADS=apagar: a página não promete prazo para o cadastro
 		expect(texto).toContain('Hoje ele não tem prazo para sair')
-		expect(texto.match(/12 meses/g)).toHaveLength(2)
+		// os dois da guarda e o da conversa anônima do chat, que só sai pelo prazo
+		expect(texto.match(/12 meses/g)).toHaveLength(3)
 	})
 
 	it('o cadastro nasce também na passagem para a equipe, com nome e WhatsApp (D-28), e a página diz nos dois lugares', () => {
@@ -135,7 +136,7 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).toContain(`Se a Duda passou você ${quando} o cadastro`)
 	})
 
-	it('diz o que muda no chat do site e do app: sem identificação, o código embaralhado e como achar a conversa', () => {
+	it('diz o que muda no chat do site e do app: sem identificação, o código embaralhado e que a anônima não se acha', () => {
 		const chat = texto.slice(texto.indexOf('O que muda no chat'), texto.indexOf('Para que servem'))
 		expect(texto).toContain('ou pelo chat da Duda, neste site e no aplicativo')
 		for (const trecho of [
@@ -145,7 +146,8 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 			'No aplicativo, a conversa não fica ligada ao seu cadastro',
 			'quando você fecha o aplicativo ou sai da conta',
 			'não passam pela Meta',
-			'conte o dia, a hora e o que você escreveu',
+			'a conversa não fica ligada a ninguém',
+			'Ela é apagada sozinha depois de 12 meses',
 		])
 			expect(chat).toContain(trecho)
 		// o que a página afirma é o que o código faz: o hash na API e o armazenamento da aba no site
