@@ -1,6 +1,6 @@
-import { Canal, EstadoConversa, MotivoDaBarra } from '@atendimento/enums'
+import { Canal, EstadoConversa, ehDoChat, MotivoDaBarra } from '@atendimento/enums'
 import type { DomainErrors } from '@atendimento/errors'
-import { Qualificacao, type QualificacaoProps } from '@atendimento/objects'
+import { type CampoDaQualificacao, Qualificacao, type QualificacaoProps } from '@atendimento/objects'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -18,7 +18,7 @@ const FALA: ReadonlySet<EstadoConversa> = new Set([EstadoConversa.QUALIFICANDO, 
 export interface ConversaProps {
 	id: string
 	canal: Canal
-	/** O IGSID no Instagram, o telefone no WhatsApp. */
+	/** O IGSID no Instagram, o telefone no WhatsApp, o SHA-256 da sessão no chat do site e do app (C-6). */
 	contato: string
 	estado: EstadoConversa
 	qualificacao: QualificacaoProps
@@ -172,12 +172,19 @@ export class Conversa extends AggregateRoot {
 		this.tentativas += 1
 	}
 
-	/** Recusa a entrega fora de `QUALIFICANDO` ou com a qualificação incompleta. */
+	/** O que falta para entregar o lead. No chat não há qualificação: o nome e o WhatsApp bastam (C-4). */
+	faltando(): CampoDaQualificacao[] {
+		const faltando = this.dados.faltando()
+		return ehDoChat(this.canal)
+			? faltando.filter(campo => campo === 'nome' || campo === 'telefone')
+			: faltando
+	}
+
+	/** Recusa a entrega fora de `QUALIFICANDO` ou com algo faltando. */
 	exigirEntregavel(): void {
 		this.exigir(EstadoConversa.QUALIFICANDO)
-		if (!this.dados.completa) {
-			throw new BaseError<DomainErrors>('QUALIFICACAO_INCOMPLETA', { faltando: this.dados.faltando() })
-		}
+		const faltando = this.faltando()
+		if (faltando.length) throw new BaseError<DomainErrors>('QUALIFICACAO_INCOMPLETA', { faltando })
 	}
 
 	entregue(leadId: string): void {

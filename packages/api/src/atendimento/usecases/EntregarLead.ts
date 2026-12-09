@@ -1,3 +1,4 @@
+import { ehDoChat } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConversaRepository } from '@atendimento/repositories'
@@ -27,11 +28,11 @@ export const EntregarLeadInputSchema = z.object({
 	/** A conversa passou para a equipe com nome e WhatsApp: o lead nasce, e a conversa fica com a equipe (D-28). */
 	passagem: z.literal(true).optional(),
 })
-export const EntregarLeadOutputSchema = z.object({ leadId: z.string(), novo: z.boolean() })
+export const EntregarLeadOutputSchema = z.object({ leadId: z.string().nullable(), novo: z.boolean() })
 
 /**
  * O lead da conversa qualificada, na fila do Gerente ("O lead no Hub" da spec): `NOVO`, sem cliente, de origem
- * `INSTAGRAM`, com o anúncio e o resumo da qualificação na observação (D-6, D-18). O mesmo WhatsApp já na fila é o mesmo
+ * `INSTAGRAM` (`SITE`, no chat), com o anúncio e o resumo da qualificação na observação (D-6, D-18). O mesmo WhatsApp já na fila é o mesmo
  * lead (`LeadRepository.capturar`), e a observação dele só é preenchida se estiver vazia. O lead parado como
  * `SEM_POSSIBILIDADE` volta à fila como `NOVO`, com o resumo da Duda (D-29).
  *
@@ -70,11 +71,22 @@ export class EntregarLead extends Handler<typeof EntregarLeadInputSchema, typeof
 			nome: nome ?? '',
 			telefone: telefone ?? '',
 			observacao,
-			origem: OrigemDoLead.INSTAGRAM,
+			origem: ehDoChat(conversa.canal) ? OrigemDoLead.SITE : OrigemDoLead.INSTAGRAM,
 			anuncio,
 		})
 		const gravado = await this.leads.capturar(recebido, tx)
 		const novo = gravado.id.value === recebido.id.value
+		// no chat ninguém prova que o WhatsApp é seu: o lead que já existe fica como está, e a conversa não se liga a ele.
+		// Senão o anônimo reabria o lead parado de outra pessoa e entrava na cópia dos dados dela (Vigia na #426)
+		if (ehDoChat(conversa.canal) && !novo) {
+			await this.auditar(tx, ctx, {
+				entidade: 'conversa',
+				entidadeId: conversa.id.value,
+				clienteId: null,
+				dados: { novo: false, jaExistia: true },
+			})
+			return { leadId: null, novo: false }
+		}
 		const voltouAFila = gravado.estado === EstadoLead.SEM_POSSIBILIDADE
 		if (voltouAFila) {
 			// D-29: a pessoa voltou a procurar a DW; o lead volta à fila com o resumo da Duda

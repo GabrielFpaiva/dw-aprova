@@ -1,0 +1,222 @@
+/* A janela da Duda (components/chat/ChatDaDuda.tsx) */
+.chat-abrir {
+	position: fixed;
+	right: max(16px, env(safe-area-inset-right));
+	bottom: calc(16px + env(safe-area-inset-bottom));
+	/* acima do conteúdo e abaixo da barra (20) */
+	z-index: 15;
+}
+/* ao lado do botão, e não em cima: no celular, em cima fica o "Falar com um corretor" da home */
+.chat-balao {
+	position: fixed;
+	right: calc(max(16px, env(safe-area-inset-right)) + 164px);
+	bottom: calc(16px + env(safe-area-inset-bottom));
+	z-index: 15;
+	display: flex;
+	align-items: center;
+	min-height: 48px;
+	max-width: calc(100vw - 196px);
+	border-radius: 16px 16px 4px;
+	background: var(--color-surface);
+	color: var(--color-ink);
+	box-shadow: 0 12px 32px -8px rgb(11 27 51 / 0.45);
+}
+.chat-balao button {
+	min-height: 48px;
+	padding: 4px 0 4px 14px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.25;
+	text-align: left;
+	cursor: pointer;
+}
+.chat-balao .chat-balao-fechar {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 44px;
+	padding: 0;
+	color: var(--color-ink-soft);
+}
+.chat-balao :focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 2px;
+}
+@media (max-width: 359px) {
+	.chat-balao {
+		display: none;
+	}
+}
+.chat {
+	position: fixed;
+	inset: auto 24px 24px auto;
+	width: 400px;
+	height: min(640px, calc(100dvh - 48px));
+	max-width: none;
+	max-height: none;
+	padding: 0;
+	border: 0;
+	border-radius: 20px;
+	overflow: hidden;
+	background: var(--color-surface);
+	color: var(--color-ink);
+	box-shadow: 0 24px 64px -16px rgb(11 27 51 / 0.45);
+}
+.chat::backdrop {
+	background: rgb(11 27 51 / 0.3);
+}
+.chat-janela {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+.chat-topo {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 8px 12px 20px;
+	background: var(--color-navy);
+	color: #fff;
+}
+.chat-topo h2 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 800;
+}
+.chat-topo p {
+	margin: 0;
+	font-size: 14px;
+}
+.chat-fechar,
+.chat-campo button {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 48px;
+	height: 48px;
+	border: 0;
+	border-radius: 999px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.chat-falas {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.chat-aviso {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--color-ink-soft);
+}
+.chat-aviso a {
+	color: var(--color-green-dark);
+	text-decoration: underline;
+}
+.chat-linha {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+}
+.chat-linha[data-de="pessoa"] {
+	align-items: flex-end;
+}
+.chat-fala {
+	align-self: flex-start;
+	max-width: 85%;
+	margin: 0;
+	padding: 10px 14px;
+	border-radius: 16px 16px 16px 4px;
+	background: var(--color-navy-soft);
+	font-size: 16px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.chat-linha[data-de="pessoa"] .chat-fala {
+	align-self: flex-end;
+	border-radius: 16px 16px 4px;
+	background: var(--color-green-soft);
+}
+/* só para o leitor de tela: quem vê distingue pelo lado e pela cor */
+.chat-de {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.chat-escrevendo {
+	margin: 0;
+	font-size: 14px;
+	color: var(--color-ink-soft);
+}
+.chat-campo {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	padding: 12px 12px 4px 16px;
+	border-top: 1px solid var(--color-divider);
+}
+.chat-campo textarea {
+	flex: 1;
+	/* cresce com o texto onde o navegador sabe; nos outros, rola */
+	field-sizing: content;
+	min-height: 48px;
+	max-height: 120px;
+	padding: 12px 14px;
+	border: 1px solid var(--color-ink-mute);
+	border-radius: 14px;
+	font: inherit;
+	/* 16px: abaixo disso o iPhone dá zoom ao focar */
+	font-size: 16px;
+	resize: none;
+}
+.chat-campo button {
+	background: var(--color-green-dark);
+	color: #fff;
+}
+.chat-campo button[aria-disabled="true"] {
+	background: var(--color-divider);
+	color: var(--color-ink-soft);
+	cursor: default;
+}
+.chat-pessoa {
+	display: grid;
+	place-items: center;
+	min-height: 48px;
+	padding-bottom: env(safe-area-inset-bottom);
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--color-green-dark);
+	text-decoration: underline;
+}
+.chat :focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 2px;
+}
+.chat-topo :focus-visible {
+	outline-color: var(--color-lime);
+}
+@media (max-width: 600px) {
+	.chat {
+		inset: 0;
+		width: 100%;
+		height: 100dvh;
+		border-radius: 0;
+	}
+	.chat-topo {
+		padding-top: calc(12px + env(safe-area-inset-top));
+	}
+}

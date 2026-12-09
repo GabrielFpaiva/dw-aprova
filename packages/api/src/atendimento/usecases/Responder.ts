@@ -1,13 +1,15 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { Conversa, Mensagem } from '@atendimento/entities'
-import { AutorMensagem, EstadoConversa } from '@atendimento/enums'
+import { AutorMensagem, EstadoConversa, ehDoChat } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
-import { atendimentoLigado } from '@atendimento/ligado'
+import { canalLigado } from '@atendimento/ligado'
 import {
 	AVISO_DE_PRIVACIDADE,
+	BOTAO_PEDIDO,
 	type ChamadaDaDuda,
 	chamadaDa,
-	FERRAMENTAS_DA_DUDA,
+	falaDoBotao,
+	ferramentasDoCanal,
 	oQueFalta,
 	PAGINA_DE_PRIVACIDADE,
 	partesDaMensagem,
@@ -34,7 +36,10 @@ import { JANELA_DA_META_MS } from './EnviarMensagem'
 /** O texto quando a IA falha ou passa do teto (o `TEXTO_SEM_IA` da Larissa). A conversa vai para a equipe. */
 export const TEXTO_SEM_IA =
 	'Oi! Vou chamar uma pessoa da equipe para cuidar do seu atendimento. Ela responde por aqui.'
-/** O teto de custo da spec: passou, a conversa vai para `COM_PESSOA`. */
+/** O mesmo, no chat do site e do app: a tela mostra o botão do WhatsApp embaixo (C-3). */
+export const TEXTO_SEM_IA_NO_CHAT =
+	'Não consigo responder por aqui agora. A equipe da DW atende você pelo WhatsApp.'
+/** O teto de custo da spec: passou, a conversa vai para `COM_PESSOA` (no chat, a resposta é o botão do WhatsApp). */
 export const TETO_DE_RESPOSTAS_EM_24H = 40
 const UM_DIA_MS = 24 * 60 * 60 * 1000
 const HISTORICO_MAXIMO = 30
@@ -46,6 +51,8 @@ export const ResponderOutputSchema = z.object({
 	enviadas: z.number().int(),
 	/** A pessoa escreveu durante o envio e ficou fora da fila (ver `despachar`): o `Atendente` agenda outra rodada. */
 	responderDeNovo: z.literal(true).optional(),
+	/** Só no chat, que devolve a resposta na própria requisição (C-2). */
+	chat: z.object({ respostas: z.array(z.string()), whatsapp: z.boolean() }).optional(),
 })
 
 /** Uma mudança na conversa decidida pela IA. Roda na cópia durante o laço e de novo na conversa travada, ao gravar. */
@@ -60,6 +67,8 @@ interface Rodada {
 	anotacoes: Efeito[]
 	/** A IA chamou `entregar_lead` e a qualificação estava completa: o lead nasce na gravação. */
 	entregar?: true
+	/** Só no chat: a tela mostra o botão do WhatsApp. */
+	whatsapp?: true
 	/** Por que saiu o texto fixo: o motivo da falha da IA, `vazia` ou `teto`. */
 	motivo?: string
 }
@@ -68,9 +77,11 @@ interface Rodada {
  * A equipe assume, com o texto fixo. Do que a IA fez fica só o que a pessoa contou: barrar ou encerrar sem uma palavra
  * deixaria a pessoa no silêncio.
  */
-const textoFixo = (motivo: string, anotacoes: Efeito[] = []): Rodada => ({
-	texto: TEXTO_SEM_IA,
-	efeitos: [...anotacoes, (conversa, agora) => conversa.chamouPessoa(agora)],
+const textoFixo = (motivo: string, chat: boolean, anotacoes: Efeito[] = []): Rodada => ({
+	texto: chat ? TEXTO_SEM_IA_NO_CHAT : TEXTO_SEM_IA,
+	// no chat ninguém da equipe entra na conversa: a Duda continua nela, e a pessoa tem o botão (C-3)
+	...(chat ? { whatsapp: true as const } : {}),
+	efeitos: chat ? anotacoes : [...anotacoes, (conversa, agora) => conversa.chamouPessoa(agora)],
 	anotacoes,
 	ferramentas: anotacoes.map(() => 'salvar_qualificacao'),
 	motivo,
@@ -121,7 +132,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		const lida = await this.conversas.findById(input.conversaId)
 		const historico = lida ? await this.mensagens.recentes(lida.id.value, HISTORICO_MAXIMO) : []
 		const ultima = historico.at(-1)
-		if (!atendimentoLigado() || !lida?.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
+		if (!lida || !canalLigado(lida.canal) || !lida.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
 			await this.registrar(ctx, input.conversaId, { resultado: 'nada', estado: lida?.estado ?? '' })
 			return { enviadas: 0 }
 		}
@@ -141,7 +152,11 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			const agora = new Date()
 			for (const efeito of rodada.efeitos) efeito(conversa, agora)
 			const textos = partesDaResposta(rodada.texto).flatMap(parte => partesDaMensagem(parte))
-			if (!(await this.mensagens.botJaDisse(conversa.id.value, PAGINA_DE_PRIVACIDADE, tx))) {
+			// no chat, a tela avisa antes da primeira mensagem (C-7)
+			if (
+				!ehDoChat(conversa.canal) &&
+				!(await this.mensagens.botJaDisse(conversa.id.value, PAGINA_DE_PRIVACIDADE, tx))
+			) {
 				textos.push(AVISO_DE_PRIVACIDADE)
 			}
 			const partes = textos.map(texto =>
@@ -174,6 +189,15 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		if (!gravada) return { enviadas: 0 }
 
 		const { conversa, partes, passagem } = gravada
+		if (ehDoChat(conversa.canal)) {
+			return {
+				enviadas: partes.length,
+				chat: {
+					respostas: partes.map(parte => parte.texto),
+					whatsapp: rodada.whatsapp === true || falaDoBotao(rodada.texto),
+				},
+			}
+		}
 		// o e-mail sai mesmo se a resposta à pessoa falhar: a conversa já é da equipe
 		const avisar = async () => {
 			if (passagem) await this.aviso.avisar(conversa, passagem.motivo)
@@ -243,16 +267,17 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 	}
 
 	private async rodada(lida: Conversa, historico: Mensagem[], agora: Date): Promise<Rodada> {
-		if (!(await this.cabeNoTeto(lida.id.value, agora))) return textoFixo('teto')
+		const chat = ehDoChat(lida.canal)
+		if (!(await this.cabeNoTeto(lida.id.value, agora))) return textoFixo('teto', chat)
 		const copia = Conversa.restore(lida.props())
 		const rodada: Rodada = { texto: '', efeitos: [], anotacoes: [], ferramentas: [] }
 		try {
 			await this.pensar(rodada, copia, historico, agora)
 			// a IA não disse nada: ninguém respondeu a pessoa
-			return partesDaResposta(rodada.texto).length === 0 ? textoFixo('vazia', rodada.anotacoes) : rodada
+			return partesDaResposta(rodada.texto).length === 0 ? textoFixo('vazia', chat, rodada.anotacoes) : rodada
 		} catch (erro) {
 			if (erro instanceof BaseError && erro.code === 'FALHA_DA_IA') {
-				return textoFixo((erro.details as { motivo: string }).motivo, rodada.anotacoes)
+				return textoFixo((erro.details as { motivo: string }).motivo, chat, rodada.anotacoes)
 			}
 			throw erro
 		}
@@ -274,7 +299,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			const resposta = await this.llm.turno({
 				sistema,
 				historico: turnos,
-				ferramentas: FERRAMENTAS_DA_DUDA,
+				ferramentas: ferramentasDoCanal(copia.canal),
 				// acabaram as voltas de ferramenta: esta é só para responder a pessoa
 				semFerramenta: volta > MAXIMO_DE_VOLTAS,
 			})
@@ -308,7 +333,8 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			content,
 			...(erro ? { is_error: true } : {}),
 		})
-		const chamada = chamadaDa(uso.name, uso.input)
+		const oferecida = ferramentasDoCanal(copia.canal).some(f => f.name === uso.name)
+		const chamada = oferecida ? chamadaDa(uso.name, uso.input) : null
 		if (!chamada)
 			return resultado('ENTRADA_INVALIDA: confira o nome da ferramenta e o formato da entrada.', true)
 
@@ -347,15 +373,25 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			case 'entregar_lead':
 				// a conferência na cópia; o lead nasce na gravação, pelo `EntregarLead`
 				if (copia.estado !== EstadoConversa.QUALIFICANDO) throw new BaseError('TRANSICAO_INVALIDA')
-				if (!copia.qualificacao.completa) {
+				if (copia.faltando().length) {
 					throw new BaseError('QUALIFICACAO_INCOMPLETA', { falta: oQueFalta(copia) })
 				}
 				rodada.entregar = true
+				if (ehDoChat(copia.canal)) {
+					// o WhatsApp que já tinha lead não se liga à conversa e não avisa ninguém (Vigia na #426): o botão é a saída
+					// de quem não quer esperar, ou de quem a equipe não vai chamar
+					rodada.whatsapp = true
+					return 'Pronto: o contato foi passado à equipe da DW. Diga isso e que, para falar agora, é só tocar no botão do WhatsApp embaixo.'
+				}
 				return 'Pronto: um corretor da DW vai chamar no WhatsApp. Diga isso e mande o app.'
 			case 'barrar':
 				aplicar(conversa => conversa.barrada(chamada.motivo))
 				return 'Feito. Despeça-se com educação e diga que o site e esta conversa continuam abertos.'
 			case 'chamar_pessoa':
+				if (ehDoChat(copia.canal)) {
+					rodada.whatsapp = true
+					return BOTAO_PEDIDO
+				}
 				aplicar((conversa, agora) => conversa.chamouPessoa(agora))
 				return 'A equipe foi chamada e responde por aqui. Diga isso à pessoa; depois disso você não responde mais.'
 			case 'sem_interesse':

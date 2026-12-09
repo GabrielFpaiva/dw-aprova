@@ -1,10 +1,12 @@
 import { WHATSAPP } from '@/lib/conteudo'
+import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 import { TERMOS_VIGENTES } from '../../../api/src/identificacao/objects/termos'
 
 /**
  * Rascunho escrito na frente 3 da task 29 e aprovado pelo Gabriel. A versão `2026-11` trazia a identidade pela Didit; a
  * `2026-12` (spec de 17/11) a confere no celular: a foto do rosto (dado sensível, LGPD art. 11) não sai do aparelho, e
- * não há empresa de fora nem dado fora do país. A DW aprova este texto antes do merge. Mudou o texto, muda o
+ * não há empresa de fora nem dado fora do país. A `2026-12.2` (08/12) traz a conversa com a Duda e quem hospeda o sistema,
+ * que a anterior omitia; o rosto ficou igual (`TERMOS_DO_ROSTO`). A DW aprova este texto antes do merge. Mudou o texto, muda o
  * `TERMOS_VIGENTES` na API.
  *
  * A página não tem foto de capa: o sentinela no fim do título (`data-fim-da-capa`) dá à barra o fundo branco
@@ -35,6 +37,7 @@ export function Termos() {
 				<li>Confirmar que é você, com um código mandado para o seu e-mail.</li>
 				<li>Confirmar a sua identidade pelo documento e pelo rosto, antes da pré-aprovação.</li>
 				<li>Mostrar os imóveis da DW.</li>
+				<li>Responder as suas dúvidas na conversa com a Duda, se você quiser usá-la.</li>
 				<li>
 					Levar o seu interesse num imóvel e os seus documentos ao corretor e ao correspondente bancário da
 					DW.
@@ -53,10 +56,28 @@ export function Termos() {
 				identidade. Sem ela, a confirmação não começa.
 			</p>
 
+			<h2>Conversa com a Duda</h2>
+			<p>
+				A Duda é uma assistente de inteligência artificial que tira dúvidas sobre os imóveis e sobre a compra.
+				Usar é opcional, e ela pede a sua autorização antes da primeira mensagem. Para responder, as suas
+				mensagens vão para a Anthropic, uma empresa dos Estados Unidos. Elas ficam guardadas no sistema da DW
+				por {MESES_DE_GUARDA} meses.
+			</p>
+			<p>
+				A conversa não fica ligada ao seu cadastro: a Duda não vê o seu CPF, os seus documentos nem a sua
+				compra. Os detalhes estão na <a href="/privacidade">página de privacidade</a>.
+			</p>
+
 			<h2>Com quem compartilhamos</h2>
 			<p>
 				Com a equipe da DW que cuida da sua compra, o corretor e o correspondente bancário. Não vendemos os
-				seus dados, e ninguém além dessas pessoas os recebe.
+				seus dados.
+			</p>
+			<p>
+				Para o app funcionar, os dados também passam pelas empresas que hospedam o sistema da DW: a Supabase,
+				com o banco de dados em São Paulo, a Render, com servidores nos Estados Unidos, a Resend, que entrega
+				os e-mails com o código, e o Google, que entrega as notificações no celular. A Anthropic recebe só as
+				mensagens da conversa com a Duda, se você a usar.
 			</p>
 
 			<h2>Por quanto tempo guardamos</h2>

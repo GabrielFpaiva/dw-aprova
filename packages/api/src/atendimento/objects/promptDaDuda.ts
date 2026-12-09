@@ -1,7 +1,8 @@
 import type { Conversa } from '@atendimento/entities'
-import { EstadoConversa } from '@atendimento/enums'
+import { Canal, EstadoConversa, ehDoChat } from '@atendimento/enums'
 import type { SistemaDaDuda } from '@atendimento/repositories/Llm'
 import { type CampoDaQualificacao, reais } from './Qualificacao'
+import { REGRAS_DO_CHAT } from './regrasDoChat'
 
 /** As páginas do DW Aprova nas lojas (D-16). Na Google Play desde 04/12/2026. */
 const APP_IPHONE = 'https://apps.apple.com/br/app/dw-aprova/id6836589472'
@@ -84,7 +85,7 @@ const hora = (agora: Date) =>
 
 /** O que falta saber para entregar o lead, na voz da situação: vai também no resultado do `salvar_qualificacao`. */
 export function oQueFalta(conversa: Conversa): string {
-	const faltando = conversa.qualificacao.faltando()
+	const faltando = conversa.faltando()
 	return faltando.length
 		? `Ainda falta: ${faltando.map(campo => ROTULOS[campo]).join(', ')}.`
 		: 'Tudo anotado: chame entregar_lead, a não ser que a pessoa ainda tenha uma dúvida para você responder antes.'
@@ -108,6 +109,8 @@ function situacao(conversa: Conversa, agora: Date): string {
 		)
 		return linhas.join('\n')
 	}
+	// no chat o contato só se pede a quem quer que a DW chame (C-4): o que falta vai no resultado da ferramenta
+	if (ehDoChat(conversa.canal)) return linhas.join('\n')
 	linhas.push(oQueFalta(conversa))
 	if (conversa.tentativasSemResposta > 0) {
 		linhas.push(`Você já perguntou a qualificação ${conversa.tentativasSemResposta} vez(es) sem resposta.`)
@@ -117,5 +120,11 @@ function situacao(conversa: Conversa, agora: Date): string {
 
 /** O prompt da rodada: as regras fixas e a situação desta conversa agora. */
 export function promptDaDuda(conversa: Conversa, agora: Date): SistemaDaDuda {
-	return { regras: REGRAS, situacao: situacao(conversa, agora) }
+	const { canal } = conversa
+	// no app não há o que anotar: a IA só recebe a hora
+	if (canal === Canal.APP) {
+		return { regras: REGRAS_DO_CHAT.APP, situacao: `Agora é ${hora(agora)} em João Pessoa.` }
+	}
+	const regras = canal === Canal.SITE ? REGRAS_DO_CHAT.SITE : REGRAS
+	return { regras, situacao: situacao(conversa, agora) }
 }

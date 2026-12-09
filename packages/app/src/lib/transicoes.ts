@@ -6,7 +6,7 @@
 export type TipoDeTransicao = 'avancar' | 'voltar' | 'aba'
 
 /** As telas da barra de baixo (`BarraDeBaixo`): trocar entre elas não empilha, troca. */
-const CAMINHOS_DAS_ABAS: ReadonlySet<string> = new Set(['/explorar', '/minha-compra', '/perfil'])
+const CAMINHOS_DAS_ABAS: ReadonlySet<string> = new Set(['/explorar', '/minha-compra', '/duda', '/perfil'])
 
 interface PontoDoHistorico {
 	caminho: string

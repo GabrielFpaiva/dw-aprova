@@ -47,7 +47,7 @@ export const conversa = pgTable(
 		// arbitra duas mensagens da mesma pessoa ao mesmo tempo (`abrirSeAusente`)
 		unique('conversa_canal_contato_unq').on(table.canal, table.contato),
 		index('conversa_lead_id_idx').on(table.leadId),
-		check('conversa_canal_valido', sql`${table.canal} in ('INSTAGRAM', 'WHATSAPP')`),
+		check('conversa_canal_valido', sql`${table.canal} in ('INSTAGRAM', 'WHATSAPP', 'SITE', 'APP')`),
 		check(
 			'conversa_estado_valido',
 			sql`${table.estado} in ('QUALIFICANDO', 'ENTREGUE', 'BARRADA', 'COM_PESSOA', 'ENCERRADA')`,

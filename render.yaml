@@ -65,6 +65,11 @@ services:
         sync: false
       - key: INSTAGRAM_ACCOUNT_ID
         sync: false
+      # O chat da Duda no site e no app: `true` liga. O teto de mensagens do dia, ausente, é 300.
+      - key: CHAT_LIGADO
+        sync: false
+      - key: CHAT_MENSAGENS_POR_DIA
+        sync: false
       # Identidade do app no celular (task 29, frente 4): `true` liga, depois dos termos de 2026-12 aprovados pela DW;
       # sem ela, a identidade fica desligada (ProvaDeVidaNaoConfigurada).
       - key: IDENTIDADE_NO_CELULAR

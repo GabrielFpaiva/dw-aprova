@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ChatDaDuda } from '@/components/chat/ChatDaDuda'
 import { ProvedorDeMovimento } from '@/components/motion/ProvedorDeMovimento'
 import { SCRIPT_DE_MOVIMENTO } from '@/lib/movimento'
 
@@ -14,6 +15,7 @@ export default function LayoutDaLanding({ children }: { children: ReactNode }) {
 				dangerouslySetInnerHTML={{ __html: SCRIPT_DE_MOVIMENTO }}
 			/>
 			<ProvedorDeMovimento>{children}</ProvedorDeMovimento>
+			<ChatDaDuda />
 		</>
 	)
 }

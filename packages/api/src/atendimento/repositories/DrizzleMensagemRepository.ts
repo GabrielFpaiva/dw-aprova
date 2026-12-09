@@ -1,9 +1,9 @@
 import { Mensagem } from '@atendimento/entities'
-import { AutorMensagem } from '@atendimento/enums'
+import { AutorMensagem, Canal } from '@atendimento/enums'
 import { db } from '@shared/db/drizzle'
-import { mensagem as mensagemTable } from '@shared/db/drizzle/schema'
+import { conversa as conversaTable, mensagem as mensagemTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, between, desc, eq, inArray, isNull, lt, max, or, sql } from 'drizzle-orm'
+import { and, between, count, desc, eq, gte, inArray, isNull, lt, max, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -100,13 +100,29 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 		return resultado.rows[0]?.respostas ?? 0
 	}
 
+	async daPessoaNosCanais(canais: readonly Canal[], desde: Date, tx?: Transaction): Promise<number> {
+		const [linha] = await (tx ?? db)
+			.select({ quantas: count() })
+			.from(mensagemTable)
+			.innerJoin(conversaTable, eq(conversaTable.id, mensagemTable.conversaId))
+			.where(
+				and(
+					inArray(conversaTable.canal, [...canais]),
+					eq(mensagemTable.autor, AutorMensagem.PESSOA),
+					gte(mensagemTable.em, desde),
+				),
+			)
+		return linha?.quantas ?? 0
+	}
+
 	async aguardandoResposta(desde: Date, tx?: Transaction): Promise<string[]> {
 		const { rows } = await (tx ?? db).execute<{ conversa_id: string }>(sql`
 			select conversa_id from (
 				select distinct on (conversa_id) conversa_id, autor, em
 				from ${mensagemTable} order by conversa_id, ordem desc
 			) ultima
-			where autor = ${AutorMensagem.PESSOA} and em >= ${desde}
+			join ${conversaTable} v on v.id = ultima.conversa_id
+			where autor = ${AutorMensagem.PESSOA} and em >= ${desde} and v.canal = ${Canal.INSTAGRAM}
 		`)
 		return rows.map(linha => linha.conversa_id)
 	}

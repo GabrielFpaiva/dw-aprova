@@ -18,7 +18,7 @@ import {
 	resumoDaFalha,
 } from '@identidade/objects'
 import type { ApplicationErrors as ErrosDaIdentificacao } from '@identificacao/errors'
-import { AceiteSchema, TERMOS_VIGENTES } from '@identificacao/objects'
+import { AceiteSchema, TERMOS_DO_ROSTO } from '@identificacao/objects'
 import type {
 	ApplicationErrors as ErrosDaJornada,
 	DomainErrors as ErrosDoDominioDaJornada,
@@ -123,7 +123,7 @@ export class RegistrarIdentidade extends Handler<
 		const clienteId = ctx.clienteId
 		if (!clienteId) throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem token de cliente' })
 		if (!this.provaDeVida.configurado) throw new BaseError<ProvaDeVidaErrors>('PROVA_DE_VIDA_NAO_CONFIGURADA')
-		if (input.consentimento.versao !== TERMOS_VIGENTES) {
+		if (!TERMOS_DO_ROSTO.includes(input.consentimento.versao)) {
 			throw new BaseError<ErrosDaIdentificacao>('TERMOS_DESATUALIZADOS')
 		}
 
