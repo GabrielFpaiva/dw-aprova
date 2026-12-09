@@ -30,6 +30,8 @@ export const CHAVES = {
 	meusDados: ['meus-dados'] as const,
 	pedidoDeExclusao: ['pedido-de-exclusao'] as const,
 	meusDocumentos: ['meus-documentos'] as const,
+	duda: ['duda'] as const,
+	chatLigado: ['chat-ligado'] as const,
 }
 
 export function criarDependencias(base = import.meta.env.VITE_API_URL as string) {

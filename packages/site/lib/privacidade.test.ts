@@ -136,13 +136,15 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).toContain(`Se a Duda passou você ${quando} o cadastro`)
 	})
 
-	it('diz o que muda no chat do site: sem identificação, o código embaralhado e que a anônima não se acha', () => {
-		const chat = texto.slice(texto.indexOf('O que muda no chat do site'), texto.indexOf('Para que servem'))
-		expect(texto).toContain('ou pelo chat da Duda neste site')
+	it('diz o que muda no chat do site e do app: sem identificação, o código embaralhado e que a anônima não se acha', () => {
+		const chat = texto.slice(texto.indexOf('O que muda no chat'), texto.indexOf('Para que servem'))
+		expect(texto).toContain('ou pelo chat da Duda, neste site e no aplicativo')
 		for (const trecho of [
 			'a Duda não pergunta a sua renda',
 			'só uma versão embaralhada dele',
 			'até você fechar a aba',
+			'No aplicativo, a conversa não fica ligada ao seu cadastro',
+			'quando você fecha o aplicativo ou sai da conta',
 			'não passam pela Meta',
 			'a conversa não fica ligada a ninguém',
 			'Ela é apagada sozinha depois de 12 meses',

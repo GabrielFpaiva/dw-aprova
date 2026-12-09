@@ -7,7 +7,7 @@
  * **Sem import nenhum, de propósito.** O app e o site leem este arquivo por caminho relativo, só pela constante: um
  * import aqui (o `zod` do `AceiteSchema`, que mora em `aceite.ts`) iria junto para os dois.
  */
-export const TERMOS_VIGENTES = '2026-12'
+export const TERMOS_VIGENTES = '2026-12.2'
 
 /**
  * As versões que valem como aceite do rosto na identidade (`RegistrarIdentidade`). A `2026-12.2` só acrescenta a conversa com

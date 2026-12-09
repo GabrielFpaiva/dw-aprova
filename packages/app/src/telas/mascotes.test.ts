@@ -46,7 +46,7 @@ function fontes(dir: string): string[] {
 }
 
 describe('mascotes das telas (task 119.3)', () => {
-	it('public/mascote tem exatamente os 8 arquivos do conjunto', () => {
+	it('public/mascote tem exatamente os 9 arquivos do conjunto', () => {
 		expect(readdirSync(join(PUBLIC, 'mascote')).sort()).toEqual([
 			'aperto-de-mao.png',
 			'cliente-explorar.png',
@@ -56,6 +56,7 @@ describe('mascotes das telas (task 119.3)', () => {
 			'corretor-notebook.png',
 			'corretor-pasta.png',
 			'corretor-prancheta.png',
+			'duda-acenando.png',
 		])
 	})
 

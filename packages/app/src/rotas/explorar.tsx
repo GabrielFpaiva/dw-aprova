@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router'
-import { type JSX, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type JSX, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
@@ -28,6 +28,8 @@ import { Detalhe } from '../telas/Detalhe'
 import { Explorar, type SinoDoExplorar } from '../telas/Explorar'
 import { ResultadoPodeContinuar } from '../telas/ResultadoPodeContinuar'
 import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
+import { ApresentacaoDaDuda } from '../ui/ApresentacaoDaDuda'
+import { ChatLigado } from '../ui/BarraDeBaixo'
 
 /**
  * As rotas da análise e do explorar ligam as telas puras à API. O contexto vem do router com o tipo declarado, e as
@@ -130,6 +132,7 @@ export function RotaDoExplorar(): JSX.Element {
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	// task 114: o nome é enfeite da saudação; a leitura que falha só a deixa sem nome, e a tela segue
 	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
+	const chatLigado = useContext(ChatLigado)
 	const [frase] = useState(() => fraseDestaAbertura())
 	const digitar = useDigitarUmaVez()
 	// o toque num aviso leva aonde leva o toque na notificação; é a aba Minha compra, então troca a entrada
@@ -150,17 +153,25 @@ export function RotaDoExplorar(): JSX.Element {
 		return undefined
 	}
 	return (
-		<Explorar
-			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
-			busca={busca}
-			aoBuscar={setBusca}
-			faixa={faixa}
-			aoAgirNaFaixa={acaoDaFaixa(faixa)}
-			aoAbrir={id => void abrirImovel(router, id)}
-			aoIrPara={caminho => void irParaAba(router, caminho)}
-			saudacao={{ nome: primeiroNome(dados.data?.nome ?? null), frase, digitar, aguardando: dados.isPending }}
-			sino={sino}
-		/>
+		<>
+			<Explorar
+				itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
+				busca={busca}
+				aoBuscar={setBusca}
+				faixa={faixa}
+				aoAgirNaFaixa={acaoDaFaixa(faixa)}
+				aoAbrir={id => void abrirImovel(router, id)}
+				aoIrPara={caminho => void irParaAba(router, caminho)}
+				saudacao={{
+					nome: primeiroNome(dados.data?.nome ?? null),
+					frase,
+					digitar,
+					aguardando: dados.isPending,
+				}}
+				sino={sino}
+			/>
+			{chatLigado && <ApresentacaoDaDuda aoConversar={() => void irParaAba(router, '/duda')} />}
+		</>
 	)
 }
 

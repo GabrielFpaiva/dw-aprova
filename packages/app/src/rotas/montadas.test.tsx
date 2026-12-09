@@ -747,6 +747,155 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		return { raiz, router, queryClient, desmontar }
 	}
 
+	describe('a Duda', () => {
+		const botao = (raiz: HTMLElement, rotulo: string) =>
+			[...raiz.querySelectorAll('button')].find(
+				b => b.textContent?.trim() === rotulo || b.getAttribute('aria-label') === rotulo,
+			)
+		const aba = (raiz: HTMLElement, rotulo: string) =>
+			[...raiz.querySelectorAll('nav a')].find(a => a.textContent?.trim() === rotulo) as
+				| HTMLAnchorElement
+				| undefined
+		const apiDaDuda = (responder: () => Promise<unknown>, corretor: unknown = null) => {
+			const mandadas: unknown[] = []
+			const api = {
+				situacaoDoChat: async () => ({ ligado: true }),
+				conversarNoChat: (p: unknown) => {
+					mandadas.push(p)
+					return responder()
+				},
+				obterMeusDados: async () => ({
+					nome: 'Carla',
+					cpfMascarado: '***',
+					telefone: null,
+					email: null,
+					renda: null,
+				}),
+				obterMeuPedidoDeExclusao: async () => ({ pedido: null }),
+				obterNegociacao: async () => ({ etapa: 'INICIADA', corretor, empreendimentoId: null }),
+				obterFinanciamento: async () => {
+					throw new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO')
+				},
+				listarMeusDocumentos: async () => ({ itens: [] }),
+				encerrarSessao: async () => ({ encerrada: true }),
+			} as unknown as Api
+			return { api, mandadas }
+		}
+		const escrever = async (raiz: HTMLElement, texto: string) => {
+			const campo = await esperarAte(
+				() => raiz.querySelector('input[aria-label="Sua mensagem"]') as HTMLInputElement | null,
+			)
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(campo, texto)
+			campo.dispatchEvent(new Event('input', { bubbles: true }))
+			const enviar = await esperarAte(() => {
+				const b = botao(raiz, 'Enviar')
+				return b && b.getAttribute('aria-disabled') !== 'true' ? b : null
+			})
+			enviar.click()
+		}
+
+		it('com o chat ligado, a barra tem a aba dela: nada vai antes do "Concordo", e a conversa fica ao trocar de aba', async () => {
+			const { api, mandadas } = apiDaDuda(async () => ({
+				sessao: 's1',
+				respostas: ['Pode.'],
+				whatsapp: false,
+			}))
+			const { raiz, router, desmontar } = await montarEm('/perfil', api)
+			const atalho = await esperarAte(() => aba(raiz, 'Duda'))
+			atalho.click()
+			await esperarAte(() =>
+				raiz.textContent?.includes('vão para a Anthropic, uma empresa dos Estados Unidos'),
+			)
+			expect(raiz.querySelector('input[aria-label="Sua mensagem"]')).toBeNull()
+			;(await esperarAte(() => botao(raiz, 'Concordo e quero conversar'))).click()
+			await escrever(raiz, 'Posso usar o FGTS?')
+			await esperarAte(() => raiz.textContent?.includes('Pode.'))
+			expect(mandadas).toEqual([{ texto: 'Posso usar o FGTS?' }])
+			aba(raiz, 'Perfil')?.click()
+			await esperarAte(() => router.state.location.pathname === '/perfil' && aba(raiz, 'Duda'))
+			aba(raiz, 'Duda')?.click()
+			await esperarAte(() => raiz.textContent?.includes('Pode.'))
+			await desmontar()
+		})
+
+		it('no Explorar, a apresentação aparece uma vez por aparelho, e o botão leva à aba dela', async () => {
+			localStorage.removeItem('dw.duda.apresentada')
+			const { api } = apiDaDuda(async () => ({}))
+			const comExplorar = (ligado: boolean) =>
+				({
+					...api,
+					situacaoDoChat: async () => ({ ligado }),
+					vitrine: async () => ({ empreendimentos: [] }),
+					obterJornada: async () => ({ estado: 'PODE_CONTINUAR', telaAtual: '13-explorar' }),
+				}) as unknown as Api
+
+			const desligado = await montarEm('/explorar', comExplorar(false))
+			await esperarAte(() => desligado.raiz.textContent?.includes('Todos os apartamentos'))
+			await assentar()
+			expect(desligado.raiz.textContent).not.toContain('Oi, eu sou a Duda!')
+			await desligado.desmontar()
+
+			const primeira = await montarEm('/explorar', comExplorar(true))
+			;(await esperarAte(() => botao(primeira.raiz, 'Conversar com a Duda'))).click()
+			await esperarAte(() => primeira.router.state.location.pathname === '/duda')
+			await esperarAte(() => botao(primeira.raiz, 'Concordo e quero conversar'))
+			await primeira.desmontar()
+
+			const segunda = await montarEm('/explorar', comExplorar(true))
+			await esperarAte(() => aba(segunda.raiz, 'Compra'))
+			await assentar()
+			expect(segunda.raiz.textContent).not.toContain('Oi, eu sou a Duda!')
+			await segunda.desmontar()
+		})
+
+		it('com o chat desligado, a aba não aparece', async () => {
+			const { api } = apiDaDuda(async () => ({}))
+			const desligada = { ...api, situacaoDoChat: async () => ({ ligado: false }) } as Api
+			const { raiz, desmontar } = await montarEm('/perfil', desligada)
+			await esperarAte(() => botao(raiz, 'Meus documentos'))
+			await assentar()
+			expect(aba(raiz, 'Perfil')).toBeDefined()
+			expect(aba(raiz, 'Duda')).toBeUndefined()
+			await desmontar()
+		})
+
+		it('sem resposta da API, o WhatsApp é o do corretor da compra', async () => {
+			const { api } = apiDaDuda(
+				async () => {
+					throw new ErroDeRede()
+				},
+				{ primeiroNome: 'Ana', whatsapp: '83999124477' },
+			)
+			const { raiz, desmontar } = await montarEm('/duda', api)
+			;(await esperarAte(() => botao(raiz, 'Concordo e quero conversar'))).click()
+			await escrever(raiz, 'oi')
+			const link = await esperarAte(() =>
+				[...raiz.querySelectorAll('a')].find(a => a.textContent === 'Continuar no WhatsApp'),
+			)
+			await esperarAte(() => link.href.startsWith('https://wa.me/5583999124477?text='))
+			await desmontar()
+		})
+
+		it('quem saiu da conta enquanto a Duda pensava não deixa a resposta para a próxima pessoa', async () => {
+			let responder: (r: unknown) => void = () => {}
+			const { api } = apiDaDuda(
+				() =>
+					new Promise(r => {
+						responder = r
+					}),
+			)
+			const { raiz, queryClient, desmontar } = await montarEm('/duda', api)
+			;(await esperarAte(() => botao(raiz, 'Concordo e quero conversar'))).click()
+			await escrever(raiz, 'pergunta de quem saiu')
+			await esperarAte(() => raiz.textContent?.includes('A Duda está escrevendo'))
+			queryClient.clear()
+			responder({ sessao: 's1', respostas: ['resposta de quem saiu'], whatsapp: false })
+			await assentar()
+			expect(JSON.stringify(queryClient.getQueryData(CHAVES.duda) ?? null)).not.toContain('de quem saiu')
+			await desmontar()
+		})
+	})
+
 	/** O Keystore que não abre mais (revisão final de 24/11): o cliente nunca fica sem caminho até o CPF. */
 	const cofreQuebrado: Cofre = {
 		ler: async () => {
