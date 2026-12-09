@@ -126,13 +126,38 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
 		// a rotina só conta os leads até LIMPEZA_DE_LEADS=apagar: a página não promete prazo para o cadastro
 		expect(texto).toContain('Hoje ele não tem prazo para sair')
-		expect(texto.match(/12 meses/g)).toHaveLength(2)
+		// os dois da guarda e o da conversa anônima do chat, que só sai pelo prazo
+		expect(texto.match(/12 meses/g)).toHaveLength(3)
 	})
 
 	it('o cadastro nasce também na passagem para a equipe, com nome e WhatsApp (D-28), e a página diz nos dois lugares', () => {
 		const quando = 'a um corretor, ou à equipe depois de você dar o nome e o WhatsApp,'
 		expect(texto).toContain(`Quando a Duda passa você ${quando} a equipe recebe`)
 		expect(texto).toContain(`Se a Duda passou você ${quando} o cadastro`)
+	})
+
+	it('diz o que muda no chat do site: sem identificação, o código embaralhado e que a anônima não se acha', () => {
+		const chat = texto.slice(texto.indexOf('O que muda no chat do site'), texto.indexOf('Para que servem'))
+		expect(texto).toContain('ou pelo chat da Duda neste site')
+		for (const trecho of [
+			'a Duda não pergunta a sua renda',
+			'só uma versão embaralhada dele',
+			'até você fechar a aba',
+			'não passam pela Meta',
+			'a conversa não fica ligada a ninguém',
+			'Ela é apagada sozinha depois de 12 meses',
+		])
+			expect(chat).toContain(trecho)
+		// o que a página afirma é o que o código faz: o hash na API e o armazenamento da aba no site
+		const usecase = readFileSync(
+			join(import.meta.dir, '../../api/src/atendimento/usecases/ConversarNoChat.ts'),
+			'utf8',
+		)
+		expect(usecase).toContain("createHash('sha256').update(sessao)")
+		const doSite = readFileSync(join(import.meta.dir, 'chat.ts'), 'utf8')
+		// a conversa vai para a aba; o `localStorage` guarda só que o balão já foi visto
+		expect(doSite).toContain('sessionStorage.setItem(CHAVE,')
+		expect(doSite).not.toContain('localStorage.setItem(CHAVE,')
 	})
 
 	it('diz que a Anthropic também recebe o anúncio', () => {

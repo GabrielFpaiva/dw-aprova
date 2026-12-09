@@ -2,13 +2,14 @@ import { WHATSAPP } from '@/lib/conteudo'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 
 /** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
-export const PRIVACIDADE_VIGENTE = '2026-12.3'
+export const PRIVACIDADE_VIGENTE = '2026-12.4'
 
 /** D-34: só o canal. Se um dia houver nome, ele entra na linha do contato, abaixo da empresa. */
 const CONTATO_DE_PRIVACIDADE = 'suporte@dwimoveisjp.com.br'
 
 /**
- * O que acontece com os dados de quem conversa com a DW pelo Direct (atendimento no Instagram, entrega 6). Separada dos
+ * O que acontece com os dados de quem conversa com a DW pelo Direct (atendimento no Instagram, entrega 6) e pelo chat do site
+ * (`2026-12-08-duda-no-site-e-no-app-design.md`). Separada dos
  * `/termos` do app, que têm versão e aceite. Só afirma o que o código faz: quem mudar o que a Duda guarda, para quem manda ou
  * quando apaga muda este texto junto. Os países vêm das páginas oficiais, lidas em 04/12/2026: privacy.claude.com (artigo
  * 7996890) e resend.com/docs/dashboard/domains/regions. O prazo vem da API, da mesma constante que a rotina usa. Mesmo molde da página dos
@@ -18,12 +19,13 @@ export function Privacidade() {
 	return (
 		<article className="termos" data-versao={PRIVACIDADE_VIGENTE}>
 			<header className="termos-topo">
-				<h1>Privacidade no atendimento pelo Instagram</h1>
+				<h1>Privacidade no Instagram e no chat do site</h1>
 				<span className="fim-da-capa" data-fim-da-capa aria-hidden="true" />
 			</header>
 			<p>
-				Esta página vale para quem conversa com a DW Imóveis pelo Direct do Instagram, no perfil @dwimoveisjp.
-				O aplicativo da DW tem um texto próprio, nos <a href="/termos">termos do app</a>.
+				Esta página vale para quem conversa com a DW Imóveis pelo Direct do Instagram, no perfil @dwimoveisjp,
+				ou pelo chat da Duda neste site. O aplicativo da DW tem um texto próprio, nos{' '}
+				<a href="/termos">termos do app</a>.
 			</p>
 			<p>Responsável pelos dados: DW IMOVEIS LTDA, CNPJ 63.428.505/0001-71, João Pessoa (PB).</p>
 			<p>
@@ -71,6 +73,25 @@ export function Privacidade() {
 				<li>
 					O que você contar sobre a compra: a renda da família, se tem carteira assinada, se tem FGTS, se tem
 					restrição no nome, o que procura, o seu nome e o seu WhatsApp.
+				</li>
+			</ul>
+
+			<h2>O que muda no chat do site</h2>
+			<ul>
+				<li>
+					Você não precisa se identificar, e a Duda não pergunta a sua renda. Se quiser que a DW chame você,
+					ela anota o seu nome, o seu WhatsApp e o que você contar.
+				</li>
+				<li>
+					O seu navegador recebe um código que liga as suas mensagens à mesma conversa. O sistema da DW guarda
+					só uma versão embaralhada dele, que não diz quem você é. No navegador, o código e a conversa ficam
+					até você fechar a aba.
+				</li>
+				<li>As mensagens do chat não passam pela Meta.</li>
+				<li>
+					Se você não deixou o seu nome e o seu WhatsApp, a conversa não fica ligada a ninguém, e a equipe não
+					tem como encontrá-la para mandar uma cópia ou apagar antes do prazo. Ela é apagada sozinha depois de{' '}
+					{MESES_DE_GUARDA} meses.
 				</li>
 			</ul>
 
@@ -175,7 +196,7 @@ export function Privacidade() {
 				equipe diz o que mais ficou e por quê. As mensagens que estão no Instagram seguem as regras da Meta.
 			</p>
 
-			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 7 de dezembro de 2026</p>
+			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 8 de dezembro de 2026</p>
 		</article>
 	)
 }
