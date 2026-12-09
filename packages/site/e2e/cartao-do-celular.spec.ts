@@ -324,8 +324,13 @@ const COM_ACAO = LISTAS.filter(l => l.temAcao)
 /** Cada lista numa sessão nova: o login de um papel não vaza para o do outro. Os contextos fecham no fim do teste. */
 const abertos: BrowserContext[] = []
 
-async function abrirLista(browser: Browser, lista: Lista, largura: number): Promise<Page> {
-	const contexto = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+async function abrirLista(
+	browser: Browser,
+	lista: Lista,
+	largura: number,
+	opcoes: { hasTouch?: boolean } = {},
+): Promise<Page> {
+	const contexto = await browser.newContext({ baseURL: test.info().project.use.baseURL, ...opcoes })
 	abertos.push(contexto)
 	const page = await contexto.newPage()
 	await page.setViewportSize({ width: largura, height: 900 })
@@ -428,6 +433,27 @@ async function medir(page: Page): Promise<Cartao[]> {
 			}
 		})
 	}, PAPEIS) as Promise<Cartao[]>
+}
+
+/**
+ * O que o toque abriu: o WhatsApp (uma aba nova, interceptada) ou o cliente (a navegação do cartão). Aguarde esta
+ * função antes do toque (ela registra a rota do WhatsApp) e aguarde o `resultado` depois dele; a página que abriu o
+ * WhatsApp fica em `/dwhub/clientes`.
+ */
+async function observarOToque(page: Page): Promise<{ resultado: Promise<'whatsapp' | 'cliente'> }> {
+	await page
+		.context()
+		.route(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//, rota =>
+			rota.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }),
+		)
+	const resultado = new Promise<'whatsapp' | 'cliente'>(resolve => {
+		page.context().once('page', () => resolve('whatsapp'))
+		page.waitForURL(/\/dwhub\/clientes\/[^/]+$/, { timeout: 10_000 }).then(
+			() => resolve('cliente'),
+			() => undefined,
+		)
+	})
+	return { resultado }
 }
 
 const fim = (c: Caixa) => c.y + c.h
@@ -666,6 +692,206 @@ test.describe('cartao-do-celular', () => {
 			}
 		}
 		expect(falhas).toEqual([])
+	})
+
+	/**
+	 * 125-BC-fix7: o WhatsApp da 2ª linha do nome é um alvo de toque de 44 px de altura, sem mudar o desenho. O link tem a
+	 * altura de uma linha de 14 px dentro de uma linha clicável (o cartão abre o cliente): um toque uns pixels fora do
+	 * texto caía no cartão e abria o cliente em vez da conversa. Com `pointer: coarse` o `::before` transparente dele
+	 * cresce até 44 px, e o cartão tem a mesma altura que com o mouse. A prova é de toque de verdade (`hasTouch`,
+	 * `page.touchscreen.tap`): a altura é a que o `elementFromPoint` atribui ao link, e o toque 10 px abaixo da caixa do
+	 * texto abre o WhatsApp, não o cliente. 125-BC-fix7b: a área nasce no topo do texto e cresce para baixo (não sobe
+	 * sobre o nome), por isso o toque é abaixo e não acima.
+	 */
+	test('a 390 o WhatsApp do cartão tem área de toque de 44 px', async ({ browser }) => {
+		const B04 = LISTAS.find(l => l.codigo === 'B04') as Lista
+		const comMouse = await abrirLista(browser, B04, 390)
+		const alturaComMouse = await comMouse.evaluate(
+			() => document.querySelector('tr.dwhub-tabela-linha')?.getBoundingClientRect().height ?? 0,
+		)
+
+		const page = await abrirLista(browser, B04, 390, { hasTouch: true })
+		expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'o aparelho é de toque').toBe(
+			true,
+		)
+		const cartao = page.locator('tr.dwhub-tabela-linha').filter({ hasText: 'Thiago Souza' })
+		const link = cartao.locator('[data-slot="segunda-linha"] a.dwhub-link-whatsapp')
+		await expect(link).toBeVisible()
+		await link.scrollIntoViewIfNeeded()
+
+		const area = await link.evaluate(el => {
+			const caixa = el.getClientRects()[0] as DOMRect
+			const x = caixa.left + caixa.width / 2
+			// a área é o que o `elementFromPoint` atribui ao link, de 1 em 1 px a partir de 40 px acima do texto: é o que
+			// um toque ali acerta
+			let topo = Number.NaN
+			let base = Number.NaN
+			for (let y = Math.floor(caixa.top) - 40; y <= Math.ceil(caixa.bottom) + 60; y++) {
+				const quem = document.elementFromPoint(x, y)
+				if (!quem || !el.contains(quem)) continue
+				if (Number.isNaN(topo)) topo = y
+				base = y
+			}
+			return {
+				x,
+				topoDoTexto: caixa.top,
+				baseDoTexto: caixa.bottom,
+				desenho: caixa.height,
+				topo,
+				base,
+				altura: Number.parseFloat(getComputedStyle(el, '::before').height) || 0,
+			}
+		})
+		expect(
+			area.altura,
+			`a área de toque do WhatsApp (a caixa do texto tem ${area.desenho} px)`,
+		).toBeGreaterThanOrEqual(44)
+		expect(
+			area.base - area.topo + 1,
+			`o que o toque acerta, de ${area.topo} a ${area.base} (o texto vai de ${area.topoDoTexto} a ${area.baseDoTexto})`,
+		).toBeGreaterThanOrEqual(44)
+		// ela cresce para baixo: não sobe sobre a linha do nome (BC-fix7b)
+		expect(area.topo, 'a área não começa acima do texto').toBeGreaterThanOrEqual(Math.floor(area.topoDoTexto))
+
+		// o toque 10 px abaixo da caixa do texto, dentro da área: abre o WhatsApp, não o cliente
+		const toque = await observarOToque(page)
+		await page.touchscreen.tap(area.x, area.baseDoTexto + 10)
+		expect(await toque.resultado, 'o toque 10 px abaixo do texto "WhatsApp"').toBe('whatsapp')
+		expect(new URL(page.url()).pathname).toBe('/dwhub/clientes')
+
+		// o desenho não muda: o cartão tem a altura de antes (a do mesmo cartão com o mouse)
+		const alturaComToque = await cartao.evaluate(el => el.getBoundingClientRect().height)
+		expect(
+			Math.abs(alturaComToque - alturaComMouse),
+			`o cartão: ${alturaComToque} px (toque), ${alturaComMouse} px (mouse)`,
+		).toBeLessThanOrEqual(1)
+	})
+
+	/**
+	 * 125-BC-fix7b: a área de toque do WhatsApp não sobe sobre o nome. O `::before` da BC-fix7 era centrado no texto da
+	 * 2ª linha e subia ~12 px: como o WhatsApp vem depois do nome no DOM, um toque na metade de baixo do nome (o link do
+	 * cliente) abria a conversa. A prova é de toque (`hasTouch`): o `elementFromPoint` em três pontos da metade de baixo do
+	 * nome (esquerda, meio e direita do texto, e a 1 px da borda de baixo) é o link do cliente, e o toque no meio dela abre
+	 * o cliente.
+	 */
+	test('a 390 o toque no nome do cartão abre o cliente, não o WhatsApp', async ({ browser }) => {
+		const B04 = LISTAS.find(l => l.codigo === 'B04') as Lista
+		const D04 = LISTAS.find(l => l.codigo === 'D04') as Lista
+		// com a unidade ("Reserva do Vale · T2 · 704 ·") o WhatsApp desce para a 2ª fileira da 2ª linha, longe do nome; sem
+		// ela ele abre a 2ª linha, a um passo do nome, e é aí que a área centrada subia sobre ele
+		const semUnidade = (lista: Lista, corpo: { clientes: object[] }, primeiro: object): Lista => ({
+			...lista,
+			corpo: { ...corpo, clientes: [primeiro, ...corpo.clientes.slice(1)] },
+		})
+		const casos = [
+			{ lista: B04, rotulo: 'B04', nome: 'Thiago Souza' },
+			{
+				lista: semUnidade(
+					B04,
+					CARTEIRA_DO_CORRETOR,
+					clienteDoCorretor('k1', 'Thiago Souza', { unidade: null }),
+				),
+				rotulo: 'B04 sem unidade',
+				nome: 'Thiago Souza',
+			},
+			{ lista: D04, rotulo: 'D04', nome: 'Ana Paula Moreira' },
+			{
+				lista: semUnidade(
+					D04,
+					CARTEIRA_DO_GERENTE,
+					clienteDoGerente('g1', 'Ana Paula Moreira', { unidade: null }),
+				),
+				rotulo: 'D04 sem unidade',
+				nome: 'Ana Paula Moreira',
+			},
+		]
+		const falhas: string[] = []
+		for (const { lista, rotulo, nome } of casos) {
+			const page = await abrirLista(browser, lista, 390, { hasTouch: true })
+			const cartao = page.locator('tr.dwhub-tabela-linha').filter({ hasText: nome })
+			const link = cartao.locator('td[data-papel="titulo"] a.dwhub-celula-link')
+			const whatsapp = cartao.locator('[data-slot="segunda-linha"] a.dwhub-link-whatsapp')
+			await expect(link, `${rotulo}: o nome é o link do cliente`).toBeVisible()
+			await expect(whatsapp, `${rotulo}: o cartão tem o WhatsApp`).toBeVisible()
+			await link.scrollIntoViewIfNeeded()
+
+			const pontos = await link.evaluate(el => {
+				const faixa = document.createRange()
+				faixa.selectNodeContents(el)
+				const texto = faixa.getBoundingClientRect()
+				const caixa = el.getBoundingClientRect()
+				const xs = [texto.left + 1, texto.left + texto.width / 2, texto.right - 1]
+				// a metade de baixo da linha do nome: 3/4 da altura e 1 px acima da borda de baixo
+				const ys = [caixa.top + caixa.height * 0.75, caixa.bottom - 1]
+				return ys.flatMap(y =>
+					xs.map(x => {
+						const topo = document.elementFromPoint(x, y)
+						const quem = !topo
+							? 'nada'
+							: el.contains(topo)
+								? 'o nome'
+								: `${topo.tagName.toLowerCase()}.${String(topo.className)}`
+						return { x: Math.round(x), y: Math.round(y), quem }
+					}),
+				)
+			})
+			for (const p of pontos) {
+				if (p.quem !== 'o nome') falhas.push(`${rotulo} (${p.x}, ${p.y}): o ponto é de ${p.quem}`)
+			}
+
+			const alvo = await link.evaluate(el => {
+				const faixa = document.createRange()
+				faixa.selectNodeContents(el)
+				const texto = faixa.getBoundingClientRect()
+				const caixa = el.getBoundingClientRect()
+				return { x: texto.left + texto.width / 2, y: caixa.top + caixa.height * 0.75 }
+			})
+			const toque = await observarOToque(page)
+			await page.touchscreen.tap(alvo.x, alvo.y)
+			const abriu = await toque.resultado
+			if (abriu !== 'cliente')
+				falhas.push(`${rotulo}: o toque no meio da metade de baixo do nome abriu o ${abriu}`)
+		}
+		expect(falhas).toEqual([])
+	})
+
+	/**
+	 * 125-BC-fix7b: a área do WhatsApp não cobre nenhum outro controle do cartão. A02, o lead da captura: o WhatsApp na 2ª
+	 * linha, o Enviar e o ⋯ embaixo. O centro e a borda de cima de cada botão da ação são o próprio botão.
+	 */
+	test('a 390 a área do WhatsApp não cobre a ação nem o ⋯ do cartão', async ({ browser }) => {
+		const A02 = LISTAS.find(l => l.codigo === 'A02') as Lista
+		const page = await abrirLista(browser, A02, 390, { hasTouch: true })
+		const cartao = page.locator('tr.dwhub-tabela-linha').filter({ hasText: 'Carla da Captura' })
+		await expect(cartao.locator('[data-slot="segunda-linha"] a.dwhub-link-whatsapp')).toBeVisible()
+		await cartao.scrollIntoViewIfNeeded()
+		const botoes = await cartao.evaluate(el =>
+			[...el.querySelectorAll<HTMLElement>(':scope > td[data-papel="acao"] button')].map(botao => {
+				const r = botao.getBoundingClientRect()
+				// o centro e a borda de cima (2 px para dentro; a 1/4 e a 3/4 da largura, onde o canto arredondado já passou), em
+				// três pontos: a área cresce para baixo, e é a borda de cima do botão que ela alcançaria primeiro
+				const pontos = [
+					[r.x + r.width / 2, r.y + r.height / 2],
+					[r.x + r.width / 4, r.y + 2],
+					[r.x + r.width / 2, r.y + 2],
+					[r.x + (r.width * 3) / 4, r.y + 2],
+				]
+				return {
+					nome: botao.getAttribute('aria-label') ?? botao.textContent?.trim() ?? '',
+					deOutro: pontos.flatMap(([x, y]) => {
+						const topo = document.elementFromPoint(x as number, y as number)
+						return topo && botao.contains(topo)
+							? []
+							: [
+									`(${Math.round(x as number)}, ${Math.round(y as number)}): ${topo ? `${topo.tagName.toLowerCase()}.${String(topo.className)}` : 'nada'}`,
+								]
+					}),
+				}
+			}),
+		)
+		// a prova só vale com o botão cheio e o ⋯ medidos
+		expect(botoes.length, 'o Enviar e o ⋯').toBeGreaterThanOrEqual(2)
+		expect(botoes.filter(b => b.deOutro.length > 0)).toEqual([])
 	})
 
 	/**

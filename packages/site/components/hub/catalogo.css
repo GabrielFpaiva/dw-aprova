@@ -3306,9 +3306,26 @@ a.dwhub-linha-acao:hover {
 	font-size: var(--texto-1);
 }
 
-/* 125-B3 (T5): o ponto da triagem em texto, no tom dela (as mesmas cores do selo, sem o fundo) */
+/*
+ * 125-B3 (T5): o ponto da triagem em texto, no tom dela (as mesmas cores do selo, sem o fundo).
+ * 125-BC-fix7: o ponto é uma forma, não o caractere "●": o glifo vinha de outra fonte (12 px na caixa do pen, 6 px no
+ * Chrome) e a linha da tabela saía com 77 px contra 78 do pen. Mede o que o `.dwhub-selo::before` mede (7 px, e 7 px
+ * até o texto), no pen uma elipse de 7 px (qdCQD). `vertical-align: middle` o centra no corpo do texto sem crescer a
+ * linha; a cor do tom vem do `color` do `.dwhub-triagem-ponto`.
+ */
 .dwhub-triagem-ponto {
 	color: var(--text-muted);
+}
+
+.dwhub-triagem-ponto::before {
+	content: "";
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-inline-end: 7px;
+	border-radius: 50%;
+	background: currentColor;
+	vertical-align: middle;
 }
 
 [data-slot="triagem-do-lead"][data-tom="green"] .dwhub-triagem-ponto {
@@ -6642,6 +6659,31 @@ html:has(.dwhub-fundo-escurecido) {
 		width: max(100%, 44px);
 		height: max(100%, 44px);
 		transform: translate(-50%, -50%);
+		content: "";
+	}
+
+	/*
+	 * 125-BC-fix7: o WhatsApp da 2ª linha do nome (B04, A03/D04, A02 da captura) tem a altura de uma linha de 14 px e está
+	 * dentro de uma linha clicável (o cartão abre o cliente): um toque uns pixels fora do texto abria o cliente em vez
+	 * da conversa. Um `::before` transparente cresce até 44 px de altura, sem mudar o desenho nem a altura da linha.
+	 * 125-BC-fix7b: ele nasce no topo do texto e cresce para BAIXO (e para os lados, `max(100%, 44px)` de largura): o
+	 * centrado da fix7 subia ~12 px sobre a linha do nome, que é o link do cliente e vem antes no DOM, e o toque na
+	 * metade de baixo do nome abria a conversa. Embaixo da 2ª linha ficam só o `gap` e o estado do cartão (texto, sem
+	 * toque): os 44 px a partir do topo do WhatsApp não chegam ao botão da ação nem ao ⋯ (a prova mede a borda de
+	 * cima deles), e o `::before` não leva `z-index`, para nunca passar por cima de um controle. Fora da 2ª linha o
+	 * link é o `inline-flex` do pen e nada muda.
+	 */
+	[data-slot="segunda-linha"] .dwhub-link-whatsapp {
+		position: relative;
+	}
+
+	[data-slot="segunda-linha"] .dwhub-link-whatsapp::before {
+		position: absolute;
+		top: 0;
+		left: 50%;
+		width: max(100%, 44px);
+		height: 44px;
+		transform: translateX(-50%);
 		content: "";
 	}
 

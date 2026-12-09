@@ -525,7 +525,7 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html).toMatch(/<th[^>]*data-papel="estado"[^>]*>SITUAÇÃO</)
 		// o resultado em texto com ponto, a descrição no `title`, e quem está com ela depois
 		expect(html).toMatch(
-			/data-slot="triagem-do-lead" data-tom="warn" title="Dívida pequena no cartão, quer quitar"><span class="dwhub-triagem-ponto" aria-hidden="true">●<\/span> Pendente/,
+			/data-slot="triagem-do-lead" data-tom="warn" title="Dívida pequena no cartão, quer quitar"><span class="dwhub-triagem-ponto" aria-hidden="true"><\/span>Pendente/,
 		)
 		expect(html).toContain('com Rodrigo Caldas')
 		// o Retomar é o botão cheio da linha delegada; Triar, o da linha sem delegação (Delegar fica no ⋯)
@@ -538,9 +538,11 @@ describe('hub · A02 leads do Gerente', () => {
 	/** Task 79: o lead sem triagem se destaca, agora em texto com ponto azul, em vez do selo de antes (T5). */
 	it('o lead sem triagem vem em texto com ponto, no tom de informação', () => {
 		expect(html).toMatch(
-			/data-slot="triagem-do-lead" data-tom="info"[^>]*><span class="dwhub-triagem-ponto" aria-hidden="true">●<\/span> Não triado/,
+			/data-slot="triagem-do-lead" data-tom="info"[^>]*><span class="dwhub-triagem-ponto" aria-hidden="true"><\/span>Não triado/,
 		)
 		expect(html).not.toContain('data-tom="info">Não triado')
+		// 125-BC-fix7: o ponto é forma do CSS, não o caractere "●" (que o leitor de tela poderia ler)
+		expect(html).not.toContain('●')
 	})
 
 	it('sem as ações (a API de antes da triagem), a coluna só mostra, sem botão nem ⋯', () => {

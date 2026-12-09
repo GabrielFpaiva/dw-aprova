@@ -782,8 +782,8 @@ export function partesDaSegundaLinha(partes: readonly ParteDaSegundaLinha[]): Re
 
 /**
  * A triagem da linha (task 62), na 2ª linha da Situação (T5): o resultado em texto com ponto no tom dele (a
- * descrição no `title`), e com quem ela está. O lead sem triagem se destaca em azul (task 79). As ações da triagem
- * (Triar, Delegar, Retomar) são da coluna de ações.
+ * descrição no `title`; o ponto é uma forma de 7 px, não texto), e com quem ela está. O lead sem triagem se destaca
+ * em azul (task 79). As ações da triagem (Triar, Delegar, Retomar) são da coluna de ações.
  */
 function TriagemEmTexto({ lead }: { lead: LeadNaFilaDoGerente }) {
 	const { rotulo, tom, descricao } = lead.triagem ?? {
@@ -794,9 +794,8 @@ function TriagemEmTexto({ lead }: { lead: LeadNaFilaDoGerente }) {
 	return (
 		<span data-slot="segunda-linha">
 			<span data-slot="triagem-do-lead" data-tom={tom} title={descricao ?? undefined}>
-				<span className="dwhub-triagem-ponto" aria-hidden="true">
-					●
-				</span>{' '}
+				{/* 125-BC-fix7: o ponto é o `::before` do CSS (uma forma de 7 px, como o do selo), não o caractere "●" */}
+				<span className="dwhub-triagem-ponto" aria-hidden="true" />
 				{rotulo}
 			</span>
 			{/* `!== null`, como a L-2: a string vazia é uma delegação viva */}
