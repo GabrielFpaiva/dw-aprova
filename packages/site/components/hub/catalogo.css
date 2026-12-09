@@ -3241,6 +3241,20 @@ a.dwhub-linha-acao:hover {
 		font-weight: 400;
 	}
 
+	/*
+	 * 125-D: a coluna do nome é a que sobra (`flex: 1; min-width: 0`), e a 901 px com o "Selecionar" ligado na A02
+	 * sobravam ~120 px para o CPF mascarado inteiro (~126): ele passava por baixo da Situação. O nome não fica menor que
+	 * o seu conteúdo (o CPF, a palavra mais longa), e a tabela não fica menor que a soma das colunas: quando não cabe, o
+	 * cartão da lista rola de lado (o `overflow-x` dele, de 901 a 1439 px), como a B02 desde a task 101.
+	 */
+	.dwhub-tabela[data-com-papeis] {
+		min-width: min-content;
+	}
+
+	.dwhub-tabela-linha > td[data-papel="titulo"] {
+		min-width: min-content;
+	}
+
 	.dwhub-tabela :is(th, td)[data-papel="numero"] {
 		font-variant-numeric: tabular-nums;
 		text-align: right;

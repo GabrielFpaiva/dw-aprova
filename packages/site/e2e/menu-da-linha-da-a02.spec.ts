@@ -640,46 +640,61 @@ test('o item mais baixo da última linha é clicável a 901', async ({ page }) =
  * (captura, sem CPF) não o tem, e o controle abaixo é uma linha com origem e CPF juntos, em que a parte que não cabe
  * ao lado da outra desce inteira.
  */
-test('o CPF da 2ª linha não quebra no meio a 901', async ({ page }) => {
-	const falsa = await abrirA02(page, 901)
-	falsa.antes = [
-		lead('l0', 'Heitor Nogueira de Albuquerque Cavalcanti Filho', {
-			...COM_CAMILA,
-			origem: 'INSTAGRAM',
-			cpf: '•••.702.•••-••',
-		}),
-	]
-	await page.reload()
-	await expect(linha(page, 'Heitor')).toBeVisible()
-	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+/**
+ * 125-D: com o "Selecionar" ligado a caixa de 40 px sai da coluna do nome, que é a que sobra: a 901 px sobravam ~120 px
+ * para o CPF inteiro (~126), e ele passava por baixo da Situação. O nome não fica menor que o CPF: o cartão rola de lado.
+ */
+for (const comSelecao of [false, true])
+	test(`o CPF da 2ª linha não quebra no meio a 901${comSelecao ? ', com o Selecionar ligado' : ''}`, async ({
+		page,
+	}) => {
+		const falsa = await abrirA02(page, 901)
+		falsa.antes = [
+			lead('l0', 'Heitor Nogueira de Albuquerque Cavalcanti Filho', {
+				...COM_CAMILA,
+				origem: 'INSTAGRAM',
+				cpf: '•••.702.•••-••',
+			}),
+		]
+		await page.reload()
+		await expect(linha(page, 'Heitor')).toBeVisible()
+		await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+		if (comSelecao) {
+			await page.getByRole('button', { name: 'Selecionar' }).click()
+			await expect(page.getByRole('checkbox').first()).toBeVisible()
+		}
 
-	const cpfs = await page.locator('[data-slot="cpf-do-lead"]').evaluateAll(els =>
-		els.map(el => {
-			const partes = [...el.getClientRects()]
-			const origem = el.closest('[data-slot="segunda-linha"]')?.querySelector('[data-slot="origem-do-lead"]')
-			return {
-				texto: (el.textContent ?? '').trim(),
-				linhas: partes.length,
-				direita: Math.max(...partes.map(r => r.right)),
-				// a coluna ao lado começa depois do `gap` da linha: o CPF inteiro pode passar da célula dele, nunca dela
-				proximaColuna: el.closest('td')?.nextElementSibling?.getBoundingClientRect().left ?? 0,
-				abaixoDaOrigem: origem ? partes.every(r => r.top >= origem.getBoundingClientRect().bottom - 1) : null,
-			}
-		}),
-	)
-	// a prova só vale com CPF para medir: o da Heitor (junto da origem) e os das linhas sem origem
-	expect(cpfs.length, 'CPFs na 2ª linha').toBeGreaterThanOrEqual(4)
-	expect(cpfs.filter(c => c.abaixoDaOrigem !== null).length, 'CPF junto da origem').toBeGreaterThan(0)
-	const falhas: string[] = []
-	for (const c of cpfs) {
-		if (c.linhas !== 1) falhas.push(`${c.texto}: ${c.linhas} pedaços de linha, quebrou no meio`)
-		if (c.direita > c.proximaColuna)
-			falhas.push(`${c.texto}: termina em ${c.direita}, na coluna ao lado (${c.proximaColuna})`)
-		// o que não cabe ao lado da origem desce inteiro para a linha de baixo, com o "·" ficando na de cima
-		if (c.abaixoDaOrigem === false) falhas.push(`${c.texto}: ficou na linha da origem e não cabe nela`)
-	}
-	expect(falhas).toEqual([])
-})
+		const cpfs = await page.locator('[data-slot="cpf-do-lead"]').evaluateAll(els =>
+			els.map(el => {
+				const partes = [...el.getClientRects()]
+				const origem = el
+					.closest('[data-slot="segunda-linha"]')
+					?.querySelector('[data-slot="origem-do-lead"]')
+				return {
+					texto: (el.textContent ?? '').trim(),
+					linhas: partes.length,
+					direita: Math.max(...partes.map(r => r.right)),
+					// a coluna ao lado começa depois do `gap` da linha: o CPF inteiro pode passar da célula dele, nunca dela
+					proximaColuna: el.closest('td')?.nextElementSibling?.getBoundingClientRect().left ?? 0,
+					abaixoDaOrigem: origem
+						? partes.every(r => r.top >= origem.getBoundingClientRect().bottom - 1)
+						: null,
+				}
+			}),
+		)
+		// a prova só vale com CPF para medir: o da Heitor (junto da origem) e os das linhas sem origem
+		expect(cpfs.length, 'CPFs na 2ª linha').toBeGreaterThanOrEqual(4)
+		expect(cpfs.filter(c => c.abaixoDaOrigem !== null).length, 'CPF junto da origem').toBeGreaterThan(0)
+		const falhas: string[] = []
+		for (const c of cpfs) {
+			if (c.linhas !== 1) falhas.push(`${c.texto}: ${c.linhas} pedaços de linha, quebrou no meio`)
+			if (c.direita > c.proximaColuna)
+				falhas.push(`${c.texto}: termina em ${c.direita}, na coluna ao lado (${c.proximaColuna})`)
+			// o que não cabe ao lado da origem desce inteiro para a linha de baixo, com o "·" ficando na de cima
+			if (c.abaixoDaOrigem === false) falhas.push(`${c.texto}: ficou na linha da origem e não cabe nela`)
+		}
+		expect(falhas).toEqual([])
+	})
 
 /**
  * 125-BC-fix6: o WhatsApp da 2ª linha do nome (B04, A02 da captura, D04/A03) segue a linha de base e a altura de linha
