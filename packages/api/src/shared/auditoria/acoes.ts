@@ -575,6 +575,8 @@ export const DADOS_POR_ACAO = {
 		nova: z.boolean(),
 		estado: z.string(),
 	}),
+	/** Mensagem de uma pessoa no chat do site ou do app. Nem o texto, nem a sessão. */
+	conversar_no_chat: z.object({ canal: z.string(), estado: z.string() }),
 	/**
 	 * Uma rodada da Duda. `resultado`: `resposta`, `texto_fixo` (a IA falhou ou o teto de 40 respostas em 24 h, no
 	 * `motivo`), `desistiu` (a equipe entrou ou a pessoa escreveu de novo enquanto a IA pensava), `eco_corrigido` (a
@@ -609,6 +611,8 @@ export const DADOS_POR_ACAO = {
 		novo: z.boolean(),
 		voltouAFila: z.literal(true).optional(),
 		passagem: z.literal(true).optional(),
+		/** Só no chat: o WhatsApp já tinha lead, e a conversa não se ligou a ele. */
+		jaExistia: z.literal(true).optional(),
 	}),
 	/**
 	 * Tentativa de resposta do bot pela Send API, em `partes` mensagens de até 1000 bytes. O evento é gravado antes de

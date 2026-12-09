@@ -1,5 +1,5 @@
 import type { Mensagem } from '@atendimento/entities'
-import type { AutorMensagem } from '@atendimento/enums'
+import type { AutorMensagem, Canal } from '@atendimento/enums'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
 export abstract class MensagemRepository {
@@ -40,7 +40,13 @@ export abstract class MensagemRepository {
 	 */
 	abstract respostasDoBotDesde(conversaId: string, desde: Date, tx?: Transaction): Promise<number>
 
-	/** As conversas cuja última mensagem é da pessoa, mandada desde `desde`: a retomada ao subir a API. */
+	/** Quantas mensagens as pessoas mandaram nestes canais desde `desde`: o teto do dia do chat (C-8). */
+	abstract daPessoaNosCanais(canais: readonly Canal[], desde: Date, tx?: Transaction): Promise<number>
+
+	/**
+	 * As conversas do Instagram cuja última mensagem é da pessoa, mandada desde `desde`: a retomada ao subir a API. A do
+	 * chat fica de fora: a resposta volta na requisição, e quem esperava por ela já foi embora (C-2).
+	 */
 	abstract aguardandoResposta(desde: Date, tx?: Transaction): Promise<string[]>
 
 	/** A hora da última mensagem da pessoa, que abre a janela de 24 h da Meta. */

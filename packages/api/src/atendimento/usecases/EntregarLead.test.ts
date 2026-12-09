@@ -149,7 +149,7 @@ describe('EntregarLead', () => {
 		await entregar(await conversaCom())
 
 		const [mesmo] = await leads()
-		expect(mesmo?.id).toBe(primeira.leadId)
+		expect(mesmo?.id).toBe(String(primeira.leadId))
 		expect(mesmo?.observacao).toContain('Renda R$ 2.800')
 	})
 
@@ -206,7 +206,7 @@ describe('EntregarLead', () => {
 
 		expect(esperou).toBe(true)
 		expect(segunda.novo).toBe(true)
-		expect((await leads()).map(l => l.id)).toEqual([segunda.leadId])
+		expect((await leads()).map(l => l.id)).toEqual([String(segunda.leadId)])
 	})
 
 	it('incompleta, fora de QUALIFICANDO ou fora da transação da rodada: recusa, sem lead', async () => {

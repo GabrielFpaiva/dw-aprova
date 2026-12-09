@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
-import { MotivoDaBarra } from '@atendimento/enums'
+import { Canal, MotivoDaBarra } from '@atendimento/enums'
 import { z } from 'zod'
 import type { QualificacaoProps } from './Qualificacao'
 
@@ -70,6 +70,37 @@ export const FERRAMENTAS_DA_DUDA: Anthropic.Beta.BetaTool[] = [
 	),
 	ferramenta('sem_interesse', 'A pessoa disse com clareza que não tem interesse. Encerra a conversa.'),
 ]
+
+const comTexto = (nome: string, description: string): Anthropic.Beta.BetaTool => ({
+	...(FERRAMENTAS_DA_DUDA.find(f => f.name === nome) as Anthropic.Beta.BetaTool),
+	description,
+})
+
+const CONSULTAS = FERRAMENTAS_DA_DUDA.filter(f => f.name === 'listar_imoveis' || f.name === 'ver_imovel')
+const PARA_O_WHATSAPP = comTexto(
+	'chamar_pessoa',
+	'Mostra à pessoa o botão do WhatsApp da DW, embaixo da sua mensagem. A conversa continua aberta.',
+)
+
+/** No chat não há barrar, encerrar nem qualificar; no app, nem lead (C-3 e C-4). */
+const FERRAMENTAS_DO_CHAT = {
+	[Canal.SITE]: [
+		...CONSULTAS,
+		comTexto(
+			'salvar_qualificacao',
+			'Anota o nome e o WhatsApp de quem quer que a DW chame, e o que ela contou. Mande null em tudo o que ela não disse.',
+		),
+		comTexto(
+			'entregar_lead',
+			'Com nome e WhatsApp anotados: passa a pessoa para um corretor da DW, que chama no WhatsApp.',
+		),
+		PARA_O_WHATSAPP,
+	],
+	[Canal.APP]: [...CONSULTAS, PARA_O_WHATSAPP],
+}
+
+export const ferramentasDoCanal = (canal: Canal): Anthropic.Beta.BetaTool[] =>
+	canal === Canal.SITE || canal === Canal.APP ? FERRAMENTAS_DO_CHAT[canal] : FERRAMENTAS_DA_DUDA
 
 const nulo = <T extends z.ZodType>(tipo: T) => tipo.nullable()
 

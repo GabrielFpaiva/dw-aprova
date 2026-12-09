@@ -125,7 +125,12 @@ const AUTOR_DA_MENSAGEM: Record<string, string> = {
 	EQUIPE: 'Equipe da DW',
 }
 
-const CANAL_DA_CONVERSA: Record<string, string> = { INSTAGRAM: 'Instagram', WHATSAPP: 'WhatsApp' }
+const CANAL_DA_CONVERSA: Record<string, string> = {
+	INSTAGRAM: 'Instagram',
+	WHATSAPP: 'WhatsApp',
+	SITE: 'Chat do site',
+	APP: 'Chat do app',
+}
 
 /** Onde a conversa está (`EstadoConversa`). */
 const SITUACAO_DA_CONVERSA: Record<string, string> = {
@@ -230,7 +235,9 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Situação', situacaoDaConversa(v.estado)),
 					v.canal === 'INSTAGRAM'
 						? par('Número da conta no Instagram', v.contato)
-						: par('WhatsApp da conversa', v.contato),
+						: v.canal === 'WHATSAPP'
+							? par('WhatsApp da conversa', v.contato)
+							: null,
 					par('Anúncio', v.anuncio),
 					par('Nome', v.nome),
 					par('WhatsApp', v.telefone),

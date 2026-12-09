@@ -1,5 +1,5 @@
 import { Mensagem } from '@atendimento/entities'
-import { AutorMensagem } from '@atendimento/enums'
+import { AutorMensagem, type Canal } from '@atendimento/enums'
 import { injectable } from 'tsyringe-neo'
 import { MensagemRepository } from './MensagemRepository'
 
@@ -69,6 +69,11 @@ export class MockMensagemRepository extends MensagemRepository {
 			(m, i) =>
 				m.autor === AutorMensagem.BOT && daConversa[i - 1]?.autor !== AutorMensagem.BOT && m.em >= desde,
 		).length
+	}
+
+	/** O mock não sabe o canal da conversa: conta todas. */
+	async daPessoaNosCanais(_canais: readonly Canal[], desde: Date): Promise<number> {
+		return this.registros.filter(m => m.autor === AutorMensagem.PESSOA && m.em >= desde).length
 	}
 
 	async aguardandoResposta(desde: Date): Promise<string[]> {

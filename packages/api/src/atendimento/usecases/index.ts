@@ -1,5 +1,7 @@
 export * from './ApagarMensagensAntigas'
+export * from './ConversarNoChat'
 export * from './EntregarLead'
 export * from './EnviarMensagem'
 export * from './ReceberMensagem'
 export * from './Responder'
+export * from './SituacaoDoChat'
