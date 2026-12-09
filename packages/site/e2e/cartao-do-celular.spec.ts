@@ -857,14 +857,16 @@ test.describe('cartao-do-celular', () => {
 
 	/**
 	 * 125-BC-fix7b: a área do WhatsApp não cobre nenhum outro controle do cartão. A02, o lead da captura: o WhatsApp na 2ª
-	 * linha, o Enviar e o ⋯ embaixo. O centro e a borda de cima de cada botão da ação são o próprio botão.
+	 * linha, o Enviar e o ⋯ embaixo. O centro e a borda de cima de cada botão da ação não são o WhatsApp.
+	 * 125-D: o cartão vai ao meio da janela antes da medida, e só o WhatsApp é acusado: com a linha de indicadores da D a
+	 * lista desce, e no fim da rolagem o ⋯ ficava sob o botão flutuante ("Novo lead"), que não é o que esta prova mede.
 	 */
 	test('a 390 a área do WhatsApp não cobre a ação nem o ⋯ do cartão', async ({ browser }) => {
 		const A02 = LISTAS.find(l => l.codigo === 'A02') as Lista
 		const page = await abrirLista(browser, A02, 390, { hasTouch: true })
 		const cartao = page.locator('tr.dwhub-tabela-linha').filter({ hasText: 'Carla da Captura' })
 		await expect(cartao.locator('[data-slot="segunda-linha"] a.dwhub-link-whatsapp')).toBeVisible()
-		await cartao.scrollIntoViewIfNeeded()
+		await cartao.evaluate(el => el.scrollIntoView({ block: 'center' }))
 		const botoes = await cartao.evaluate(el =>
 			[...el.querySelectorAll<HTMLElement>(':scope > td[data-papel="acao"] button')].map(botao => {
 				const r = botao.getBoundingClientRect()
@@ -880,7 +882,7 @@ test.describe('cartao-do-celular', () => {
 					nome: botao.getAttribute('aria-label') ?? botao.textContent?.trim() ?? '',
 					deOutro: pontos.flatMap(([x, y]) => {
 						const topo = document.elementFromPoint(x as number, y as number)
-						return topo && botao.contains(topo)
+						return !topo?.closest('a.dwhub-link-whatsapp')
 							? []
 							: [
 									`(${Math.round(x as number)}, ${Math.round(y as number)}): ${topo ? `${topo.tagName.toLowerCase()}.${String(topo.className)}` : 'nada'}`,

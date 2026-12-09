@@ -374,6 +374,8 @@ test('rolar o painel fecha o menu e o foco fica no ⋯', async ({ page }) => {
 	const gatilho = maisAcoes(page, nome)
 	// pelo teclado: o foco no ⋯ e a seta para baixo abrem o menu, com o foco no 1º item
 	await gatilho.focus()
+	// o foco rola o painel, e o `scroll` dele só chega no quadro seguinte: aberto antes, o menu fecharia com essa rolagem
+	await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
 	await page.keyboard.press('ArrowDown')
 	const menu = page.getByRole('menu', { name: `Mais ações para ${nome}` })
 	await expect(menu).toBeVisible()
