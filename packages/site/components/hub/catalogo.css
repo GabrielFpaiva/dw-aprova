@@ -764,10 +764,45 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	font-size: var(--texto-4);
 }
 
+/* O atalho que o painel interno levava ("Follow-up mensal", "Interesses"), agora ao lado do filtro (125-D3, C-22) */
+.dwhub-cabecalho-atalho {
+	color: var(--green-dark);
+	font-size: var(--texto-3);
+	font-weight: 700;
+	text-decoration: none;
+}
+
 /* C · Indicador (swirV) */
 .dwhub-indicadores {
 	display: flex;
 	gap: var(--espaco-8);
+}
+
+/*
+ * A linha de indicadores da A02 (125-D, C-20; pen LrjjM): no lugar dos três cartões, logo abaixo do cabeçalho. O número em
+ * negrito, o rótulo ao lado, o "·" entre os trechos; só o "vencendo o prazo" com lead leva o número em vermelho.
+ */
+.dwhub-indicadores-em-linha {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+	align-items: center;
+	padding: 0 4px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-indicadores-em-linha-numero {
+	color: var(--text-primary);
+	font-weight: 700;
+}
+
+.dwhub-indicadores-em-linha-numero[data-urgente] {
+	color: var(--danger);
+}
+
+.dwhub-indicadores-em-linha-separador {
+	color: var(--text-muted);
 }
 
 /* Cards de resumo das telas principais: retangulares e ocupando toda a largura. */
@@ -956,6 +991,50 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 
 .dwhub-painel-corpo > * + * {
 	border-top: 1px solid var(--border-soft);
+}
+
+/*
+ * A lista das quatro telas (A02, A03, B04, B02) sem o painel interno (125-D3, C-22, como no pen): a região
+ * (`.dwhub-lista-da-tela`, com o nome da página) leva a nota (o que era o subtítulo do painel) e, abaixo dela,
+ * o cartão da tabela, que mantém o fundo, o traço e o raio do `Painel`, sem o cabeçalho com o título repetido.
+ *
+ * O cartão é `overflow: clip`, e não `hidden` como no `.dwhub-painel`: recorta o canto da mesma forma, mas não
+ * vira contêiner de rolagem, e `position: sticky` não prende dentro de um ancestral que seja (D-14). O `thead`
+ * preso é da media de 1440 px logo abaixo; de 901 a 1439 px o cartão rola de lado (regra mais adiante) e o
+ * `thead` não prende.
+ */
+.dwhub-lista-da-tela {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-2);
+}
+
+.dwhub-lista-da-tela-nota {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-lista-da-tela-cartao {
+	display: flex;
+	flex-direction: column;
+	overflow: clip;
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-lista-da-tela-cartao > * + * {
+	border-top: 1px solid var(--border-soft);
+}
+
+@media (min-width: 1440px) {
+	.dwhub-lista-da-tela-cartao thead {
+		position: sticky;
+		top: 0;
+		/* acima das linhas; abaixo do menu ⋯ (`position: fixed`, z-index 8) */
+		z-index: 2;
+	}
 }
 
 /* Ícone em caixa tonal (38×38, raio 12) */
@@ -1213,6 +1292,58 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 .dwhub-tabela-linha [data-destaque] {
 	color: var(--text-primary);
 	font-weight: 700;
+}
+
+/*
+ * O ⋯ da linha (`MenuDaLinha`, 125-B). O menu reusa a caixa e os itens do menu do perfil, mas é
+ * `position: fixed`, com o `top`/`bottom` e o `right` recalculados do ⋯ a cada quadro enquanto aberto
+ * (`acompanharOGatilho`, que segue o ⋯ quando a releitura da lista o move): o painel da A02 rola de lado
+ * entre 901 e 1439 px, e o `overflow` dele cortaria um menu absoluto. Por isso o menu fecha ao rolar e ao
+ * redimensionar. Fica abaixo da gaveta (9) e do fundo do diálogo (10).
+ */
+.dwhub-menu-da-linha {
+	display: inline-flex;
+}
+
+.dwhub-menu-da-linha-gatilho {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--espaco-1);
+	background: transparent;
+	border: 0;
+	border-radius: var(--radius-ctrl);
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+/* a linha clicável em hover ou com o foco dentro já usa --bg: o ⋯ não pode usar o mesmo fundo */
+.dwhub-menu-da-linha-gatilho:hover {
+	background: var(--border-soft);
+	color: var(--text-primary);
+}
+
+/* aberto: o par do Seletor ligado (.dwhub-seletor[data-ativo]); vem depois do hover, que tem a mesma especificidade */
+.dwhub-menu-da-linha-gatilho[aria-expanded="true"] {
+	background: var(--navy-soft);
+	color: var(--navy);
+}
+
+.dwhub-menu-da-linha-lista {
+	position: fixed;
+	top: auto;
+	right: auto;
+	z-index: 8;
+	margin: var(--espaco-1) 0;
+}
+
+.dwhub-menu-da-linha-lista [data-perigo] {
+	color: var(--danger);
+}
+
+.dwhub-menu-da-linha-lista [data-perigo]:hover,
+.dwhub-menu-da-linha-lista [data-perigo]:focus-visible {
+	background: var(--danger-soft);
 }
 
 .dwhub-painel[data-preencher] {
@@ -1750,6 +1881,17 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 
 .dwhub-seletor[data-variante="chip"] .dwhub-seletor-icone {
 	color: var(--text-muted);
+}
+
+/* 125-A, C-1 · o filtro está ligado: borda (o outline do gatilho), texto e ícone no navy, fundo no navy suave */
+.dwhub-seletor[data-ativo] {
+	background: var(--navy-soft);
+	outline-color: var(--navy);
+	color: var(--navy);
+}
+
+.dwhub-seletor[data-ativo] .dwhub-seletor-icone {
+	color: var(--navy);
 }
 
 .dwhub-icone-tonal[data-tamanho="34"] {
@@ -3045,36 +3187,96 @@ a.dwhub-linha-acao:hover {
 	white-space: normal;
 }
 
-/* o envio aguardando o aceite: tag retangular em tom pastel, com o relógio, o nome em negrito e o prazo embaixo */
-.dwhub-envio-aguardando {
-	display: inline-flex;
-	gap: 6px;
-	align-items: flex-start;
-	max-width: 100%;
-	padding: 6px 8px;
-	border: 1px solid var(--warn-dark);
-	border-radius: 6px;
-	background: var(--warn-soft);
+/*
+ * 125-BC-fix4: a 2ª linha do nome quebra entre as partes (origem, WhatsApp, CPF, unidade…), e nunca dentro das de
+ * tamanho fixo ou curto: o `nowrap` é de cada parte `inteira` (`partesDaSegundaLinha`: o CPF mascarado, o telefone, a
+ * origem), e não do conjunto, que continua descendo de linha. O "·" vai no fim da parte de antes, com espaço não
+ * separável: a parte que não cabe ao lado da outra desce inteira, com o "·" de antes ainda na linha de cima. A 901 px
+ * o CPF mascarado partia no hífen ("•••.318.•••-" e, embaixo, "••").
+ * 125-BC-fix5: a parte `livre` (a unidade sem teto de tamanho, "corresp. <nome>") não leva `nowrap`: quebra entre as
+ * palavras dentro da coluna. Com o `nowrap` em toda parte, a unidade longa passava por cima da coluna vizinha a 901 px
+ * e a tabela rolava de lado a 390 px.
+ */
+[data-slot="segunda-linha"] > [data-parte="inteira"] {
+	white-space: nowrap;
+}
+
+/*
+ * O WhatsApp da 2ª linha é do tamanho e da cor dela: o 14 verde do link da B04 (GEpDd) o deixava maior que o CPF ao lado.
+ * 125-BC-fix6: e ele corre na linha de base do texto dela, sem crescer a linha. O `inline-flex` do link punha a linha
+ * de base do conjunto na do ícone de 17 px: o texto "WhatsApp" subia ~4 px e a linha da tabela saía com 70 px contra
+ * 66 no pen. Aqui o link é texto em linha e o ícone (17 px, como o pen o desenha) é centrado no corpo do texto, dentro
+ * da altura de linha dela. Fora da 2ª linha o link segue como era.
+ */
+[data-slot="segunda-linha"] .dwhub-link-whatsapp {
+	display: inline;
+	color: inherit;
+	font-size: inherit;
+}
+
+[data-slot="segunda-linha"] .dwhub-link-whatsapp svg {
+	display: inline-block;
+	margin-inline-end: var(--espaco-1);
+	vertical-align: middle;
+}
+
+/*
+ * 125-B (D-8): os papéis de coluna da linha com hierarquia (`Coluna.papel` vira `data-papel`). Opt-in:
+ * nada daqui casa numa tabela sem papel. Só no desktop: o cartão do celular pelos papéis é da 125-C.
+ * Depois da `.dwhub-celula-em-duas-linhas`: a 2ª linha do título é o mesmo `data-slot`, mais específico.
+ */
+@media (min-width: 901px) {
+	/* o nome forte e, embaixo, a 2ª linha (origem, WhatsApp, CPF mascarado) em cinza */
+	.dwhub-tabela-linha > td[data-papel="titulo"] {
+		display: flex;
+		flex-direction: column;
+		gap: var(--espaco-1);
+		color: var(--text-primary);
+		font-weight: 700;
+	}
+
+	.dwhub-tabela-linha > td[data-papel="titulo"] [data-slot="segunda-linha"] {
+		color: var(--text-secondary);
+		font-size: var(--texto-1);
+		font-weight: 400;
+	}
+
+	/*
+	 * 125-D: a coluna do nome é a que sobra (`flex: 1; min-width: 0`), e a 901 px com o "Selecionar" ligado na A02
+	 * sobravam ~120 px para o CPF mascarado inteiro (~126): ele passava por baixo da Situação. O nome não fica menor que
+	 * o seu conteúdo (o CPF, a palavra mais longa), e a tabela não fica menor que a soma das colunas: quando não cabe, o
+	 * cartão da lista rola de lado (o `overflow-x` dele, de 901 a 1439 px), como a B02 desde a task 101.
+	 */
+	.dwhub-tabela[data-com-papeis] {
+		min-width: min-content;
+	}
+
+	.dwhub-tabela-linha > td[data-papel="titulo"] {
+		min-width: min-content;
+	}
+
+	.dwhub-tabela :is(th, td)[data-papel="numero"] {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+
+	/* a ação principal e o ⋯, encostados à direita */
+	.dwhub-tabela-linha > td[data-papel="acao"] {
+		display: flex;
+		gap: var(--espaco-2);
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	/* o lead vencendo o prazo (L-4): a faixa na borda esquerda, por sombra para não empurrar a linha */
+	.dwhub-tabela-linha[data-urgente] {
+		box-shadow: inset 3px 0 0 var(--danger);
+	}
+}
+
+/* 125-B3 (T6): o envio aguardando o aceite, em texto âmbar na 2ª linha do corretor, sem a caixa de antes */
+.dwhub-envio-em-texto {
 	color: var(--warn-dark);
-}
-
-.dwhub-envio-aguardando > svg {
-	flex-shrink: 0;
-	margin-top: 2px;
-}
-
-.dwhub-envio-aguardando strong,
-.dwhub-envio-aguardando small {
-	display: block;
-}
-
-.dwhub-envio-aguardando strong {
-	font-size: var(--texto-3);
-	font-weight: 700;
-}
-
-.dwhub-envio-aguardando small {
-	font-size: var(--texto-1);
 }
 
 .dwhub-tabela-acoes {
@@ -3087,17 +3289,6 @@ a.dwhub-linha-acao:hover {
 .dwhub-tabela-acoes[data-empilhadas] {
 	flex-direction: column;
 	align-items: stretch;
-	gap: var(--espaco-2);
-}
-
-/* A02 (alterações de 01/10): a triagem em linha — selo, com quem está e as ações lado a lado */
-.dwhub-triagem[data-em-linha] {
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-}
-
-.dwhub-tabela-acoes[data-compactas] {
 	gap: var(--espaco-2);
 }
 
@@ -3124,26 +3315,58 @@ a.dwhub-linha-acao:hover {
 	color: var(--surface);
 }
 
-/* A02 do Gerente (task 62): a triagem da linha — o selo, com quem ela está e as ações, empilhados */
-.dwhub-triagem {
-	display: inline-flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--espaco-2);
-}
-
 .dwhub-triagem-vazia {
 	color: var(--text-secondary);
 	font-size: var(--texto-1);
 }
 
-/* A02 do Gerente (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
+/*
+ * 125-B3 (T5): o ponto da triagem em texto, no tom dela (as mesmas cores do selo, sem o fundo).
+ * 125-BC-fix7: o ponto é uma forma, não o caractere "●": o glifo vinha de outra fonte (12 px na caixa do pen, 6 px no
+ * Chrome) e a linha da tabela saía com 77 px contra 78 do pen. Mede o que o `.dwhub-selo::before` mede (7 px, e 7 px
+ * até o texto), no pen uma elipse de 7 px (qdCQD). `vertical-align: middle` o centra no corpo do texto sem crescer a
+ * linha; a cor do tom vem do `color` do `.dwhub-triagem-ponto`.
+ */
+.dwhub-triagem-ponto {
+	color: var(--text-muted);
+}
+
+.dwhub-triagem-ponto::before {
+	content: "";
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-inline-end: 7px;
+	border-radius: 50%;
+	background: currentColor;
+	vertical-align: middle;
+}
+
+[data-slot="triagem-do-lead"][data-tom="green"] .dwhub-triagem-ponto {
+	color: var(--green);
+}
+
+[data-slot="triagem-do-lead"][data-tom="warn"] .dwhub-triagem-ponto {
+	color: var(--warn);
+}
+
+[data-slot="triagem-do-lead"][data-tom="danger"] .dwhub-triagem-ponto {
+	color: var(--danger);
+}
+
+[data-slot="triagem-do-lead"]:is([data-tom="info"], [data-tom="info-neutro"]) .dwhub-triagem-ponto {
+	color: var(--info);
+}
+
+/* A02 do Gerente (task 53, L-4): a espera do lead vencendo o prazo de contato, em $danger */
 .dwhub-espera-vencida {
-	display: inline-flex;
-	gap: var(--espaco-2);
-	align-items: center;
 	color: var(--danger);
 	font-weight: 600;
+}
+
+/* L-4: o "prazo era N d" embaixo da espera; depois da regra da 2ª linha, que é mais específica que a classe só */
+.dwhub-celula-em-duas-linhas .dwhub-prazo-era[data-slot="segunda-linha"] {
+	color: var(--danger);
 }
 
 /* Corpo do diálogo da B03: gap 18 e o texto corrido, sem o recuo do ícone da C07 */
@@ -4663,7 +4886,7 @@ button.dwhub-cartao-pre-aprovacoes {
 	transition: background-color 0.15s ease;
 }
 
-.dwhub-seletor:hover,
+.dwhub-seletor:not([data-ativo]):hover,
 .dwhub-perfil:hover,
 .dwhub-dialogo-fechar:hover,
 .dwhub-sugestoes button:hover,
@@ -4705,6 +4928,7 @@ a.dwhub-link:hover,
 button.dwhub-link:not(:disabled):not([aria-busy="true"]):hover,
 a.dwhub-painel-acao:hover,
 button.dwhub-painel-acao:not(:disabled):hover,
+a.dwhub-cabecalho-atalho:hover,
 .dwhub-link-whatsapp:hover {
 	text-decoration: underline;
 	text-underline-offset: 3px;
@@ -4927,6 +5151,328 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 /* O quadro montado debaixo da splash no F5 (item 57): lê a API, mas não aparece nem age até ela sair */
 .dwhub-tela[data-coberto] {
 	visibility: hidden;
+}
+
+/*
+ * C · Barra de filtros (Z3haB, 125-A): as abas na 1ª linha e, na de baixo, a busca, o "Filtrar (n)", o "N de M", a
+ * ordem e o extra, sempre numa linha só; os chips e o "Limpar tudo" têm a linha deles, abaixo, que só existe com chip
+ * ou busca (o `segunda`). O que muda abaixo de 900 px fica no bloco do celular, no fim.
+ */
+.dwhub-barra-de-filtros {
+	/* o `tokens.css` não tem escala de largura; 240 é o menor que ainda cabe o placeholder "Buscar por nome ou CPF" (188 px + 12 + 18 + 8 + 12 medidos, 238) */
+	--barra-busca-minimo: 240px;
+
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+}
+
+.dwhub-barra-de-filtros-linha {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+	align-items: center;
+	padding: 0 4px;
+}
+
+/* No desktop o resumo não é caixa: o "Limpar tudo", o espaço, o total e a ordem são itens da linha. */
+.dwhub-barra-de-filtros-resumo {
+	display: contents;
+}
+
+.dwhub-barra-de-filtros-espaco {
+	flex: 1 1 0;
+}
+
+.dwhub-barra-de-filtros-total {
+	flex-shrink: 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	white-space: nowrap;
+}
+
+.dwhub-barra-de-filtros-numero {
+	color: var(--text-primary);
+	font-weight: 700;
+}
+
+.dwhub-barra-de-filtros-limpar {
+	flex-shrink: 0;
+}
+
+.dwhub-barra-de-filtros-extra {
+	display: flex;
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+/*
+ * Do desktop (901 px em diante): a 1ª linha é a busca, o "Filtrar (n)", o "N de M", a ordem e o extra, e os chips com o
+ * "Limpar tudo" vão para a linha de baixo, sozinha (`flex-basis: 100%`). A caixa da busca é quem cede: ela entra na
+ * conta da quebra pelo mínimo (`flex-basis`) e só cresce até os 300 px do pen (o `Busca` os leva inline), então nenhum
+ * controle desce antes de ela encolher. O espaço é uma margem `auto`, e não um item que cresce: se crescesse, dividiria
+ * a folga com a caixa da busca, e ela ficaria menor que 300 px com a linha sobrando.
+ */
+@media (min-width: 901px) {
+	.dwhub-barra-de-filtros-busca {
+		display: flex;
+		flex: 1 1 var(--barra-busca-minimo);
+		min-width: var(--barra-busca-minimo);
+		max-width: 300px;
+	}
+
+	.dwhub-barra-de-filtros-busca > .dwhub-busca {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-espaco {
+		flex: 0 0 0;
+		margin-left: auto;
+	}
+
+	/* o espaço do resumo já empurra o resto para a direita: o extra vem logo depois da ordem */
+	.dwhub-barra-de-filtros-resumo > .dwhub-barra-de-filtros-extra {
+		margin-left: 0;
+	}
+
+	.dwhub-barra-de-filtros-segunda {
+		display: flex;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+		gap: var(--espaco-2);
+		align-items: center;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-chips {
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+}
+
+/* C · Filtro (qZ4Xk) é o gatilho do `.dwhub-seletor`; C · Filtro ativo (z1YHm) leva também o negrito e a seta navy. */
+.dwhub-filtrar-raiz {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.dwhub-filtrar[data-ativo] {
+	font-weight: 700;
+}
+
+.dwhub-filtrar[data-ativo] .dwhub-seletor-seta {
+	color: var(--navy);
+}
+
+/* O mesmo botão nas duas larguras: "Filtrar (n)" no desktop, "Filtros (n)" no celular, só pelo CSS. */
+.dwhub-filtrar-estreito {
+	display: none;
+}
+
+/* C · Chip de filtro (clYXf) */
+.dwhub-barra-de-filtros-chips {
+	display: flex;
+	gap: var(--espaco-2);
+	align-items: center;
+}
+
+.dwhub-chip-de-filtro {
+	display: inline-flex;
+	flex-shrink: 0;
+	gap: var(--espaco-1);
+	align-items: center;
+	height: 36px;
+	padding: 0 var(--espaco-1) 0 var(--espaco-8);
+	background: var(--navy-soft);
+	border-radius: 999px;
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	font-size: var(--texto-3);
+	white-space: nowrap;
+}
+
+.dwhub-chip-de-filtro-nome {
+	color: var(--text-secondary);
+	font-weight: 600;
+}
+
+.dwhub-chip-de-filtro-valor {
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-chip-de-filtro-tirar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	background: var(--surface);
+	border: 0;
+	border-radius: 999px;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+/*
+ * O `FolhaDeFiltros` (D-17): no desktop, painel ancorado sob o "Filtrar (n)"; o bloco do celular o põe no pé da
+ * janela. O fundo cobre a tela (o toque fora fecha, e o `html:has(.dwhub-fundo-escurecido)` trava a rolagem), mas no
+ * desktop não escurece: o painel é do tamanho de um menu.
+ */
+.dwhub-folha-de-filtros-raiz {
+	display: contents;
+}
+
+.dwhub-fundo-escurecido.dwhub-folha-de-filtros-fundo {
+	padding: 0;
+	background: transparent;
+}
+
+.dwhub-folha-de-filtros {
+	position: absolute;
+	top: calc(100% + var(--espaco-2));
+	left: 0;
+	z-index: 11;
+	display: flex;
+	flex-direction: column;
+	width: 440px;
+	/* `--folha-max`: o que sobra até o pé da janela, medido ao abrir (o botão pode estar no meio da tela) */
+	max-height: min(560px, var(--folha-max, 70vh));
+	overflow: hidden;
+	background: var(--surface);
+	border-radius: var(--radius-card);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	box-shadow: 0 24px 60px -8px #12284c59;
+}
+
+/*
+ * No desktop o painel pode abrir para cima (`data-lado`, que o `FolhaDeFiltros` mede): com o botão perto do pé da
+ * janela e a página travada, embaixo não caberia. `--folha-recuo`: o quanto ele invade o botão quando nem o maior
+ * dos lados tem o piso. A folha do celular é fixa no pé e não lê nenhum dos dois.
+ */
+@media (min-width: 901px) {
+	.dwhub-folha-de-filtros {
+		margin-top: calc(-1 * var(--folha-recuo, 0px));
+	}
+
+	.dwhub-folha-de-filtros[data-lado="cima"] {
+		top: auto;
+		bottom: calc(100% + var(--espaco-2));
+		margin-top: 0;
+		margin-bottom: calc(-1 * var(--folha-recuo, 0px));
+	}
+}
+
+.dwhub-folha-de-filtros-cabecalho {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding: var(--espaco-8) var(--espaco-10);
+	border-bottom: 1px solid var(--border-soft);
+}
+
+.dwhub-folha-de-filtros-cabecalho h2 {
+	flex: 1;
+	color: var(--text-primary);
+	font-size: var(--texto-7);
+	font-weight: 700;
+}
+
+/* O título recebe o foco ao abrir (`useFocoDoDialogo`): sem anel, como o cartão do `Dialogo`. */
+.dwhub-folha-de-filtros-cabecalho h2:focus-visible {
+	outline: none;
+}
+
+.dwhub-folha-de-filtros-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+	min-height: 0;
+	padding: var(--espaco-10);
+	overflow-y: auto;
+}
+
+.dwhub-folha-de-filtros-grupo {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.dwhub-folha-de-filtros-grupo legend {
+	display: flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	padding: 0 0 var(--espaco-4);
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	font-weight: 700;
+}
+
+/* A dimensão com filtro ligado (a que tem chip, L-1) */
+.dwhub-folha-de-filtros-grupo[data-ligada] legend {
+	color: var(--navy);
+}
+
+.dwhub-folha-de-filtros-opcoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+}
+
+.dwhub-opcao-de-filtro {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	height: 40px;
+	padding: 0 var(--espaco-8);
+	background: var(--surface);
+	border-radius: 999px;
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.dwhub-opcao-de-filtro input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.dwhub-opcao-de-filtro:has(input:checked) {
+	background: var(--navy-soft);
+	outline-color: var(--navy);
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-opcao-de-filtro:has(input:focus-visible) {
+	outline: 2px solid var(--navy);
+	outline-offset: 2px;
+}
+
+.dwhub-folha-de-filtros-rodape {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding: var(--espaco-8) var(--espaco-10);
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-folha-de-filtros-aviso {
+	flex: 1;
+	min-width: 0;
+	color: var(--danger);
+	font-size: var(--texto-3);
+	font-weight: 600;
 }
 
 /*
@@ -5607,12 +6153,14 @@ html:has(.dwhub-fundo-escurecido) {
 	}
 
 	/* Task 101: a coluna AÇÕES da B02 foi a 230 px (o "Encerrar" ao lado do "Liberar") e a tabela passa do
-	   painel abaixo de ~960 px, cortando o "Encerrar" (45 px a 901). Rola o próprio painel, e não um wrapper
-	   como na #235: a região "Fila de leads" é a que precisa caber ou rolar (e2e/largura-da-b02). O Tab num
-	   botão fora da vista rola o painel até ele. A 1440 px fica o desenho do pen. O mínimo é a soma das
-	   colunas do pen (850) com os gaps e o padding da linha: sem ele, a faixa das colunas e as divisórias
-	   paravam na borda visível e o trecho rolado aparecia sem fundo. */
-	.dwhub-painel:has(> .dwhub-painel-corpo > .dwhub-fila-de-leads) {
+	   painel abaixo de ~960 px, cortando o "Encerrar" (45 px a 901). Rola o próprio cartão da lista, e não um
+	   wrapper como na #235: ele é o que precisa caber ou rolar (e2e/largura-da-b02). O Tab num botão fora da
+	   vista rola o cartão até ele. A 1440 px fica o desenho do pen. O mínimo é a soma das colunas do pen (850)
+	   com os gaps e o padding da linha: sem ele, a faixa das colunas e as divisórias paravam na borda visível e
+	   o trecho rolado aparecia sem fundo.
+	   125-D3: o painel saiu, e a regra passa ao cartão novo, nas quatro listas (D-14). Aqui o `thead` não
+	   prende: `overflow-x: auto` faz do cartão um contêiner de rolagem, e o `sticky` só vale a partir de 1440. */
+	.dwhub-lista-da-tela-cartao {
 		overflow-x: auto;
 	}
 
@@ -5747,7 +6295,9 @@ html:has(.dwhub-fundo-escurecido) {
 		overflow-wrap: anywhere;
 	}
 
-	.dwhub-tabela-linha > td[data-rotulo]:not([data-titulo], [data-acoes])::before {
+	.dwhub-tabela:not([data-com-papeis])
+		.dwhub-tabela-linha
+		> td[data-rotulo]:not([data-titulo], [data-acoes])::before {
 		content: attr(data-rotulo);
 		/* biome-ignore lint/suspicious/noDuplicateProperties: o leitor de tela ja le o cabecalho da coluna, e o texto alternativo vazio impede o rotulo desenhado de ser lido de novo; a declaracao de cima fica para o navegador que nao entende a barra */
 		content: attr(data-rotulo) / "";
@@ -5781,6 +6331,112 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-tabela-linha > td[data-acoes] .dwhub-tabela-acoes {
 		flex-wrap: wrap;
+	}
+
+	/*
+	 * 125-C (C-18, C-19): o cartão pelos papéis de coluna. Só a tabela que declara `papel` (a `Tabela` põe
+	 * `data-com-papeis` na <table>); a que não declara fica no cartão de rótulo e valor acima, sem uma regra a
+	 * mais. 1ª linha: o título (com a 2ª linha dele) e o `numero` à direita; 2ª, o `estado`; 3ª, o `contexto` em
+	 * cinza; embaixo, a `acao`. Sem rótulo por campo: a regra do `::before` acima exclui esta tabela. É grade de
+	 * colocação automática, na ordem dos papéis, e não de áreas nomeadas: o papel que a tela não declara não
+	 * deixa linha vazia (nem o `gap` dela). A caixa de seleção do lote (`data-marcador`) é `position: absolute`
+	 * e fica fora da grade.
+	 */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--espaco-5) 0;
+	}
+
+	/* a célula sem papel (uma coluna a mais que a tela declarou) fecha o cartão, sem rótulo */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td:not([data-marcador], [data-papel]) {
+		grid-column: 1 / -1;
+		order: 6;
+	}
+
+	/* o papel que a linha não preenche (o lead sem corretor, a linha sem ação) sai da grade: sem o `gap` de uma linha vazia */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel]:empty {
+		display: none;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="titulo"] {
+		display: flex;
+		flex-direction: column;
+		grid-column: 1;
+		order: 1;
+		gap: var(--espaco-1);
+		color: var(--text-primary);
+		font-weight: 700;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="titulo"] [data-slot="segunda-linha"] {
+		color: var(--text-secondary);
+		font-size: var(--texto-1);
+		font-weight: 400;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="numero"] {
+		grid-column: 2;
+		order: 2;
+		align-self: start;
+		margin-left: var(--espaco-4);
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+
+	/* o `numero` fica no canto onde a caixa de seleção do lote pousa: ele cede o lugar */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha:has(> td[data-marcador]) > td[data-papel="numero"] {
+		padding-right: var(--espaco-16);
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="estado"] {
+		grid-column: 1 / -1;
+		order: 3;
+		justify-self: start;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="contexto"] {
+		grid-column: 1 / -1;
+		order: 4;
+		color: var(--text-secondary);
+	}
+
+	/* a ação principal e o ⋯ embaixo do cartão: o botão ocupa o que sobra, o ⋯ vai à direita */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] {
+		display: flex;
+		grid-column: 1 / -1;
+		order: 5;
+		gap: var(--espaco-4);
+		align-items: center;
+	}
+
+	/* toque de 44 px (C-19): o botão principal, o ⋯ e os itens do menu dele */
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] :is(.dwhub-link, .dwhub-botao) {
+		flex: 1;
+		min-height: 44px;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] .dwhub-menu-da-linha {
+		margin-left: auto;
+	}
+
+	.dwhub-tabela[data-com-papeis] .dwhub-tabela-linha > td[data-papel="acao"] .dwhub-menu-da-linha-gatilho {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	/* a lista do menu é filha do `.dwhub-menu-da-linha` (sem portal): continua dentro da célula, ainda que `fixed` */
+	.dwhub-tabela[data-com-papeis]
+		.dwhub-tabela-linha
+		> td[data-papel="acao"]
+		.dwhub-menu-da-linha-lista
+		[data-slot="menu-da-linha-item"] {
+		min-height: 44px;
+	}
+
+	/* o lead vencendo o prazo (L-4): a mesma faixa na borda esquerda do desktop, por sombra para não empurrar o cartão */
+	.dwhub-tabela-linha[data-urgente] {
+		box-shadow: inset 3px 0 0 var(--danger);
 	}
 
 	/* Cabeçalho de página, de entidade e abas: o que não cabe desce de linha. */
@@ -5996,8 +6652,10 @@ html:has(.dwhub-fundo-escurecido) {
 	button.dwhub-link,
 	a.dwhub-painel-acao,
 	button.dwhub-painel-acao,
+	a.dwhub-cabecalho-atalho,
 	.dwhub-visualizador-icone,
-	.dwhub-dialogo-fechar {
+	.dwhub-dialogo-fechar,
+	.dwhub-chip-de-filtro-tirar {
 		position: relative;
 	}
 
@@ -6005,8 +6663,10 @@ html:has(.dwhub-fundo-escurecido) {
 	button.dwhub-link::before,
 	a.dwhub-painel-acao::before,
 	button.dwhub-painel-acao::before,
+	a.dwhub-cabecalho-atalho::before,
 	.dwhub-visualizador-icone::before,
-	.dwhub-dialogo-fechar::before {
+	.dwhub-dialogo-fechar::before,
+	.dwhub-chip-de-filtro-tirar::before {
 		position: absolute;
 		top: 50%;
 		left: 50%;
@@ -6014,6 +6674,45 @@ html:has(.dwhub-fundo-escurecido) {
 		height: max(100%, 44px);
 		transform: translate(-50%, -50%);
 		content: "";
+	}
+
+	/*
+	 * 125-BC-fix7: o WhatsApp da 2ª linha do nome (B04, A03/D04, A02 da captura) tem a altura de uma linha de 14 px e está
+	 * dentro de uma linha clicável (o cartão abre o cliente): um toque uns pixels fora do texto abria o cliente em vez
+	 * da conversa. Um `::before` transparente cresce até 44 px de altura, sem mudar o desenho nem a altura da linha.
+	 * 125-BC-fix7b: ele nasce no topo do texto e cresce para BAIXO (e para os lados, `max(100%, 44px)` de largura): o
+	 * centrado da fix7 subia ~12 px sobre a linha do nome, que é o link do cliente e vem antes no DOM, e o toque na
+	 * metade de baixo do nome abria a conversa. Embaixo da 2ª linha ficam só o `gap` e o estado do cartão (texto, sem
+	 * toque): os 44 px a partir do topo do WhatsApp não chegam ao botão da ação nem ao ⋯ (a prova mede a borda de
+	 * cima deles), e o `::before` não leva `z-index`, para nunca passar por cima de um controle. Fora da 2ª linha o
+	 * link é o `inline-flex` do pen e nada muda.
+	 */
+	[data-slot="segunda-linha"] .dwhub-link-whatsapp {
+		position: relative;
+	}
+
+	[data-slot="segunda-linha"] .dwhub-link-whatsapp::before {
+		position: absolute;
+		top: 0;
+		left: 50%;
+		width: max(100%, 44px);
+		height: 44px;
+		transform: translateX(-50%);
+		content: "";
+	}
+
+	/*
+	 * O ⋯ da linha (125-B) e os itens do menu dele: 44 px também em tela de toque larga (um tablet em
+	 * paisagem a 1024 px mostra a A02 e a B02 como tabela, e a media de 900 px não vale). Sem escopo de
+	 * papel: o ⋯ só existe nas listas com papel.
+	 */
+	.dwhub-menu-da-linha-gatilho {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	.dwhub-menu-da-linha-lista [data-slot="menu-da-linha-item"] {
+		min-height: 44px;
 	}
 }
 
@@ -6299,4 +6998,163 @@ html:has(.dwhub-fundo-escurecido) {
 	padding: var(--espaco-9) var(--espaco-12);
 	color: var(--text-muted);
 	font-size: var(--texto-3);
+}
+
+/*
+ * A barra de filtros no celular (125-A, C-6): uma linha "busca + Filtros (n)", "N de M", a ordem e o extra (o
+ * "Selecionar") embaixo, e os chips numa faixa que rola de lado dentro dela (a página não rola), com o "Limpar tudo"
+ * ao lado. O `FolhaDeFiltros` vira a
+ * folha de baixo: o mesmo componente do painel do desktop, só a posição muda (D-17). As abas rolam de lado com a
+ * borda esmaecida do lado que corta (`Abas.tsx` marca `data-corta-antes` e `data-corta-depois`; C-7).
+ */
+@media (max-width: 900px) {
+	/* a caixa da busca cede o que o "Filtros (n)" e o extra precisam; o campo (300 inline) cresce ou encolhe com ela */
+	.dwhub-barra-de-filtros-busca {
+		display: flex;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-busca > .dwhub-busca {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-extra {
+		margin-left: 0;
+	}
+
+	/*
+	 * Três faixas, na ordem do DOM (e do Tab) em todo navegador, sem `order`: busca e Filtros; o `resumo` ("N de M", a
+	 * ordem e o extra, onde o "Selecionar" fica no fim); e o `segunda`, os chips que rolam de lado com o "Limpar tudo"
+	 * ao lado. A ordem não espreme o rótulo em duas linhas: o que não cabe do `resumo` desce, e ela fica à direita.
+	 */
+	.dwhub-barra-de-filtros-resumo {
+		display: flex;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+		gap: var(--espaco-2);
+		align-items: center;
+	}
+
+	/* o "N de M" fica à esquerda e a ordem, com o extra, à direita: quem empurra é a margem da ordem, e não o espaço */
+	.dwhub-barra-de-filtros-espaco {
+		display: none;
+	}
+
+	.dwhub-barra-de-filtros-resumo > [data-slot="ordem-da-lista"] {
+		flex-shrink: 0;
+		margin-left: auto;
+	}
+
+	.dwhub-barra-de-filtros-segunda {
+		display: flex;
+		flex: 1 0 100%;
+		gap: var(--espaco-2);
+		align-items: center;
+		min-width: 0;
+	}
+
+	.dwhub-barra-de-filtros-chips {
+		flex: 1 1 0;
+		/*
+		 * O `overflow-x: auto` faz o `overflow-y` computado virar `auto`: a faixa cortava o `::before` de 44 px do ✕
+		 * (o chip tem 36) na altura dela e rolava 4 px na vertical. A folga de cima e de baixo, devolvida pela margem
+		 * negativa, dá lugar ao `::before` sem mudar o tamanho da faixa na linha.
+		 */
+		padding-block: var(--espaco-1);
+		margin-block: calc(-1 * var(--espaco-1));
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.dwhub-filtrar-largo {
+		display: none;
+	}
+
+	.dwhub-filtrar-estreito {
+		display: inline;
+	}
+
+	/* a folha escurece a tela, com o tom do `.dwhub-fundo-escurecido` */
+	.dwhub-fundo-escurecido.dwhub-folha-de-filtros-fundo {
+		background: #12284ca6;
+	}
+
+	.dwhub-folha-de-filtros {
+		position: fixed;
+		top: auto;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: auto;
+		max-height: 85dvh;
+		border-radius: var(--radius-card) var(--radius-card) 0 0;
+		outline: 0;
+	}
+
+	/* o "Ver N" ocupa o pé; o aviso de erro, quando há, fica ao lado dele */
+	.dwhub-folha-de-filtros-aviso:empty {
+		flex: none;
+	}
+
+	.dwhub-folha-de-filtros-rodape > .dwhub-botao {
+		flex: 1 1 auto;
+	}
+
+	.dwhub-abas-lista[data-corta-depois] {
+		mask-image: linear-gradient(to right, #000 calc(100% - var(--espaco-16)), transparent);
+	}
+
+	.dwhub-abas-lista[data-corta-antes] {
+		mask-image: linear-gradient(to left, #000 calc(100% - var(--espaco-16)), transparent);
+	}
+
+	.dwhub-abas-lista[data-corta-antes][data-corta-depois] {
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			#000 var(--espaco-16),
+			#000 calc(100% - var(--espaco-16)),
+			transparent
+		);
+	}
+}
+
+/*
+ * Abas que rolam de lado dentro da lista em qualquer largura (`Abas` com `rolaSempre`, 125-A): a B02 tem sete e passam de
+ * 1024 px, onde a página rolaria de lado. O resto das telas só rola a 390 px (o bloco do celular acima), porque a lista
+ * que rola corta o anel de foco das abas. Aqui o anel cabe: o respiro de 6 px em cima, embaixo e dos lados (o anel tem 2 px
+ * de traço e 2 de afastamento, e a lista que rola o cortaria na borda de "Todos" e da última aba) sai da conta com a
+ * margem negativa, e a lista segue com a altura e a posição de sempre. O `max-width` deixa a folga da esquerda sair da
+ * caixa e guarda a da direita dentro dela: com a dos dois lados a lista passaria da borda da barra e a barra rolaria de
+ * lado. O `scroll-padding-inline` é a mesma folga para a rolagem que o navegador faz sozinho (o foco, o `scrollIntoView`).
+ */
+.dwhub-abas-lista[data-rola-sempre] {
+	max-width: calc(100% + var(--espaco-1));
+	padding-block: var(--espaco-1);
+	padding-inline: var(--espaco-1);
+	margin-block: calc(var(--espaco-1) * -1);
+	margin-inline: calc(var(--espaco-1) * -1);
+	scroll-padding-inline: var(--espaco-1);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-depois] {
+	mask-image: linear-gradient(to right, #000 calc(100% - var(--espaco-16)), transparent);
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-antes] {
+	mask-image: linear-gradient(to left, #000 calc(100% - var(--espaco-16)), transparent);
+}
+
+.dwhub-abas-lista[data-rola-sempre][data-corta-antes][data-corta-depois] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		#000 var(--espaco-16),
+		#000 calc(100% - var(--espaco-16)),
+		transparent
+	);
 }

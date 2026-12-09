@@ -30,6 +30,12 @@ export interface SeletorProps {
 	nome?: string
 	/** A id da opção escolhida, quando o rótulo da opção não é o do gatilho (a contagem da G02). */
 	escolhido?: string
+	/**
+	 * O filtro está ligado (125-A, D-5): o gatilho leva `data-ativo` (borda, texto e ícone `--navy`) e o
+	 * nome acessível passa a dizer "<nome>: <rótulo>, filtro ligado". Prop explícita, nunca deduzida do
+	 * rótulo: período e mês não têm "todos". Sem ele, o gatilho é o de sempre.
+	 */
+	ativo?: boolean
 }
 
 /**
@@ -46,6 +52,7 @@ export function Seletor({
 	variante = 'padrao',
 	nome,
 	escolhido,
+	ativo,
 }: SeletorProps) {
 	const chip = variante === 'chip'
 	const [aberto, setAberto] = useState(false)
@@ -96,6 +103,8 @@ export function Seletor({
 		itens.current[acao.indice]?.focus()
 	}
 
+	const nomeDoGatilho = nome ? `${nome}: ${rotulo}` : undefined
+
 	const botao = (
 		<button
 			ref={gatilho}
@@ -103,7 +112,8 @@ export function Seletor({
 			className="dwhub-seletor"
 			data-slot="seletor"
 			data-variante={variante}
-			aria-label={nome ? `${nome}: ${rotulo}` : undefined}
+			data-ativo={ativo ? '' : undefined}
+			aria-label={ativo ? `${nomeDoGatilho ?? rotulo}, filtro ligado` : nomeDoGatilho}
 			aria-haspopup={opcoes ? 'listbox' : undefined}
 			aria-expanded={opcoes ? aberto : undefined}
 			aria-controls={opcoes && aberto ? idDaLista : undefined}

@@ -119,6 +119,8 @@ export function Notificacoes(props: NotificacoesProps) {
 								nome={seletor.nome}
 								rotulo={seletor.rotulo}
 								escolhido={seletor.escolhido}
+								// `escolhido` vazio é o "todos"; o rótulo leva só o nome da opção, nunca o número (125-A, D-5)
+								ativo={seletor.escolhido !== ''}
 								opcoes={seletor.opcoes}
 								aoEscolher={id => props.aoFiltrar?.(seletor.chave, id || null)}
 							/>

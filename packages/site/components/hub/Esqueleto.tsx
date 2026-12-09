@@ -106,7 +106,9 @@ function Principal({ desenho: d }: { desenho: DesenhoDoEsqueleto }) {
 	switch (d.principal) {
 		case 'tabela':
 			return (
-				<div className="dwhub-painel dwhub-esqueleto-tabela">
+				<div
+					className={`${d.semPainel ? 'dwhub-lista-da-tela-cartao' : 'dwhub-painel'} dwhub-esqueleto-tabela`}
+				>
 					<div className="dwhub-esqueleto-tabela-colunas">
 						{COLUNAS.map(({ id, largura }) => (
 							<span key={id} className="dwhub-osso" style={{ flex: largura, height: 12 }} />

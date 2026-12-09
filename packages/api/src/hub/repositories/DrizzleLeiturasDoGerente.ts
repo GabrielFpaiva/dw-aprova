@@ -151,6 +151,15 @@ export async function leadsDoGerente(
 		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)} ${filtroDaOrigem(filtro.origem)}
 		${filtroDoCredito(filtro.credito)}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
+	/**
+	 * A aba recorta só a lista. "Vencendo o prazo" (125-D, L-5) é o mesmo fragmento dos indicadores e vale no lugar
+	 * do `estado`: o par nunca se soma, o `estado` com `prazo` é ignorado.
+	 */
+	const recorteDaAba = filtro.prazo
+		? sql`and ${vencendo}`
+		: filtro.estado
+			? sql`and l.estado = ${filtro.estado}`
+			: sql``
 	/** O último envio só entra na contagem quando o filtro da atribuição o lê (task 76, review da #197). */
 	const ultimoEnvio = FILTROS_DO_ULTIMO_ENVIO.has(filtro.atribuicao as FiltroDeAtribuicao)
 		? ULTIMO_ENVIO_DO_LEAD(agora)
@@ -203,7 +212,7 @@ export async function leadsDoGerente(
 				limit 1
 			) sugestao on true
 		where ${naFila}
-			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
+			${recorteDaAba}
 			${filtroDaBuscaDeLeads(filtro.busca)}
 	`
 	const ordem = sql`order by ${ordemDaFila(filtro.ordem, vencendo)}`

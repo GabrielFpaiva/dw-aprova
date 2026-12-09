@@ -52,6 +52,19 @@ export function EstadoDaTela({
 }
 
 /**
+ * O miolo do carregando de uma tela que já mostrou a barra de filtros (125-A): o painel de linhas no lugar da lista, sem
+ * cabeçalho nem abas, porque esses a tela já tem. Sob a mesma raiz da falha e da lista, a barra não remonta.
+ */
+export function CarregandoDoMiolo() {
+	return (
+		<div role="status">
+			<span className="dwhub-sr">Carregando…</span>
+			<EsqueletoDePainel />
+		</div>
+	)
+}
+
+/**
  * Carregando ou erro antes de saber quem está no Hub (o perfil relendo, no `ExigePapel`): o quadro da
  * tela sem a navbar. Com ela, a navbar sem papel cairia no menu do administrador — e um corretor o
  * veria por um instante, ou de vez, no erro.
@@ -104,7 +117,7 @@ export function EstadoNaAba({ erro }: { erro?: Error }) {
  * Sem permissão (403) ou o que não existe mais (404) diz isso, em vez de mandar a pessoa tentar de
  * novo o que vai falhar igual.
  */
-function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
+export function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
 	const motivo = motivoDaFalha(erro)
 	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivo)
 	/*

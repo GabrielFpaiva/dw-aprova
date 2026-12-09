@@ -77,6 +77,11 @@ async function entrar(page: Page) {
 
 const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
 
+/** "Vincular" nunca é a ação cheia da linha (task 125-B3): mora no ⋯ da primeira linha. */
+async function abrirOMenuDaPrimeiraLinha(page: Page) {
+	await linhas(page).first().getByRole('button', { name: 'Mais ações para Maria da Captura' }).click()
+}
+
 test('o Gerente vincula pela sugestão do mesmo WhatsApp, e o lead sai da linha com cliente', async ({
 	page,
 }) => {
@@ -100,7 +105,8 @@ test('o Gerente vincula pela sugestão do mesmo WhatsApp, e o lead sai da linha 
 	})
 
 	await page.goto('/dwhub/leads')
-	await linhas(page).first().getByRole('button', { name: 'Vincular' }).click()
+	await abrirOMenuDaPrimeiraLinha(page)
+	await page.getByRole('menuitem', { name: 'Vincular' }).click()
 
 	const dialogo = page.getByRole('dialog', { name: 'Vincular ao cliente' })
 	await expect(dialogo).toBeVisible()
@@ -114,6 +120,10 @@ test('o Gerente vincula pela sugestão do mesmo WhatsApp, e o lead sai da linha 
 	await expect(dialogo).toHaveCount(0)
 	expect(pedidos).toEqual([{ clienteId: CLIENTE }])
 	await expect(page.getByRole('status').filter({ hasText: 'Lead vinculado ao cliente.' })).toBeVisible()
+	// a ausência só prova algo com o ⋯ aberto: o "Delegar" visível mostra que o menu está aberto e sem "Vincular"
+	await abrirOMenuDaPrimeiraLinha(page)
+	await expect(page.getByRole('menuitem', { name: 'Delegar' })).toBeVisible()
+	await expect(page.getByRole('menuitem', { name: 'Vincular' })).toHaveCount(0)
 	await expect(linhas(page).first().getByRole('button', { name: 'Vincular' })).toHaveCount(0)
 })
 
@@ -127,7 +137,8 @@ test('pelo CPF: o CPF inválido não sai da tela; o válido vai só com os dígi
 	})
 
 	await page.goto('/dwhub/leads')
-	await linhas(page).first().getByRole('button', { name: 'Vincular' }).click()
+	await abrirOMenuDaPrimeiraLinha(page)
+	await page.getByRole('menuitem', { name: 'Vincular' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Vincular ao cliente' })
 	await expect(dialogo.getByRole('radio')).toHaveCount(0)
 
@@ -158,7 +169,8 @@ test('o cliente de outro corretor fica no diálogo; o lead que já foi vinculado
 	await page.route(`${API}/leads/l1/vinculo`, route => json(route, { error: resposta }, 409))
 
 	await page.goto('/dwhub/leads')
-	await linhas(page).first().getByRole('button', { name: 'Vincular' }).click()
+	await abrirOMenuDaPrimeiraLinha(page)
+	await page.getByRole('menuitem', { name: 'Vincular' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Vincular ao cliente' })
 	await dialogo.getByLabel('CPF', { exact: true }).fill('52998224725')
 	await dialogo.getByRole('button', { name: 'Vincular' }).click()

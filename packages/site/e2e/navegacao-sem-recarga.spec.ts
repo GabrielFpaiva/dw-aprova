@@ -384,7 +384,7 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		)
 		await page.getByRole('navigation').getByRole('link', { name: 'Leads' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/leads$/)
-		// nenhum controle do Hub leva mais à G06 (task 101); o link do painel "Fila de leads" é um `Link`,
+		// nenhum controle do Hub leva mais à G06 (task 101); o link "Follow-up mensal" do cabeçalho da página (era o do painel "Fila de leads", 125-D3) é um `Link`,
 		// que navega pelo router: o documento não carrega de novo
 		await page.getByRole('link', { name: 'Follow-up mensal' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/follow-ups$/)

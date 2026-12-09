@@ -32,6 +32,8 @@ export const Padrao: StoryObj<typeof Equipe> = {
 			DESATIVADOS: 1,
 		},
 		abaAtiva: 'TODOS',
+		// o desenho do pen (JK41B): busca e "14 pessoas", sem o "Filtrar por perfil" (125-A, C-5)
+		total: 14,
 		pessoas: [
 			{
 				id: '1',
@@ -103,6 +105,16 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				acoes: [{ id: 'reenviar', rotulo: 'Reenviar convite' }],
 			},
 		],
+	},
+}
+
+/** 125-A: a busca local ligada, com o "Limpar tudo" e o "1 de 14 pessoas". Fora do pen e da régua. */
+export const ComBusca: StoryObj<typeof Equipe> = {
+	args: {
+		...Padrao.args,
+		busca: 'marina',
+		total: 1,
+		pessoas: (Padrao.args?.pessoas ?? []).slice(0, 1),
 	},
 }
 

@@ -2,15 +2,18 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+	ABA_VENCENDO,
 	ATRIBUICOES_DA_FILA,
+	abaDaUrl,
 	aListaEAFila,
 	atribuicoesDaFila,
 	CREDITOS_DA_FILA,
 	caminhoDosLeadsDoGerente,
-	detalhesDosIndicadores,
+	indicadoresEmLinha,
 	lerFiltrosDosLeads,
 	ORDENS_DA_FILA,
 	ORIGENS_DA_FILA,
+	recortaPorPrazo,
 	recorteNaTela,
 	responsavelDeTodos,
 	rotaDosLeads,
@@ -149,29 +152,88 @@ describe('hub · leads do Gerente', () => {
 		})
 	})
 
-	it('os detalhes dos indicadores, no singular e no plural', () => {
+	/** 125-D (C-20): a linha de texto do pen no lugar dos três cartões, com os números da leitura. */
+	it('a linha de indicadores diz os números da leitura, no singular e no plural', () => {
 		const indicadores = {
 			naFila: 34,
-			novosNaSemana: 1,
+			novosNaSemana: 8,
 			contatoPendente: 12,
 			vencendoOPrazo: 4,
 			recuperadosNoMes: 19,
 			recuperadosSobreContatados: 56,
 		}
-		expect(detalhesDosIndicadores(indicadores)).toEqual({
-			naFila: '1 novo esta semana',
-			contatoPendente: '4 vencendo o prazo',
-			recuperadosNoMes: '56% dos contatados',
-		})
-		expect(detalhesDosIndicadores({ ...indicadores, novosNaSemana: 8, vencendoOPrazo: 1 })).toMatchObject({
-			naFila: '8 novos esta semana',
-			contatoPendente: '1 vencendo o prazo',
-		})
+		const texto = (i: typeof indicadores) =>
+			indicadoresEmLinha(i)
+				.map(t => `${t.numero} ${t.rotulo}`)
+				.join(' · ')
+		expect(texto(indicadores)).toBe(
+			'34 na fila · 8 novos esta semana · 4 vencendo o prazo · 19 recuperados no mês (56%)',
+		)
+		expect(texto({ ...indicadores, novosNaSemana: 1, recuperadosNoMes: 1 })).toBe(
+			'34 na fila · 1 novo esta semana · 4 vencendo o prazo · 1 recuperado no mês (56%)',
+		)
+		// só o "vencendo o prazo" com lead é vermelho: com zero, nada vence
+		expect(indicadoresEmLinha(indicadores).map(t => t.urgente)).toEqual([false, false, true, false])
+		expect(indicadoresEmLinha({ ...indicadores, vencendoOPrazo: 0 }).map(t => t.urgente)).toEqual([
+			false,
+			false,
+			false,
+			false,
+		])
+	})
+
+	/** 125-D (C-21, D-3): na API a aba "Vencendo o prazo" é `prazo=VENCENDO`, sem `estado`; na URL da tela, `estado=VENCENDO`. */
+	it('a aba Vencendo o prazo chama a API com prazo=VENCENDO e sem estado', () => {
+		const vencendo = { estado: ABA_VENCENDO, corretor: null, busca: '' } as const
+		expect(caminhoDosLeadsDoGerente(vencendo)).toBe('/hub/dono/leads?prazo=VENCENDO&ordem=RECENTES')
+		expect(caminhoDosLeadsDoGerente({ ...vencendo, busca: 'Ana', triagem: 'NAO_TRIADO' })).toBe(
+			'/hub/dono/leads?prazo=VENCENDO&busca=Ana&triagem=NAO_TRIADO&ordem=RECENTES',
+		)
+		expect(caminhoDosLeadsDoGerente(vencendo)).not.toContain('estado=')
+		// a URL da tela guarda a aba pela chave das abas
+		expect(rotaDosLeads(vencendo)).toBe('/dwhub/leads?estado=VENCENDO')
+		expect(lerFiltrosDosLeads(consulta('estado=VENCENDO'))).toMatchObject({ estado: 'VENCENDO' })
+		// as outras abas seguem com `estado`, sem `prazo`
+		expect(caminhoDosLeadsDoGerente({ ...vencendo, estado: 'NOVO' })).toBe(
+			'/hub/dono/leads?estado=NOVO&ordem=RECENTES',
+		)
+	})
+
+	/**
+	 * 125-D (C-21, L-6): o sinal da aba é a **chave** `prazo` no `recorte`. A API de antes já manda o `recorte`, com as
+	 * cinco chaves de hoje e sem `prazo`: a aba apareceria e mostraria a fila inteira como se fosse a dos vencendo.
+	 */
+	it('a API de antes, com o recorte de 5 chaves, não mostra a aba Vencendo o prazo', () => {
+		const deAntes = { triagem: null, atribuicao: null, origem: null, credito: null, ordem: 'RECENTES' }
+		expect(recortaPorPrazo(deAntes)).toBe(false)
+		expect(recortaPorPrazo(undefined)).toBe(false)
+		// a API nova manda a chave, nula ou não
+		expect(recortaPorPrazo({ ...deAntes, prazo: null })).toBe(true)
+		expect(recortaPorPrazo({ ...deAntes, prazo: 'VENCENDO' })).toBe(true)
+		// `estado=VENCENDO` na URL com a API de antes cai em Todos; com a API nova, fica
+		expect(abaDaUrl('VENCENDO', deAntes)).toBeNull()
+		expect(abaDaUrl('VENCENDO', { ...deAntes, prazo: 'VENCENDO' })).toBe('VENCENDO')
+		expect(abaDaUrl('VENCENDO', undefined)).toBeNull()
+		expect(abaDaUrl('NOVO', deAntes)).toBe('NOVO')
+		expect(abaDaUrl(null, deAntes)).toBeNull()
 	})
 
 	it('o subtítulo da fila diz o prazo que a G05 tem agora', () => {
 		expect(subtituloDaFila(2)).toBe('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')
 		expect(subtituloDaFila(1)).toBe('Vencendo o prazo de 1 dia primeiro, depois o mais antigo')
+	})
+
+	/** 125-D (C-21): a aba que esvazia diz que não há lead vencendo, não que a fila está vazia. */
+	it('vazioDaFila na aba Vencendo diz Nenhum lead vencendo o prazo.', () => {
+		const nada = { estado: null, corretor: null, busca: '' }
+		expect(vazioDaFila({ ...nada, estado: 'VENCENDO' })).toBe('Nenhum lead vencendo o prazo.')
+		// a busca e os filtros esvaziam por eles: a frase deles pesa mais
+		expect(vazioDaFila({ ...nada, estado: 'VENCENDO', busca: 'Ana' })).toBe(
+			'Nenhum lead com esse nome ou CPF.',
+		)
+		expect(vazioDaFila({ ...nada, estado: 'VENCENDO', origem: 'SITE' })).toBe(
+			'Nenhum lead com esses filtros.',
+		)
 	})
 
 	it('a frase da fila vazia diz por que está vazia', () => {
@@ -216,6 +278,44 @@ describe('hub · leads do Gerente', () => {
 				triagem: null,
 				atribuicao: null,
 			})
+		})
+
+		/**
+		 * P2 da revisão final da 125-A: a escolha no painel se desfazia enquanto a lista relia (a leitura velha, à vista,
+		 * não aplicou o filtro novo). Com a lista do caminho anterior à vista, vale o pedido em voo, o da URL; o eco do
+		 * `recorte` volta a decidir quando a leitura do pedido chega (`doCaminhoAnterior` falso).
+		 */
+		it('com a leitura do caminho anterior à vista, o filtro da URL é o que a tela mostra escolhido', () => {
+			const velha = { triagem: null, atribuicao: null, origem: null, credito: null, ordem: 'RECENTES' }
+			const pedido = {
+				...nada,
+				triagem: 'NAO_TRIADO',
+				atribuicao: 'SEM_CORRETOR',
+				origem: 'INSTAGRAM',
+				credito: 'RECUSADO',
+			} as const
+			expect(recorteNaTela(pedido, velha, true)).toEqual({
+				triagem: 'NAO_TRIADO',
+				atribuicao: 'SEM_CORRETOR',
+				origem: 'INSTAGRAM',
+				credito: 'RECUSADO',
+				comOrigemECredito: true,
+				// a ordem é a da lista à vista, a velha
+				ordem: 'RECENTES',
+				comOrdem: true,
+			})
+			// a leitura do pedido que chegou: o eco decide, e o que a API não aplicou volta para "Todas"
+			expect(recorteNaTela(pedido, velha, false)).toMatchObject({
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+			})
+			expect(recorteNaTela(pedido, velha)).toMatchObject({ triagem: null, credito: null })
+			// sem o `recorte` (a API de antes), a tela não oferece os filtros nem durante a releitura
+			expect(recorteNaTela(pedido, undefined, true)).toBeNull()
+			// sem filtro na URL, nada a mostrar escolhido
+			expect(recorteNaTela(nada, velha, true)).toMatchObject({ triagem: null, credito: null })
 		})
 
 		/** A lista filtrada não é a fila: um lead some dela sem sair da fila (review da #192). */
@@ -386,6 +486,17 @@ describe('hub · ordem da fila do Gerente (task 95)', () => {
 		expect(ORDENS_DA_FILA.map(o => o.id as string)).toEqual(
 			[...bloco.matchAll(/'([A-Z_]+)'/g)].map(m => m[1]),
 		)
+	})
+
+	it('a aba Vencendo o prazo do site é o valor que a API aceita', () => {
+		const fonte = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+			'utf-8',
+		)
+		const bloco = (
+			fonte.match(/export const FILTROS_DE_PRAZO = \[([^\]]+)\]/) as RegExpMatchArray
+		)[1] as string
+		expect([ABA_VENCENDO as string]).toEqual([...bloco.matchAll(/'([A-Z_]+)'/g)].map(m => m[1]))
 	})
 
 	it('a tela diz a ordem que a leitura aplicou; sem o campo, não oferece o botão', () => {

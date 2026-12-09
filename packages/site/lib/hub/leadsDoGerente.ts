@@ -26,6 +26,13 @@ export const ESTADOS_DA_FILA_DO_GERENTE = [
 export type EstadoNaFilaDoGerente = (typeof ESTADOS_DA_FILA_DO_GERENTE)[number]
 
 /**
+ * A aba "Vencendo o prazo" (125-D, D-3). Na URL da tela é a chave das abas, `estado=VENCENDO`; na API é o
+ * parâmetro à parte `prazo=VENCENDO`, sem `estado` (`caminhoDosLeadsDoGerente`).
+ */
+export const ABA_VENCENDO = 'VENCENDO'
+export type EstadoDaAbaDosLeads = EstadoNaFilaDoGerente | typeof ABA_VENCENDO
+
+/**
  * O filtro da triagem (task 72): o resultado gravado, "não triado" (delegado ou não) e a delegação viva
  * (triado ou não). A lista e a ordem do `FILTROS_DE_TRIAGEM` da API (`leadsDoGerente.test.ts` compara).
  */
@@ -92,7 +99,7 @@ export const ORDENS_DA_FILA = ORDENS_DOS_LEADS
 export type OrdemNaFila = OrdemDosLeads
 
 export interface FiltrosDosLeads {
-	estado: EstadoNaFilaDoGerente | null
+	estado: EstadoDaAbaDosLeads | null
 	/** O id do corretor dono da carteira; null é todos. */
 	corretor: string | null
 	busca: string
@@ -120,13 +127,14 @@ const MAXIMO_DA_BUSCA = 100
 /**
  * Estado fora da fila fica de fora: a API recusaria (400). Triagem e atribuição que a tela não conhece também
  * (a API as ignora; aqui o seletor não teria o que mostrar). O corretor não é lido: o seletor dele saiu da
- * A02, e o `?corretor=` de um link antigo prenderia a fila sem controle para soltar.
+ * A02, e o `?corretor=` de um link antigo prenderia a fila sem controle para soltar. O `VENCENDO` é lido aqui, e
+ * a tela o desfaz quando a API não recorta por prazo (`abaDaUrl`).
  */
 export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
 	const estado = consulta.get('estado')
 	return {
-		estado: (ESTADOS_DA_FILA_DO_GERENTE as readonly string[]).includes(estado ?? '')
-			? (estado as EstadoNaFilaDoGerente)
+		estado: ([...ESTADOS_DA_FILA_DO_GERENTE, ABA_VENCENDO] as readonly string[]).includes(estado ?? '')
+			? (estado as EstadoDaAbaDosLeads)
 			: null,
 		corretor: null,
 		busca: consulta.get('busca')?.trim() ?? '',
@@ -144,7 +152,9 @@ export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
  */
 function comFiltros(base: string, filtros: FiltrosDosLeads, naApi: boolean): string {
 	const consulta = new URLSearchParams()
-	if (filtros.estado) consulta.set('estado', filtros.estado)
+	// a aba "Vencendo o prazo" é o `estado=VENCENDO` da URL da tela, e o `prazo=VENCENDO` sem `estado` na API
+	if (filtros.estado === ABA_VENCENDO && naApi) consulta.set('prazo', ABA_VENCENDO)
+	else if (filtros.estado) consulta.set('estado', filtros.estado)
 	if (filtros.corretor) consulta.set('corretor', filtros.corretor)
 	const busca = filtros.busca.trim().slice(0, MAXIMO_DA_BUSCA)
 	if (busca) consulta.set('busca', busca)
@@ -182,13 +192,38 @@ export interface IndicadoresDosLeads {
 	recuperadosSobreContatados: number
 }
 
-/** A segunda linha de cada indicador, como no pen (lQNyh): "8 novos esta semana". */
-export function detalhesDosIndicadores(i: IndicadoresDosLeads) {
-	return {
-		naFila: `${plural(i.novosNaSemana, 'novo', 'novos')} esta semana`,
-		contatoPendente: `${i.vencendoOPrazo} vencendo o prazo`,
-		recuperadosNoMes: `${i.recuperadosSobreContatados}% dos contatados`,
-	}
+/** Um trecho da linha de indicadores: o número em negrito e o rótulo ao lado. */
+export interface TrechoDosIndicadores {
+	numero: string
+	rotulo: string
+	/** O "vencendo o prazo" com algum lead: o número é vermelho (D-pen, 125-D). Com zero, nada vence e não alarma. */
+	urgente: boolean
+}
+
+/**
+ * A linha de indicadores da A02 (125-D, C-20), como no pen (LrjjM): "34 na fila · 8 novos esta semana · 4 vencendo o
+ * prazo · 19 recuperados no mês (56%)". Os trechos, na ordem; o separador "·" é da tela. Os números são os da leitura.
+ */
+export function indicadoresEmLinha(
+	i: Pick<
+		IndicadoresDosLeads,
+		'naFila' | 'novosNaSemana' | 'vencendoOPrazo' | 'recuperadosNoMes' | 'recuperadosSobreContatados'
+	>,
+): TrechoDosIndicadores[] {
+	return [
+		{ numero: String(i.naFila), rotulo: 'na fila', urgente: false },
+		{
+			numero: String(i.novosNaSemana),
+			rotulo: `${i.novosNaSemana === 1 ? 'novo' : 'novos'} esta semana`,
+			urgente: false,
+		},
+		{ numero: String(i.vencendoOPrazo), rotulo: 'vencendo o prazo', urgente: i.vencendoOPrazo > 0 },
+		{
+			numero: String(i.recuperadosNoMes),
+			rotulo: `${i.recuperadosNoMes === 1 ? 'recuperado' : 'recuperados'} no mês (${i.recuperadosSobreContatados}%)`,
+			urgente: false,
+		},
+	]
 }
 
 /** O subtítulo do painel diz a ordem aplicada e, na de sempre, o prazo que a G05 tem agora. */
@@ -206,16 +241,42 @@ export interface RecorteDosLeads {
 	credito?: string | null
 	/** Task 95; a API de antes da 95 não manda: sem o campo, a tela não oferece a ordem. */
 	ordem?: string | null
+	/**
+	 * 125-D (D-3): `'VENCENDO'` ou nulo. O que conta é a **chave**: a API de antes já manda o `recorte` (com as chaves
+	 * acima) e não sabe recortar por prazo (`recortaPorPrazo`).
+	 */
+	prazo?: string | null
 }
 
 /**
+ * Se a API sabe recortar a lista por prazo, e então a aba "Vencendo o prazo" existe (125-D, C-21, L-6). O sinal é a
+ * **chave** `prazo` no `recorte`, não o `recorte`: a API de antes o manda sem ela, e a aba mostraria uma lista inteira
+ * como se fosse a dos vencendo.
+ */
+export const recortaPorPrazo = (recorte: RecorteDosLeads | undefined): boolean =>
+	recorte !== undefined && 'prazo' in recorte
+
+/**
+ * A aba que a tela mostra para o `estado` da URL: `estado=VENCENDO` com a API de antes (sem a chave `prazo`) cai em
+ * "Todos" (`null`), porque a API devolve a fila inteira e a aba não existe.
+ */
+export const abaDaUrl = (
+	estado: EstadoDaAbaDosLeads | null,
+	recorte: RecorteDosLeads | undefined,
+): EstadoDaAbaDosLeads | null => (estado === ABA_VENCENDO && !recortaPorPrazo(recorte) ? null : estado)
+
+/**
  * A triagem e a atribuição que a tela mostra escolhidas: as da URL que a leitura diz ter aplicado, e só
- * elas (review da #192) — a leitura de outro recorte (a velha, à vista enquanto a nova lê) mostra "Todas".
- * Sem o `recorte` (a API de antes, que ignora os dois), `null`: a tela não oferece os filtros.
+ * elas (review da #192). Sem o `recorte` (a API de antes, que ignora os dois), `null`: a tela não oferece os filtros.
+ *
+ * `doCaminhoAnterior`: a leitura à vista é a do caminho anterior (`manterAoTrocar`, a nova ainda lê). O que ela aplicou
+ * não diz nada do pedido em voo, e o eco desfazia na hora a escolha no painel: enquanto a nova lê, vale o filtro da
+ * URL. Quando a leitura do pedido chega, o eco volta a decidir (a API que recusou ou normalizou o valor).
  */
 export function recorteNaTela(
 	filtros: FiltrosDosLeads,
 	recorte: RecorteDosLeads | undefined,
+	doCaminhoAnterior = false,
 ): {
 	triagem: TriagemNaFila | null
 	atribuicao: AtribuicaoNaFila | null
@@ -236,11 +297,13 @@ export function recorteNaTela(
 	const atribuicao = filtros.atribuicao ?? null
 	const origem = filtros.origem ?? null
 	const credito = filtros.credito ?? null
+	const vale = <T extends string>(pedido: T | null, aplicado: string | null | undefined): T | null =>
+		pedido !== null && (doCaminhoAnterior || aplicado === pedido) ? pedido : null
 	return {
-		triagem: triagem !== null && recorte.triagem === triagem ? triagem : null,
-		atribuicao: atribuicao !== null && recorte.atribuicao === atribuicao ? atribuicao : null,
-		origem: origem !== null && recorte.origem === origem ? origem : null,
-		credito: credito !== null && recorte.credito === credito ? credito : null,
+		triagem: vale(triagem, recorte.triagem),
+		atribuicao: vale(atribuicao, recorte.atribuicao),
+		origem: vale(origem, recorte.origem),
+		credito: vale(credito, recorte.credito),
 		comOrigemECredito: recorte.origem !== undefined && recorte.credito !== undefined,
 		ordem: umaDas(ORDENS_DA_FILA, recorte.ordem ?? null),
 		comOrdem: recorte.ordem !== undefined,
@@ -280,6 +343,7 @@ export function vazioDaFila(filtros: FiltrosDosLeads): string {
 		return 'Nenhum lead com esses filtros.'
 	if (filtros.corretor)
 		return filtros.estado ? 'Nenhum lead deste corretor nesta situação.' : 'Nenhum lead deste corretor.'
+	if (filtros.estado === ABA_VENCENDO) return 'Nenhum lead vencendo o prazo.'
 	return filtros.estado ? 'Nenhum lead nesta situação.' : 'Nenhum lead na fila.'
 }
 

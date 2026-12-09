@@ -16,6 +16,9 @@ const FILA: LeadsDoCorretorProps = {
 	subtitulo: '7 pessoas bloqueadas na simulação que ainda podem virar cliente',
 	abaAtiva: 'TODOS',
 	busca: '',
+	// o desenho do pen (K18Emj): "8 leads" e o botão "Mais recentes" na linha da busca
+	total: 8,
+	ordem: { ordem: 'RECENTES', aoTrocar: () => {} },
 	contagem: {
 		TODOS: 8,
 		NOVO: 2,
@@ -99,25 +102,19 @@ export const Padrao: StoryObj<typeof LeadsDoCorretor> = {
 	args: FILA,
 }
 
+/** A aba "Recuperado" aberta, como `?estado=RECUPERADO` a abre (125-A, D-6): sem lead nela, "0 leads" e a frase da tabela. Fora da régua. */
+export const NaAbaRecuperado: StoryObj<typeof LeadsDoCorretor> = {
+	args: { ...FILA, abaAtiva: 'RECUPERADO', total: 0, leads: [] },
+}
+
 /**
- * O botão "Mais recentes / Mais antigos" ao lado do filtro de status (pedido de 17/11), como na tela conectada. Fora do pen:
- * o `Padrao` segue a régua sem ele.
+ * B03 · o diálogo de liberação, por cima da mesma fila. O "Encerrar" mora no menu ⋯, fechado: o fundo do pen é o
+ * mesmo com ou sem ele (125-B4), e a fila é a do `Padrao`.
  */
-export const ComOrdem: StoryObj<typeof LeadsDoCorretor> = {
-	args: { ...FILA, ordem: { ordem: 'RECENTES', aoTrocar: () => {} } },
-}
-
-/** O fundo da B03 e da B03.1 no pen: a mesma fila, sem o "Encerrar". */
-const FILA_SEM_ENCERRAR: LeadsDoCorretorProps = {
-	...FILA,
-	leads: FILA.leads.map(({ podeEncerrar: _, ...lead }) => lead),
-}
-
-/** B03 · o diálogo de liberação, por cima da mesma fila. */
 export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 	parameters: { fidelity: { pen: 'ZcQjY', kind: 'screens' } },
 	args: {
-		...FILA_SEM_ENCERRAR,
+		...FILA,
 		liberacao: {
 			lead: 'Ana Paula Moreira · CPF •••.318.•••-••',
 			explicacao:
@@ -132,7 +129,7 @@ export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 export const Encerrando: StoryObj<typeof LeadsDoCorretor> = {
 	parameters: { fidelity: { pen: 'C7IQs', kind: 'screens' } },
 	args: {
-		...FILA_SEM_ENCERRAR,
+		...FILA,
 		encerramento: { nome: 'Ana Paula Moreira', detalhe: 'CPF •••.318.•••-••' },
 	},
 }

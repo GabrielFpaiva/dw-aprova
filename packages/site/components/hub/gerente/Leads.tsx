@@ -1,31 +1,48 @@
 import {
-	AlarmClock,
 	ArrowRight,
 	BriefcaseBusiness,
 	ClipboardCheck,
 	Landmark,
 	ListChecks,
 	Megaphone,
-	PhoneCall,
 	Send,
 	UserRoundCheck,
-	UsersRound,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
-import { useState } from 'react'
-import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
+import {
+	type ComponentProps,
+	Fragment,
+	type ReactElement,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from 'react'
+import {
+	type AcaoDoGerente,
+	type AcoesDoGerente,
+	acoesDoLeadDoGerente,
+	urgenciaDoLead,
+} from '@/lib/hub/acaoDaLinha'
+import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
+import {
+	ABA_VENCENDO,
+	type EstadoNaFilaDoGerente,
+	type IndicadoresDosLeads,
+	indicadoresEmLinha,
+} from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
+import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { Botao } from '../Botao'
-import { BotaoDeOrdem, type BotaoDeOrdemProps } from '../BotaoDeOrdem'
+import type { BotaoDeOrdemProps } from '../BotaoDeOrdem'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
-import { Indicador } from '../Indicador'
+import type { EstadoDaTela } from '../EstadoDaTela'
+import { CarregandoDoMiolo, FalhaDaLeitura } from '../EstadoDaTela'
 import { LinkDeAcao } from '../LinkDeAcao'
+import { type ItemDoMenu, MenuDaLinha } from '../MenuDaLinha'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
-import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -33,13 +50,15 @@ import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 
-export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
+export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente | typeof ABA_VENCENDO
 
 /**
- * O selo de cada estado, como no pen (lQNyh). O "Contato pendente" dentro do prazo fica em `warn`: o
- * `danger` é do vencendo o prazo, que é o que o Gerente precisa ver primeiro (task 53).
+ * O selo de cada estado, como no pen (lQNyh), pelo mapa de cores da D-10: o vermelho não entra aqui. Ele é só
+ * da urgência da linha (`data-urgente` e a espera, L-4), a que o Gerente precisa ver primeiro (task 53): o selo
+ * segue sendo o do estado, e já não vira "Vencendo o prazo". Âmbar espera alguém; verde deu certo; azul é o
+ * novo; o resto fica cinza.
  */
-const ESTADO: Record<EstadoNaFilaDoGerente, { rotulo: string; tom: TomSelo }> = {
+export const ESTADO: Record<EstadoNaFilaDoGerente, { rotulo: string; tom: TomSelo }> = {
 	NOVO: { rotulo: 'Novo', tom: 'info' },
 	CONTATO_PENDENTE: { rotulo: 'Contato pendente', tom: 'warn' },
 	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'warn' },
@@ -74,13 +93,17 @@ export interface LeadNaFilaDoGerente {
 	 */
 	envio?: string | null
 	/**
-	 * O envio vivo como selo (task 76), "Aguardando Rafael Lima" + "Não alterar notificação • 4 min": no lugar do texto enquanto espera o
-	 * aceite. Fora do pen, sem a régua de fidelidade. O recusado e o expirado seguem em `envio`.
+	 * O envio vivo (task 76), "Aguardando Rafael Lima" + "Não alterar notificação • 4 min": em texto âmbar na 2ª
+	 * linha do corretor (T6, sem a caixa de antes), no lugar do texto enquanto espera o aceite. O recusado e o
+	 * expirado seguem em `envio`.
 	 */
 	envioSelo?: { rotulo: string; apoio: string; tom: TomSelo } | null
-	/** "Enviar" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. */
+	/**
+	 * "Enviar ao corretor" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. Outro texto
+	 * não é uma ação que a L-2 conheça: a linha fica sem ela.
+	 */
 	acaoDeEnvio?: string | null
-	/** O lead da captura que pode ser vinculado ao cliente do CPF (task 75): o "Vincular" na coluna AÇÕES. */
+	/** O lead da captura que pode ser vinculado ao cliente do CPF (task 75): o "Vincular", no ⋯ da linha (D-9). */
 	acaoDeVinculo?: boolean
 	/** "2 d" */
 	espera: string
@@ -96,28 +119,85 @@ export interface LeadNaFilaDoGerente {
 	whatsapp?: string | null
 	/** A triagem gravada (task 62), com o rótulo e o tom; nula enquanto ninguém triou. */
 	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null; encerrada?: boolean } | null
-	/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
+	/**
+	 * O correspondente com quem a triagem está; nulo quando está com o Gerente. Lê-se como a L-2 (`!== null`): a
+	 * string vazia é uma delegação viva (`acoesDaLinhaDoLead`).
+	 */
 	delegadaA?: string | null
 }
 
-/**
- * Os filtros da triagem e da atribuição (task 72), junto do de corretor. As opções já vêm com a de "todas"
- * no topo, de id vazio. Sem eles (a API de antes, que os ignoraria), o cabeçalho fica como era.
- */
-export interface FiltrosDaFila {
-	triagem: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
-	atribuicao: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
-	/** Recebem o id; vazio tira o filtro. */
-	aoFiltrarTriagem?: (id: string) => void
-	aoFiltrarAtribuicao?: (id: string) => void
-	/** Task 76: a origem do lead e o resultado da análise de crédito; a API da 72 não os aplica. */
-	origem?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
-	credito?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
-	aoFiltrarOrigem?: (id: string) => void
-	aoFiltrarCredito?: (id: string) => void
+/** Uma dimensão da barra: o que a URL escolheu (e a leitura aplicou) e as opções, sem a de "todas". */
+export interface FiltroDaFila {
+	escolhido: string | null
+	opcoes: readonly { id: string; rotulo: string }[]
 }
 
-/** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
+/**
+ * Os filtros da triagem e da atribuição (task 72), da origem e do crédito (task 76): as dimensões do botão
+ * "Filtrar (n)" da barra (125-A). O corretor não é uma delas (D-16). Sem eles (a API de antes, que os ignoraria),
+ * a barra não tem o botão.
+ */
+export interface FiltrosDaFila {
+	triagem: FiltroDaFila
+	atribuicao: FiltroDaFila
+	/** Task 76: a origem do lead e o resultado da análise de crédito; a API da 72 não os aplica. */
+	origem?: FiltroDaFila
+	credito?: FiltroDaFila
+}
+
+/** As dimensões da barra da A02, na ordem do pen (Z3haB): triagem, atribuição, origem e crédito. */
+export function dimensoesDaFila(filtros: FiltrosDaFila | undefined): DimensaoDoFiltro[] {
+	if (!filtros) return []
+	return [
+		{
+			chave: 'triagem',
+			nome: 'Triagem',
+			icone: ClipboardCheck,
+			todos: 'Todas as triagens',
+			...filtros.triagem,
+		},
+		{ chave: 'atribuicao', nome: 'Atribuição', icone: Send, todos: 'Toda atribuição', ...filtros.atribuicao },
+		...(filtros.origem
+			? [{ chave: 'origem', nome: 'Origem', icone: Megaphone, todos: 'Toda origem', ...filtros.origem }]
+			: []),
+		...(filtros.credito
+			? [{ chave: 'credito', nome: 'Crédito', icone: Landmark, todos: 'Todo crédito', ...filtros.credito }]
+			: []),
+	]
+}
+
+const semTroca = () => {}
+
+/** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
+const TITULO_DA_FILA = 'Leads para recuperar'
+const SUBTITULO_DA_FILA = 'Quem foi bloqueado na simulação e ainda pode virar cliente'
+
+/**
+ * As abas da barra: "Todos", a "Vencendo o prazo" na posição 1, só com a API que recorta por prazo (125-D, D-3), e uma
+ * por estado. Sem `contagem` (a leitura falhou), só os rótulos. A da aba nova é a dos indicadores (`vencendoOPrazo`).
+ */
+const abasDaFila = (
+	contagem?: Record<'TODOS' | EstadoNaFilaDoGerente, number>,
+	vencendo?: { contagem?: number },
+) => [
+	{ id: 'TODOS', rotulo: 'Todos', ...(contagem ? { contagem: contagem.TODOS } : {}) },
+	...(vencendo
+		? [
+				{
+					id: ABA_VENCENDO,
+					rotulo: 'Vencendo o prazo',
+					...(vencendo.contagem !== undefined ? { contagem: vencendo.contagem } : {}),
+				},
+			]
+		: []),
+	...ABAS.map(estado => ({
+		id: estado,
+		rotulo: ESTADO[estado].rotulo,
+		...(contagem ? { contagem: contagem[estado] } : {}),
+	})),
+]
+
+/** O que o Triar, o Delegar e o Retomar fazem (task 62). Sem elas (a API de antes da 0054), a linha não os oferece. */
 export interface AcoesDaTriagem {
 	aoTriar: (id: string) => void
 	aoDelegar: (id: string) => void
@@ -132,25 +212,43 @@ export interface LeadsParaRecuperarProps {
 	aoNovoLead?: () => void
 	/** Task 118: o lead que outra gerente enviou a ela, que aceita no modo corretor (`avisoDosEnviosParaVoce`). */
 	enviosParaVoce?: { titulo: string; detalhe: string; aoAtender: () => void } | null
-	naFila: { valor: number; detalhe: string }
-	contatoPendente: { valor: number; detalhe: string }
-	recuperadosNoMes: { valor: number; detalhe: string }
-	contagem: Record<AbaDosLeads, number>
+	/** Os números da linha de indicadores sob o cabeçalho (125-D, C-20); `vencendoOPrazo` é também a contagem da aba "Vencendo o prazo". */
+	indicadores: Pick<
+		IndicadoresDosLeads,
+		'naFila' | 'novosNaSemana' | 'vencendoOPrazo' | 'recuperadosNoMes' | 'recuperadosSobreContatados'
+	>
+	contagem: Record<'TODOS' | EstadoNaFilaDoGerente, number>
 	abaAtiva: AbaDosLeads
-	/** As opções do seletor "Todos os corretores"; a primeira é a de todos, com id vazio. */
+	/**
+	 * A aba "Vencendo o prazo" (125-D, D-3): só com a API que recorta por prazo (a chave `prazo` no `recorte`). A API de
+	 * antes devolveria a fila inteira nela.
+	 */
+	comAbaVencendo?: boolean
+	/**
+	 * O seletor de corretor saiu da A02 (alterações de 01/10) e a barra não o tem (D-16: `lerFiltrosDosLeads` devolve
+	 * `corretor: null` sempre). Os três campos ficam no contrato, mas nada na tela os lê.
+	 */
 	corretores: readonly { id: string; rotulo: string }[]
-	/** O rótulo do seletor: o corretor escolhido, ou "Todos os corretores". */
 	corretorEscolhido: string
 	busca: string
 	/** "Vencendo o prazo de 2 dias primeiro, depois o mais antigo" */
 	subtituloDaFila: string
+	/** O prazo de contato da leitura (G05): a linha urgente diz "prazo era N d". Sem ele, só a faixa (L-4). */
+	prazoDeContatoDias?: number | null
 	/** A frase da fila vazia, pelo recorte que a esvaziou. */
 	vazio: string
 	leads: LeadNaFilaDoGerente[]
 	aoTrocarAba?: (aba: AbaDosLeads) => void
-	/** Recebe o id do corretor; vazio é todos. */
+	/** Recebe o id do corretor; vazio é todos. Sem uso na tela (D-16). */
 	aoFiltrarCorretor?: (id: string) => void
 	aoBuscar?: (texto: string) => void
+	/**
+	 * A `trocar` da barra (o ✕ do chip, o painel, o "Limpar tudo"): recebe as chaves das dimensões de `filtros` e
+	 * `busca`, `null` tirando o filtro.
+	 */
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	/** O `pagina.total` da leitura, para o "N de M" (M é a contagem da aba ativa); indefinido enquanto a lista relê. */
+	total?: number
 	/** Recebe o id do lead: abre o "Enviar lead" (task 63). */
 	aoEnviar?: (id: string) => void
 	/** O lead com o diálogo aberto agora: o link dele fica em andamento. */
@@ -168,7 +266,7 @@ export interface LeadsParaRecuperarProps {
 	/** Task 72: filtrar pela triagem e pela atribuição. */
 	filtros?: FiltrosDaFila
 	/**
-	 * O botão "Mais recentes / Mais antigos" (task 95; botão de 17/11), no fim dos filtros do cabeçalho. Só com a API
+	 * O botão "Mais recentes / Mais antigos" (task 95; botão de 17/11), no fim da barra de filtros. Só com a API
 	 * que ordena: a de antes ignoraria o parâmetro, e o botão mostraria uma ordem que a lista não tem.
 	 */
 	ordem?: BotaoDeOrdemProps
@@ -179,8 +277,54 @@ export interface LeadsParaRecuperarProps {
 }
 
 /**
+ * A L-2 da linha do lead: o que a linha oferece como botão cheio e o que vai ao ⋯. A entrada é a de hoje
+ * (`gerente/Leads.tsx`, a triagem, a delegação, o envio e o vínculo da linha), e nenhum campo é lido como
+ * verdadeiro/falso quando a L-2 o lê por `null`: `delegadaA ''` é uma delegação viva, como em `acoesDoLeadDoGerente`.
+ */
+export function acoesDaLinhaDoLead(lead: LeadNaFilaDoGerente, temTriagem: boolean): AcoesDoGerente {
+	return acoesDoLeadDoGerente({
+		temTriagem,
+		triagem: lead.triagem ? { encerrada: lead.triagem.encerrada === true } : null,
+		delegadaA: lead.delegadaA ?? null,
+		acaoDeEnvio:
+			lead.acaoDeEnvio === 'Enviar ao corretor' || lead.acaoDeEnvio === 'Redistribuir'
+				? lead.acaoDeEnvio
+				: null,
+		acaoDeVinculo: lead.acaoDeVinculo === true,
+	})
+}
+
+const oferece = (acoes: AcoesDoGerente, acao: AcaoDoGerente) =>
+	acoes.principal === acao || acoes.menu.includes(acao)
+
+/**
+ * A A02 com a leitura da lista falhada (matriz de estados da 125-A): a mesma tela, com a barra de filtros no lugar de
+ * sempre e a falha da leitura no lugar da fila. Os chips ficam à vista para desfazer o filtro que causou a falha. Sem
+ * a leitura não há contagem: as abas ficam só com o rótulo, e o rodapé do painel diz "Não foi possível contar".
+ *
+ * É o mesmo componente da fila (`LeadsParaRecuperar`, com `erro`), e não outro: a barra tem de seguir montada na
+ * troca entre a fila e a falha, ou o painel aberto some e o foco do ✕ e da busca cai no `body`.
+ */
+export interface LeituraFalhaDaFilaProps
+	extends Pick<
+		LeadsParaRecuperarProps,
+		| 'abaAtiva'
+		| 'comAbaVencendo'
+		| 'busca'
+		| 'filtros'
+		| 'ordem'
+		| 'aoTrocarAba'
+		| 'aoTrocarFiltros'
+		| 'aoBuscar'
+	> {
+	navbar: ComponentProps<typeof EstadoDaTela>['navbar']
+	/** A falha da leitura; `null` é a leitura que corre depois de a barra ter aparecido (o `carregando` entre a falha e a fila). */
+	erro: Error | null
+}
+
+/**
  * Quem vai em cada lote: só o marcado que ainda está na lista (o que saiu do recorte não vai), e só o que a
- * linha também deixaria — "Delegar" sem triagem nem delegação viva, com a triagem ligada, e "Enviar" com a
+ * linha também deixaria — "Delegar" (a L-2: triagem ligada, sem triagem e sem delegação viva) e "Enviar" com a
  * ação na linha.
  */
 export function leadsDoLote(
@@ -190,75 +334,155 @@ export function leadsDoLote(
 ): { paraDelegar: LeadNaFilaDoGerente[]; paraEnviar: LeadNaFilaDoGerente[] } {
 	const naLista = leads.filter(lead => marcados.has(lead.id))
 	return {
-		paraDelegar: comTriagem ? naLista.filter(lead => !lead.triagem && !lead.delegadaA) : [],
+		paraDelegar: naLista.filter(lead => oferece(acoesDaLinhaDoLead(lead, comTriagem), 'DELEGAR')),
 		paraEnviar: naLista.filter(lead => lead.acaoDeEnvio),
 	}
 }
 
-function FiltrosDaFila({ filtros, ordem }: { filtros?: FiltrosDaFila; ordem?: BotaoDeOrdemProps }) {
-	return (
-		<div className="dwhub-filtros dwhub-filtros-cabecalho" data-slot="filtros-da-fila">
-			{filtros ? <SeletoresDaFila filtros={filtros} /> : null}
-			{/* o botão da ordem no fim dos filtros, onde ficava o seletor "Ordenar a fila" (task 95) */}
-			{ordem ? <BotaoDeOrdem {...ordem} /> : null}
-		</div>
-	)
+/**
+ * O foco que a linha perdeu: a ação tirou da página o botão (ou o ⋯) que o tinha (o Retomar e o Enviar tiram o
+ * próprio botão), ou a releitura de 30 s tirou a linha, e o navegador o deixa no `body`. A região da lista
+ * (`tabIndex={-1}`) o recebe, sem rolar a página (C-14, #280). Separado do componente para o teste não precisar de
+ * DOM. Não mexe se o elemento ainda está na página, ou se o foco já está noutro lugar (o diálogo).
+ */
+export function devolverOFocoARegiao({
+	ultimo,
+	ativo,
+	corpo,
+	regiao,
+}: {
+	ultimo: { isConnected: boolean } | null
+	ativo: unknown
+	corpo: unknown
+	regiao: { focus(opcoes?: FocusOptions): void } | null
+}): boolean {
+	if (!ultimo || ultimo.isConnected || ativo !== corpo || !regiao) return false
+	regiao.focus({ preventScroll: true })
+	return true
 }
 
-function SeletoresDaFila({ filtros }: { filtros: FiltrosDaFila }) {
+/**
+ * O que falta do prazo do envio vivo, "4 min": o `apoio` do `seloDoEnvio` é "Não alterar notificação • 4 min", e a
+ * linha do corretor diz só o tempo (T6, C-11). Sem o ponto de separação, o `apoio` inteiro.
+ */
+export function tempoDoEnvio(apoio: string): string {
+	return apoio.split(' • ').at(-1) ?? apoio
+}
+
+/**
+ * A tela da leitura falhada, para o `LeadsParaRecuperar` com `erro`. Os filhos do `TelaHub` seguem as posições da fila
+ * (cabeçalho, indicadores em linha, envios para você, barra, miolo, diálogos), com `null` onde a fila tem o que não há
+ * sem leitura: a barra é o 4º, nos dois, e só o miolo troca. Sem leitura não há número: a linha de indicadores não
+ * aparece na falha. Sem hook aqui: quem chama é o `LeadsParaRecuperar`, que guarda a seleção do lote e o vigia do foco,
+ * antes de chamar esta.
+ */
+function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProps) {
+	// como o carregando e o erro de sempre (`EstadoDaTela`): a ação da navbar aparece, mas desenhada desabilitada
+	const acao = navbar.acao
+		? {
+				rotulo: navbar.acao.rotulo,
+				icone: navbar.acao.icone,
+				iconeNoCelular: navbar.acao.iconeNoCelular,
+				desabilitado: true as const,
+			}
+		: undefined
 	return (
-		<>
-			<Seletor
-				icone={ClipboardCheck}
-				nome="Filtrar por triagem"
-				rotulo={filtros.triagem.rotulo}
-				opcoes={filtros.triagem.opcoes}
-				aoEscolher={filtros.aoFiltrarTriagem}
+		<TelaHub navbar={{ ...navbar, acao }}>
+			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA} />
+			{null}
+			{null}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={barra.abaAtiva}
+						aoTrocar={aba => barra.aoTrocarAba?.(aba as AbaDosLeads)}
+						abas={abasDaFila(undefined, barra.comAbaVencendo ? {} : undefined)}
+						// sete abas com a "Vencendo o prazo": a lista rola por dentro (como na B02) e a página não rola de lado
+						rolaSempre={barra.comAbaVencendo}
+					/>
+				}
+				dimensoes={dimensoesDaFila(barra.filtros)}
+				aoTrocar={barra.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: barra.busca,
+					aoMudar: barra.aoBuscar ?? semTroca,
+				}}
+				total={{ erro: erro !== null, unidade: ['lead', 'leads'] }}
+				ordem={barra.ordem}
 			/>
-			<Seletor
-				icone={Send}
-				nome="Filtrar por atribuição"
-				rotulo={filtros.atribuicao.rotulo}
-				opcoes={filtros.atribuicao.opcoes}
-				aoEscolher={filtros.aoFiltrarAtribuicao}
-			/>
-			{filtros.origem ? (
-				<Seletor
-					icone={Megaphone}
-					nome="Filtrar por origem"
-					rotulo={filtros.origem.rotulo}
-					opcoes={filtros.origem.opcoes}
-					aoEscolher={filtros.aoFiltrarOrigem}
-				/>
-			) : null}
-			{filtros.credito ? (
-				<Seletor
-					icone={Landmark}
-					nome="Filtrar por crédito"
-					rotulo={filtros.credito.rotulo}
-					opcoes={filtros.credito.opcoes}
-					aoEscolher={filtros.aoFiltrarCredito}
-				/>
-			) : null}
-		</>
+			{erro ? <FalhaDaLeitura erro={erro} /> : <CarregandoDoMiolo />}
+			{null}
+			{null}
+		</TelaHub>
 	)
 }
 
 /**
- * A02 · Leads para recuperar, do Gerente (lQNyh; task 53). A fila da imobiliária inteira: "Registrar
- * contato" e "Liberar" são do corretor na B02 (decisão 11); a triagem é do Gerente (task 62), na coluna
- * que era o "Motivo do bloqueio" — sem fonte desde que o Serasa saiu do fluxo (task 58). A linha abre o
- * cliente. Desde a task 63 o Gerente envia o lead a um corretor ("Enviar"/"Redistribuir", coluna AÇÕES,
- * fora do pen): a coluna só aparece quando alguma linha tem a ação, e sem ela a tabela fica como no pen.
+ * A02 · Leads para recuperar, do Gerente (usvJ9; task 53). A fila da imobiliária inteira: "Registrar
+ * contato" e "Liberar" são do corretor na B02 (decisão 11); a triagem é do Gerente (task 62). A linha abre o
+ * cliente. Desde a 125-B a linha tem hierarquia: o nome com origem, WhatsApp e CPF na 2ª linha; a Situação com o
+ * estado e a triagem em texto; a espera, urgente quando vence o prazo; e uma ação cheia, com o resto no ⋯
+ * (L-2). A coluna de ações só aparece quando alguma linha tem ação.
+ *
+ * Com `erro` (a leitura da lista falhou), a mesma tela com a falha no lugar da fila: os filhos do `TelaHub` ficam nas
+ * mesmas posições, e é isso que mantém a `BarraDeFiltros` montada na troca entre a fila e a falha.
  */
-export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
-	const { contagem } = props
-	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
-	const comLote = !!(props.aoDelegarEmLote || props.aoEnviarEmLote)
+export function LeadsParaRecuperar(props: LeituraFalhaDaFilaProps): ReactElement
+export function LeadsParaRecuperar(props: LeadsParaRecuperarProps): ReactElement
+export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFalhaDaFilaProps) {
 	const [selecionando, setSelecionando] = useState(false)
 	const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set())
+
+	/**
+	 * A região da lista recebe o foco quando o botão ou o ⋯ que o tinha sai da página (C-14, #280): a ação da linha
+	 * que o tira (Retomar, Enviar), a releitura de 30 s que tira a linha, e os diálogos e o menu, que devolvem o
+	 * foco ao `focoDeRetorno` quando quem os abriu saiu. Os hooks vêm antes da tela da falha: a fila e a falha são o
+	 * mesmo componente montado, e a troca entre elas não pode mudar quantos hooks ele chama. Na falha não há região
+	 * (`regiao.current` nulo), e o vigia não age.
+	 */
+	const regiao = useRef<HTMLDivElement>(null)
+	const ultimoFoco = useRef<HTMLElement | null>(null)
+	useEffect(() => {
+		// o que tem o foco dentro da região; a própria região, ou o que está fora dela, não é "o que a linha perdeu"
+		const aoFocar = (evento: FocusEvent) => {
+			const alvo = evento.target instanceof HTMLElement ? evento.target : null
+			ultimoFoco.current = alvo && alvo !== regiao.current && regiao.current?.contains(alvo) ? alvo : null
+		}
+		document.addEventListener('focusin', aoFocar)
+		return () => document.removeEventListener('focusin', aoFocar)
+	}, [])
+	useEffect(() => {
+		const ultimo = ultimoFoco.current
+		if (
+			devolverOFocoARegiao({
+				ultimo,
+				ativo: document.activeElement,
+				corpo: document.body,
+				regiao: regiao.current,
+			})
+		) {
+			ultimoFoco.current = null
+		} else if (ultimo?.isConnected && document.activeElement !== ultimo) {
+			// o foco foi para outro lugar com o elemento ainda na página: ele já não é o que a linha perdeu
+			ultimoFoco.current = null
+		}
+	})
+
+	// chamada, e não montada como componente: um elemento a mais no caminho remontaria a barra
+	if ('erro' in entrada) return telaDaLeituraFalhada(entrada)
+	const props = entrada
+	const { contagem } = props
+	const comLote = !!(props.aoDelegarEmLote || props.aoEnviarEmLote)
 	const { paraDelegar, paraEnviar } = leadsDoLote(props.leads, marcados, !!props.triagem)
 	const comCaixa = comLote && selecionando
+	const linhas = props.leads.map(lead => ({
+		lead,
+		acoes: acoesDaLinhaDoLead(lead, !!props.triagem),
+		urgencia: urgenciaDoLead(lead.vencendoOPrazo, props.prazoDeContatoDias),
+	}))
+	const comAcoes = linhas.some(({ acoes }) => acoes.principal !== null || acoes.menu.length > 0)
+	const focoDeRetorno = () => regiao.current
 
 	function marcar(id: string) {
 		setMarcados(atual => {
@@ -289,52 +513,34 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
-			<Cabecalho
-				titulo="Leads para recuperar"
-				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
-			>
-				{props.filtros || props.ordem ? <FiltrosDaFila filtros={props.filtros} ordem={props.ordem} /> : null}
+			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA}>
+				{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
+				<Link className="dwhub-cabecalho-atalho" href="/dwhub/follow-ups">
+					Follow-up mensal
+				</Link>
 			</Cabecalho>
+			{/* 125-D (C-20): os três cartões viraram uma linha de texto, logo abaixo do cabeçalho (pen LrjjM) */}
+			<IndicadoresEmLinha indicadores={props.indicadores} />
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
-			<div className="dwhub-indicadores dwhub-indicadores-retangulares">
-				<Indicador
-					rotulo="LEADS NA FILA"
-					tom="info"
-					icone={UsersRound}
-					valor={String(props.naFila.valor)}
-					detalhe={props.naFila.detalhe}
-				/>
-				<Indicador
-					rotulo="CONTATO PENDENTE"
-					tom="warn"
-					icone={PhoneCall}
-					valor={String(props.contatoPendente.valor)}
-					detalhe={props.contatoPendente.detalhe}
-				/>
-				<Indicador
-					rotulo="RECUPERADOS NO MÊS"
-					tom="green"
-					icone={UserRoundCheck}
-					valor={String(props.recuperadosNoMes.valor)}
-					detalhe={props.recuperadosNoMes.detalhe}
-				/>
-			</div>
-			<Abas
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDosLeads)}
-				abas={[
-					{ id: 'TODOS', rotulo: 'Todos', contagem: contagem.TODOS },
-					...ABAS.map(estado => ({
-						id: estado,
-						rotulo: ESTADO[estado].rotulo,
-						contagem: contagem[estado],
-					})),
-				]}
-			>
-				{comLote ? (
-					<div className="dwhub-filtros" data-slot="acoes-em-lote">
-						{selecionando ? (
-							<>
+			{/*
+			  A barra de filtros (125-A, C-2): as abas na 1ª linha; a busca, o "Filtrar (n)", os chips, o "N de M" e a
+			  ordem na de baixo. O "Selecionar" do lote é o `extra`; com a seleção ligada, as ações do lote (Delegar,
+			  Enviar, Cancelar) ficam onde estavam, à direita das abas.
+			*/}
+			<BarraDeFiltros
+				abas={
+					<Abas
+						ativa={props.abaAtiva}
+						aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDosLeads)}
+						abas={abasDaFila(
+							contagem,
+							props.comAbaVencendo ? { contagem: props.indicadores.vencendoOPrazo } : undefined,
+						)}
+						// sete abas com a "Vencendo o prazo": a lista rola por dentro (como na B02) e a página não rola de lado
+						rolaSempre={props.comAbaVencendo}
+					>
+						{comLote && selecionando ? (
+							<div className="dwhub-filtros" data-slot="acoes-em-lote">
 								{props.aoDelegarEmLote && props.triagem ? (
 									<Botao
 										variante="secundario"
@@ -360,149 +566,155 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 								<Botao variante="secundario" aoClicar={sairDaSelecao}>
 									Cancelar
 								</Botao>
-							</>
-						) : (
+							</div>
+						) : null}
+					</Abas>
+				}
+				dimensoes={dimensoesDaFila(props.filtros)}
+				aoTrocar={props.aoTrocarFiltros ?? semTroca}
+				busca={{
+					placeholder: 'Buscar por nome ou CPF',
+					valor: props.busca,
+					aoMudar: props.aoBuscar ?? semTroca,
+				}}
+				total={{
+					total: props.total,
+					// o "de M" é a contagem da aba: na "Vencendo o prazo", a dos indicadores (a aba não tem contagem na leitura)
+					daAba:
+						props.abaAtiva === ABA_VENCENDO ? props.indicadores.vencendoOPrazo : contagem[props.abaAtiva],
+					unidade: ['lead', 'leads'],
+				}}
+				ordem={props.ordem}
+				extra={
+					comLote && !selecionando ? (
+						<div className="dwhub-filtros" data-slot="acoes-em-lote">
 							<Botao variante="secundario" icone={ListChecks} aoClicar={() => setSelecionando(true)}>
 								{/* no celular só o ícone; o texto segue lido por leitor de tela */}
 								<span className="dwhub-texto-so-icone-no-celular">Selecionar</span>
 							</Botao>
-						)}
-					</div>
-				) : null}
-				<Busca
-					placeholder="Buscar por nome ou CPF"
-					largura={300}
-					valor={props.busca}
-					aoMudar={props.aoBuscar}
-				/>
-			</Abas>
-			{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
-			<Painel
-				titulo="Fila de leads"
-				subtitulo={props.subtituloDaFila}
-				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
-			>
-				<Tabela
-					// alterações de 01/10: mais compacta que o 13 do pen
-					respiro={10}
-					vazio={props.vazio}
-					colunas={[
-						...(comCaixa ? [{ rotulo: '', largura: 40, selecao: true }] : []),
-						// o nome com largura fixa e a triagem com a sobra: a triagem fica junto do nome (task 79)
-						{ rotulo: 'LEAD', destaque: true, largura: 320 },
-						{ rotulo: 'TRIAGEM' },
-						{ rotulo: 'CORRETOR', largura: 190 },
-						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
-						{ rotulo: 'STATUS', largura: 170 },
-						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180, acoes: true }] : []),
-					]}
-					linhas={props.leads.map(lead => ({
-						id: lead.id,
-						href: lead.href ?? undefined,
-						celulas: [
-							...(comCaixa
-								? [
-										<input
-											key="marcar"
-											type="checkbox"
-											data-slot="marcar-lead"
-											aria-label={`Marcar ${lead.nome}`}
-											checked={marcados.has(lead.id)}
-											onChange={() => marcar(lead.id)}
-										/>,
-									]
-								: []),
-							// a origem só aparece quando existe: sem ela, a linha fica como no pen
-							lead.origem ? (
-								<span key="nome" className="dwhub-lead-com-origem">
-									<NomeDoLead lead={lead} />
-									<span data-slot="origem-do-lead">
-										<Selo tom="neutro">{lead.origem}</Selo>
-									</span>
-								</span>
-							) : (
-								<NomeDoLead key="nome" lead={lead} />
-							),
-							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
-							lead.envioSelo || lead.envio ? (
-								<span key="corretor" className="dwhub-celula-em-duas-linhas">
-									<span>{lead.corretor}</span>
-									<span data-slot="segunda-linha">
-										{lead.envioSelo ? (
-											<span data-slot="envio-aguardando" className="dwhub-envio-aguardando">
-												<AlarmClock size={14} aria-hidden />
-												<span>
-													<strong>{lead.envioSelo.rotulo}</strong>
-													<small>{lead.envioSelo.apoio}</small>
-												</span>
+						</div>
+					) : undefined
+				}
+			/>
+			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
+			<section className="dwhub-lista-da-tela" aria-label={TITULO_DA_FILA}>
+				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
+					{props.subtituloDaFila}
+				</p>
+				<div className="dwhub-lista-da-tela-cartao">
+					{/* a região que recebe o foco quando a ação ou a releitura tira o botão que o tinha (C-14, #280) */}
+					<div ref={regiao} tabIndex={-1} data-slot="regiao-da-lista">
+						<Tabela
+							// alterações de 01/10: mais compacta que o 13 do pen
+							respiro={10}
+							vazio={props.vazio}
+							colunas={[
+								...(comCaixa ? [{ rotulo: '', largura: 40, selecao: true }] : []),
+								// o nome com a sobra (125-B, C-11): a triagem saiu da coluna própria e foi à Situação
+								{ rotulo: 'LEAD', papel: 'titulo', destaque: true },
+								{ rotulo: 'SITUAÇÃO', papel: 'estado', largura: 180 },
+								{ rotulo: 'CORRETOR', papel: 'contexto', largura: 180 },
+								{ rotulo: 'ESPERA', papel: 'numero', largura: 100 },
+								...(comAcoes ? [{ rotulo: 'AÇÕES', papel: 'acao' as const, largura: 220, acoes: true }] : []),
+							]}
+							linhas={linhas.map(({ lead, acoes, urgencia }) => ({
+								id: lead.id,
+								href: lead.href ?? undefined,
+								urgente: urgencia.urgente,
+								celulas: [
+									...(comCaixa
+										? [
+												<input
+													key="marcar"
+													type="checkbox"
+													data-slot="marcar-lead"
+													aria-label={`Marcar ${lead.nome}`}
+													checked={marcados.has(lead.id)}
+													onChange={() => marcar(lead.id)}
+												/>,
+											]
+										: []),
+									<Fragment key="nome">
+										<NomeDoLead lead={lead} />
+										<SegundaLinhaDoLead lead={lead} />
+									</Fragment>,
+									<span key="estado" className="dwhub-celula-em-duas-linhas">
+										<span>
+											<Selo tom={ESTADO[lead.estado].tom}>{ESTADO[lead.estado].rotulo}</Selo>
+										</span>
+										<TriagemEmTexto lead={lead} />
+									</span>,
+									lead.envioSelo || lead.envio ? (
+										<span key="corretor" className="dwhub-celula-em-duas-linhas">
+											<span>{lead.corretor}</span>
+											<span data-slot="segunda-linha">
+												{lead.envioSelo ? (
+													// task 76 e T6: "Aguardando <nome> · <tempo>" em texto âmbar, sem a caixa de antes
+													<span className="dwhub-envio-em-texto" data-slot="envio-aguardando">
+														{`${lead.envioSelo.rotulo} · ${tempoDoEnvio(lead.envioSelo.apoio)}`}
+													</span>
+												) : (
+													lead.envio
+												)}
 											</span>
-										) : (
-											lead.envio
-										)}
-									</span>
-								</span>
-							) : (
-								lead.corretor
-							),
-							lead.vencendoOPrazo ? (
-								<span key="espera" className="dwhub-espera-vencida">
-									<AlarmClock size={14} aria-hidden />
-									{lead.espera}
-								</span>
-							) : (
-								lead.espera
-							),
-							lead.vencendoOPrazo ? (
-								<Selo key="estado" tom="danger">
-									Vencendo o prazo
-								</Selo>
-							) : (
-								<Selo key="estado" tom={ESTADO[lead.estado].tom}>
-									{ESTADO[lead.estado].rotulo}
-								</Selo>
-							),
-							...(comAcoes
-								? [
-										<span key="acoes" className="dwhub-tabela-acoes" data-empilhadas>
-											{lead.acaoDeEnvio ? (
-												// task 80: o Enviar é a ação principal da linha, o único botão cheio
-												<LinkDeAcao
-													forma="botao"
-													destaque
-													icone={Send}
-													carregando={props.enviando === lead.id}
-													aoClicar={() => props.aoEnviar?.(lead.id)}
-												>
-													{lead.acaoDeEnvio}
-												</LinkDeAcao>
+										</span>
+									) : (
+										lead.corretor
+									),
+									// L-4: a espera em vermelho com o "prazo era N d"; a faixa da borda é do `data-urgente` da linha
+									urgencia.urgente ? (
+										<span key="espera" className="dwhub-celula-em-duas-linhas">
+											<span className="dwhub-espera-vencida" data-slot="espera-vencida">
+												{lead.espera}
+											</span>
+											{urgencia.prazoEraDias !== null ? (
+												<span className="dwhub-prazo-era" data-slot="segunda-linha">
+													{`prazo era ${urgencia.prazoEraDias} d`}
+												</span>
 											) : null}
-											{lead.acaoDeVinculo ? (
-												<LinkDeAcao
-													forma="botao"
-													carregando={props.vinculando === lead.id}
-													aoClicar={() => props.aoVincular?.(lead.id)}
-												>
-													Vincular
-												</LinkDeAcao>
-											) : null}
-										</span>,
-									]
-								: []),
-						],
-					}))}
-				/>
-				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
-			</Painel>
-			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
-			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>
+										</span>
+									) : (
+										lead.espera
+									),
+									...(comAcoes
+										? [
+												<Fragment key="acoes">
+													{acoes.principal ? (
+														<BotaoPrincipal
+															key={acoes.principal}
+															acao={acoes.principal}
+															lead={lead}
+															props={props}
+														/>
+													) : null}
+													{acoes.menu.length > 0 ? (
+														<MenuDaLinha
+															nome={lead.nome}
+															itens={itensDoMenu(acoes.menu, lead, props)}
+															focoDeRetorno={focoDeRetorno}
+														/>
+													) : null}
+												</Fragment>,
+											]
+										: []),
+								],
+							}))}
+						/>
+					</div>
+					{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
+				</div>
+			</section>
+			<AnimatePresence>
+				{props.envio ? <DialogoDeEnvio {...props.envio} focoDeRetorno={focoDeRetorno} /> : null}
+			</AnimatePresence>
+			<AnimatePresence>
+				{props.vinculo ? <DialogoDeVinculo {...props.vinculo} focoDeRetorno={focoDeRetorno} /> : null}
+			</AnimatePresence>
 		</TelaHub>
 	)
 }
 
-/**
- * O nome com o link da A04; sem cliente (o lead da captura), o nome e o WhatsApp que a pessoa deixou
- * (task 62): é o contato de quem tria.
- */
+/** O nome com o link da A04; sem cliente (o lead da captura), o nome sem link. */
 function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 	if (lead.href)
 		return (
@@ -510,57 +722,187 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 				{lead.nome}
 			</Link>
 		)
+	return <span>{lead.nome}</span>
+}
+
+/**
+ * A 2ª linha do nome (C-11, D-7): a origem, o WhatsApp e o CPF mascarado, como a máscara de hoje. O WhatsApp só no
+ * lead da captura (task 62): ali não há A04 para abrir, e é o contato de quem tria. Cada parte só entra se existe;
+ * sem nenhuma, a linha não tem 2ª linha.
+ */
+function SegundaLinhaDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
+	const partes: ParteDaSegundaLinha[] = []
+	if (lead.origem)
+		partes.push({ id: 'origem', no: <span data-slot="origem-do-lead">{lead.origem}</span>, inteira: true })
+	if (!lead.href && lead.whatsapp)
+		partes.push({
+			id: 'whatsapp',
+			no: <BotaoWhatsApp telefone={lead.whatsapp} forma="link" de={lead.nome} />,
+			inteira: true,
+		})
+	if (lead.cpf && lead.cpf !== '—')
+		partes.push({
+			id: 'cpf',
+			no: <span data-slot="cpf-do-lead">{`CPF ${lead.cpf}`}</span>,
+			inteira: true,
+		})
+	if (partes.length === 0) return null
+	return <span data-slot="segunda-linha">{partesDaSegundaLinha(partes)}</span>
+}
+
+/**
+ * Uma parte da 2ª linha do nome (D-7): a origem, o WhatsApp, o CPF mascarado, a unidade… `inteira` marca a de
+ * tamanho fixo ou curto (o CPF mascarado, o telefone, a origem, que é rótulo de lista fechada): o CSS a deixa
+ * numa linha só. A de texto livre (a unidade, "corresp. <nome>") fica sem a marca e quebra entre as palavras.
+ */
+export interface ParteDaSegundaLinha {
+	id: string
+	no: ReactNode
+	inteira?: boolean
+}
+
+/**
+ * As partes da 2ª linha do nome (125-BC-fix4, 125-BC-fix5): cada uma num `[data-parte]`. A `inteira` vai em
+ * `data-parte="inteira"`, que o CSS deixa em `nowrap` (o CPF mascarado partia no hífen a 901 px); a livre vai em
+ * `data-parte="livre"` e quebra entre as palavras dentro da coluna (a unidade sem teto de tamanho vazava dela). O "·"
+ * vai no fim da parte de antes, com espaço não separável antes dele, nas duas: nunca abre uma linha. O espaço entre
+ * as partes é o ponto de quebra. É de todas as listas com nome e 2ª linha (A02, B02, A03/D04, B04).
+ */
+export function partesDaSegundaLinha(partes: readonly ParteDaSegundaLinha[]): ReactNode {
+	return partes.map(({ id, no, inteira }, i) => (
+		<Fragment key={id}>
+			{i > 0 ? ' ' : null}
+			<span data-parte={inteira ? 'inteira' : 'livre'}>
+				{no}
+				{i < partes.length - 1 ? '\u{a0}·' : null}
+			</span>
+		</Fragment>
+	))
+}
+
+/**
+ * A triagem da linha (task 62), na 2ª linha da Situação (T5): o resultado em texto com ponto no tom dele (a
+ * descrição no `title`; o ponto é uma forma de 7 px, não texto), e com quem ela está. O lead sem triagem se destaca
+ * em azul (task 79). As ações da triagem (Triar, Delegar, Retomar) são da coluna de ações.
+ */
+function TriagemEmTexto({ lead }: { lead: LeadNaFilaDoGerente }) {
+	const { rotulo, tom, descricao } = lead.triagem ?? {
+		rotulo: 'Não triado',
+		tom: 'info' as const,
+		descricao: null,
+	}
 	return (
-		<span className="dwhub-lead-com-origem">
-			<span>{lead.nome}</span>
-			{lead.whatsapp ? <BotaoWhatsApp telefone={lead.whatsapp} forma="link" de={lead.nome} /> : null}
+		<span data-slot="segunda-linha">
+			<span data-slot="triagem-do-lead" data-tom={tom} title={descricao ?? undefined}>
+				{/* 125-BC-fix7: o ponto é o `::before` do CSS (uma forma de 7 px, como o do selo), não o caractere "●" */}
+				<span className="dwhub-triagem-ponto" aria-hidden="true" />
+				{rotulo}
+			</span>
+			{/* `!== null`, como a L-2: a string vazia é uma delegação viva */}
+			{(lead.delegadaA ?? null) !== null ? (
+				<span className="dwhub-triagem-vazia">{` · com ${lead.delegadaA}`}</span>
+			) : null}
 		</span>
 	)
 }
 
-/**
- * A triagem da linha (task 62): o selo do resultado (a descrição no `title`), com quem ela está, e as
- * ações. "Retomar" só com a delegação viva; "Delegar" só antes da triagem (task 81) — e troca de
- * correspondente pelo "Triar" de quem recebeu, ou retomando antes.
- */
-function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: AcoesDaTriagem }) {
+/** O botão cheio da linha (L-2): uma só por linha, Retomar, Enviar ou Triar. Trocar de ação troca o botão (`key`). */
+function BotaoPrincipal({
+	acao,
+	lead,
+	props,
+}: {
+	acao: AcaoDoGerente
+	lead: LeadNaFilaDoGerente
+	props: LeadsParaRecuperarProps
+}) {
+	if (acao === 'RETOMAR')
+		return (
+			<LinkDeAcao
+				forma="botao"
+				destaque
+				carregando={props.triagem?.retomando === lead.id}
+				aoClicar={() => props.triagem?.aoRetomar(lead.id)}
+			>
+				Retomar
+			</LinkDeAcao>
+		)
+	if (acao === 'ENVIAR')
+		return (
+			<LinkDeAcao
+				forma="botao"
+				destaque
+				icone={Send}
+				carregando={props.enviando === lead.id}
+				aoClicar={() => props.aoEnviar?.(lead.id)}
+			>
+				{ROTULO_DA_ACAO.ENVIAR}
+			</LinkDeAcao>
+		)
 	return (
-		// em linha (alterações de 01/10): o selo e as ações lado a lado, sem aumentar a altura da linha
-		<span className="dwhub-triagem" data-slot="triagem-do-lead" data-em-linha>
-			{lead.triagem ? (
-				<span title={lead.triagem.descricao ?? undefined}>
-					<Selo tom={lead.triagem.tom}>{lead.triagem.rotulo}</Selo>
-				</span>
-			) : (
-				// task 79: o que falta triar se destaca, em vez do texto apagado
-				<span data-slot="sem-triagem">
-					<Selo tom="info">Não triado</Selo>
-				</span>
-			)}
-			{lead.delegadaA ? <span className="dwhub-triagem-vazia">com {lead.delegadaA}</span> : null}
-			{acoes ? (
-				<span className="dwhub-tabela-acoes" data-compactas>
-					{lead.triagem?.encerrada ? null : (
-						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoTriar(lead.id)}>
-							Triar
-						</LinkDeAcao>
-					)}
-					{lead.delegadaA ? (
-						<LinkDeAcao
-							forma="botao"
-							carregando={acoes.retomando === lead.id}
-							aoClicar={() => acoes.aoRetomar(lead.id)}
+		<LinkDeAcao forma="botao" destaque aoClicar={() => props.triagem?.aoTriar(lead.id)}>
+			{ROTULO_DA_ACAO.TRIAR}
+		</LinkDeAcao>
+	)
+}
+
+const ROTULO_DA_ACAO: Record<AcaoDoGerente, string> = {
+	TRIAR: 'Triar',
+	DELEGAR: 'Delegar',
+	RETOMAR: 'Retomar',
+	ENVIAR: 'Enviar ao corretor',
+	REDISTRIBUIR: 'Redistribuir',
+	VINCULAR: 'Vincular',
+}
+
+/** Os itens do ⋯ (D-9), na ordem da L-2. A ação é a de hoje: o mesmo diálogo, a mesma rota. */
+function itensDoMenu(
+	menu: readonly AcaoDoGerente[],
+	lead: LeadNaFilaDoGerente,
+	props: LeadsParaRecuperarProps,
+): ItemDoMenu[] {
+	const executar: Record<AcaoDoGerente, () => void> = {
+		TRIAR: () => props.triagem?.aoTriar(lead.id),
+		DELEGAR: () => props.triagem?.aoDelegar(lead.id),
+		RETOMAR: () => props.triagem?.aoRetomar(lead.id),
+		ENVIAR: () => props.aoEnviar?.(lead.id),
+		REDISTRIBUIR: () => props.aoEnviar?.(lead.id),
+		VINCULAR: () => props.aoVincular?.(lead.id),
+	}
+	return menu.map(acao => ({ id: acao, rotulo: ROTULO_DA_ACAO[acao], aoEscolher: executar[acao] }))
+}
+
+/**
+ * Os indicadores da fila numa linha de texto (125-D, C-20; pen LrjjM): "34 na fila · 8 novos esta semana · 4 vencendo o
+ * prazo · 19 recuperados no mês (56%)". O número em negrito, o rótulo ao lado, o "·" entre os trechos; só o "vencendo o
+ * prazo" com lead leva o número em vermelho. O "·" é decoração (`aria-hidden`): o leitor de tela lê os quatro trechos.
+ */
+function IndicadoresEmLinha({ indicadores }: Pick<LeadsParaRecuperarProps, 'indicadores'>) {
+	return (
+		<p className="dwhub-indicadores-em-linha" data-slot="indicadores-em-linha">
+			{indicadoresEmLinha(indicadores).map((trecho, i) => (
+				<Fragment key={trecho.rotulo}>
+					{/* os espaços não aparecem (item de flex), mas o texto copiado sai "34 na fila · 8 novos…" */}
+					{i > 0 ? (
+						<>
+							{' '}
+							<span className="dwhub-indicadores-em-linha-separador" aria-hidden="true">
+								·
+							</span>{' '}
+						</>
+					) : null}
+					<span>
+						<strong
+							className="dwhub-indicadores-em-linha-numero"
+							data-urgente={trecho.urgente ? '' : undefined}
 						>
-							Retomar
-						</LinkDeAcao>
-					) : lead.triagem ? null : (
-						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoDelegar(lead.id)}>
-							Delegar
-						</LinkDeAcao>
-					)}
-				</span>
-			) : null}
-		</span>
+							{trecho.numero}
+						</strong>{' '}
+						{trecho.rotulo}
+					</span>
+				</Fragment>
+			))}
+		</p>
 	)
 }
 

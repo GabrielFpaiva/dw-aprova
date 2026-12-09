@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!--
+  Relatório da task 125 (Barra de filtros nas listas do Hub). Prints do Storybook estático (dado fixo), tirados em 09/12/2026 na ponta da PR #429.
+  Testes e régua rodados na mesma data, com a saída de cada um ao lado do critério.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barra de filtros nas listas do Hub</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 640px) { .par, .tres { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+
+</head>
+<body>
+<main>
+<h1>Barra de filtros nas listas do Hub</h1>
+<p class="sub">Task 125, parte A · PR #429 (junto com B+C e D) · 09/12/2026 · estado: pronta para o merge</p>
+<h2>O que foi pedido</h2>
+<p>Auditoria de filtros aprovada pelo P.O. em 02/12: as listas do Hub tinham filtros espalhados pelo cabeçalho, seletores
+que repetiam as abas e nenhum sinal de quantos filtros estavam ligados. Decisões 1 e 2 do P.O. e critérios C-1 a C-9 da spec
+(<code>docs/superpowers/specs/2026-12-02-task-125-filtros-visual-e-tabela-design.md</code>); plano <code>docs/superpowers/plans/2026-12-02-task-125-a-barra-de-filtros.md</code>.</p>
+<h2>O que entrega</h2>
+<ul>
+<li>Uma barra só, logo acima da tabela, em A02, B02, D04/A03, B04, D03, A07 e A11: abas, busca, "Filtrar (n)", "N de M", ordem e "Selecionar".</li>
+<li>Os filtros saem do cabeçalho para um painel: no computador abre sob o botão; abaixo de 900 px vira a folha de baixo, com "Filtros (n)".</li>
+<li>Cada filtro ligado vira um chip com ✕, e há "Limpar tudo". A partir de 901 px os controles ficam numa linha; chips e "Limpar tudo" descem para a linha de baixo, que só aparece quando há chip ou busca.</li>
+<li>B02: sai o seletor "Todos os status" e nasce a aba "Recuperado" (C-4).</li>
+<li>Enquanto a lista relê, painel e chips mostram o filtro escolhido (da URL), sem voltar ao anterior. A troca de ordem que falha deixa o foco no botão da ordem.</li>
+</ul>
+<h2>Critérios</h2>
+<table>
+<tr><th>Critério</th><th>Prova</th></tr>
+<tr><td>C-1 <code>Seletor</code> ativo</td><td><code>Seletor.test.tsx</code></td></tr>
+<tr><td>C-2, C-3 barra, "N de M", filtros ligados</td><td><code>BarraDeFiltros.test.tsx</code>, <code>FiltrosDasListas.test.tsx</code>, <code>e2e/barra-de-filtros-nas-listas.spec.ts</code> (39 testes)</td></tr>
+<tr><td>C-4 aba Recuperado da B02</td><td><code>corretor/Leads.test.tsx</code>, <code>LeadsConectada.test.ts</code></td></tr>
+<tr><td>C-5 D03 e A11</td><td>prints 6 e 7; e2e da barra</td></tr>
+<tr><td>C-6, C-7 celular e abas que rolam</td><td>print 3; <code>test:e2e:celular</code> (140 pass)</td></tr>
+<tr><td>C-8 URL</td><td><code>e2e/filtros-das-listas.spec.ts</code>, <code>e2e/filtros-da-fila-do-gerente.spec.ts</code></td></tr>
+<tr><td>C-9 pen e régua</td><td>nó novo <code>usvJ9</code> com 0 tiles; resto igual à <code>main</code> (A07, A11 e D03 com +1 a 2 tiles, aceitos: o botão flutuante desce porque a tela ficou mais alta)</td></tr>
+</table>
+<h2>Prints</h2>
+<figure><img src="prints/a02-filtros-ligados-1440.png" alt="1 · A02 a 1440 px com três filtros ligados: chips, &quot;Limpar tudo&quot; e &quot;Filtrar (3)&quot;"><figcaption>1 · A02 a 1440 px com três filtros ligados: chips, "Limpar tudo" e "Filtrar (3)"</figcaption></figure>
+<figure><img src="prints/barra-painel-aberto-1440.png" alt="2 · O painel de filtros aberto sob o botão"><figcaption>2 · O painel de filtros aberto sob o botão</figcaption></figure>
+<div class="par"><figure><img src="prints/barra-folha-390.png" alt="3 · A 390 px o painel vira a folha de baixo"><figcaption>3 · A 390 px o painel vira a folha de baixo</figcaption></figure><figure><img src="prints/a02-901.png" alt="4 · A02 a 901 px, os controles numa linha"><figcaption>4 · A02 a 901 px, os controles numa linha</figcaption></figure></div>
+<figure><img src="prints/d04-filtrada-1440.png" alt="5 · D04 com corretor e crédito ligados"><figcaption>5 · D04 com corretor e crédito ligados</figcaption></figure>
+<div class="par"><figure><img src="prints/a07-busca-1440.png" alt="6 · A07 com busca"><figcaption>6 · A07 com busca</figcaption></figure><figure><img src="prints/a11-busca-1440.png" alt="7 · A11 com busca"><figcaption>7 · A11 com busca</figcaption></figure></div>
+<div class="par"><figure><img src="prints/b04-etapa-e-busca-1440.png" alt="8 · B04 com etapa e busca"><figcaption>8 · B04 com etapa e busca</figcaption></figure><figure><img src="prints/d03-1440.png" alt="9 · D03"><figcaption>9 · D03</figcaption></figure></div>
+<h2>Como foi testado (09/12/2026, ponta da #429)</h2>
+<table>
+<tr><th>Prova</th><th>Resultado</th></tr>
+<tr><td><code>bun test ./components/hub ./lib/hub</code> (site)</td><td class="n ok">2383 pass, 0 fail</td></tr>
+<tr><td><code>tsc --noEmit</code> do site</td><td class="n ok">0 erros</td></tr>
+<tr><td>e2e (<code>bun run test:e2e</code>, todos os specs)</td><td class="n">737 pass, 2 skipped; 16 falhas na rodada fria, 12 passaram na repetição e as 4 restantes (cache, carregamento, notificações, fora da task) passaram sozinhas duas vezes</td></tr>
+<tr><td>e2e do celular (<code>test:e2e:celular</code>, Storybook)</td><td class="n ok">140 pass</td></tr>
+<tr><td>Régua (<code>bun fidelity --group</code> admin, gerente, corretor)</td><td class="n">4, 10 e 23 nós reprovados, os mesmos números da <code>main</code> de 07/12; todos os nós da task que não estão nessa lista passam com 0 tiles</td></tr>
+</table>
+
+<h2>Fica de fora</h2>
+<p>A prévia da A ao P.O. (HTML fora do repo) não foi refeita: o protótipo já tinha sido aprovado e os prints acima mostram a barra final.</p>
+
+</main>
+</body>
+</html>

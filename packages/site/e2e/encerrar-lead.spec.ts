@@ -90,8 +90,26 @@ async function tabAte(page: Page, alvo: Locator) {
 
 const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
 
+/** O ⋯ da primeira linha (125-B4, L-3): o "Encerrar" e o "Reabrir" moram no menu dele, não na linha. */
+const maisAcoes = (page: Page) =>
+	linhas(page)
+		.first()
+		.getByRole('button', { name: /^Mais ações para / })
+
+/**
+ * Abre o menu ⋯ da primeira linha. Uma ausência de ação só se afirma com ele aberto: com o menu fechado, "não há
+ * botão Encerrar" passa sempre (C-14).
+ */
+async function abrirMenu(page: Page) {
+	await maisAcoes(page).click()
+	const menu = page.getByRole('menu')
+	await expect(menu).toBeVisible()
+	return menu
+}
+
 async function abrirDialogo(page: Page) {
-	await linhas(page).first().getByRole('button', { name: 'Encerrar' }).click()
+	const menu = await abrirMenu(page)
+	await menu.getByRole('menuitem', { name: 'Encerrar' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Encerrar o lead de Ana Paula Moreira?' })
 	await expect(dialogo).toBeVisible()
 	return dialogo
@@ -120,8 +138,10 @@ test('encerrar manda o POST sem corpo, avisa e o lead aparece em "Sem possibilid
 
 	await page.getByRole('tab', { name: /Sem possibilidade/ }).click()
 	await expect(linhas(page).first()).toContainText('Ana Paula Moreira')
-	await expect(linhas(page).first().getByRole('button', { name: 'Reabrir' })).toBeVisible()
-	await expect(linhas(page).first().getByRole('button', { name: 'Encerrar' })).toHaveCount(0)
+	// SEM_POSSIBILIDADE não tem ação principal (L-3): o "Reabrir" está no menu, e o "Encerrar" não
+	const menu = await abrirMenu(page)
+	await expect(menu.getByRole('menuitem', { name: 'Reabrir' })).toBeVisible()
+	await expect(menu.getByRole('menuitem', { name: 'Encerrar' })).toHaveCount(0)
 })
 
 test('409 TRANSICAO_INVALIDA fecha o diálogo, relê a fila e diz que a lista foi atualizada', async ({
@@ -144,7 +164,9 @@ test('409 TRANSICAO_INVALIDA fecha o diálogo, relê a fila e diz que a lista fo
 	await expect(dialogo).toHaveCount(0)
 	await expect(page.getByText('Este lead mudou de situação. A lista foi atualizada.')).toBeVisible()
 	expect(fila.leituras).toBeGreaterThan(antes)
-	await expect(linhas(page).first().getByRole('button', { name: 'Encerrar' })).toHaveCount(0)
+	const menu = await abrirMenu(page)
+	await expect(menu.getByRole('menuitem', { name: 'Reabrir' })).toBeVisible()
+	await expect(menu.getByRole('menuitem', { name: 'Encerrar' })).toHaveCount(0)
 })
 
 test('409 com a releitura em 500 não promete a lista atualizada: manda atualizar a página', async ({
@@ -185,7 +207,9 @@ test('dois toques em "Encerrar" do diálogo, com a releitura atrasada, mandam um
 	expect(posts).toBe(1)
 })
 
-test('só com o teclado: fechar o diálogo de encerrar deixa o foco na fila, não no body', async ({ page }) => {
+test('só com o teclado: fechar o diálogo de encerrar deixa o foco no ⋯ da linha, na fila, não no body', async ({
+	page,
+}) => {
 	await entrar(page)
 	const fila: Fila = { estado: 'NOVO', leituras: 0 }
 	await montarFila(page, fila)
@@ -195,9 +219,15 @@ test('só com o teclado: fechar o diálogo de encerrar deixa o foco na fila, nã
 	})
 
 	await page.goto('/dwhub/leads')
-	const painel = page.getByRole('region', { name: 'Fila de leads' })
+	const painel = page.getByRole('region', { name: 'Meus leads' })
 	await expect(linhas(page).first()).toContainText('Ana Paula Moreira')
-	await tabAte(page, linhas(page).first().getByRole('button', { name: 'Encerrar' }))
+	// Enter no ⋯ abre o menu com o foco no 1º item; a seta desce; Enter no item escolhe
+	await tabAte(page, maisAcoes(page))
+	await page.keyboard.press('Enter')
+	// o lead da fixture não tem cliente: o "Informar CPF" é o 1º item (L-3) e o Encerrar, o último
+	await expect(page.getByRole('menuitem', { name: 'Informar CPF' })).toBeFocused()
+	await page.keyboard.press('ArrowDown')
+	await expect(page.getByRole('menuitem', { name: 'Encerrar' })).toBeFocused()
 	await page.keyboard.press('Enter')
 	const dialogo = page.getByRole('dialog', { name: 'Encerrar o lead de Ana Paula Moreira?' })
 	await expect(dialogo).toBeVisible()
@@ -212,6 +242,8 @@ test('só com o teclado: fechar o diálogo de encerrar deixa o foco na fila, nã
 		})
 		.toBe(true)
 	expect(await painel.evaluate(el => el.contains(document.activeElement))).toBe(true)
+	// o lead encerrado ainda tem o "Reabrir" no menu: o ⋯ da linha dele continua, e o foco volta a ele (C-14)
+	await expect(maisAcoes(page)).toBeFocused()
 })
 
 test('encerrou (POST 200) mas a releitura da fila falha: avisa para atualizar a página, não só "Lead encerrado."', async ({
@@ -253,7 +285,9 @@ test('500 AUDITORIA_NAO_REGISTRADA depois do commit: o diálogo fecha, a fila é
 	await expect(dialogo).toHaveCount(0)
 	await expect.poll(() => fila.leituras).toBeGreaterThan(antes)
 	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
-	await expect(linhas(page).first().getByRole('button', { name: 'Encerrar' })).toHaveCount(0)
+	const menu = await abrirMenu(page)
+	await expect(menu.getByRole('menuitem', { name: 'Reabrir' })).toBeVisible()
+	await expect(menu.getByRole('menuitem', { name: 'Encerrar' })).toHaveCount(0)
 })
 
 test('500 AUDITORIA_NAO_REGISTRADA na liberação, depois do commit: a B03 fecha, a fila é relida e o texto fica no aviso, fora do diálogo', async ({
@@ -270,7 +304,9 @@ test('500 AUDITORIA_NAO_REGISTRADA na liberação, depois do commit: a B03 fecha
 	})
 
 	await page.goto('/dwhub/leads')
-	await linhas(page).first().getByRole('button', { name: 'Liberar', exact: true }).click()
+	// o lead NOVO tem o contato como ação principal (L-3): o Liberar está no menu
+	const menuAntes = await abrirMenu(page)
+	await menuAntes.getByRole('menuitem', { name: 'Liberar', exact: true }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Liberar continuação' })
 	await dialogo.getByLabel('Motivo da liberação (obrigatório)').fill('Cliente pediu para seguir')
 	const antes = fila.leituras
@@ -279,7 +315,10 @@ test('500 AUDITORIA_NAO_REGISTRADA na liberação, depois do commit: a B03 fecha
 	await expect(dialogo).toHaveCount(0)
 	await expect.poll(() => fila.leituras).toBeGreaterThan(antes)
 	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Liberar', exact: true })).toHaveCount(0)
+	// RECUPERADO não tem principal (L-3); o menu só tem o contato, e o Liberar sumiu
+	const menu = await abrirMenu(page)
+	await expect(menu.getByRole('menuitem', { name: 'Registrar contato' })).toBeVisible()
+	await expect(menu.getByRole('menuitem', { name: 'Liberar', exact: true })).toHaveCount(0)
 })
 
 test.describe('a 390 px', () => {

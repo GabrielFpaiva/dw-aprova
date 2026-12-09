@@ -511,7 +511,9 @@ packages/site/app/dwhub/tokens.css` sem diferença.
   `n4Lt8X`) e os nós do cabeçalho do cliente que mudam de tom (`M6Ly8`, `m4HQL`, `FZBr5`) **e os que mostram o
   FINANCIAMENTO por `rotuloNoCabecalho` (`etapas.ts:120-126`): `RAxNU` (`corretor/Cliente.stories.tsx:20-21`, espalha
   `A04.args`; grupo `corretor`), `d2fJ5Q` e `s9YuJ` (`gerente/Cliente.stories.tsx:89,103`, `argsDaOrfa`; grupo
-  `gerente`)**, com a linha nova; régua em código 0.
+  `gerente`)**, **a janela de editar contato com o chip "Financiamento" em âmbar (`72mEB`, `bmBi8`) e a A02 (`usvJ9`)
+  com o ponto da triagem como elipse de 7 px (`qdCQD`, 125-BC-fix7), não o caractere "●"**, com a linha nova; régua em
+  código 0.
 
 ### 125-C
 

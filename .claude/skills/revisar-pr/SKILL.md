@@ -752,6 +752,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Escolha não conferida contra as opções depois de uma releitura.** No diálogo de envio, um 500 pós-commit com
   a própria gerente escolhida relia, tirava-a das opções, e o `escolhido` continuava armado no primário; o mesmo
   com `CORRETOR_INVALIDO`. O primário desliga quando `escolhido ∉ opcoes`. *#349 (task 118), diálogo "Enviar lead".*
+- **Controle que mostra a resposta velha enquanto a nova chega.** O filtro trocado muda a URL, mas o painel, os chips
+  e o "Filtrar (n)" liam o `recorte` da resposta anterior: até a releitura chegar, a tela desmarcava o que a pessoa
+  acabou de marcar. Enquanto o dado na tela é de outro caminho (`useLeitura` diz), o controle mostra o que está na URL;
+  o eco da resposta só decide quando chega a do pedido atual. *#429 (task 125-A7-fix), `recorteNaTela`.*
+- **A tela de falha sem o controle que falhou.** A troca de ordem que falha mostrava a tela de erro da A02 sem o botão da
+  ordem: o foco caía no `body`. A tela de falha de uma lista monta os controles da barra que a levaram até ali, e o
+  foco volta ao que a pessoa usou. *#429 (task 125-A7-fix).*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -938,6 +945,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   desenhada` contra o DPR a 820, 1024 e no celular — e o teste mede a foto desenhada, não o `getBoundingClientRect` da
   caixa. O inverso também é achado: `sizes` pelo teto do layout desde a quebra baixa o candidato 3× maior no tablet.
   *Review da task 106.10 (`tamanhosDaFoto`, `TAMANHOS_DO_PASSO`).*
+- **Caractere como forma.** O "●" da triagem vinha da fonte de reserva: 12 px na caixa do pen, 6 no Chrome, e a linha
+  saía 1 px mais baixa que o desenho. Ponto, seta ou marca com tamanho medido é forma em CSS (`::before` com
+  `width`/`height`), como no pen, não glifo. *#429 (task 125-BC-fix7), `.dwhub-triagem-ponto`.*
+- **Coluna que sobra com `min-width: 0` e conteúdo que não quebra.** A coluna do nome é `flex: 1; min-width: 0`, e a
+  parte `nowrap` (o CPF mascarado) passa da célula quando outra coluna entra: a 901 px, a caixa do "Selecionar" tirou
+  40 px e o CPF foi parar embaixo da Situação. Meça a coluna flexível com toda coluna opcional ligada, na largura
+  mínima da faixa; o conteúdo inteiro é o piso dela (`min-width: min-content`) e o cartão rola. *#429 (task 125-D).*
 - **Teto por `min-resolution` no `sizes`.** O navegador que não lê `resolution` cai na última faixa em qualquer densidade,
   e ela pode pedir a foto inteira (a 3x, `414px` → 1242 → o 1920 w). O comentário diz quanto a última faixa pede na pior
   densidade, não só "cai no X px". *Review da task 106.10, `TETO_DO_HERO_NO_CELULAR`.*
@@ -1166,6 +1180,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   (`SystemBars.java`): uma regra de layout presa à altura (`min-height: 600px`) liga e desliga a cada foco de
   campo, e a tela pula entre dois layouts. Gatilho de layout de computador vai pelo tipo de ponteiro
   (`pointer: fine`), que o teclado não muda. *#319 (task 106-B), D-12.*
+- **Área de toque que cresce sobre o vizinho.** O `::before` de 44 px centrado no link do WhatsApp subia sobre o nome
+  do cliente, que é outro link e vem antes no DOM: o toque na metade de baixo do nome abria a conversa. A área cresce
+  para o lado onde não há controle, sem `z-index`, e o teste toca o vizinho e confere o que abriu. *#429 (task
+  125-BC-fix7b).*
 - **Dado do cadastro sem teto num espaço medido.** As frases da saudação foram cortadas em 22 caracteres para caber
   no título ao lado do mascote, e o nome que entra junto não tinha limite: a API aceita 120, e uma palavra comprida
   sem espaço não quebra, passa por baixo do mascote ou some no `overflow-hidden` do topo. Todo dado do cadastro que

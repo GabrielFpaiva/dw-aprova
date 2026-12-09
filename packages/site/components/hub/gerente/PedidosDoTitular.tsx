@@ -46,8 +46,12 @@ export interface PedidoNaFila {
 	href?: string
 }
 
+/** O rótulo do filtro de tipo sem tipo escolhido; com qualquer outro, o filtro está ligado. */
+export const TODOS_OS_TIPOS = 'Todos os tipos'
+
 export interface PedidosDoTitularProps {
 	iniciais: string
+	/** O rótulo do filtro de tipo: `TODOS_OS_TIPOS` ou o nome do tipo escolhido. */
 	filtroDeTipo: string
 	abertos: { valor: number; detalhe: string }
 	vencendo: { valor: number; detalhe: string }
@@ -83,7 +87,13 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 				titulo="Pedidos do titular"
 				subtitulo="Cópia, correção e eliminação de dados pedidas pelo próprio titular · prazo de 15 dias corridos"
 			>
-				<Seletor icone={Funnel} rotulo={props.filtroDeTipo} aoClicar={props.aoFiltrarTipo} />
+				<Seletor
+					icone={Funnel}
+					rotulo={props.filtroDeTipo}
+					ativo={props.filtroDeTipo !== TODOS_OS_TIPOS}
+					// ligado com um tipo escolhido (125-A, C-1 e D-5); em "todos" não
+					aoClicar={props.aoFiltrarTipo}
+				/>
 			</Cabecalho>
 			{props.pedidosDoApp}
 			<div className="dwhub-indicadores">

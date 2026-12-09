@@ -14,7 +14,7 @@ import {
 	mensagemDoEncerramentoDoLead,
 } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { lerOrdemDosLeads, ordemNaUrl } from '@/lib/hub/ordemDosLeads'
 import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
@@ -131,10 +131,18 @@ export async function confirmarLiberacao(passos: {
 	passos.fechar()
 }
 
-/** B02 e B03 ligadas à API. O status (aba e seletor) e a busca moram na URL (task 20). */
+/**
+ * A aba da B02 pela URL: `?estado=RECUPERADO` abre a aba "Recuperado" (125-A, D-6; antes só o seletor "Todos os
+ * status" a dava). Estado que a fila não conhece cai em "Todos".
+ */
+export function abaDoCorretor(consulta: ConsultaDaUrl): AbaDeLeads {
+	return lerFiltro(consulta, 'estado', ESTADOS) ?? 'TODOS'
+}
+
+/** B02 e B03 ligadas à API. O status (a aba) e a busca moram na URL (task 20). */
 export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
 	const { consulta, trocar } = useFiltrosNaUrl()
-	const aba: AbaDeLeads = lerFiltro(consulta, 'estado', ESTADOS) ?? 'TODOS'
+	const aba = abaDoCorretor(consulta)
 	const busca = useBuscaNaUrl(consulta, trocar)
 	const pagina = lerPagina(consulta)
 	/** O botão "Mais recentes / Mais antigos" (17/11): sem `?ordem=`, os mais recentes. */
@@ -205,8 +213,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			nome: l.cliente,
 			cpf: l.cpf || '—',
 			whatsapp: l.telefone ? mascararTelefone(l.telefone) : null,
-			// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
-			motivo: l.motivoDoBloqueio ?? '—',
+			// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: fica vazio, e a célula da tabela e a linha do cartão somem.
+			motivo: l.motivoDoBloqueio ?? '',
 			espera: duracaoDesde(l.esperandoDesdeEm, agora),
 			estado: l.estado,
 			podeLiberar: l.podeLiberar,
@@ -429,6 +437,9 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				}
 				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
 				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
+				// o `pagina.total` é o do recorte (aba e busca); enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : dados.pagina?.total}
 				aoLiberar={abrirLiberacao}
 				aoEncerrar={abrirEncerramento}
 				encerramento={
@@ -444,6 +455,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 						: undefined
 				}
 				aoInformarCpf={abrirInformarCpf}
+				// o foco de retorno dos três diálogos: o ⋯ desta linha, se ela ainda o tem, e senão a região da lista
+				leadDoDialogo={liberando ?? encerrando?.id ?? informando?.id ?? null}
 				vinculo={
 					informando
 						? {

@@ -1,6 +1,7 @@
 'use client'
 
 import { Plus, UserPlus } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -38,7 +39,7 @@ interface CarteiraLida {
 const ABAS: readonly AbaDeClientes[] = ['EM_NEGOCIACAO', 'AGUARDANDO_DOCUMENTO', 'SEM_NEGOCIACAO']
 
 /**
- * B04 ligada à API. Aba, etapa e busca moram na URL (`?aba=&etapa=&busca=`, task 20) e vão à API: a
+ * B04 ligada à API. Aba, etapa (o filtro da barra) e busca moram na URL (`?aba=&etapa=&busca=`, task 20) e vão à API: a
  * lista chega com 50 linhas no máximo (item 33).
  */
 export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) {
@@ -52,6 +53,11 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, busca.aplicada, etapa, pagina), {
 		manterAoTrocar: true,
 	})
+	// se a barra já apareceu nesta montagem (a falha ou a lista): o `carregando` de depois usa a mesma raiz e não a remonta
+	const barraJaApareceu = useRef(false)
+	useEffect(() => {
+		if (leitura.estado !== 'carregando') barraJaApareceu.current = true
+	}, [leitura.estado])
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
 	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0, leitura.relendo)
 	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
@@ -61,14 +67,32 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Novo cliente', icone: UserPlus, iconeNoCelular: Plus, aoClicar: aoNovoCliente },
 	}
-	if (leitura.estado !== 'pronta')
+	// a etapa da aba que a troca leva: a de outra aba não cabe na nova e sai junto
+	const trocarAba = (nova: AbaDeClientes) =>
+		trocar({
+			aba: nova === 'TODOS' ? null : nova,
+			etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
+		})
+	if (leitura.estado === 'erro' || (leitura.estado === 'carregando' && barraJaApareceu.current))
+		// a leitura falhou, ou corre depois de a barra já ter aparecido (o ✕ do chip na tela de erro, o erro em cache
+		// relido): a mesma tela da carteira (`ClientesDoCorretor` com `erro`) sob a mesma raiz, com a barra e o chip da
+		// etapa à vista para desfazer o filtro (125-A, matriz de estados). Só o miolo troca (a falha ou o carregando,
+		// `erro` nulo); a barra não remonta, e o painel aberto e o foco ficam.
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.B04}
-				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
+			<EsmaeceAoRecarregar recarregando={false}>
+				<ClientesDoCorretor
+					navbar={navbar}
+					erro={leitura.estado === 'erro' ? leitura.erro : null}
+					abaAtiva={aba}
+					aoTrocarAba={trocarAba}
+					etapa={etapa}
+					busca={busca.texto}
+					aoBuscar={busca.aoMudar}
+					aoTrocarFiltros={trocar}
+				/>
+			</EsmaeceAoRecarregar>
 		)
+	if (leitura.estado !== 'pronta') return <EstadoDaTela forma={ESQUELETO_DA_TELA.B04} navbar={navbar} />
 
 	const agora = new Date()
 	const clientes: ClienteDoCorretor[] = leitura.dados.clientes.map(c => ({
@@ -95,15 +119,11 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 				busca={busca.texto}
 				etapa={etapa}
 				clientes={clientes}
-				// a etapa de outra aba não cabe na nova: sai junto
-				aoTrocarAba={nova =>
-					trocar({
-						aba: nova === 'TODOS' ? null : nova,
-						etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
-					})
-				}
-				aoFiltrarEtapa={nova => trocar({ etapa: nova })}
+				aoTrocarAba={trocarAba}
 				aoBuscar={busca.aoMudar}
+				aoTrocarFiltros={trocar}
+				// o `pagina.total` é o do recorte (aba, etapa e busca); enquanto a lista relê, sem número (D-2)
+				total={leitura.recarregando ? undefined : leitura.dados.pagina?.total}
 				aoNovoCliente={aoNovoCliente}
 			/>
 		</EsmaeceAoRecarregar>

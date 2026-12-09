@@ -23,6 +23,8 @@ export interface DialogoDeEscolhaProps {
 	primario: { rotulo: string; icone: LucideIcon }
 	/** Escolheu e confirmou: a próxima tela está abrindo, e o primário gira até ela chegar. */
 	indo?: boolean
+	/** Onde o foco cai ao fechar se o botão que abriu saiu da página (`FocoDoDialogo.focoDeRetorno`). */
+	focoDeRetorno?: () => HTMLElement | null
 	aoEscolher?: (valor: string) => void
 	aoCancelar?: () => void
 	aoConfirmar?: () => void
@@ -40,6 +42,7 @@ export function DialogoDeEscolha(props: DialogoDeEscolhaProps) {
 		<Dialogo
 			topo={107}
 			icone={props.icone}
+			focoDeRetorno={props.focoDeRetorno}
 			tom="navy"
 			titulo={props.titulo}
 			subtitulo={props.subtitulo}
