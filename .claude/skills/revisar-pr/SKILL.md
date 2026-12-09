@@ -948,6 +948,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Caractere como forma.** O "●" da triagem vinha da fonte de reserva: 12 px na caixa do pen, 6 no Chrome, e a linha
   saía 1 px mais baixa que o desenho. Ponto, seta ou marca com tamanho medido é forma em CSS (`::before` com
   `width`/`height`), como no pen, não glifo. *#429 (task 125-BC-fix7), `.dwhub-triagem-ponto`.*
+- **Coluna que sobra com `min-width: 0` e conteúdo que não quebra.** A coluna do nome é `flex: 1; min-width: 0`, e a
+  parte `nowrap` (o CPF mascarado) passa da célula quando outra coluna entra: a 901 px, a caixa do "Selecionar" tirou
+  40 px e o CPF foi parar embaixo da Situação. Meça a coluna flexível com toda coluna opcional ligada, na largura
+  mínima da faixa; o conteúdo inteiro é o piso dela (`min-width: min-content`) e o cartão rola. *#429 (task 125-D).*
 - **Teto por `min-resolution` no `sizes`.** O navegador que não lê `resolution` cai na última faixa em qualquer densidade,
   e ela pode pedir a foto inteira (a 3x, `414px` → 1242 → o 1920 w). O comentário diz quanto a última faixa pede na pior
   densidade, não só "cai no X px". *Review da task 106.10, `TETO_DO_HERO_NO_CELULAR`.*

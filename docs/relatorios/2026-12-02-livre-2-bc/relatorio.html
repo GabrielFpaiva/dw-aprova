@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--
+  Relatório da task 125 (Uma ação por linha e o cartão do celular). Prints do Storybook estático (dado fixo), tirados em 09/12/2026 na ponta da PR #429.
+  Testes e régua rodados na mesma data, com a saída de cada um ao lado do critério.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uma ação por linha e o cartão do celular</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img, figure video { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 640px) { .par, .tres { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+
+</head>
+<body>
+<main>
+<h1>Uma ação por linha e o cartão do celular</h1>
+<p class="sub">Task 125, partes B e C · PR #429 · 09/12/2026 · estado: pronta para o merge</p>
+<h2>O que foi pedido</h2>
+<p>Decisões 4 e 5 do P.O. (02/12): o CPF sai da coluna e vai para a 2ª linha do nome; cada linha mostra uma ação, a do
+estado dela, e o resto vai para um menu. No celular, o cartão segue os papéis das colunas. Critérios C-10 a C-19 da spec
+(<code>docs/superpowers/specs/2026-12-02-task-125-filtros-visual-e-tabela-design.md</code>); plano <code>docs/superpowers/plans/2026-12-02-task-125-bc-linha-e-cartao.md</code>.</p>
+<h2>O que entrega</h2>
+<ul>
+<li>Uma ação visível por estado. Gerente: Triar, Enviar ou Retomar. Corretor: Registrar contato ou Liberar. Delegar, Vincular, Encerrar e Reabrir vão para o menu ⋯.</li>
+<li>O CPF mascarado vai para a 2ª linha do nome em A02, B02, D04/A03 e B04, e a busca por CPF continua.</li>
+<li>O contato pendente fica âmbar também na lista do corretor (D-15). O chip "Financiamento" da janela de editar contato (<code>72mEB</code>, <code>bmBi8</code>) também.</li>
+<li>Um mapa de cores só para as etapas (D-10). A linha urgente ganha a faixa vermelha e "prazo era N d".</li>
+<li>O ponto da triagem na A02 virou uma forma de 7 px, no código e no pen: o caractere "●" dependia da fonte e deixava a linha 1 px mais baixa que o desenho.</li>
+<li>Celular: o cartão tem 3 faixas pelos papéis (título e número, estado e contexto, ação e ⋯), rótulos com as siglas mantidas, 44 px de toque, e o WhatsApp da 2ª linha tem área de toque de 44 px que cresce para baixo, sem cobrir o nome nem a ação.</li>
+</ul>
+<h2>Critérios</h2>
+<table>
+<tr><th>Critério</th><th>Prova</th></tr>
+<tr><td>C-10 a C-13 colunas e 2ª linha</td><td><code>Tabela.test.tsx</code>, <code>gerente/Clientes.test.tsx</code>, <code>corretor/Clientes.test.tsx</code>; e2e <code>menu-da-linha-da-a02</code> ("o CPF da 2ª linha não quebra no meio a 901", agora também com o "Selecionar" ligado)</td></tr>
+<tr><td>C-14 ação principal e ⋯</td><td><code>MenuDaLinha.test.tsx</code>, <code>gerente/Leads.test.tsx</code>, <code>corretor/Leads.test.tsx</code>; e2e <code>menu-da-linha-da-a02</code> (22) e <code>menu-da-linha-da-b02</code> (12)</td></tr>
+<tr><td>C-15 urgência</td><td>e2e "a linha urgente mostra a faixa e o prazo era"; print 1</td></tr>
+<tr><td>C-16 mapa de cores</td><td><code>etapas.test.ts</code></td></tr>
+<tr><td>C-17 pen</td><td><code>K18Emj</code>, <code>ZcQjY</code>, <code>C7IQs</code>, <code>RAxNU</code>, <code>d2fJ5Q</code>, <code>s9YuJ</code>, <code>M6Ly8</code>, <code>m4HQL</code>, <code>72mEB</code>, <code>bmBi8</code>, <code>usvJ9</code> com 0 tiles. <code>pfG6f</code>, <code>nHnV7</code> e <code>n4Lt8X</code> reprovam com 13 tiles, os mesmos sem esta PR (medido em 09/12 com o CSS de antes): é a barra do corretor/admin, que já reprova na <code>main</code></td></tr>
+<tr><td>C-18, C-19 cartão</td><td>e2e <code>cartao-do-celular</code> (14); <code>test:e2e:celular</code>; prints 5 a 8</td></tr>
+</table>
+<h2>Prints</h2>
+<figure><img src="prints/a02-menu-aberto-1440.png" alt="1 · A02 a 1440 px: uma ação por linha, o ⋯ aberto, a faixa de urgência e o ponto da triagem"><figcaption>1 · A02 a 1440 px: uma ação por linha, o ⋯ aberto, a faixa de urgência e o ponto da triagem</figcaption></figure>
+<figure><img src="prints/b02-1440.png" alt="2 · B02: Registrar contato ou Liberar, o contato pendente em âmbar"><figcaption>2 · B02: Registrar contato ou Liberar, o contato pendente em âmbar</figcaption></figure>
+<div class="par"><figure><img src="prints/d04-1440.png" alt="3 · D04 com o CPF na 2ª linha"><figcaption>3 · D04 com o CPF na 2ª linha</figcaption></figure><figure><img src="prints/b04-1440.png" alt="4 · B04 com o CPF na 2ª linha"><figcaption>4 · B04 com o CPF na 2ª linha</figcaption></figure></div>
+<div class="par"><figure><img src="prints/a02-390.png" alt="5 · A02 a 390 px"><figcaption>5 · A02 a 390 px</figcaption></figure><figure><img src="prints/b02-390.png" alt="6 · B02 a 390 px"><figcaption>6 · B02 a 390 px</figcaption></figure></div>
+<div class="par"><figure><img src="prints/d04-390.png" alt="7 · D04 a 390 px"><figcaption>7 · D04 a 390 px</figcaption></figure><figure><img src="prints/b04-390.png" alt="8 · B04 a 390 px"><figcaption>8 · B04 a 390 px</figcaption></figure></div>
+<h2>Como foi testado (09/12/2026, ponta da #429)</h2>
+<table>
+<tr><th>Prova</th><th>Resultado</th></tr>
+<tr><td><code>bun test ./components/hub ./lib/hub</code> (site)</td><td class="n ok">2383 pass, 0 fail</td></tr>
+<tr><td><code>tsc --noEmit</code> do site</td><td class="n ok">0 erros</td></tr>
+<tr><td>e2e (<code>bun run test:e2e</code>, todos os specs)</td><td class="n">737 pass, 2 skipped; 16 falhas na rodada fria, 12 passaram na repetição e as 4 restantes (cache, carregamento, notificações, fora da task) passaram sozinhas duas vezes</td></tr>
+<tr><td>e2e do celular (<code>test:e2e:celular</code>, Storybook)</td><td class="n ok">140 pass</td></tr>
+<tr><td>Régua (<code>bun fidelity --group</code> admin, gerente, corretor)</td><td class="n">4, 10 e 23 nós reprovados, os mesmos números da <code>main</code> de 07/12; todos os nós da task que não estão nessa lista passam com 0 tiles</td></tr>
+</table>
+
+<h2>Correções de 09/12</h2>
+<ul>
+<li><code>cartao-do-celular</code> "a 390 a área do WhatsApp não cobre a ação nem o ⋯" falhava no CI. Era o teste: a linha de indicadores da D desce a lista, e o ⋯ do último cartão ficava sob o botão flutuante. O cartão vai ao meio da janela antes da medida, e só o WhatsApp é acusado. Par de controle: com <code>z-index: 1</code> e <code>height: 200px</code> no <code>::before</code> o teste falha (acusa <code>a.dwhub-link-whatsapp</code>), e sem isso passa.</li>
+</ul>
+
+</main>
+</body>
+</html>
