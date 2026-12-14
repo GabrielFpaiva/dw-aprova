@@ -163,6 +163,10 @@ test.describe('home', () => {
 		{ width: 1440, height: 900 },
 		{ width: 390, height: 844 },
 		{ width: 1280, height: 720 },
+		// a área útil de um notebook 1366×768, e o tablet deitado: o título na largura toda chega ao lado claro da foto
+		{ width: 1366, height: 657 },
+		{ width: 820, height: 600 },
+		{ width: 360, height: 740 },
 	]) {
 		test(`em ${viewport.width}×${viewport.height} o texto do hero tem contraste sobre o véu`, async ({
 			page,
@@ -245,9 +249,10 @@ test.describe('home', () => {
 			await page.goto(`${rota}?motion=0`)
 			const medida = await page.evaluate(() => ({
 				folga: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-				botao: document.querySelector('.barra-app, .campanha-topo-app')?.getBoundingClientRect().right ?? 0,
+				botao: document.querySelector('.barra-app, .campanha-topo-app')?.getBoundingClientRect().right,
 			}))
 			expect(medida.folga).toBe(0)
+			expect(medida.botao).toBeDefined()
 			expect(medida.botao).toBeLessThanOrEqual(320)
 		})
 	}

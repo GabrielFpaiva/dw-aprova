@@ -292,7 +292,8 @@
 			rgb(11 27 51 / 0.45) 48%,
 			rgb(11 27 51 / 0.9) 100%
 		),
-		linear-gradient(90deg, rgb(11 27 51 / 0.45), transparent 70%);
+		/* até 90%: no computador o título vai na largura toda, e "começa aqui" passa dos 70% (4,42:1 a 1366×657) */
+		linear-gradient(90deg, rgb(11 27 51 / 0.5), rgb(11 27 51 / 0.15) 70%, transparent 90%);
 }
 /* no celular o título sobe até o meio da foto, onde o prédio é claro: o véu fecha mais ali (4,33:1 sem isso a 390×844) */
 @media (max-width: 819px) {

@@ -72,8 +72,9 @@ export default function SeuApartamento() {
 						Prefere conversar? Deixe seu WhatsApp <ArrowDown size={18} aria-hidden="true" />
 					</a>
 					<div className="campanha-celulares">
-						<Celular tela={TELAS.minhaCompra} className="campanha-celular-atras" sizes="220px" logo />
-						<Celular tela={TELAS.explorar} className="campanha-celular-frente" sizes="240px" logo />
+						{/* sem `logo` (lazy): no celular o bloco some, e a imagem eager seria baixada mesmo escondida */}
+						<Celular tela={TELAS.minhaCompra} className="campanha-celular-atras" sizes="220px" />
+						<Celular tela={TELAS.explorar} className="campanha-celular-frente" sizes="240px" />
 					</div>
 				</div>
 				<div className="campanha-formulario" id="cadastro">
