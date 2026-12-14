@@ -9,7 +9,10 @@ test.describe('o app na LP de anúncio', () => {
 	test('os links do app aparecem sem deixar contato, e o vídeo não abre sozinho', async ({ page }) => {
 		await page.goto('/seu-apartamento')
 		const hero = page.locator('.campanha-hero')
-		await expect(hero.getByRole('link', { name: 'Baixar na Google Play' })).toHaveAttribute('href', LOJAS.android)
+		await expect(hero.getByRole('link', { name: 'Baixar na Google Play' })).toHaveAttribute(
+			'href',
+			LOJAS.android,
+		)
 		await expect(hero.getByRole('link', { name: 'Baixar na App Store' })).toHaveAttribute('href', LOJAS.ios)
 		await expect(hero.getByRole('link', { name: 'Baixar na Google Play' })).toBeInViewport()
 		const app = page.getByRole('region', { name: 'O que o app faz por você' })
@@ -36,10 +39,9 @@ test.describe('o app na LP de anúncio', () => {
 			const contexto = await browser.newContext({ userAgent })
 			const page = await contexto.newPage()
 			await page.goto('/seu-apartamento')
-			await expect(page.locator('.campanha-topo').getByRole('link', { name: 'Baixar o app' })).toHaveAttribute(
-				'href',
-				destino,
-			)
+			await expect(
+				page.locator('.campanha-topo').getByRole('link', { name: 'Baixar o app' }),
+			).toHaveAttribute('href', destino)
 			await contexto.close()
 		})
 	}

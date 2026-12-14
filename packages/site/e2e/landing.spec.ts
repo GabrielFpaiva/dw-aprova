@@ -92,10 +92,9 @@ test.describe('home', () => {
 			const contexto = await browser.newContext({ userAgent })
 			const page = await contexto.newPage()
 			await page.goto('/')
-			await expect(page.locator('.lp-hero').getByRole('link', { name: 'Baixar o app grátis' })).toHaveAttribute(
-				'href',
-				destino,
-			)
+			await expect(
+				page.locator('.lp-hero').getByRole('link', { name: 'Baixar o app grátis' }),
+			).toHaveAttribute('href', destino)
 			await expect(page.locator('.barra').getByRole('link', { name: 'Baixar o app' })).toHaveAttribute(
 				'href',
 				destino,
@@ -204,14 +203,14 @@ test.describe('home', () => {
 		expect(caixaFoto.height).toBeGreaterThanOrEqual(caixaHero.height)
 	})
 
-	test('o hero mostra o título, o subtítulo, o app e os dois botões, e a barra é a branca', async ({ page }) => {
+	test('o hero mostra o título, o subtítulo e os dois botões, e a barra é a branca', async ({ page }) => {
 		await page.goto('/')
 		await expect(page.getByRole('heading', { level: 1, name: 'Sua casa começa aqui' })).toBeVisible()
 		await expect(page.locator('.lp-hero-sub')).toBeVisible()
 		const hero = page.locator('.lp-hero')
 		await expect(hero.getByRole('link', { name: 'Baixar o app grátis' })).toBeInViewport()
 		await expect(hero.getByRole('link', { name: 'Falar com um corretor' })).toBeInViewport()
-		await expect(hero.locator('.lp-hero-celular-frente img')).toBeVisible()
+		await expect(hero.locator('img')).toHaveCount(1)
 		await expect(page.locator('.barra')).toHaveAttribute('data-tom', 'escuro')
 		// só um logo à vista, no topo e depois de rolar (o `display: block` da barra mostrava os dois)
 		const logos = () =>

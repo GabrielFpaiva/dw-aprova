@@ -288,21 +288,28 @@
 		),
 		linear-gradient(90deg, rgb(11 27 51 / 0.45), transparent 70%);
 }
-/*
- * O conteúdo do hero ocupa a tela inteira, abaixo da barra: os celulares em cima e a chamada embaixo, no celular; a
- * chamada à esquerda e os celulares à direita, no computador (task da LP, 14/12).
- */
+/* no celular o título sobe até o meio da foto, onde o prédio é claro: o véu fecha mais ali (4,33:1 sem isso a 390×844) */
+@media (max-width: 819px) {
+	.lp-hero-veu {
+		background:
+			linear-gradient(
+				180deg,
+				rgb(11 27 51 / 0.62) 0%,
+				rgb(11 27 51 / 0.3) 26%,
+				rgb(11 27 51 / 0.6) 46%,
+				rgb(11 27 51 / 0.9) 100%
+			),
+			linear-gradient(90deg, rgb(11 27 51 / 0.45), transparent 70%);
+	}
+}
+/* a chamada fica embaixo, à esquerda, alinhada com o logo da barra */
 .lp-hero-texto {
 	position: absolute;
-	inset: 0;
+	inset: auto 0 0;
 	width: min(100% - 32px, 1120px);
 	margin-inline: auto;
 	/* embaixo, no mínimo 72: o balão da Duda (`chat.css`) mora ali no celular e não pode cobrir o segundo botão */
-	padding: calc(var(--altura-barra) + 16px) 0 clamp(72px, 9svh, 96px);
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-end;
-	gap: clamp(20px, 3svh, 32px);
+	padding-bottom: clamp(72px, 9svh, 96px);
 }
 .lp-hero-chamada {
 	display: grid;
@@ -362,92 +369,29 @@
 .lp-hero :focus-visible {
 	outline-color: var(--color-lime);
 }
-/*
- * Os celulares: o da frente com a tela inicial do app, o de trás com a pré-aprovação concluída. No celular ficam no
- * espaço da foto acima do título e encolhem com a altura da tela; sobem e assentam depois do título (`mv-sobe-carga`),
- * uma vez só.
- */
-.lp-hero-celulares {
-	--mv-atraso: 1.05s;
-	position: relative;
-	flex: 1 1 0;
-	min-height: 0;
-	display: flex;
-	justify-content: center;
-	align-items: flex-end;
-}
-.lp-hero-celular-frente {
-	position: relative;
-	height: 100%;
-	max-height: 360px;
-}
-/* posto por `right`/`bottom`, sem `translate` nem opacidade: parado, nada no hero fica deslocado (e2e do movimento
-   reduzido) */
-.lp-hero-celular-atras {
-	position: absolute;
-	bottom: 6%;
-	right: calc(50% + 24px);
-	height: 82%;
-	max-height: 296px;
-}
-/* tela baixa no celular: os celulares saem para o título e os dois botões caberem inteiros */
-@media (max-width: 819px) and (max-height: 739px) {
-	.lp-hero-celulares {
-		display: none;
-	}
-}
 @media (min-width: 820px) {
-	.lp-hero-texto {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
+	/* título na largura toda; embaixo dele, o subtítulo à esquerda e os dois botões à direita */
+	.lp-hero-chamada {
+		grid-template-columns: minmax(0, 520px) auto;
+		justify-content: space-between;
 		align-items: end;
 		column-gap: 48px;
 	}
-	.lp-hero-chamada {
-		grid-column: 1;
-		grid-row: 1;
+	.lp-hero-chamada .lp-display {
+		grid-column: 1 / -1;
 	}
 	.lp-display {
-		/* em tela baixa o título encolhe com a altura, para o bloco caber abaixo da barra; e menor que o do
-		   pen (112), para "começa aqui" caber numa linha ao lado dos celulares */
-		font-size: min(92px, 11svh, 6.4vw);
+		/* em tela baixa o título encolhe com a altura, para o bloco caber abaixo da barra */
+		font-size: min(var(--text-display), 13svh);
 	}
 	.lp-hero-sub {
 		font-size: 20px;
 	}
-	.lp-hero-acao {
-		flex: none;
-	}
-	.lp-hero-celulares {
-		grid-column: 2;
-		grid-row: 1;
-		flex: none;
-		height: min(58svh, 540px);
+	.lp-hero-acoes {
 		justify-content: flex-end;
 	}
-	.lp-hero-celular-frente {
-		max-height: none;
-	}
-	/* metade do da frente fica por cima dele: o da frente tem a altura da coluna × 422/876 de largura */
-	.lp-hero-celular-atras {
-		max-height: none;
-		bottom: 7%;
-		right: calc(min(58svh, 540px) * 0.3);
-	}
-}
-/* entre 820 e 1179 o título precisa da largura: fica só o celular da frente, menor */
-@media (min-width: 820px) and (max-width: 1179px) {
-	.lp-hero-celular-atras {
-		display: none;
-	}
-	.lp-hero-celulares {
-		height: min(50svh, 440px);
-	}
-}
-/* o celular de trás vai para a esquerda do da frente: abre espaço para ele na coluna */
-@media (min-width: 1180px) {
-	.lp-hero-celulares {
-		padding-left: 120px;
+	.lp-hero-acao {
+		flex: none;
 	}
 }
 /* a seção do app passa por cima do hero, que encolhe por baixo dela */

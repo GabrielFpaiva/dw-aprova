@@ -61,20 +61,15 @@ describe('Hero', () => {
 		expect(html).toMatch(/<span class="lp-suave" aria-hidden="true">/)
 	})
 
-	it('a foto é real, decorativa e a primeira a carregar; as telas do app vêm depois, descritas', () => {
+	it('a foto é real, decorativa e a primeira a carregar, e é a única imagem do hero', () => {
 		const html = renderToStaticMarkup(<Hero movimento={false} />)
 		const imgs = html.match(/<img[^>]*>/g) ?? []
 		const prioridade = /fetchPriority="high"|fetchpriority="high"/i
 		expect(imgs[0]).toContain('alt=""')
 		expect(imgs[0]).toMatch(prioridade)
 		expect(html).not.toContain('/hero/')
-		const telas = imgs.slice(1)
-		expect(telas).toHaveLength(2)
-		for (const tela of telas) {
-			expect(tela).toContain(encodeURIComponent('/telas-do-app/'))
-			expect(tela).toMatch(/alt="[^"]{20,}"/)
-			expect(tela).not.toMatch(prioridade)
-		}
+		// os celulares com as telas do app saíram do hero (14/12): ficam na seção do app, logo abaixo
+		expect(imgs).toHaveLength(1)
 	})
 
 	it('a ação principal é baixar o app, e o WhatsApp vem como segunda; nenhum botão anda atrás do cursor', () => {

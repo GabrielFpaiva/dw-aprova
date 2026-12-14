@@ -3,12 +3,11 @@
 import { motion, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import { BotaoDoApp } from '@/components/app/BotaoDoApp'
-import { Celular } from '@/components/app/Celular'
 import { FotoDeCapa } from '@/components/landing/Capa'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
-import { APP, TELAS } from '@/lib/app'
+import { APP } from '@/lib/app'
 import { TAMANHOS_DO_HERO } from '@/lib/capas'
 import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
@@ -20,18 +19,17 @@ export function visibilidadeDoBotao(opacidade: number): 'visible' | 'hidden' {
 }
 
 /**
- * Abertura da home: uma foto real de ponta a ponta, sob um véu navy, com o título branco e o app da DW na mão.
+ * Abertura da home: uma foto real de ponta a ponta, sob um véu navy, com o título branco embaixo.
  *
  * Desde a task da LP (14/12) a ação principal é baixar o app (`BotaoDoApp`: a loja do aparelho, ou a seção
- * `#baixar` no computador), e falar com um corretor vem ao lado, como segunda. Os celulares mostram duas telas do
- * app: no computador à direita do texto, no celular acima dele (somem em tela baixa, para o texto e os botões
- * caberem).
+ * `#baixar` no computador), e falar com um corretor vem ao lado, como segunda. As telas do app ficam na seção logo
+ * abaixo (`AcessoAoApp`): os celulares no hero saíram a pedido do Pablo (14/12, "ficou horrível os dois celulares").
  *
  * Na carga (CSS, desde a primeira pintura, só debaixo da `html.js-motion`): a grade da
  * `TexturaDeAbertura` se desenha do centro sobre o navy, e a foto abre de um
  * retângulo no meio da tela até a tela inteira enquanto sai de um zoom lento; depois o título
- * sobe linha a linha de trás da máscara, o subtítulo e os botões, e por fim os celulares sobem e assentam. Nada fica
- * se mexendo depois disso, e os botões não andam. Ao rolar (`useCapaAoRolar`): a foto vira um cartão de cantos
+ * sobe linha a linha de trás da máscara, e o subtítulo sobe. Nada fica se mexendo depois disso, e os botões não
+ * andam. Ao rolar (`useCapaAoRolar`): a foto vira um cartão de cantos
  * redondos e anda mais devagar que a página, o texto some subindo e a seção do app passa por cima. Uma tela de
  * altura, nada preso.
  *
@@ -73,20 +71,6 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 					className="lp-hero-texto"
 					style={movimento ? { opacity: rolar.textoOpacidade, y: rolar.textoY } : { opacity: 1, y: 0 }}
 				>
-					<div className="lp-hero-celulares mv-sobe-carga">
-						<Celular
-							tela={TELAS.preAprovacao}
-							className="lp-hero-celular-atras"
-							sizes="(max-width: 819px) 140px, 240px"
-							logo
-						/>
-						<Celular
-							tela={TELAS.explorar}
-							className="lp-hero-celular-frente"
-							sizes="(max-width: 819px) 170px, 290px"
-							logo
-						/>
-					</div>
 					<div className="lp-hero-chamada">
 						<RevelaLinhas
 							texto={titulo}

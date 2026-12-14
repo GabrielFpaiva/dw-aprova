@@ -14,7 +14,9 @@ botão grande; a animação não pode atrapalhar a leitura nem esconder o botão
 
 1. **O app aparece na primeira tela das duas páginas**, com as telas reais do desenho do app (`design/telas-app`,
    exports do pen) dentro de uma moldura de celular, e o botão de instalar como ação principal. O WhatsApp continua,
-   como segunda ação.
+   como segunda ação. **Revisto em 14/12, a pedido do Pablo** ("ficou horrível os dois celulares"): o hero da home
+   volta a ser só a foto, o título e os dois botões ("Baixar o app grátis" é o principal), e as telas do app ficam na
+   seção `#baixar`, logo abaixo. Os celulares continuam no `/seu-apartamento`.
 2. **Um botão "Baixar o app" que abre a loja do aparelho**: iPhone/iPad → App Store, Android → Google Play. No
    computador (e sem JavaScript) ele desce até a seção `#baixar`, que tem os três caminhos (Play, App Store, web).
    No computador não há loja para abrir em um toque; a seção mostra as duas lojas e a versão web.
@@ -33,8 +35,8 @@ botão grande; a animação não pode atrapalhar a leitura nem esconder o botão
 6. **Régua do pen.** Empreendimentos, passos, quem atende, dúvidas e fecho não mudam: continuam medidos. O hero já
    estava fora da régua (07/10) e a seção do app nunca teve nó no pen (04/12). Os nós de "Por que a DW" e
    "Depoimentos" saem do grupo `landing` junto com as seções.
-7. **Animação** com o kit que já existe (`html.js-motion`, `Escalona`, `--mv-saida`): os celulares do hero sobem na
-   carga, depois do título, e flutuam devagar; os da seção do app entram em cascata. **Botão de loja nunca anima nem
+7. **Animação** com o kit que já existe (`html.js-motion`, `Escalona`, `--mv-saida`): os celulares da seção do app
+   entram em cascata. **Botão de loja nunca anima nem
    nasce escondido.** Com movimento reduzido ou `?motion=0`, tudo parado no lugar.
 8. **Acessibilidade para o público mais velho:** botões de loja com 64 px de altura e rótulo de 18 px; textos novos
    com no mínimo 18 px no corpo; contraste AA; o nome acessível dos botões das lojas não muda ("Baixar na Google
@@ -42,8 +44,8 @@ botão grande; a animação não pode atrapalhar a leitura nem esconder o botão
 9. **O vídeo de lançamento não abre mais sozinho** (pré-revisão, P1): na primeira visita ele cobria a página e o
    botão de instalar. Abre só pelo "Assistir ao vídeo"; a marca de "já visto" (`dw-video-visto`) sai junto.
    `CONTESTÁVEL PELO P.O.` (era decisão de 23/10).
-10. **Nenhum movimento contínuo:** o celular do hero sobe e assenta, sem flutuar em laço (WCAG 2.2.2); o botão do
-   hero deixa o `Magnetico` (andava atrás do cursor).
+10. **Nenhum movimento contínuo:** nada flutua em laço (WCAG 2.2.2); o botão do hero deixa o `Magnetico` (andava
+   atrás do cursor).
 11. **Defeito em produção corrigido junto:** no `/seu-apartamento` a frase "Deixe seu contato no formulário para
    liberar o acesso…" aparece duas vezes (a página e o `AcessoDoApp` escrevem a mesma linha). Some com a trava.
 
@@ -58,8 +60,8 @@ do texto de privacidade novo).
 
 ## Critério de pronto
 
-- Home e campanha, no celular (390) e no computador (1440): a primeira tela mostra o app (celular com a tela) e um
-  botão de instalar; nenhuma rolagem horizontal.
+- Home e campanha, no celular (390) e no computador (1440): a primeira tela mostra um botão de instalar, e a da
+  campanha mostra também o app (celular com a tela); nenhuma rolagem horizontal.
 - O botão "Baixar o app" leva à loja do aparelho (iPhone, Android) e a `#baixar` no computador.
 - No `/seu-apartamento` os três links aparecem sem deixar contato; o formulário, o consentimento e o `Lead`
   continuam como antes (`e2e/campanha.spec.ts`).

@@ -77,13 +77,10 @@ describe('capas · a foto de cada rota da barra', () => {
 	})
 })
 
-/** O `srcset` e o `sizes` da única `img` de capa que o componente desenha (as telas do app no hero da home não são
- * capa: ficam de fora). */
+/** O `srcset` e o `sizes` da única `img` de capa que o componente desenha. */
 function imagemDesenhada(elemento: ReactElement): { srcSet: string; sizes: string } {
 	const html = renderToStaticMarkup(elemento)
-	const imgs = (html.match(/<img[^>]*>/g) ?? []).filter(
-		i => !i.includes(encodeURIComponent('/telas-do-app/')),
-	)
+	const imgs = html.match(/<img[^>]*>/g) ?? []
 	expect(imgs).toHaveLength(1)
 	const img = imgs[0] ?? ''
 	const atributo = (nome: string) =>
