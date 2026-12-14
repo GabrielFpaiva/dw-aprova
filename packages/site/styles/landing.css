@@ -203,6 +203,8 @@
 	margin-top: auto;
 	padding-top: 20px;
 	align-items: center;
+	/* a 320px, com a fonte do Linux, a parcela e o "Conversar" pedem 265px de 248: o botão desce em vez de vazar */
+	flex-wrap: wrap;
 	border-top: 1px solid var(--color-divider);
 }
 .lp-card .selo svg {
