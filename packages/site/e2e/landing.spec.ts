@@ -238,6 +238,20 @@ test.describe('home', () => {
 		})
 	}
 
+	// celular estreito, ou letra aumentada pelo sistema: nada vaza, e o "Baixar o app" da barra fixa fica inteiro
+	for (const rota of ['/', '/seu-apartamento']) {
+		test(`${rota} em 320px: nada vaza para o lado`, async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 640 })
+			await page.goto(`${rota}?motion=0`)
+			const medida = await page.evaluate(() => ({
+				folga: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				botao: document.querySelector('.barra-app, .campanha-topo-app')?.getBoundingClientRect().right ?? 0,
+			}))
+			expect(medida.folga).toBe(0)
+			expect(medida.botao).toBeLessThanOrEqual(320)
+		})
+	}
+
 	test.describe('em 360px', () => {
 		test.use({ viewport: { width: 360, height: 740 } })
 		test('nada vaza para o lado', async ({ page }) => {

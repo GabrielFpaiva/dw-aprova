@@ -82,7 +82,7 @@
 	line-height: 1.1;
 }
 .loja small {
-	font-size: 15px;
+	font-size: 16px;
 	font-weight: 600;
 }
 .loja strong {
@@ -183,6 +183,7 @@
 
 /* ---- "Baixar o app" na barra da home ---- */
 .barra .barra-app {
+	min-height: 52px;
 	white-space: nowrap;
 }
 /* no celular a barra divide a linha com o logo: o ícone sai para o rótulo caber numa linha */
@@ -193,5 +194,20 @@
 	}
 	.barra .barra-app svg {
 		display: none;
+	}
+}
+/* celular estreito (ou letra aumentada): o botão da barra encolhe, e na vitrine a tela vai acima do texto */
+@media (max-width: 359px) {
+	.barra .marca-dw img {
+		width: 140px;
+		height: 35px;
+	}
+	.barra .barra-app {
+		padding-inline: 14px;
+		font-size: 16px;
+	}
+	.vitrine-app li {
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: start;
 	}
 }

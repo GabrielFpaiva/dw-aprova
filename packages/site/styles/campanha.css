@@ -53,7 +53,7 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 15px;
+	font-size: 16px;
 	font-weight: 800;
 	letter-spacing: 0.05em;
 	color: #157a45;
@@ -86,8 +86,9 @@
 	line-height: 1.55;
 }
 /*
- * Os dois celulares no lugar da foto: sobem de dentro de um painel verde claro e são cortados pela borda de baixo dele.
- * A campanha não tem o script de movimento da landing: a subida é só CSS, uma vez na carga, e só sem movimento reduzido.
+ * Os dois celulares no lugar da foto, num painel verde claro que os corta embaixo. Parados: a campanha não tem o
+ * script de movimento da landing, e sem ele não há como respeitar o `?motion=0`. Só no computador, como a foto: no
+ * celular o formulário (com o aviso de cookies do Pixel) vem logo depois das lojas, na primeira tela.
  */
 .campanha-celulares {
 	position: relative;
@@ -110,19 +111,9 @@
 	width: 186px;
 	translate: -100% 36px;
 }
-@media (prefers-reduced-motion: no-preference) {
-	.campanha-celulares .celular {
-		animation: campanha-sobe 0.9s var(--mv-saida) both;
-	}
-	.campanha-celular-frente {
-		animation-delay: 0.25s;
-	}
-}
-@keyframes campanha-sobe {
-	from {
-		opacity: 0;
-		transform: translateY(80px);
-	}
+/* os rótulos do formulário: 16 px, o piso de texto da campanha (o da captura é 15) */
+.campanha .captura-campo label {
+	font-size: 16px;
 }
 .campanha-formulario {
 	padding-top: 34px;
@@ -438,14 +429,7 @@
 		letter-spacing: 0.035em;
 	}
 	.campanha-celulares {
-		height: 250px;
-		margin-top: 24px;
-	}
-	.campanha-celular-frente {
-		width: 170px;
-	}
-	.campanha-celular-atras {
-		width: 150px;
+		display: none;
 	}
 	.campanha-formulario {
 		padding-top: 0;

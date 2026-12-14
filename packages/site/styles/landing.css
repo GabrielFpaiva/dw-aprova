@@ -27,6 +27,12 @@
 	line-height: 1.05;
 	letter-spacing: 0;
 }
+/* abaixo de 360 (ou com a letra aumentada) "Empreendimentos" a 36 passava da tela */
+@media (max-width: 359px) {
+	.lp-titulo {
+		font-size: 32px;
+	}
+}
 @media (min-width: 820px) {
 	.lp-titulo {
 		font-size: var(--text-titulo-secao);
