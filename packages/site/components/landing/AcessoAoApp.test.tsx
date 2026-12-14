@@ -1,41 +1,27 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { linksDoAcesso } from '@/lib/acessoAoApp'
-import { AcessoAoApp, AcessoLiberado } from './AcessoAoApp'
-
-const LINKS = { android: 'https://x.test/play', ios: 'https://x.test/ios', web: 'https://x.test/web' }
+import { APP } from '@/lib/app'
+import { AcessoAoApp } from './AcessoAoApp'
 
 describe('AcessoAoApp', () => {
-	it('a seção da home é aberta a todos: diz que o app está nas lojas e traz os três links, sem formulário', () => {
+	it('é a seção #baixar da home: aberta a todos, com as três telas do app e os três links, sem formulário', () => {
 		const html = renderToStaticMarkup(<AcessoAoApp />)
 		const texto = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+		expect(html).toContain('id="baixar"')
 		expect(html).toContain('aria-labelledby="acesso-titulo"')
-		expect(texto).toContain('Baixe o app')
-		expect(texto).toContain('Já disponível na Google Play e na App Store.')
+		for (const item of APP.itens) {
+			expect(texto).toContain(item.titulo)
+			expect(html).toContain(`alt="${item.tela.alt.replace(/"/g, '&quot;')}"`)
+		}
 		for (const href of Object.values(linksDoAcesso())) expect(html).toContain(`href="${href}"`)
 		expect(html).not.toContain('<form')
 	})
 
-	it('liberado em Android: baixa na Play e usa a web, sem passos', () => {
-		const html = renderToStaticMarkup(<AcessoLiberado links={LINKS} iphone={false} />)
-		expect(html).toContain(`href="${LINKS.android}"`)
-		expect(html).toContain('Baixar na Google Play')
-		expect(html).toContain(`href="${LINKS.web}"`)
-		expect(html).toContain('Usar versão web')
-		expect(html).not.toContain('<ol')
-	})
-
-	it('liberado no iPhone: a App Store vem primeiro e não há passos de instalar o site', () => {
-		const html = renderToStaticMarkup(<AcessoLiberado links={LINKS} iphone />)
-		expect(html).toContain(`href="${LINKS.ios}"`)
-		expect(html).toContain('Baixar na App Store')
-		expect(html.indexOf('Baixar na App Store')).toBeLessThan(html.indexOf('Baixar na Google Play'))
-		expect(html).not.toContain('<ol')
-	})
-
-	it('liberado fora do iPhone também oferece a App Store, depois da Play', () => {
-		const html = renderToStaticMarkup(<AcessoLiberado links={LINKS} iphone={false} />)
-		expect(html).toContain('Baixar na App Store')
-		expect(html.indexOf('Baixar na Google Play')).toBeLessThan(html.indexOf('Baixar na App Store'))
+	it('os botões das lojas ficam fora da cascata: nenhum nasce escondido', () => {
+		const html = renderToStaticMarkup(<AcessoAoApp />)
+		const cascata = html.match(/<ul[^>]*data-mv="escalona"[\s\S]*?<\/ul>/)?.[0] ?? ''
+		expect(cascata).not.toBe('')
+		expect(cascata).not.toContain('Baixar na')
 	})
 })

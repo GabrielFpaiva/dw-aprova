@@ -425,10 +425,6 @@
 		],
 		"landing": [
 			{
-				"node": "xDGPq",
-				"label": "L01.3 · Por que a DW 1440"
-			},
-			{
 				"node": "yiW3S",
 				"label": "L01.4 · Empreendimentos 1440"
 			},
@@ -441,20 +437,12 @@
 				"label": "L01.6 · Quem atende 1440"
 			},
 			{
-				"node": "iEYZO",
-				"label": "L01.7 · Depoimentos 1440"
-			},
-			{
 				"node": "YMx5j",
 				"label": "L01.8 · Dúvidas 1440"
 			},
 			{
 				"node": "e1YBC",
 				"label": "L01.9 · Fecho 1440"
-			},
-			{
-				"node": "CEAQA",
-				"label": "L02.3 · Por que a DW 390"
 			},
 			{
 				"node": "GLhJl",
@@ -467,10 +455,6 @@
 			{
 				"node": "b30oAu",
 				"label": "L02.6 · Quem atende 390"
-			},
-			{
-				"node": "vHVOG",
-				"label": "L02.7 · Depoimentos 390"
 			},
 			{
 				"node": "e2TmP",

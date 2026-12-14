@@ -2,13 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
 import { AcessoAoApp } from './AcessoAoApp'
 import { ComBarra } from './ComBarra'
-import { Depoimentos } from './Depoimentos'
 import { DuvidasDaHome } from './DuvidasDaHome'
 import { Empreendimentos } from './Empreendimentos'
 import { Fecho } from './Fecho'
 import { Hero } from './Hero'
 import { Passos } from './Passos'
-import { PorQue } from './PorQue'
 import { QuemAtende } from './QuemAtende'
 
 // A página embrulha tudo em `<main className="lp">` (fundo branco); a story precisa do mesmo chão.
@@ -26,23 +24,15 @@ const meta: Meta = {
 export default meta
 
 // O hero saiu da régua com a abertura de foto (07/10): os nós xwuy2/u3RRn ainda desenham o céu e
-// o prédio, e voltam quando o pen for redesenhado. A story fica para ver o estado parado.
+// o prédio, e voltam quando o pen for redesenhado. A story fica para ver o estado parado. Desde a task da LP
+// (14/12) ele traz o botão do app e os celulares, que o pen também não desenha. "Por que a DW" e "Depoimentos"
+// saíram da home nessa task, e os nós deles (xDGPq/CEAQA, iEYZO/vHVOG) saíram da régua.
 export const SecaoHero: StoryObj = {
 	render: () => (
-		<ComBarra tom="escuro">
+		<ComBarra tom="escuro" acao="app">
 			<Hero movimento={false} />
 		</ComBarra>
 	),
-}
-
-export const SecaoPorQue: StoryObj = {
-	render: () => <PorQue />,
-	parameters: { fidelity: { pen: 'xDGPq', kind: 'screens' } },
-}
-
-export const SecaoPorQueCelular: StoryObj = {
-	render: () => <PorQue />,
-	parameters: { fidelity: { pen: 'CEAQA', kind: 'screens' } },
 }
 
 // O pen (L01.4/L02.4) só desenha os selos do primeiro card; o dado da régua segue o desenho.
@@ -69,7 +59,7 @@ export const SecaoPassosCelular: StoryObj = {
 	parameters: { fidelity: { pen: 'GsJ51', kind: 'screens' } },
 }
 
-// sem nó no pen: a seção entrou em 04/12, depois do desenho da home
+// sem nó no pen: a seção entrou em 04/12, depois do desenho da home, e virou a vitrine do app em 14/12
 export const SecaoApp: StoryObj = { render: () => <AcessoAoApp /> }
 
 export const SecaoQuemAtende: StoryObj = {
@@ -93,16 +83,6 @@ export const SemParcelaENomeLongo: StoryObj = {
 			]}
 		/>
 	),
-}
-
-export const SecaoDepoimentos: StoryObj = {
-	render: () => <Depoimentos />,
-	parameters: { fidelity: { pen: 'iEYZO', kind: 'screens' } },
-}
-
-export const SecaoDepoimentosCelular: StoryObj = {
-	render: () => <Depoimentos />,
-	parameters: { fidelity: { pen: 'vHVOG', kind: 'screens' } },
 }
 
 export const SecaoDuvidas: StoryObj = {
