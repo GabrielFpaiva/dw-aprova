@@ -7,8 +7,6 @@ const CORS = {
 }
 
 async function preparar(page: Page, status = 201, corpo = '{"recebido":true}') {
-	// o vídeo de lançamento abre sozinho na primeira visita e cobriria o formulário
-	await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
 	const posts: Record<string, string>[] = []
 	const eventos: unknown[][] = []
 	let scripts = 0
@@ -117,11 +115,12 @@ test('preferência persiste e pode ser revogada', async ({ page }) => {
 	expect(estado.eventos.some(e => e[2] === 'Lead')).toBe(false)
 })
 
-test('celular: sem transbordo, cadastro e links internos acessíveis', async ({ page }) => {
+test('celular: sem transbordo, as lojas na primeira tela, cadastro e links internos acessíveis', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await preparar(page)
 	await page.goto('/seu-apartamento')
-	await page.getByRole('link', { name: 'Quero encontrar meu apê' }).click()
+	await expect(page.locator('.campanha-hero').getByRole('link', { name: 'Baixar na Google Play' })).toBeInViewport()
+	await page.getByRole('link', { name: 'Prefere conversar? Deixe seu WhatsApp' }).click()
 	await expect(page.getByLabel('Seu nome')).toBeInViewport()
 	await expect(page.getByRole('button', { name: 'Continuar no WhatsApp' })).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
