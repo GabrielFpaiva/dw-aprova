@@ -1,35 +1,40 @@
-import { ArrowDown, ArrowUpRight, Check, Home, MapPin, ShieldCheck, Smartphone } from 'lucide-react'
+import { ArrowDown, MapPin, ShieldCheck } from 'lucide-react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
+import { BotaoDoApp } from '@/components/app/BotaoDoApp'
+import { BotoesDasLojas } from '@/components/app/BotoesDasLojas'
+import { Celular } from '@/components/app/Celular'
+import { VitrineDoApp } from '@/components/app/VitrineDoApp'
 import { AcessoDoApp } from '@/components/campanha/AcessoDoApp'
 import { CapturaDaCampanha } from '@/components/captura/CapturaDaCampanha'
 import { IconeZap } from '@/components/hero/icones'
 import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
+import { APP, TELAS } from '@/lib/app'
 import { capturaLigada } from '@/lib/captura'
 import { WHATSAPP } from '@/lib/conteudo'
 import '@/styles/campanha.css'
 
 export const metadata: Metadata = {
-	title: 'Seu apartamento começa com uma conversa | DW Imóveis JP',
+	title: 'Seu apartamento começa no seu celular | DW Imóveis JP',
 	description:
-		'Encontre seu apartamento em João Pessoa e região com a DW Imóveis. Deixe seu nome e WhatsApp e converse com nossa equipe.',
+		'Baixe grátis o app da DW: veja apartamentos em João Pessoa, mande os documentos pela câmera e acompanhe cada etapa da compra. Ou deixe seu WhatsApp e converse com a equipe.',
 	alternates: { canonical: '/seu-apartamento' },
 	robots: { index: false, follow: false },
 	openGraph: {
-		title: 'Seu apartamento começa com uma conversa.',
-		description: 'DW Imóveis · João Pessoa e região. Vamos encontrar seu apê?',
+		title: 'Seu apartamento começa no seu celular.',
+		description: 'O app da DW Imóveis é grátis. João Pessoa e região.',
 		url: '/seu-apartamento',
 		images: [{ url: '/empreendimentos/capa-piscina-e-blocos.jpg' }],
 	},
 }
 
-const passos = [
-	['Deixe seu contato', 'Só nome e WhatsApp. Sem CPF, documentos ou cadastro de senha.'],
-	['Converse com a DW', 'Conte o que procura e tire suas dúvidas sobre imóveis, entrada e financiamento.'],
-	['Encontre seu próximo endereço', 'Com a ajuda da equipe, conheça as opções e combine os próximos passos.'],
-]
-
+/**
+ * LP de anúncio. Desde a task da LP (14/12) ela leva a baixar o app: o título fala do app, as lojas vêm logo abaixo
+ * dele e o app aparece em dois celulares. O formulário continua na primeira tela (à direita no computador, logo depois
+ * do texto no celular): o aviso de cookies do Pixel mora nele, e sem o "Aceitar" não há `PageView` nem `Lead`.
+ * Os links do app não esperam mais o contato (eram travados pelo formulário desde 23/10; a home abriu em 04/12).
+ */
 export default function SeuApartamento() {
 	if (!capturaLigada()) notFound()
 	// Previews não enviam eventos reais. O ID vem do conjunto de dados da conta DWIMOVEIS.
@@ -51,45 +56,25 @@ export default function SeuApartamento() {
 				<span>
 					<MapPin size={16} aria-hidden="true" /> João Pessoa e região
 				</span>
-				<a href="#cadastro" className="campanha-link-topo">
-					Encontre seu apê <ArrowUpRight size={18} aria-hidden="true" />
-				</a>
+				<BotaoDoApp className="campanha-topo-app">{APP.botaoCurto}</BotaoDoApp>
 			</header>
 			<section className="campanha-hero campanha-shell" aria-labelledby="captura-titulo">
 				<div className="campanha-copy">
-					<p className="campanha-etiqueta">
-						<span /> UM NOVO ENDEREÇO. UMA NOVA FASE.
-					</p>
 					<h1 id="captura-titulo">
-						Seu apartamento começa com <em>uma conversa.</em>
+						Seu apartamento começa <em>no seu celular.</em>
 					</h1>
 					<p className="campanha-subtitulo">
-						O próximo passo para ter seu apê em João Pessoa pode ser mais simples do que você imagina. A DW
-						ajuda você a entender por onde começar.
+						Com o app da DW você vê os apartamentos, manda os documentos e acompanha cada etapa da compra. É
+						grátis.
 					</p>
+					<BotoesDasLojas />
 					<a className="campanha-cta-mobile" href="#cadastro">
-						Quero encontrar meu apê <ArrowDown size={18} aria-hidden="true" />
+						Prefere conversar? Deixe seu WhatsApp <ArrowDown size={18} aria-hidden="true" />
 					</a>
-					<div className="campanha-pontos">
-						<span>
-							<Check size={17} aria-hidden="true" /> Atendimento pelo WhatsApp
-						</span>
-						<span>
-							<Check size={17} aria-hidden="true" /> Sem compromisso
-						</span>
+					<div className="campanha-celulares">
+						<Celular tela={TELAS.minhaCompra} className="campanha-celular-atras" sizes="220px" logo />
+						<Celular tela={TELAS.explorar} className="campanha-celular-frente" sizes="240px" logo />
 					</div>
-					<figure className="campanha-foto">
-						<Image
-							src="/empreendimentos/capa-piscina-e-blocos.jpg"
-							alt="Vista da piscina e dos blocos de um empreendimento apresentado pela DW"
-							fill
-							sizes="(max-width: 820px) 100vw, 55vw"
-							priority
-						/>
-						<figcaption>
-							<MapPin size={16} aria-hidden="true" /> Um novo lugar para chamar de seu.
-						</figcaption>
-					</figure>
 				</div>
 				<div className="campanha-formulario" id="cadastro">
 					<CapturaDaCampanha pixelId={pixelId} />
@@ -98,69 +83,21 @@ export default function SeuApartamento() {
 					</p>
 				</div>
 			</section>
-			<div className="campanha-faixa">
-				<div className="campanha-shell">
-					<span>SEU APÊ, COM A DW.</span>
-					<p>
-						Menos dúvida no caminho. <strong>Mais clareza para decidir.</strong>
-					</p>
-					<Home size={28} aria-hidden="true" />
+			<section className="campanha-app campanha-shell" id="baixar" aria-labelledby="app-titulo">
+				<div className="campanha-app-cabeca">
+					<Image
+						className="campanha-app-logo"
+						src="/brand/dw-aprova-horizontal-branco.png"
+						alt="DW Aprova"
+						width={200}
+						height={50}
+					/>
+					<h2 id="app-titulo">O que o app faz por você</h2>
+					<p>{APP.frase}</p>
 				</div>
-			</div>
-			<section className="campanha-passos campanha-shell" aria-labelledby="passos-titulo">
-				<div>
-					<p className="campanha-etiqueta">DO PRIMEIRO OI AO PRÓXIMO PASSO</p>
-					<h2 id="passos-titulo">Você não precisa descobrir tudo sozinho.</h2>
-				</div>
-				<ol>
-					{passos.map(([titulo, texto], i) => (
-						<li key={titulo}>
-							<span className="campanha-numero">0{i + 1}</span>
-							<h3>{titulo}</h3>
-							<p>{texto}</p>
-						</li>
-					))}
-				</ol>
-			</section>
-			<section className="campanha-app campanha-shell" aria-labelledby="app-titulo">
-				<div className="campanha-app-texto">
-					<p className="campanha-etiqueta">
-						<Smartphone size={18} aria-hidden="true" /> CONHEÇA O DW APROVA
-					</p>
-					<h2 id="app-titulo">
-						A DW também cabe
-						<br />
-						no seu celular.
-					</h2>
-					<p>
-						Conheça o aplicativo da DW, pensado para facilitar o caminho até o seu imóvel. Nossa equipe
-						explica como funciona e orienta você sobre os próximos passos.
-					</p>
-					<AcessoDoApp />
-					<span>
-						Deixe seu contato no formulário para liberar o acesso. A gente também apresenta o app a você.
-					</span>
-				</div>
-				<div className="campanha-app-visual" aria-hidden="true">
-					<div className="campanha-app-orbita" />
-					<div className="campanha-app-simbolo">
-						<Image
-							className="campanha-app-logo"
-							src="/brand/dw-aprova-vertical-branco.png"
-							alt=""
-							width={200}
-							height={190}
-						/>
-						<p>
-							Seu próximo endereço.
-							<br />
-							Um passo de cada vez.
-						</p>
-						<span className="campanha-app-selo">
-							<Check size={16} /> Mais perto de casa
-						</span>
-					</div>
-				</div>
+				{/* as lojas no alto da seção: no computador o "Baixar o app" do topo desce até aqui */}
+				<AcessoDoApp />
+				<VitrineDoApp />
 			</section>
 			<section className="campanha-duvidas campanha-shell" aria-labelledby="duvidas-titulo">
 				<div>
@@ -191,9 +128,10 @@ export default function SeuApartamento() {
 						</p>
 					</details>
 					<details>
-						<summary>Ainda estou pesquisando. Posso conversar?</summary>
+						<summary>O app é pago?</summary>
 						<p>
-							Sim. Você pode tirar dúvidas e entender os próximos passos sem assumir compromisso de compra.
+							Não. O app da DW é grátis na App Store e na Google Play, e também funciona pelo navegador, na
+							versão web.
 						</p>
 					</details>
 				</div>
@@ -201,9 +139,12 @@ export default function SeuApartamento() {
 			<section className="campanha-fecho">
 				<div className="campanha-shell">
 					<p>Seu próximo endereço pode começar aqui.</p>
-					<a href="#cadastro">
-						Vamos conversar? <IconeZap tamanho={22} />
-					</a>
+					<div className="campanha-fecho-acoes">
+						<BotaoDoApp className="campanha-fecho-app">{APP.botao}</BotaoDoApp>
+						<a href="#cadastro">
+							Vamos conversar? <IconeZap tamanho={22} />
+						</a>
+					</div>
 				</div>
 			</section>
 			<footer className="campanha-rodape campanha-shell">

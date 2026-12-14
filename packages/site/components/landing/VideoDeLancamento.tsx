@@ -1,11 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { EVENTO_ABRIR_VIDEO, gravarVisto, lerVisto } from '@/lib/videoDeLancamento'
-
-export function deveAbrirSozinho({ visto, reduzirMovimento }: { visto: boolean; reduzirMovimento: boolean }) {
-	return !visto && !reduzirMovimento
-}
+import { EVENTO_ABRIR_VIDEO } from '@/lib/videoDeLancamento'
 
 /** `<source media>` dentro de `<video>` é ignorado pelos navegadores: a escolha é feita em JS, antes de abrir. */
 export function escolherFonte({
@@ -24,8 +20,9 @@ type Props = { url?: string; verticalUrl?: string; legendaUrl?: string }
 
 /**
  * Vídeo de lançamento num `<dialog>` modal. Servidor e primeira pintura renderizam fechado (sem
- * baixar nada: `preload="none"`); a primeira visita abre no `useEffect`. Sem `NEXT_PUBLIC_VIDEO_URL`
- * não renderiza nada. Esc fecha (nativo); a flag grava ao fechar e ao terminar.
+ * baixar nada: `preload="none"`). Abre só pelo botão "Assistir ao vídeo" (`EVENTO_ABRIR_VIDEO`): até a
+ * task da LP (14/12) abria sozinho na primeira visita e cobria o botão de instalar o app, que o Gabriel
+ * pediu sempre à vista. Sem `NEXT_PUBLIC_VIDEO_URL` não renderiza nada. Esc fecha (nativo).
  */
 export function VideoDeLancamento({
 	url = process.env.NEXT_PUBLIC_VIDEO_URL,
@@ -53,8 +50,6 @@ export function VideoDeLancamento({
 
 	useEffect(() => {
 		if (!url) return
-		const reduzirMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches
-		if (deveAbrirSozinho({ visto: lerVisto(), reduzirMovimento })) abrir()
 		addEventListener(EVENTO_ABRIR_VIDEO, abrir)
 		return () => removeEventListener(EVENTO_ABRIR_VIDEO, abrir)
 	}, [url, abrir])
@@ -74,7 +69,6 @@ export function VideoDeLancamento({
 	if (!url) return null
 
 	const fechar = () => {
-		gravarVisto()
 		setAberto(false)
 		video.current?.pause()
 		setFonte(undefined)
@@ -100,7 +94,6 @@ export function VideoDeLancamento({
 				playsInline
 				controls
 				preload={aberto ? 'auto' : 'none'}
-				onEnded={() => gravarVisto()}
 			>
 				{legendaUrl && fonte && (
 					<track kind="captions" src={legendaUrl} srcLang="pt-BR" label="Português" default />
