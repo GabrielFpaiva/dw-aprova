@@ -458,7 +458,7 @@ Pedido do Gabriel no dia 10/11. As tasks 120 a 129 estão no ClickUp, na `Sprint
 | [Hub: casca Capacitor e publicação na Play](https://app.clickup.com/t/1dfutbf1bwx) | em análise no Google |
 | [LP: conferir os links de instalação e o botão da Play](https://app.clickup.com/t/1dfutbf1bwy) | os três links no site (Play, App Store e versão web); falta testar a instalação em aparelho |
 | [Bot Duda: atendimento no Instagram (fase 1)](https://app.clickup.com/t/1dfutbf26x8) | pendente, com a spec por aprovar |
-| [LP · Melhorar a home e o /seu-apartamento](https://app.clickup.com/t/1dfutbf3m92) | em revisão, Pablo (14/12) · o app na primeira tela das duas páginas e as lojas sem cadastro na campanha · [spec](superpowers/specs/2026-12-14-lp-home-e-campanha-pelo-app-design.md) |
+| [LP · Melhorar a home e o /seu-apartamento](https://app.clickup.com/t/1dfutbf3m92) | em revisão: #431, Pablo (14/12) · o app na primeira tela das duas páginas e as lojas sem cadastro na campanha · [spec](superpowers/specs/2026-12-14-lp-home-e-campanha-pelo-app-design.md) |
 
 ## Descrições que envelheceram
 
