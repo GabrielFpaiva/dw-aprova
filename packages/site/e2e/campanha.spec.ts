@@ -7,8 +7,6 @@ const CORS = {
 }
 
 async function preparar(page: Page, status = 201, corpo = '{"recebido":true}') {
-	// o vídeo de lançamento abre sozinho na primeira visita e cobriria o formulário
-	await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
 	const posts: Record<string, string>[] = []
 	const eventos: unknown[][] = []
 	let scripts = 0
@@ -117,14 +115,57 @@ test('preferência persiste e pode ser revogada', async ({ page }) => {
 	expect(estado.eventos.some(e => e[2] === 'Lead')).toBe(false)
 })
 
-test('celular: sem transbordo, cadastro e links internos acessíveis', async ({ page }) => {
+test('celular: sem transbordo, as lojas na primeira tela, cadastro e links internos acessíveis', async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await preparar(page)
 	await page.goto('/seu-apartamento')
-	await page.getByRole('link', { name: 'Quero encontrar meu apê' }).click()
+	await expect(
+		page.locator('.campanha-hero').getByRole('link', { name: 'Baixar na Google Play' }),
+	).toBeInViewport()
+	await page.getByRole('link', { name: 'Prefere conversar? Deixe seu WhatsApp' }).click()
 	await expect(page.getByLabel('Seu nome')).toBeInViewport()
 	await expect(page.getByRole('button', { name: 'Continuar no WhatsApp' })).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 	await page.getByRole('link', { name: 'Como usamos seus dados', exact: true }).click()
 	await expect(page.getByText('Como usamos seus dados neste cadastro')).toBeInViewport()
 })
+
+// o formulário traz o aviso de cookies do Pixel: no celular ele tem que estar na primeira tela na chegada, sem clique
+// (na revisão de 14/12 os celulares da campanha o empurravam para 962 px numa tela de 844)
+for (const viewport of [
+	{ width: 390, height: 844 },
+	{ width: 360, height: 740 },
+]) {
+	test(`em ${viewport.width}×${viewport.height} o formulário começa na primeira tela`, async ({ page }) => {
+		await page.setViewportSize(viewport)
+		await preparar(page)
+		await page.goto('/seu-apartamento')
+		const topo = await page.locator('#cadastro').evaluate(el => el.getBoundingClientRect().top + scrollY)
+		expect(topo).toBeLessThan(viewport.height)
+	})
+}
+
+// o público tem muita gente mais velha: nada à vista abaixo de 16 px (spec da LP, 14/12)
+for (const width of [390, 1440]) {
+	test(`em ${width}px nenhum texto à vista fica abaixo de 16 px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 })
+		await preparar(page)
+		await page.goto('/seu-apartamento')
+		const pequenos = await page.evaluate(() =>
+			[...document.querySelectorAll('body *')]
+				.filter(el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent?.trim()))
+				.filter(el => {
+					const cs = getComputedStyle(el)
+					const caixa = el.getBoundingClientRect()
+					return (
+						cs.visibility !== 'hidden' && caixa.width > 0 && caixa.height > 0 && !el.closest('.so-leitor')
+					)
+				})
+				.filter(el => Number.parseFloat(getComputedStyle(el).fontSize) < 16)
+				.map(el => `${el.textContent?.trim().slice(0, 40)} (${getComputedStyle(el).fontSize})`),
+		)
+		expect(pequenos).toEqual([])
+	})
+}

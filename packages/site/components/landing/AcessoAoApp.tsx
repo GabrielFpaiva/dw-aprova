@@ -1,57 +1,35 @@
-'use client'
-
 import Image from 'next/image'
-import { useEffect, useState } from 'react'
+import { BotoesDasLojas } from '@/components/app/BotoesDasLojas'
+import { VitrineDoApp } from '@/components/app/VitrineDoApp'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
-import { ehIphone, linksDoAcesso } from '@/lib/acessoAoApp'
-import { HOME } from '@/lib/home'
+import { APP } from '@/lib/app'
 
-type Links = ReturnType<typeof linksDoAcesso>
-
-/** No iPhone a App Store vem primeiro; fora dele, a Google Play. */
-export function AcessoLiberado({ links, iphone }: { links: Links; iphone: boolean }) {
-	const android = (
-		<a className={`btn btn-pill lp-acesso-btn${iphone ? '' : ' btn-cta'}`} href={links.android}>
-			Baixar na Google Play
-		</a>
-	)
-	const appStore = (
-		<a className={`btn btn-pill lp-acesso-btn${iphone ? ' btn-cta' : ''}`} href={links.ios}>
-			Baixar na App Store
-		</a>
-	)
-	return (
-		<div className="lp-acesso-liberado">
-			<div className="lp-acesso-botoes">
-				{iphone ? appStore : android}
-				{iphone ? android : appStore}
-				<a className="btn btn-pill lp-acesso-btn" href={links.web}>
-					Usar versão web
-				</a>
-			</div>
-		</div>
-	)
-}
-
-/** "Baixe o app" da home: aberta a todos. O servidor não sabe o aparelho; no iPhone a ordem troca no navegador. */
+/**
+ * O app da DW na home, logo depois do hero (task da LP, 14/12): as lojas grandes logo abaixo do título, e o que o app
+ * faz pela pessoa, com uma tela do app para cada coisa. É a seção `#baixar`, para onde o "Baixar o app" leva no
+ * computador: as lojas ficam no alto dela para estarem à vista quando a página chega.
+ * Aberta a todos (decisão do Gabriel, 04/12). Passa por cima do hero ao rolar (`.lp-casa > .lp-app`).
+ */
 export function AcessoAoApp() {
-	const { titulo, frase } = HOME.app
-	const [iphone, setIphone] = useState(false)
-	useEffect(() => setIphone(ehIphone(navigator.userAgent, navigator.maxTouchPoints)), [])
-
+	const { titulo, frase } = APP
 	return (
-		<section className="lp-secao lp-acesso" aria-labelledby="acesso-titulo">
-			<div className="lp-acesso-texto">
-				<Image
-					className="lp-acesso-marca"
-					src="/brand/dw-aprova-horizontal-cores.png"
-					alt="DW Aprova"
-					width={200}
-					height={50}
-				/>
-				<RevelaLinhas texto={titulo} className="lp-titulo" id="acesso-titulo" />
-				<p>{frase}</p>
-				<AcessoLiberado links={linksDoAcesso()} iphone={iphone} />
+		<section className="lp-app" id="baixar" aria-labelledby="acesso-titulo">
+			<div className="lp-app-dentro">
+				<div className="lp-app-cabeca">
+					<Image
+						className="lp-app-marca"
+						src="/brand/dw-aprova-horizontal-cores.png"
+						alt="DW Aprova"
+						width={200}
+						height={50}
+					/>
+					<RevelaLinhas texto={titulo} className="lp-titulo" id="acesso-titulo" />
+					<p className="lp-app-frase">{frase}</p>
+					<div className="lp-app-lojas">
+						<BotoesDasLojas />
+					</div>
+				</div>
+				<VitrineDoApp />
 			</div>
 		</section>
 	)

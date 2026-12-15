@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { FormularioDeCaptura } from '@/components/captura/FormularioDeCaptura'
-import { gravarLiberado } from '@/lib/acessoAoApp'
 import {
 	CHAVE_CONSENTIMENTO,
 	criarPixelDaCampanha,
@@ -43,13 +42,7 @@ export function CapturaDaCampanha({ pixelId }: { pixelId: string }) {
 
 	return (
 		<>
-			<FormularioDeCaptura
-				campanha
-				aoReceber={async () => {
-					gravarLiberado()
-					await pixel.registrarLead()
-				}}
-			/>
+			<FormularioDeCaptura campanha aoReceber={() => pixel.registrarLead()} />
 			{pronto && pixelConfigurado(pixelId) && (
 				<div className="campanha-medicao">
 					{escolha && !editar ? (

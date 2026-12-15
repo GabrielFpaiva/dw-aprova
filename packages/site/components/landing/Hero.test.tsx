@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { APP } from '@/lib/app'
 import { TAMANHOS_DO_HERO } from '@/lib/capas'
+import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
 import { FotoDeCapa } from './Capa'
 import { Hero, visibilidadeDoBotao } from './Hero'
@@ -59,13 +61,25 @@ describe('Hero', () => {
 		expect(html).toMatch(/<span class="lp-suave" aria-hidden="true">/)
 	})
 
-	it('a foto é real, decorativa e a primeira a carregar', () => {
+	it('a foto é real, decorativa e a primeira a carregar, e é a única imagem do hero', () => {
 		const html = renderToStaticMarkup(<Hero movimento={false} />)
 		const imgs = html.match(/<img[^>]*>/g) ?? []
-		expect(imgs).toHaveLength(1)
+		const prioridade = /fetchPriority="high"|fetchpriority="high"/i
 		expect(imgs[0]).toContain('alt=""')
-		expect(imgs[0]).toMatch(/fetchPriority="high"|fetchpriority="high"/)
+		expect(imgs[0]).toMatch(prioridade)
 		expect(html).not.toContain('/hero/')
+		// os celulares com as telas do app saíram do hero (14/12): ficam na seção do app, logo abaixo
+		expect(imgs).toHaveLength(1)
+	})
+
+	it('a ação principal é baixar o app, e o WhatsApp vem como segunda; nenhum botão anda atrás do cursor', () => {
+		const html = renderToStaticMarkup(<Hero movimento={false} />)
+		const acoes = html.match(/<div class="lp-hero-acoes"[\s\S]*?<\/div>/)?.[0] ?? ''
+		expect(acoes.indexOf('href="#baixar"')).toBeGreaterThan(-1)
+		expect(acoes.indexOf('href="#baixar"')).toBeLessThan(acoes.indexOf(`href="${WHATSAPP}"`))
+		expect(acoes).toContain(APP.botao)
+		expect(html).not.toContain('mv-magnetico')
+		expect(acoes).not.toContain('mv-sobe-carga')
 	})
 
 	it('a foto sai pelo otimizador, com o srcSet de tela cheia e o preload', () => {

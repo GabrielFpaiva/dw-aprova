@@ -2,11 +2,12 @@
 
 import { motion, useTransform } from 'motion/react'
 import { useRef } from 'react'
+import { BotaoDoApp } from '@/components/app/BotaoDoApp'
 import { FotoDeCapa } from '@/components/landing/Capa'
-import { Magnetico } from '@/components/motion/Magnetico'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
+import { APP } from '@/lib/app'
 import { TAMANHOS_DO_HERO } from '@/lib/capas'
 import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
@@ -18,14 +19,19 @@ export function visibilidadeDoBotao(opacidade: number): 'visible' | 'hidden' {
 }
 
 /**
- * Abertura da home: uma foto real de ponta a ponta, sob um véu navy, com o título branco.
+ * Abertura da home: uma foto real de ponta a ponta, sob um véu navy, com o título branco embaixo.
+ *
+ * Desde a task da LP (14/12) a ação principal é baixar o app (`BotaoDoApp`: a loja do aparelho, ou a seção
+ * `#baixar` no computador), e falar com um corretor vem ao lado, como segunda. As telas do app ficam na seção logo
+ * abaixo (`AcessoAoApp`): os celulares no hero saíram a pedido do Pablo (14/12, "ficou horrível os dois celulares").
  *
  * Na carga (CSS, desde a primeira pintura, só debaixo da `html.js-motion`): a grade da
  * `TexturaDeAbertura` se desenha do centro sobre o navy, e a foto abre de um
  * retângulo no meio da tela até a tela inteira enquanto sai de um zoom lento; depois o título
- * sobe linha a linha de trás da máscara, e por fim o subtítulo e o botão. Ao rolar
- * (`useCapaAoRolar`): a foto vira um cartão de cantos redondos e anda mais devagar que a página,
- * o texto some subindo e "Por que a DW" passa por cima. Uma tela de altura, nada preso.
+ * sobe linha a linha de trás da máscara, e o subtítulo sobe. Nada fica se mexendo depois disso, e os botões não
+ * andam. Ao rolar (`useCapaAoRolar`): a foto vira um cartão de cantos
+ * redondos e anda mais devagar que a página, o texto some subindo e a seção do app passa por cima. Uma tela de
+ * altura, nada preso.
  *
  * O `h1` é texto o tempo todo (o `RevelaLinhas` guarda a frase inteira para o leitor de tela).
  * Com movimento reduzido ou `?motion=0` é o estado final, parado.
@@ -65,23 +71,25 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 					className="lp-hero-texto"
 					style={movimento ? { opacity: rolar.textoOpacidade, y: rolar.textoY } : { opacity: 1, y: 0 }}
 				>
-					<RevelaLinhas texto={titulo} como="h1" className="lp-display" id="hero-titulo" carga atraso={0.5} />
-					<div className="lp-hero-rodape">
+					<div className="lp-hero-chamada">
+						<RevelaLinhas
+							texto={titulo}
+							como="h1"
+							className="lp-display"
+							id="hero-titulo"
+							carga
+							atraso={0.5}
+						/>
 						<p className="lp-hero-sub mv-sobe-carga">{subtitulo}</p>
-						<span className="lp-hero-acao-caixa mv-sobe-carga">
-							<Magnetico>
-								<motion.a
-									className="btn btn-cta btn-pill lp-hero-acao"
-									href={WHATSAPP}
-									style={{ visibility: movimento ? botaoVisibilidade : 'visible' }}
-								>
-									{acao}
-									<span className="lp-hero-seta" aria-hidden="true">
-										→
-									</span>
-								</motion.a>
-							</Magnetico>
-						</span>
+						<motion.div
+							className="lp-hero-acoes"
+							style={{ visibility: movimento ? botaoVisibilidade : 'visible' }}
+						>
+							<BotaoDoApp className="btn btn-cta btn-pill lp-hero-acao">{APP.botao}</BotaoDoApp>
+							<a className="btn btn-pill lp-hero-acao lp-hero-acao-2" href={WHATSAPP}>
+								{acao}
+							</a>
+						</motion.div>
 					</div>
 				</motion.div>
 			</motion.div>

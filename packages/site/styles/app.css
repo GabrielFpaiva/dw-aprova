@@ -1,0 +1,213 @@
+/*
+ * O app da DW nas páginas de entrada (task da LP, 14/12): o celular com a tela do app, os botões das lojas e a vitrine
+ * do que o app faz. Usados na home e no `/seu-apartamento`.
+ *
+ * Público com muita gente mais velha (pedido do Gabriel, 11/12): botão de loja com 64 de altura, nome da loja em 22,
+ * texto de corpo em 18 ou mais. Nada aqui anima sozinho: quem entra em cascata é o `Escalona` da vitrine
+ * (`movimento.css`), e os botões das lojas ficam fora dela.
+ */
+
+/*
+ * O celular: a tela de 390×844 com 16 de moldura em volta, numa caixa de 422×876 que escala com a largura. Por isso as
+ * medidas da moldura são porcentagens dessa caixa (16/422 dos lados, 16/876 em cima e embaixo; raio de 60 por fora e
+ * 46 por dentro).
+ */
+.celular {
+	position: relative;
+	flex: none;
+	aspect-ratio: 422 / 876;
+	border-radius: 14.2% / 6.85%;
+	background: var(--color-navy-deep);
+	box-shadow:
+		0 32px 64px -24px rgb(11 27 51 / 0.5),
+		0 12px 24px -12px rgb(11 27 51 / 0.35),
+		inset 0 0 0 1.5px rgb(255 255 255 / 0.14);
+}
+.celular-tela {
+	position: absolute;
+	inset: 1.83% 3.79%;
+	overflow: clip;
+	border-radius: 11.8% / 5.45%;
+	background: var(--color-bg-warm);
+}
+.celular-tela img {
+	object-fit: cover;
+	object-position: top;
+}
+/* a ilha do topo, no vão entre a hora e os ícones da barra de status do export */
+.celular-tela::after {
+	content: "";
+	position: absolute;
+	top: 1.4%;
+	left: 50%;
+	width: 28%;
+	aspect-ratio: 3.4;
+	translate: -50% 0;
+	border-radius: 999px;
+	background: var(--color-navy-deep);
+}
+
+/* ---- As lojas ---- */
+.lojas {
+	display: grid;
+	justify-items: start;
+	gap: 12px;
+}
+.lojas-botoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+/* o selo preto que todo mundo reconhece das lojas, maior que o oficial */
+.loja {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 64px;
+	min-width: 220px;
+	padding: 8px 24px 8px 18px;
+	border: 1px solid #a6a6a6;
+	border-radius: 14px;
+	background: #000;
+	color: #fff;
+	text-decoration: none;
+	transition: background-color 0.2s ease;
+}
+.loja:hover {
+	background: #26262b;
+}
+.loja > span {
+	display: grid;
+	text-align: left;
+	line-height: 1.1;
+}
+.loja small {
+	font-size: 16px;
+	font-weight: 600;
+}
+.loja strong {
+	font-size: 22px;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+}
+.lojas-web {
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	font-size: 18px;
+	font-weight: 700;
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.loja:focus-visible,
+.lojas-web:focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 3px;
+}
+/* no celular estreito as duas lojas empilham na largura toda: alvo maior, sem uma linha pela metade */
+@media (max-width: 519px) {
+	.lojas {
+		justify-items: stretch;
+	}
+	.lojas-botoes {
+		display: grid;
+	}
+	.loja {
+		justify-content: center;
+	}
+	.lojas-web {
+		justify-self: center;
+	}
+}
+
+/* ---- A vitrine: o que o app faz, cada coisa com a tela dela ---- */
+.vitrine-app {
+	display: grid;
+	gap: 40px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.vitrine-app li {
+	display: grid;
+	grid-template-columns: 132px minmax(0, 1fr);
+	align-items: center;
+	gap: 20px;
+}
+.vitrine-app .celular {
+	width: 132px;
+}
+.vitrine-app :is(h2, h3) {
+	margin: 0 0 8px;
+	font-size: 22px;
+	font-weight: 800;
+	line-height: 1.2;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	color: var(--color-ink);
+}
+.vitrine-app p {
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.5;
+	color: var(--color-ink-soft);
+}
+@media (min-width: 820px) {
+	.vitrine-app {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: start;
+		gap: 48px;
+	}
+	.vitrine-app li {
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: center;
+		gap: 32px;
+		text-align: center;
+	}
+	/* o do meio mais alto: os três não formam uma régua de cards iguais. Margem, e não `translate`, que é da cascata */
+	.vitrine-app li:nth-child(odd) {
+		margin-top: 56px;
+	}
+	.vitrine-app .celular {
+		width: min(100%, 250px);
+	}
+	.vitrine-app :is(h2, h3) {
+		font-size: 24px;
+	}
+	.vitrine-app p {
+		max-width: 320px;
+		margin-inline: auto;
+	}
+}
+
+/* ---- "Baixar o app" na barra da home ---- */
+.barra .barra-app {
+	min-height: 52px;
+	white-space: nowrap;
+}
+/* no celular a barra divide a linha com o logo: o ícone sai para o rótulo caber numa linha */
+@media (max-width: 819px) {
+	.barra .barra-app {
+		padding-inline: 18px;
+		font-size: 17px;
+	}
+	.barra .barra-app svg {
+		display: none;
+	}
+}
+/* celular estreito (ou letra aumentada): o botão da barra encolhe, e na vitrine a tela vai acima do texto */
+@media (max-width: 359px) {
+	.barra .marca-dw img {
+		width: 140px;
+		height: 35px;
+	}
+	.barra .barra-app {
+		padding-inline: 14px;
+		font-size: 16px;
+	}
+	.vitrine-app li {
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: start;
+	}
+}

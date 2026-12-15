@@ -1,0 +1,60 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DW · Home e /seu-apartamento pelo app · relatório</title>
+<style>
+body{margin:0;font:17px/1.55 system-ui,sans-serif;background:#f4f1ec;color:#14213a}
+header{background:#12284c;color:#fff;padding:32px 24px} header h1{margin:0 0 6px;font-size:28px} header p{margin:0;opacity:.85}
+main{max-width:1900px;margin:0 auto;padding:24px}
+section{background:#fff;border-radius:16px;padding:24px;margin-bottom:28px;box-shadow:0 8px 28px -20px #0b1b33}
+h2{margin:0 0 6px;font-size:22px} .nota{margin:0 0 18px;color:#5e6577;max-width:900px}
+.par{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+figure{margin:0;flex:1 1 var(--larg);max-width:var(--larg)}
+figcaption{font-weight:700;margin-bottom:8px;color:#9b2c2c} figcaption.depois{color:#157a45}
+img{width:100%;display:block;border:1px solid #e0dbd1;border-radius:10px}
+.texto{max-width:900px} .texto li{margin-bottom:6px} code{background:#eef1f5;padding:1px 5px;border-radius:4px}
+</style></head><body>
+<header><h1>Home e /seu-apartamento: levar a baixar o app</h1>
+<p>Task do ClickUp "LP · Melhorar a home e o /seu-apartamento" · 14/12/2026 · modo entrega rápida</p></header>
+<main><section class="texto"><h2>O que mudou</h2>
+<p>O objetivo das duas páginas é levar a pessoa a baixar o app da DW. Não refizemos as páginas: melhoramos o que já existia.</p>
+<ul>
+<li><strong>Home:</strong> "Baixar o app grátis" virou o botão principal da abertura e da barra do topo. A seção do app subiu para logo depois da abertura, com os botões das lojas em cima e três telas do app explicadas. Os celulares na abertura saíram a pedido do Pablo.</li>
+<li><strong>/seu-apartamento:</strong> as lojas (Google Play, App Store e versão web) aparecem na primeira tela, sem precisar deixar contato. O formulário do WhatsApp continua logo abaixo, ainda na primeira tela do celular. Entrou a seção "O que o app faz por você" e o fecho ganhou "Baixar o app grátis".</li>
+<li><strong>O botão "Baixar o app":</strong> no iPhone abre a App Store, no Android abre a Google Play, e no computador desce até os botões das lojas.</li>
+<li><strong>Menos informação:</strong> saíram "Por que a DW" e os depoimentos da home; na campanha, a faixa, os passos e os pontos.</li>
+<li><strong>Para o público mais velho:</strong> botões das lojas com 64 px de altura, nenhum texto da campanha abaixo de 16 px, contraste conferido por teste, botões que não se mexem e nada que vaze para o lado num celular de 320 px.</li>
+<li><strong>Vídeo de lançamento:</strong> não abre mais sozinho na primeira visita (cobria a página); abre pelo botão "Assistir ao vídeo".</li>
+</ul>
+<h2>Para o P.O. decidir</h2>
+<ul>
+<li>Tiramos "Por que a DW" e os depoimentos da home (os depoimentos ainda eram de exemplo). Contestável.</li>
+<li>O vídeo deixou de abrir sozinho. Contestável.</li>
+</ul>
+<h2>Como foi provado</h2>
+<ul>
+<li>2.831 testes de unidade e 134 testes de ponta a ponta (home, campanha, chat e app na campanha), tipos e lint, todos verdes.</li>
+<li>A régua do pen do grupo <code>landing</code>: as seções que não mudaram continuam medidas; os 5 nós vermelhos vêm da <code>main</code> (já listados nas falhas conhecidas).</li>
+<li>Duas revisões independentes, uma com a lista do repositório e outra aberta, e uma revisão das correções. Os dois problemas graves achados (formulário fora da primeira tela no celular e textos de 15 px) foram corrigidos, com teste.</li>
+</ul>
+<h2>Ficou para depois</h2>
+<ul>
+<li>As telas do app têm 390 px de largura e ficam um pouco moles em tela retina; dá para ampliar 2× como foi feito com a foto da abertura.</li>
+<li>Um evento do Pixel quando a pessoa toca numa loja, para medir a campanha pelo app.</li>
+</ul>
+<p>As fotos abaixo comparam o site no ar em 14/12 (antes) com a versão nova (depois).</p>
+</section><section><h2>Home no celular, primeira tela</h2><p class="nota">A mesma foto e o mesmo título. Agora "Baixar o app grátis" é o botão principal (verde, grande), "Falar com um corretor" vem embaixo, e a barra do topo também ganhou "Baixar o app".</p>
+<div class="par" style="--larg:390px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/home-celular-dobra-antes.jpg"><img src="prints/home-celular-dobra-antes.jpg" alt="Antes: Home no celular, primeira tela"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/home-celular-dobra-depois.jpg"><img src="prints/home-celular-dobra-depois.jpg" alt="Depois: Home no celular, primeira tela"></a></figure></div></section><section><h2>Home no computador, primeira tela</h2><p class="nota">O subtítulo à esquerda e os dois botões à direita, com "Baixar o app grátis" primeiro.</p>
+<div class="par" style="--larg:900px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/home-desktop-dobra-antes.jpg"><img src="prints/home-desktop-dobra-antes.jpg" alt="Antes: Home no computador, primeira tela"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/home-desktop-dobra-depois.jpg"><img src="prints/home-desktop-dobra-depois.jpg" alt="Depois: Home no computador, primeira tela"></a></figure></div></section><section><h2>Home no celular, página inteira</h2><p class="nota">A seção do app subiu do 5º lugar para logo depois da abertura. "Por que a DW" e os depoimentos saíram, então a página ficou mais curta.</p>
+<div class="par" style="--larg:390px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/home-celular-inteira-antes.jpg"><img src="prints/home-celular-inteira-antes.jpg" alt="Antes: Home no celular, página inteira"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/home-celular-inteira-depois.jpg"><img src="prints/home-celular-inteira-depois.jpg" alt="Depois: Home no celular, página inteira"></a></figure></div></section><section><h2>Home no computador, página inteira</h2><p class="nota">A ordem nova: abertura, app (as lojas e três telas explicadas), empreendimentos, passos, quem atende, dúvidas e fecho.</p>
+<div class="par" style="--larg:900px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/home-desktop-inteira-antes.jpg"><img src="prints/home-desktop-inteira-antes.jpg" alt="Antes: Home no computador, página inteira"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/home-desktop-inteira-depois.jpg"><img src="prints/home-desktop-inteira-depois.jpg" alt="Depois: Home no computador, página inteira"></a></figure></div></section><section><h2>/seu-apartamento no celular, primeira tela</h2><p class="nota">Antes não havia botão de instalar. Agora as lojas (Google Play e App Store, em botões de 64 px) estão na primeira tela, e o formulário do WhatsApp vem logo abaixo, ainda na primeira tela.</p>
+<div class="par" style="--larg:390px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/campanha-celular-dobra-antes.jpg"><img src="prints/campanha-celular-dobra-antes.jpg" alt="Antes: /seu-apartamento no celular, primeira tela"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/campanha-celular-dobra-depois.jpg"><img src="prints/campanha-celular-dobra-depois.jpg" alt="Depois: /seu-apartamento no celular, primeira tela"></a></figure></div></section><section><h2>/seu-apartamento no computador, primeira tela</h2><p class="nota">"Baixar o app" fica no topo, as lojas logo abaixo do título, e o formulário do WhatsApp continua ao lado.</p>
+<div class="par" style="--larg:900px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/campanha-desktop-dobra-antes.jpg"><img src="prints/campanha-desktop-dobra-antes.jpg" alt="Antes: /seu-apartamento no computador, primeira tela"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/campanha-desktop-dobra-depois.jpg"><img src="prints/campanha-desktop-dobra-depois.jpg" alt="Depois: /seu-apartamento no computador, primeira tela"></a></figure></div></section><section><h2>/seu-apartamento no celular, página inteira</h2><p class="nota">As lojas não pedem mais o cadastro: aparecem para todo mundo. Entrou a seção "O que o app faz por você", e o fecho ganhou "Baixar o app grátis".</p>
+<div class="par" style="--larg:390px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/campanha-celular-inteira-antes.jpg"><img src="prints/campanha-celular-inteira-antes.jpg" alt="Antes: /seu-apartamento no celular, página inteira"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/campanha-celular-inteira-depois.jpg"><img src="prints/campanha-celular-inteira-depois.jpg" alt="Depois: /seu-apartamento no celular, página inteira"></a></figure></div></section><section><h2>/seu-apartamento no computador, página inteira</h2><p class="nota">Menos texto: saíram a faixa, os passos e os pontos, e entrou a seção do app com as telas. A dúvida "O app é pago?" ganhou resposta.</p>
+<div class="par" style="--larg:900px"><figure><figcaption>Antes (site no ar, 14/12)</figcaption><a href="prints/campanha-desktop-inteira-antes.jpg"><img src="prints/campanha-desktop-inteira-antes.jpg" alt="Antes: /seu-apartamento no computador, página inteira"></a></figure>
+<figure><figcaption class="depois">Depois</figcaption><a href="prints/campanha-desktop-inteira-depois.jpg"><img src="prints/campanha-desktop-inteira-depois.jpg" alt="Depois: /seu-apartamento no computador, página inteira"></a></figure></div></section></main></body></html>

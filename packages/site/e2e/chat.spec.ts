@@ -89,7 +89,7 @@ test.describe('chat da Duda', () => {
 		expect(doBalao.x).toBeGreaterThanOrEqual(0)
 		expect(doBalao.x + doBalao.width).toBeLessThanOrEqual(abrir.x)
 		expect(doBalao.y).toBeGreaterThanOrEqual(
-			(await caixa('.lp-hero-acao')).y + (await caixa('.lp-hero-acao')).height,
+			(await caixa('.lp-hero-acoes')).y + (await caixa('.lp-hero-acoes')).height,
 		)
 		await page.getByRole('button', { name: 'Dispensar a Duda' }).click()
 		await expect(balao).toHaveCount(0)

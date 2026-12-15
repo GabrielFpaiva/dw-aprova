@@ -62,19 +62,57 @@ test.describe('home', () => {
 			['Baixar na Google Play', 'Baixar na App Store', 'Usar versão web'],
 		],
 	] as const) {
-		test(`"Baixe o app" vem depois dos passos e, no ${aparelho}, abre pela loja dele`, async ({
-			browser,
-		}) => {
+		test(`o app vem logo depois do hero e, no ${aparelho}, abre pela loja dele`, async ({ browser }) => {
+			const contexto = await browser.newContext({ userAgent })
+			const page = await contexto.newPage()
+			await page.goto('/')
+			const app = page.getByRole('region', { name: 'Sua compra inteira no seu celular' })
+			await expect(page.locator('.lp-hero + section#baixar')).toHaveCount(1)
+			await expect(app.getByRole('heading', { level: 2 })).toBeVisible()
+			await expect(app.getByRole('link')).toHaveText([...ordem])
+			await contexto.close()
+		})
+	}
+
+	// o botão principal do hero e o da barra: a loja do aparelho num toque; no computador, a seção do app
+	for (const [aparelho, userAgent, destino] of [
+		[
+			'Android',
+			'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0 Mobile',
+			'https://play.google.com/store/apps/details?id=br.com.dwimoveisjp.app',
+		],
+		[
+			'iPhone',
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1',
+			'https://apps.apple.com/br/app/dw-aprova/id6836589472',
+		],
+		['computador', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0', '#baixar'],
+	] as const) {
+		test(`"Baixar o app" do hero e da barra, no ${aparelho}, leva a ${destino}`, async ({ browser }) => {
 			const contexto = await browser.newContext({ userAgent })
 			const page = await contexto.newPage()
 			await page.goto('/')
 			await expect(
-				page.locator('.lp-passos + section').getByRole('heading', { level: 2, name: 'Baixe o app' }),
-			).toBeVisible()
-			await expect(page.getByRole('region', { name: 'Baixe o app' }).getByRole('link')).toHaveText([...ordem])
+				page.locator('.lp-hero').getByRole('link', { name: 'Baixar o app grátis' }),
+			).toHaveAttribute('href', destino)
+			await expect(page.locator('.barra').getByRole('link', { name: 'Baixar o app' })).toHaveAttribute(
+				'href',
+				destino,
+			)
 			await contexto.close()
 		})
 	}
+
+	test('no computador, "Baixar o app" desce até as lojas, com o título fora da barra', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.goto('/?motion=0')
+		await page.locator('.lp-hero').getByRole('link', { name: 'Baixar o app grátis' }).click()
+		await expect(page).toHaveURL(/#baixar$/)
+		await expect(page.getByRole('link', { name: 'Baixar na Google Play' })).toBeInViewport()
+		const fimDaBarra = await page.locator('.lp-barra').evaluate(el => el.getBoundingClientRect().bottom)
+		const topo = await page.locator('#acesso-titulo').evaluate(el => el.getBoundingClientRect().top)
+		expect(topo).toBeGreaterThanOrEqual(fimDaBarra)
+	})
 
 	test('a home não tem botão flutuante do WhatsApp', async ({ page }) => {
 		await page.goto('/')
@@ -125,6 +163,10 @@ test.describe('home', () => {
 		{ width: 1440, height: 900 },
 		{ width: 390, height: 844 },
 		{ width: 1280, height: 720 },
+		// a área útil de um notebook 1366×768, e o tablet deitado: o título na largura toda chega ao lado claro da foto
+		{ width: 1366, height: 657 },
+		{ width: 820, height: 600 },
+		{ width: 360, height: 740 },
 	]) {
 		test(`em ${viewport.width}×${viewport.height} o texto do hero tem contraste sobre o véu`, async ({
 			page,
@@ -165,11 +207,14 @@ test.describe('home', () => {
 		expect(caixaFoto.height).toBeGreaterThanOrEqual(caixaHero.height)
 	})
 
-	test('o hero mostra o título, o subtítulo e o botão, e a barra é a branca', async ({ page }) => {
+	test('o hero mostra o título, o subtítulo e os dois botões, e a barra é a branca', async ({ page }) => {
 		await page.goto('/')
 		await expect(page.getByRole('heading', { level: 1, name: 'Sua casa começa aqui' })).toBeVisible()
 		await expect(page.locator('.lp-hero-sub')).toBeVisible()
-		await expect(page.getByRole('link', { name: /Falar com um corretor/ }).first()).toBeVisible()
+		const hero = page.locator('.lp-hero')
+		await expect(hero.getByRole('link', { name: 'Baixar o app grátis' })).toBeInViewport()
+		await expect(hero.getByRole('link', { name: 'Falar com um corretor' })).toBeInViewport()
+		await expect(hero.locator('img')).toHaveCount(1)
 		await expect(page.locator('.barra')).toHaveAttribute('data-tom', 'escuro')
 		// só um logo à vista, no topo e depois de rolar (o `display: block` da barra mostrava os dois)
 		const logos = () =>
@@ -194,6 +239,21 @@ test.describe('home', () => {
 				)
 				expect(folga, `rolagem ${y}`).toBe(0)
 			}
+		})
+	}
+
+	// celular estreito, ou letra aumentada pelo sistema: nada vaza, e o "Baixar o app" da barra fixa fica inteiro
+	for (const rota of ['/', '/seu-apartamento']) {
+		test(`${rota} em 320px: nada vaza para o lado`, async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 640 })
+			await page.goto(`${rota}?motion=0`)
+			const medida = await page.evaluate(() => ({
+				folga: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				botao: document.querySelector('.barra-app, .campanha-topo-app')?.getBoundingClientRect().right,
+			}))
+			expect(medida.folga).toBe(0)
+			expect(medida.botao).toBeDefined()
+			expect(medida.botao).toBeLessThanOrEqual(320)
 		})
 	}
 
@@ -305,7 +365,7 @@ test.describe('home', () => {
 
 	test('o kit entra uma vez só: subir de volta não esconde o que já entrou', async ({ page }) => {
 		await page.goto('/?motion=1')
-		const titulo = page.locator('#depoimentos-titulo')
+		const titulo = page.locator('#duvidas-home-titulo')
 		await titulo.scrollIntoViewIfNeeded()
 		await expect(titulo).toHaveAttribute('data-revelado', '')
 		await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
@@ -346,7 +406,8 @@ test.describe('home', () => {
 		// as seções de baixo entram ao chegar na tela
 		await page.locator('.lp-grade').scrollIntoViewIfNeeded()
 		await expect(page.locator('.lp-grade')).toHaveAttribute('data-revelado', '')
-		await expect(page.locator('.lp-porque [data-mv="imagem"]')).toHaveAttribute('data-revelado', '')
+		await page.locator('.vitrine-app').scrollIntoViewIfNeeded()
+		await expect(page.locator('.vitrine-app')).toHaveAttribute('data-revelado', '')
 	})
 
 	test('dá para chegar a cada "ver mais" pelo teclado', async ({ page }) => {
@@ -884,13 +945,8 @@ for (const viewport of [
 	test.describe(`contraste do texto sobre as fotos em ${viewport.width}px`, () => {
 		test.use({ viewport })
 
-		test('home: Por que a DW e Quem atende', async ({ page }) => {
+		test('home: Quem atende', async ({ page }) => {
 			await page.goto('/?motion=0')
-			await contrasteSobreFoto(page, '.lp-porque', [
-				{ seletor: '.lp-porque .lp-rotulo', minimo: BRANCO },
-				{ seletor: '.lp-porque .lp-forte', minimo: BRANCO },
-				{ seletor: '.lp-porque .lp-suave', minimo: SEGUNDO_TOM },
-			])
 			await contrasteSobreFoto(page, '.lp-quem', [
 				{ seletor: '.lp-quem .lp-rotulo', minimo: BRANCO },
 				{ seletor: '.lp-quem .lp-forte', minimo: BRANCO },
@@ -1017,20 +1073,6 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 		}
 	}
 
-	// com o Lenis (até 27/10) o gesto de lado do trackpad não rolava a faixa; a rolagem nativa rola
-	test('o gesto de lado do trackpad rola a faixa de depoimentos', async ({ page }) => {
-		await page.setViewportSize({ width: 1440, height: 900 })
-		await page.goto('/?motion=1')
-		await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
-		const faixa = page.locator('.lp-depoimentos')
-		await faixa.scrollIntoViewIfNeeded()
-		const caixa = await faixa.boundingBox()
-		if (!caixa) throw new Error('sem a faixa de depoimentos')
-		await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
-		for (let i = 0; i < 5; i++) await page.mouse.wheel(120, 8)
-		await expect.poll(() => faixa.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
-	})
-
 	test.describe('com movimento reduzido', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
@@ -1047,17 +1089,15 @@ test.describe('o movimento até o fim da página e entre rotas', () => {
 			await expect(page.locator('html')).not.toHaveClass(/js-motion/)
 		})
 
-		test('a seta do botão do hero não anda no hover', async ({ page }) => {
+		test('o botão do app no hero não anda no hover', async ({ page }) => {
 			await page.setViewportSize({ width: 1440, height: 900 })
 			await page.goto('/')
 			await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
-			await page.locator('.lp-hero-acao').hover()
+			const botao = page.locator('.lp-hero-acao').first()
+			const antes = await botao.boundingBox()
+			await botao.hover()
 			await page.waitForTimeout(600)
-			const seta = await page.locator('.lp-hero-seta').evaluate(el => {
-				const cs = getComputedStyle(el)
-				return { translate: cs.translate, duracao: cs.transitionDuration }
-			})
-			expect(seta).toEqual({ translate: 'none', duracao: '0s' })
+			expect(await botao.boundingBox()).toEqual(antes)
 		})
 	})
 

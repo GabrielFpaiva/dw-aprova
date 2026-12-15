@@ -27,6 +27,12 @@
 	line-height: 1.05;
 	letter-spacing: 0;
 }
+/* abaixo de 360 (ou com a letra aumentada) "Empreendimentos" a 36 passava da tela */
+@media (max-width: 359px) {
+	.lp-titulo {
+		font-size: 32px;
+	}
+}
 @media (min-width: 820px) {
 	.lp-titulo {
 		font-size: var(--text-titulo-secao);
@@ -197,6 +203,8 @@
 	margin-top: auto;
 	padding-top: 20px;
 	align-items: center;
+	/* a 320px, com a fonte do Linux, a parcela e o "Conversar" pedem 265px de 248: o botão desce em vez de vazar */
+	flex-wrap: wrap;
 	border-top: 1px solid var(--color-divider);
 }
 .lp-card .selo svg {
@@ -242,7 +250,7 @@
 /*
  * Hero (protótipo de movimento, 07/10): foto real de ponta a ponta sob um véu navy, título branco
  * embaixo, à esquerda, alinhado com o logo da barra. Uma tela de altura e nada preso: ao rolar, a
- * foto vira cartão por baixo de "Por que a DW" (`useCapaAoRolar`). A abertura na carga é do
+ * foto vira cartão por baixo da seção do app (`useCapaAoRolar`). A abertura na carga é do
  * `styles/movimento.css` (`.mv-abre`, `.mv-abre-zoom`, `.mv-sobe-carga`).
  *
  * O fundo é o navy fundo: é dele que a foto abre, e é ele que aparece em volta do cartão.
@@ -286,16 +294,35 @@
 			rgb(11 27 51 / 0.45) 48%,
 			rgb(11 27 51 / 0.9) 100%
 		),
-		linear-gradient(90deg, rgb(11 27 51 / 0.35), transparent 70%);
+		/* até 90%: no computador o título vai na largura toda, e "começa aqui" passa dos 70% (4,42:1 a 1366×657) */
+		linear-gradient(90deg, rgb(11 27 51 / 0.5), rgb(11 27 51 / 0.15) 70%, transparent 90%);
 }
+/* no celular o título sobe até o meio da foto, onde o prédio é claro: o véu fecha mais ali (4,33:1 sem isso a 390×844) */
+@media (max-width: 819px) {
+	.lp-hero-veu {
+		background:
+			linear-gradient(
+				180deg,
+				rgb(11 27 51 / 0.62) 0%,
+				rgb(11 27 51 / 0.3) 26%,
+				rgb(11 27 51 / 0.6) 46%,
+				rgb(11 27 51 / 0.9) 100%
+			),
+			linear-gradient(90deg, rgb(11 27 51 / 0.45), transparent 70%);
+	}
+}
+/* a chamada fica embaixo, à esquerda, alinhada com o logo da barra */
 .lp-hero-texto {
 	position: absolute;
 	inset: auto 0 0;
 	width: min(100% - 32px, 1120px);
 	margin-inline: auto;
-	padding-bottom: clamp(40px, 9svh, 96px);
+	/* embaixo, no mínimo 72: o balão da Duda (`chat.css`) mora ali no celular e não pode cobrir o segundo botão */
+	padding-bottom: clamp(72px, 9svh, 96px);
+}
+.lp-hero-chamada {
 	display: grid;
-	gap: clamp(24px, 4svh, 40px);
+	gap: clamp(20px, 3svh, 32px);
 }
 .lp-display {
 	margin: 0;
@@ -315,69 +342,70 @@
 .lp-hero .lp-suave {
 	color: rgb(255 255 255 / 0.75);
 }
-.lp-hero-rodape {
-	display: grid;
-	gap: 24px;
-}
 .lp-hero-sub {
-	max-width: 520px;
+	max-width: 560px;
 	margin: 0;
 	font-size: 18px;
 	line-height: 1.5;
 	color: #fff;
 	--mv-atraso: 0.8s;
 }
-.lp-hero-acao-caixa {
-	--mv-atraso: 0.9s;
+/* os botões não têm entrada nem andam atrás do cursor: estão no lugar desde a primeira pintura */
+.lp-hero-acoes {
+	display: flex;
 	flex-wrap: wrap;
 	gap: 12px;
 }
-.lp-hero-acao-caixa,
-.lp-hero-acao-caixa .mv-magnetico,
 .lp-hero-acao {
-	display: flex;
-	width: 100%;
-}
-.lp-hero-acao {
+	flex: 1 1 100%;
 	justify-content: center;
-	gap: 12px;
-	min-height: 56px;
-	padding-inline: 32px;
-	font-size: 18px;
+	gap: 10px;
+	min-height: 60px;
+	padding-inline: 28px;
+	font-size: 19px;
 	box-shadow: none;
 }
-/* a seta anda só com movimento: parada com o reduzido e com `?motion=0` */
-html.js-motion .lp-hero-seta {
-	transition: translate 0.45s var(--mv-saida);
+/* a segunda ação: contorno branco sobre a foto, o mesmo tamanho de alvo */
+.lp-hero-acao-2 {
+	min-height: 56px;
+	border: 2px solid rgb(255 255 255 / 0.85);
+	background: rgb(11 27 51 / 0.25);
+	color: #fff;
 }
-html.js-motion .lp-hero-acao:hover .lp-hero-seta {
-	translate: 4px 0;
+.lp-hero-acao-2:hover {
+	background: rgb(255 255 255 / 0.14);
 }
 .lp-hero :focus-visible {
 	outline-color: var(--color-lime);
 }
 @media (min-width: 820px) {
+	/* título na largura toda; embaixo dele, o subtítulo à esquerda e os dois botões à direita */
+	.lp-hero-chamada {
+		grid-template-columns: minmax(0, 520px) auto;
+		justify-content: space-between;
+		align-items: end;
+		column-gap: 48px;
+	}
+	.lp-hero-chamada .lp-display {
+		grid-column: 1 / -1;
+	}
 	.lp-display {
 		/* em tela baixa o título encolhe com a altura, para o bloco caber abaixo da barra */
 		font-size: min(var(--text-display), 13svh);
 	}
-	.lp-hero-rodape {
-		grid-template-columns: minmax(0, 520px) auto;
-		justify-content: space-between;
-		align-items: end;
-	}
 	.lp-hero-sub {
 		font-size: 20px;
 	}
-	.lp-hero-acao-caixa,
-	.lp-hero-acao-caixa .mv-magnetico,
+	.lp-hero-acoes {
+		justify-content: flex-end;
+	}
 	.lp-hero-acao {
-		display: inline-flex;
-		width: auto;
+		flex: none;
 	}
 }
-/* a seção seguinte passa por cima do hero, que encolhe por baixo dela */
-.lp-casa > .lp-porque {
+/* a seção do app passa por cima do hero, que encolhe por baixo dela */
+.lp-casa > .lp-app {
+	position: relative;
 	z-index: 1;
 }
 /* o "fim da capa": a barra ganha fundo quando ele passa por baixo dela (Barra.tsx) */
@@ -514,91 +542,15 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	}
 }
 
-/* ---- Depoimentos (pen L01.7 / L02.7) ---- */
-.lp-depoimentos-secao {
-	display: grid;
-	gap: 32px;
-	/* a faixa sangra pela direita: só a margem esquerda do pen (160 / 16) */
-	padding: var(--spacing-secao-celular) 0 var(--spacing-secao-celular) 16px;
-}
-.lp-depoimentos-secao .lp-forte,
-.lp-depoimentos-secao .lp-suave,
+/* ---- Dúvidas da home: título em duas linhas (pen L01.8 / L02.8) ---- */
 .lp-duvidas-secao .lp-forte,
 .lp-duvidas-secao .lp-suave {
 	display: block;
 }
-.lp-depoimentos {
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: 300px;
-	gap: 16px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	overflow-x: auto;
-	scroll-snap-type: x mandatory;
-}
-.lp-depoimentos li {
-	display: flex;
-	scroll-snap-align: start;
-}
-.lp-depoimentos blockquote {
-	margin: 0;
-	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
-	width: 100%;
-	height: 300px;
-	padding: 24px;
-	/* branco com borda fina: o creme da seção não separa o cartão do fundo */
-	background: #fff;
-	border: 1px solid rgb(11 27 51 / 0.08);
-	border-radius: 12px;
-}
-.lp-depoimentos p {
-	margin: 0;
-	font-size: 20px;
-	font-weight: 700;
-	line-height: 1.35;
-	color: var(--color-ink);
-}
-.lp-depoimentos footer {
-	display: grid;
-	gap: 2px;
-	line-height: normal;
-}
-.lp-depoimentos footer strong {
-	font-size: 16px;
-	color: var(--color-ink);
-}
-.lp-depoimentos footer span {
-	font-size: var(--text-legenda);
-	color: var(--color-ink-soft);
-}
 @media (max-width: 819px) {
 	/* no celular o pen usa 1.1 no título da seção (no desktop, 1.05) */
-	.lp-depoimentos-secao .lp-titulo,
 	.lp-duvidas-secao .lp-titulo {
 		line-height: 1.1;
-	}
-}
-@media (min-width: 820px) {
-	.lp-depoimentos-secao {
-		gap: 56px;
-		padding: var(--spacing-secao) 0 var(--spacing-secao) max(var(--spacing-margem-larga), (100% - 1120px) / 2);
-	}
-	.lp-depoimentos-secao .lp-titulo {
-		max-width: 640px;
-	}
-	.lp-depoimentos {
-		grid-auto-columns: 420px;
-		gap: 24px;
-	}
-	.lp-depoimentos blockquote {
-		padding: 32px;
-	}
-	.lp-depoimentos p {
-		font-size: 22px;
 	}
 }
 
@@ -722,7 +674,7 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 }
 
 /*
- * Seções de foto (pen "menos branco": L01.3/L02.3 Por que a DW, L01.6/L02.6 Quem atende): a foto
+ * Seções de foto (pen "menos branco": L01.6/L02.6 Quem atende; a L01.3/L02.3, "Por que a DW", saiu da home em 14/12): a foto
  * vai de ponta a ponta, sem raio, com o véu navy por cima e o texto branco em dois tons. 720 de
  * altura no 1440, com o conteúdo no meio; no celular, 600/640 com o texto embaixo (respiro 56).
  */
@@ -1289,49 +1241,59 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 	z-index: 1;
 }
 
-/* ---- Acesso ao app ---- */
-.lp-acesso {
+/* ---- O app (task da LP, 14/12): a seção #baixar da home, logo depois do hero ---- */
+.lp-app {
+	padding: var(--spacing-secao-celular) 16px;
+	background: linear-gradient(180deg, var(--color-green-soft) 0%, #fff 75%);
+	/* o "Baixar o app" do computador desce até aqui: o título não fica por baixo da barra fixa */
+	scroll-margin-top: var(--altura-barra);
+}
+.lp-app-dentro {
 	display: grid;
-	/* vem depois dos passos, que já trazem o respiro, e antes de uma foto de ponta a ponta */
-	padding-block: 0 var(--spacing-secao-celular);
+	gap: 48px;
+	width: min(100%, 1120px);
+	margin-inline: auto;
 }
-@media (min-width: 820px) {
-	.lp-acesso {
-		padding-bottom: var(--spacing-secao);
-	}
+.lp-app-cabeca {
+	display: grid;
+	justify-items: start;
+	gap: 16px;
+	max-width: 640px;
 }
-.lp-acesso-marca {
-	width: 200px;
+.lp-app-marca {
+	width: 180px;
 	height: auto;
 }
-.lp-acesso-texto {
-	max-width: 560px;
-	display: grid;
-	gap: 16px;
-}
-.lp-acesso-texto p {
+.lp-app-cabeca .lp-titulo {
 	margin: 0;
+}
+.lp-app-frase {
+	margin: 0;
+	font-size: 19px;
+	line-height: 1.5;
 	color: var(--color-ink-soft);
 }
-.lp-acesso-botoes {
-	display: grid;
-	gap: 12px;
+.lp-app-lojas {
+	justify-self: stretch;
+	margin-top: 8px;
 }
-.lp-acesso-btn {
-	min-height: 48px;
-	justify-content: center;
-}
-/* sem fundo, a segunda loja parecia texto solto */
-.lp-acesso .lp-acesso-btn:not(.btn-cta) {
-	background: var(--color-navy-soft);
-}
-.lp-acesso :focus-visible {
-	outline: 3px solid var(--color-foco);
-	outline-offset: 2px;
-}
-@media (min-width: 768px) {
-	.lp-acesso-botoes {
-		grid-template-columns: repeat(auto-fit, minmax(0, max-content));
+@media (min-width: 820px) {
+	.lp-app {
+		padding-block: 128px;
+	}
+	.lp-app-dentro {
+		gap: 64px;
+	}
+	.lp-app-cabeca {
+		justify-items: center;
+		margin-inline: auto;
+		text-align: center;
+	}
+	.lp-app-frase {
+		font-size: 21px;
+	}
+	.lp-app-lojas .lojas {
+		justify-items: center;
 	}
 }
 

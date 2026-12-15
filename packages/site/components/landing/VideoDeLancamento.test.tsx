@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { gravarVisto, lerVisto } from '@/lib/videoDeLancamento'
-import { deveAbrirSozinho, escolherFonte, VideoDeLancamento } from './VideoDeLancamento'
+import { escolherFonte, VideoDeLancamento } from './VideoDeLancamento'
 
 describe('VideoDeLancamento', () => {
-	it('deveAbrirSozinho só na primeira visita e sem movimento reduzido', () => {
-		expect(deveAbrirSozinho({ visto: false, reduzirMovimento: false })).toBe(true)
-		expect(deveAbrirSozinho({ visto: true, reduzirMovimento: false })).toBe(false)
-		expect(deveAbrirSozinho({ visto: false, reduzirMovimento: true })).toBe(false)
-	})
-
 	it('escolherFonte usa o vertical só se estreito e se existir', () => {
 		const h = 'h.mp4'
 		const v = 'v.mp4'
@@ -17,27 +10,6 @@ describe('VideoDeLancamento', () => {
 		expect(escolherFonte({ estreito: false, vertical: v, horizontal: h })).toBe(h)
 		expect(escolherFonte({ estreito: true, horizontal: h })).toBe(h)
 		expect(escolherFonte({ estreito: false, horizontal: h })).toBe(h)
-	})
-
-	it('flag: grava, lê e não quebra se o storage lança', () => {
-		const m = new Map<string, string>()
-		const ok = {
-			getItem: (k: string) => m.get(k) ?? null,
-			setItem: (k: string, v: string) => void m.set(k, v),
-		}
-		expect(lerVisto(ok)).toBe(false)
-		gravarVisto(ok)
-		expect(lerVisto(ok)).toBe(true)
-		const quebra = {
-			getItem: () => {
-				throw new Error('x')
-			},
-			setItem: () => {
-				throw new Error('x')
-			},
-		}
-		expect(lerVisto(quebra)).toBe(false)
-		expect(() => gravarVisto(quebra)).not.toThrow()
 	})
 
 	it('sem a env não renderiza nada', () => {

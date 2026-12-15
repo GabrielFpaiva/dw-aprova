@@ -4,6 +4,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { BotaoDoApp } from '@/components/app/BotaoDoApp'
+import { APP } from '@/lib/app'
 import { aquecerCapas } from '@/lib/capas'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
 import { prepararSaida } from '@/lib/saida'
@@ -13,8 +15,9 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
 /**
  * Barra de navegação.
  *
- * A barra é da imobiliária: o botão leva ao WhatsApp dos corretores. O app, que já está nas lojas,
- * tem a seção dele na home (`AcessoAoApp`).
+ * A barra é da imobiliária: o botão leva ao WhatsApp dos corretores. Na home (`acao="app"`, task da LP de 14/12)
+ * ele é "Baixar o app": a home leva a baixar o app, e a barra fica sempre à vista. No celular abre a loja do aparelho;
+ * no computador desce até a seção do app (`BotaoDoApp`).
  *
  * Sem fundo enquanto a imagem do topo está na tela (rodada "menos branco" de 06/10): `tom="claro"`
  * sobre o céu da home (logo e links escuros), `tom="escuro"` sobre a foto de capa das internas
@@ -35,7 +38,13 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * capa pede ao otimizador, depois do `load` e fora de economia de dados e de conexão lenta. O
  * efeito devolve o cancelamento: trocar de rota antes do `load` não deixa aquecimento pendurado.
  */
-export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
+export function Barra({
+	tom = 'claro',
+	acao = 'whatsapp',
+}: {
+	tom?: 'claro' | 'escuro'
+	acao?: 'whatsapp' | 'app'
+}) {
 	const rota = usePathname()
 	const raiz = useRef<HTMLDivElement>(null)
 	const [rolada, setRolada] = useState(false)
@@ -100,9 +109,13 @@ export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 					))}
 				</nav>
 
-				<a className="btn btn-cta btn-pill" href={WHATSAPP}>
-					Falar conosco
-				</a>
+				{acao === 'app' ? (
+					<BotaoDoApp className="btn btn-cta btn-pill barra-app">{APP.botaoCurto}</BotaoDoApp>
+				) : (
+					<a className="btn btn-cta btn-pill" href={WHATSAPP}>
+						Falar conosco
+					</a>
+				)}
 			</div>
 		</div>
 	)

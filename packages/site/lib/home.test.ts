@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { APP, TELAS } from './app'
 import { COMO_FUNCIONA } from './conteudo'
 import { DUVIDAS } from './duvidas'
 import { emDoisTons, HOME } from './home'
 
 const tons = [
 	HOME.hero.titulo,
-	HOME.porQue.texto,
+	APP.titulo,
 	HOME.empreendimentos.titulo,
 	HOME.passos.titulo,
 	HOME.quemAtende.titulo,
-	HOME.depoimentos.titulo,
 	HOME.duvidas.titulo,
 ]
 
@@ -32,15 +32,23 @@ describe('HOME', () => {
 		for (const d of HOME.duvidas.itens) expect(DUVIDAS).toContain(d)
 	})
 
-	it('os depoimentos têm id único e texto', () => {
-		const ids = HOME.depoimentos.itens.map(d => d.id)
-		expect(new Set(ids).size).toBe(ids.length)
-		for (const d of HOME.depoimentos.itens) expect(d.texto.length).toBeGreaterThan(20)
-	})
-
-	it('as imagens do hero e do por que existem em public/', () => {
-		for (const caminho of [HOME.hero.foto, HOME.porQue.foto]) {
+	it('a foto do hero existe em public/', () => {
+		for (const caminho of [HOME.hero.foto]) {
 			expect(existsSync(join(import.meta.dir, '..', 'public', caminho))).toBe(true)
+		}
+	})
+})
+
+describe('APP', () => {
+	it('cada coisa que o app faz tem título, texto e uma tela que existe em public/', () => {
+		expect(APP.itens).toHaveLength(3)
+		for (const item of APP.itens) {
+			expect(item.titulo.length).toBeGreaterThan(0)
+			expect(item.texto.length).toBeGreaterThan(20)
+			expect(item.tela.alt.length).toBeGreaterThan(20)
+		}
+		for (const tela of Object.values(TELAS)) {
+			expect(existsSync(join(import.meta.dir, '..', 'public', tela.src))).toBe(true)
 		}
 	})
 })

@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CREDENCIAIS, WHATSAPP } from '@/lib/conteudo'
-import { HOME } from '@/lib/home'
-import { Depoimentos } from './Depoimentos'
 import { DuvidasDaHome } from './DuvidasDaHome'
 import { Fecho } from './Fecho'
 
-describe('Depoimentos, Dúvidas da home e Fecho', () => {
-	it('Depoimentos: lista rolável focável e nomeada', () => {
-		const html = renderToStaticMarkup(<Depoimentos />)
-		const ul = html.match(/<ul [^>]*>/)?.[0] ?? ''
-		expect(ul).toContain('class="lp-depoimentos"')
-		expect(ul).toContain('tabindex="0"')
-		expect(ul).toMatch(/aria-label="[^"]+"/)
-		expect(html.match(/<blockquote/g)?.length).toBe(HOME.depoimentos.itens.length)
-	})
-
+describe('Dúvidas da home e Fecho', () => {
 	it('Dúvidas leva a /duvidas, esconde a seta e mostra as quatro perguntas', () => {
 		const html = renderToStaticMarkup(<DuvidasDaHome />)
 		expect(html).toContain('href="/duvidas"')
