@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { Conversa, Mensagem } from '@atendimento/entities'
 import { AutorMensagem, EstadoConversa, ehDoChat } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
-import { canalLigado } from '@atendimento/ligado'
+import { dudaAtende } from '@atendimento/ligado'
 import {
 	AVISO_DE_PRIVACIDADE,
 	BOTAO_PEDIDO,
@@ -132,7 +132,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		const lida = await this.conversas.findById(input.conversaId)
 		const historico = lida ? await this.mensagens.recentes(lida.id.value, HISTORICO_MAXIMO) : []
 		const ultima = historico.at(-1)
-		if (!lida || !canalLigado(lida.canal) || !lida.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
+		if (!lida || !dudaAtende(lida) || !lida.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
 			await this.registrar(ctx, input.conversaId, { resultado: 'nada', estado: lida?.estado ?? '' })
 			return { enviadas: 0 }
 		}

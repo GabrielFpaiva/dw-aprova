@@ -117,6 +117,15 @@ describe('ConversarNoChat', () => {
 		expect(await db.select().from(conversa)).toHaveLength(1)
 	})
 
+	it('o "só anúncio" do Direct não cala o chat (D-37)', async () => {
+		process.env.ATENDIMENTO_SO_ANUNCIO = 'true'
+		try {
+			expect((await usecase.execute({ canal: Canal.SITE, texto: 'oi' })).respostas).toEqual(['Oi!'])
+		} finally {
+			delete process.env.ATENDIMENTO_SO_ANUNCIO
+		}
+	})
+
 	it('as regras do chat levam as dúvidas publicadas, e não a qualificação nem o Direct', async () => {
 		for (const canal of [Canal.SITE, Canal.APP] as const) await usecase.execute({ canal, texto: 'oi' })
 		for (const pedido of llm.pedidos) {
