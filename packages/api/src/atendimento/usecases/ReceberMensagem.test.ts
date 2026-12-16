@@ -48,6 +48,7 @@ describe('ReceberMensagem', () => {
 	afterEach(() => {
 		setSystemTime()
 		delete process.env.ATENDIMENTO_LIGADO
+		delete process.env.ATENDIMENTO_SO_ANUNCIO
 	})
 
 	afterAll(async () => {
@@ -283,6 +284,36 @@ describe('ReceberMensagem', () => {
 			process.env.ATENDIMENTO_LIGADO = 'true'
 			await usecase.execute(eco())
 			expect((await usecase.execute(daPessoa({ em: em(MINUTO) }))).responder).toBe(false)
+		})
+	})
+
+	describe('só quem veio de anúncio (D-37)', () => {
+		const ANUNCIO = { id: '120210', titulo: 'Mangabeira' }
+
+		beforeEach(() => {
+			process.env.ATENDIMENTO_LIGADO = 'true'
+			process.env.ATENDIMENTO_SO_ANUNCIO = 'true'
+		})
+
+		it('sem anúncio, grava e não responde', async () => {
+			expect((await usecase.execute(daPessoa())).responder).toBe(false)
+			expect(await linhas()).toHaveLength(1)
+		})
+
+		it('com anúncio, responde essa mensagem e as seguintes, que chegam sem ele', async () => {
+			expect((await usecase.execute(daPessoa({ anuncio: ANUNCIO }))).responder).toBe(true)
+			expect((await usecase.execute(daPessoa({ mid: 'mid.p2', em: em(MINUTO) }))).responder).toBe(true)
+		})
+
+		it('quem já tinha escrito sem anúncio passa a ser atendido quando clica em um', async () => {
+			await usecase.execute(daPessoa())
+			const saida = await usecase.execute(daPessoa({ mid: 'mid.p2', em: em(MINUTO), anuncio: ANUNCIO }))
+			expect(saida.responder).toBe(true)
+		})
+
+		it('com a chave geral desligada, não responde nem quem veio de anúncio', async () => {
+			delete process.env.ATENDIMENTO_LIGADO
+			expect((await usecase.execute(daPessoa({ anuncio: ANUNCIO }))).responder).toBe(false)
 		})
 	})
 })

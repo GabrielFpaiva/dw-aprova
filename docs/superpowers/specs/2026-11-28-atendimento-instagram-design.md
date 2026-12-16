@@ -114,7 +114,7 @@ Pessoa no Direct ──▶ Meta ──webhook──▶ POST /webhooks/instagram 
 - **Adaptadores (infra, inglês):** `InstagramMessenger` (`POST graph.facebook.com/<versão>/<INSTAGRAM_ACCOUNT_ID>/messages`),
   `ClaudeLlm` (SDK `@anthropic-ai/sdk`, dependência nova; modelo por `ATENDIMENTO_MODELO`). Mocks no `registry.ts`.
 - Migration nova, só aditiva: tabelas `conversa` e `mensagem`, e quatro colunas anuláveis em `empreendimento` (D-17).
-- **Chave geral:** `ATENDIMENTO_LIGADO=false` grava o que chega e não responde nada. Nasce desligada.
+- **Chave geral:** `ATENDIMENTO_LIGADO=false` grava o que chega e não responde nada. Nasce desligada. A D-37 tem outra, só para anúncio.
 - **Teto de custo:** 40 respostas do bot por conversa em 24 h; passou, a conversa vai para `COM_PESSOA` e o Gabriel é avisado.
 
 ### O que vem da Larissa (CRM Will, `src/bot/`), portado, não copiado
@@ -240,6 +240,11 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   aceito.** Em PR separada, depois da entrega 6 e antes de ligar a Duda. O texto da página só muda nessa PR. A rotina tem um modo
   que só conta, para o Gabriel ver o número de produção antes de ela apagar.
 - **D-36 · Quem lê o texto da página antes do merge é o Gabriel.**
+- **D-37 (decisão do Gabriel, 16/12) · A Duda pode atender só quem veio de anúncio**, com `ATENDIMENTO_SO_ANUNCIO=true`. Vale para
+  a conversa inteira desde que uma mensagem traga o anúncio (`anuncioId`). O resto do Direct é gravado e fica com a equipe:
+  cliente antigo, resposta de story e quem viu o anúncio mas escreveu pelo perfil. O chat do site e do app não muda. Sem a
+  chave, ela responde todo mundo. Antes de deixar a campanha rodando, conferir com um anúncio de verdade que a Meta manda o
+  `ad_id`: sem ele, a Duda não responde.
 
 Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
 
@@ -294,7 +299,7 @@ Atribuição pelo `contextInfo.externalAdReply.sourceId` da mensagem. Design pr�
 3. Página `/privacidade` publicada (entrega 6; o app Live pede a URL).
 4. Variáveis no Render: `INSTAGRAM_APP_SECRET` (a chave do app da Meta, em Configurações do app > Básico, e não a do app do
    Instagram), `INSTAGRAM_VERIFY_TOKEN`, `INSTAGRAM_TOKEN`, `INSTAGRAM_ACCOUNT_ID` (só dígitos), `ANTHROPIC_API_KEY`,
-   `ATENDIMENTO_MODELO`, `ATENDIMENTO_AVISO_PARA`, `ATENDIMENTO_LIGADO`.
+   `ATENDIMENTO_MODELO`, `ATENDIMENTO_AVISO_PARA`, `ATENDIMENTO_LIGADO`, `ATENDIMENTO_SO_ANUNCIO`.
 
 ## Em aberto
 

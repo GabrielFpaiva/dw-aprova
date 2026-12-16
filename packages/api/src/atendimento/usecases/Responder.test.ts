@@ -83,6 +83,7 @@ describe('Responder', () => {
 
 	afterEach(() => {
 		delete process.env.ATENDIMENTO_LIGADO
+		delete process.env.ATENDIMENTO_SO_ANUNCIO
 		jaAvisou.mockRestore()
 	})
 
@@ -637,6 +638,14 @@ describe('Responder', () => {
 		it('chave desligada: não chama a IA', async () => {
 			const conversaId = await pessoaEscreve()
 			delete process.env.ATENDIMENTO_LIGADO
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(llm.pedidos).toEqual([])
+			expect(await ultimoEvento()).toMatchObject({ resultado: 'nada' })
+		})
+
+		it('só anúncio: a conversa sem anúncio que a retomada agenda não chama a IA (D-37)', async () => {
+			const conversaId = await pessoaEscreve()
+			process.env.ATENDIMENTO_SO_ANUNCIO = 'true'
 			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
 			expect(llm.pedidos).toEqual([])
 			expect(await ultimoEvento()).toMatchObject({ resultado: 'nada' })
