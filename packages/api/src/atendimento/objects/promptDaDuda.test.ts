@@ -11,6 +11,13 @@ const nova = () => Conversa.abrir({ canal: Canal.INSTAGRAM, contato: '1784140000
 describe('promptDaDuda', () => {
 	const { regras } = promptDaDuda(nova(), T)
 
+	it('D-39: a primeira resposta é um oi e "como posso te ajudar", sem pergunta da qualificação', () => {
+		expect(regras).toContain('Oi, tudo bem?')
+		expect(regras).toContain('Como posso te ajudar?')
+		expect(regras).toContain('Na primeira resposta, nada de pergunta da qualificação')
+		expect(regras).toContain('não puxe o assunto do anúncio')
+	})
+
 	it('D-13 e D-19: é a Duda, não diz que é robô nem pessoa, e a frase exata quando perguntam', () => {
 		expect(regras).toContain('Você é a Duda, do atendimento da DW Imóveis')
 		expect(regras).toContain('Sou a Duda, assistente da DW. Se preferir, chamo alguém da equipe agora')
