@@ -1,5 +1,4 @@
 export * from './assinaturaDaMeta'
-export * from './avisoDePrivacidade'
 export * from './duvidasFrequentes'
 export * from './eventosDoWebhook'
 export * from './ferramentasDaDuda'

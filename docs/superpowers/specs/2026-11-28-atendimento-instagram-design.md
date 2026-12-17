@@ -43,8 +43,8 @@ DW Hub, com o anúncio de onde ele veio. Ninguém digita lead à mão.
   entidades e usecases; `biome-ignore` em todo import de token de DI; migration só aditiva (sem `hold`); API no Render
   (servidor contínuo, `render.yaml`), que segura webhook e chamada longa à IA.
 - **Dados:** renda, FGTS, carteira e restrição no nome são dados pessoais financeiros. Ficam no banco do DW, sob a auditoria
-  que já existe, e a primeira mensagem do bot diz para que servem, com o link da privacidade (LGPD, base legal: procedimentos preliminares a
-  contrato). As mensagens passam pela Anthropic, fora do Brasil: a página de privacidade diz isso.
+  que já existe (LGPD, base legal: procedimentos preliminares a contrato). A conversa não leva aviso de privacidade (D-38): a
+  página `/privacidade` diz para que servem. As mensagens passam pela Anthropic, fora do Brasil: a página de privacidade diz isso.
 
 ## Abordagens
 
@@ -245,6 +245,10 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   cliente antigo, resposta de story e quem viu o anúncio mas escreveu pelo perfil. O chat do site e do app não muda. Sem a
   chave, ela responde todo mundo. Antes de deixar a campanha rodando, conferir com um anúncio de verdade que a Meta manda o
   `ad_id`: sem ele, a Duda não responde.
+- **D-38 (decisão do Gabriel, 17/12) · A Duda não manda o aviso de privacidade na conversa.** A primeira resposta saía com
+  "O que você contar aqui é usado no seu atendimento com a DW…" e o link da `/privacidade`; o Gabriel pediu para tirar. A
+  página continua no ar e diz o que a Duda guarda. Em 17/12 a `ATENDIMENTO_SO_ANUNCIO` também foi desligada no Render: quem viu o
+  anúncio e escreveu pelo perfil chegava sem o anúncio e ficava sem resposta, e a Duda passou a responder todo mundo no Direct.
 
 Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
 
