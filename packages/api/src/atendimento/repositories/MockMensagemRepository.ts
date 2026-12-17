@@ -89,10 +89,4 @@ export class MockMensagemRepository extends MensagemRepository {
 		this.registros = this.registros.filter(m => m.conversaId !== conversaId || m.em >= antesDe)
 		return antes - this.registros.length
 	}
-
-	async botJaDisse(conversaId: string, trecho: string): Promise<boolean> {
-		return this.registros.some(
-			m => m.conversaId === conversaId && m.autor === AutorMensagem.BOT && m.texto.includes(trecho),
-		)
-	}
 }

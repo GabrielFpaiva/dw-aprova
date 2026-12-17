@@ -134,20 +134,4 @@ export class DrizzleMensagemRepository extends MensagemRepository {
 			.returning({ id: mensagemTable.id })
 		return apagadas.length
 	}
-
-	async botJaDisse(conversaId: string, trecho: string, tx?: Transaction): Promise<boolean> {
-		const [linha] = await (tx ?? db)
-			.select({ id: mensagemTable.id })
-			.from(mensagemTable)
-			.where(
-				and(
-					eq(mensagemTable.conversaId, conversaId),
-					eq(mensagemTable.autor, AutorMensagem.BOT),
-					// `strpos`, e não `like`: no trecho, `%` e `_` são letras
-					sql`strpos(${mensagemTable.texto}, ${trecho}) > 0`,
-				),
-			)
-			.limit(1)
-		return linha !== undefined
-	}
 }

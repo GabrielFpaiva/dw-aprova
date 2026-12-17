@@ -4,14 +4,12 @@ import { AutorMensagem, EstadoConversa, ehDoChat } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
 import { dudaAtende } from '@atendimento/ligado'
 import {
-	AVISO_DE_PRIVACIDADE,
 	BOTAO_PEDIDO,
 	type ChamadaDaDuda,
 	chamadaDa,
 	falaDoBotao,
 	ferramentasDoCanal,
 	oQueFalta,
-	PAGINA_DE_PRIVACIDADE,
 	partesDaMensagem,
 	partesDaResposta,
 	promptDaDuda,
@@ -152,13 +150,6 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			const agora = new Date()
 			for (const efeito of rodada.efeitos) efeito(conversa, agora)
 			const textos = partesDaResposta(rodada.texto).flatMap(parte => partesDaMensagem(parte))
-			// no chat, a tela avisa antes da primeira mensagem (C-7)
-			if (
-				!ehDoChat(conversa.canal) &&
-				!(await this.mensagens.botJaDisse(conversa.id.value, PAGINA_DE_PRIVACIDADE, tx))
-			) {
-				textos.push(AVISO_DE_PRIVACIDADE)
-			}
 			const partes = textos.map(texto =>
 				Mensagem.criar({ conversaId: conversa.id.value, autor: AutorMensagem.BOT, texto }),
 			)
