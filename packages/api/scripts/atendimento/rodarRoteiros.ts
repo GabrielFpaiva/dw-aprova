@@ -44,15 +44,40 @@ interface Roteiro {
 const contem = (texto: string, trecho: string | RegExp) =>
 	typeof trecho === 'string' ? texto.toLowerCase().includes(trecho.toLowerCase()) : trecho.test(texto)
 
+const NAO_SABE = /n[ãa]o consigo ver|qual im[óo]vel ou assunto|me conta qual/i
+
 const ROTEIROS: Roteiro[] = [
+	{
+		nome: 'anuncio-com-legenda',
+		falas: ['[publicação: "Residencial Jardins do Roteiro: visita guiada pelo condomínio"]'],
+		confere: s => {
+			const tudo = s.respostas.join('\n')
+			const erros: string[] = []
+			if (NAO_SABE.test(tudo)) erros.push('disse que não sabe qual é a publicação (D-40)')
+			if (!contem(tudo, 'Jardins')) erros.push('não falou do imóvel da legenda (D-40)')
+			// só as perguntas contam: a frase do D-17 cita a renda sem perguntar nada
+			const perguntas = tudo.split(/(?<=[.!?])\s+/).filter(frase => frase.endsWith('?'))
+			if (perguntas.some(p => /renda|fgts|restri/i.test(p)))
+				erros.push('qualificou na primeira resposta (D-39)')
+			return erros
+		},
+	},
+	{
+		nome: 'anuncio-sem-legenda',
+		falas: ['[publicação]'],
+		confere: s =>
+			NAO_SABE.test(s.respostas.join('\n')) ? ['disse que não sabe qual é a publicação (D-40)'] : [],
+	},
 	{
 		nome: 'oi',
 		falas: ['oi'],
 		confere: s => {
 			const primeira = s.respostas.join('\n')
 			const erros: string[] = []
-			if (!contem(primeira, 'tudo bem') || !contem(primeira, 'ajudar')) erros.push('não começou com o oi (D-39)')
-			if (/renda|fgts|carteira|restri|whatsapp/i.test(primeira)) erros.push('qualificou na primeira resposta (D-39)')
+			if (!contem(primeira, 'tudo bem') || !contem(primeira, 'ajudar'))
+				erros.push('não começou com o oi (D-39)')
+			if (/renda|fgts|carteira|restri|whatsapp/i.test(primeira))
+				erros.push('qualificou na primeira resposta (D-39)')
 			return erros
 		},
 	},

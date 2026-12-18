@@ -15,7 +15,13 @@ describe('promptDaDuda', () => {
 		expect(regras).toContain('Oi, tudo bem?')
 		expect(regras).toContain('Como posso te ajudar?')
 		expect(regras).toContain('Na primeira resposta, nada de pergunta da qualificação')
-		expect(regras).toContain('não puxe o assunto do anúncio')
+		expect(regras).toContain('o assunto é o imóvel do anúncio')
+	})
+
+	it('D-40: o post compartilhado é o anúncio, e ela fala do imóvel em vez de perguntar qual é', () => {
+		expect(regras).toContain('[publicação]')
+		expect(regras).toContain('Nunca diga que não consegue ver a publicação')
+		expect(regras).toContain('nunca responda com "me conta qual imóvel"')
 	})
 
 	it('D-13 e D-19: é a Duda, não diz que é robô nem pessoa, e a frase exata quando perguntam', () => {
