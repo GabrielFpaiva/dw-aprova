@@ -210,7 +210,10 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			conversa,
 			partes,
 		).finally(avisar)
-		if (!rodada.motivo && rodada.anotacoes.length === 0) await this.contarTentativa(ctx, conversa)
+		// a primeira fala da Duda é o oi, sem pergunta da qualificação (D-39): não gasta tentativa
+		const primeiraFala = !historico.some(m => m.autor === AutorMensagem.BOT)
+		if (!primeiraFala && !rodada.motivo && rodada.anotacoes.length === 0)
+			await this.contarTentativa(ctx, conversa)
 		return { enviadas: partes.length, ...(responderDeNovo ? { responderDeNovo: true as const } : {}) }
 	}
 
