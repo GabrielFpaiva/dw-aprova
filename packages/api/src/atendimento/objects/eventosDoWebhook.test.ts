@@ -54,11 +54,39 @@ describe('eventosDoWebhook', () => {
 				mensagem({
 					mid: 'mid.4',
 					text: 'olha',
-					attachments: [{ type: 'audio' }, { type: 'video' }, { type: 'x' }],
+					attachments: [{ type: 'audio' }, { type: 'video' }, { type: 'file' }],
 				}),
 			),
 		)
-		expect(evento?.texto).toBe('olha [áudio] [vídeo] [anexo]')
+		expect(evento?.texto).toBe('olha [áudio] [vídeo] [arquivo]')
+	})
+
+	it('o post ou reel compartilhado (o anúncio, no Direct) vira [publicação] com a legenda, sem a URL', () => {
+		const [reel, post, semLegenda, estranho] = eventosDoWebhook(
+			payload(
+				mensagem({
+					mid: 'mid.5',
+					attachments: [
+						{
+							type: 'ig_reel',
+							payload: {
+								url: 'https://cdn/reel.mp4',
+								title: '  Porto Resort: visita guiada  ',
+								reel_video_id: '9',
+							},
+						},
+					],
+				}),
+				mensagem({ mid: 'mid.6', attachments: [{ type: 'share', payload: { url: 'https://cdn/x' } }] }),
+				mensagem({ mid: 'mid.7', attachments: [{ type: 'template', payload: { title: 'x'.repeat(400) } }] }),
+				mensagem({ mid: 'mid.8', attachments: [{ type: 'ig_post', payload: { title: 42 } }] }),
+			),
+		)
+		expect(reel?.texto).toBe('[publicação: "Porto Resort: visita guiada"]')
+		expect(post?.texto).toBe('[publicação]')
+		expect(semLegenda?.texto.length).toBeLessThan(260)
+		expect(estranho?.texto).toBe('[publicação]')
+		expect(JSON.stringify([reel, post])).not.toContain('cdn')
 	})
 
 	it('o anúncio vem do referral dentro da mensagem', () => {

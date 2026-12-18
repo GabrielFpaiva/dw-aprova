@@ -253,6 +253,13 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   ajudar?", ou uma resposta curta se a pessoa já perguntou algo. Nenhuma pergunta da qualificação nessa primeira resposta, e
   o anúncio de origem não é puxado se a pessoa não puxou: no anúncio do FGTS a Duda abria perguntando do FGTS, e o Gabriel
   achou forçado. O roteiro `oi` confere com o modelo de verdade.
+- **D-40 (18/12) · O post compartilhado é o anúncio.** Quem clica no anúncio do Porto Resort chega no Direct com o reel ou o
+  post como anexo, e às vezes sem o `referral` (a conversa das 09:11 de 18/12 veio assim). Antes isso virava `[anexo]`, e a
+  Duda respondia "me conta qual imóvel ou assunto": a pessoa não voltava. Agora reel, post e share viram `[publicação]`,
+  com a legenda quando a Meta manda (`payload.title`, cortada em 200 letras, sem URL). A Duda trata a publicação como o
+  anúncio: fala do imóvel desde o oi, e, sem saber qual é, cita os empreendimentos e pergunta qual a pessoa viu. A D-39 deixa
+  de dizer "não puxe o anúncio": o assunto de quem veio do anúncio é o imóvel dele, só sem pergunta da qualificação no oi.
+  Roteiros `anuncio-com-legenda` e `anuncio-sem-legenda` conferem com o modelo de verdade.
 
 Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
 

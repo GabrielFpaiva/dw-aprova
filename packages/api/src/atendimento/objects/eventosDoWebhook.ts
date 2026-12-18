@@ -13,7 +13,25 @@ export interface EventoDoInstagram {
 }
 
 /** O anexo vira texto, e a URL fica de fora: a foto pode ser documento pessoal (spec, regras da Larissa). */
-const ANEXOS: Record<string, string> = { image: '[foto]', audio: '[áudio]', video: '[vídeo]' }
+const ANEXOS: Record<string, string> = {
+	image: '[foto]',
+	audio: '[áudio]',
+	video: '[vídeo]',
+	file: '[arquivo]',
+}
+/** Legenda de post compartilhado que vai à Duda: o bastante para saber de que imóvel é. */
+const TAMANHO_DA_LEGENDA = 200
+
+/**
+ * O resto (reel, post, share) é publicação compartilhada: quem clica no anúncio do Direct chega assim, e às vezes sem o
+ * `referral`. A legenda, quando vem, diz de que imóvel é (D-40).
+ */
+const anexoEmTexto = ({ type, payload }: { type: string; payload?: { title?: unknown } }) => {
+	if (ANEXOS[type]) return ANEXOS[type]
+	// payload estranho não derruba a mensagem: só fica sem a legenda
+	const legenda = typeof payload?.title === 'string' ? payload.title.trim().slice(0, TAMANHO_DA_LEGENDA) : ''
+	return legenda ? `[publicação: ${JSON.stringify(legenda)}]` : '[publicação]'
+}
 
 const MensagemSchema = z.object({
 	sender: z.object({ id: z.string().min(1) }),
@@ -23,7 +41,14 @@ const MensagemSchema = z.object({
 		mid: z.string().min(1),
 		text: z.string().optional(),
 		is_echo: z.boolean().optional(),
-		attachments: z.array(z.object({ type: z.string() })).optional(),
+		attachments: z
+			.array(
+				z.object({
+					type: z.string(),
+					payload: z.object({ title: z.unknown() }).partial().nullish().catch(null),
+				}),
+			)
+			.optional(),
 		// o anúncio fica em `message.referral`; o `messaging[].referral` é o link ig.me, sem anúncio (nota "Duda Meta")
 		referral: z
 			.object({
@@ -46,7 +71,9 @@ const paraEvento = ({
 	timestamp,
 	message,
 }: z.infer<typeof MensagemSchema>): EventoDoInstagram | null => {
-	const anexos = (message.attachments ?? []).map(({ type }) => ANEXOS[type] ?? '[anexo]')
+	const anexos = (message.attachments ?? []).map(anexo =>
+		anexoEmTexto({ type: anexo.type, payload: anexo.payload ?? undefined }),
+	)
 	const texto = [message.text?.trim(), ...anexos].filter(Boolean).join(' ')
 	if (!texto) return null
 	const { referral } = message
