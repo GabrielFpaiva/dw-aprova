@@ -55,6 +55,13 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * correspondente que recebe processos é avisado pelo `PROCESSO_ATRIBUIDO`. Desligável como os outros.
 	 */
 	'CARTEIRA_RECEBIDA',
+	/**
+	 * A esteira automática (08/12/2026): o corretor que aceitou o lead e não registrou o primeiro contato no prazo é
+	 * cobrado, e com o prazo maior a gerente é avisada. Sai na hora (`TIPOS_SO_NA_HORA`).
+	 */
+	'LEAD_SEM_CONTATO',
+	/** A esteira automática tentou os corretores e ninguém aceitou: o lead volta à gerente. Sai na hora. */
+	'LEAD_DEVOLVIDO',
 ])
 
 /**

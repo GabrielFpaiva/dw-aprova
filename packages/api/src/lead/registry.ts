@@ -3,6 +3,7 @@ import {
 	DrizzleEnvioDoLeadRepository,
 	DrizzleLeadRepository,
 	EnvioDoLeadRepository,
+	EsteiraRepository,
 	LeadRepository,
 	MockEnvioDoLeadRepository,
 	MockLeadRepository,
@@ -11,17 +12,24 @@ import {
 	AbrirLead,
 	AceitarLead,
 	ApagarLeadSemContato,
+	AvisarGerenteSemContato,
 	CadastrarLeadPeloHub,
 	CapturarLead,
+	CobrarPrimeiroContato,
+	DefinirEsteira,
+	DefinirRecebimentoDeLeads,
 	DelegarTriagem,
+	DevolverLeadAGerente,
 	EncerrarSemPossibilidade,
 	EnviarLead,
+	EnviarLeadPelaEsteira,
 	LiberarContinuacao,
 	ListarLeads,
 	RecusarLead,
 	RegistrarContato,
 	RetomarTriagem,
 	TriarLead,
+	VerEsteira,
 	VincularLeadAoCliente,
 } from './usecases'
 
@@ -41,6 +49,15 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: RetomarTriagem, instance: RetomarTriagem },
 	{ token: TriarLead, instance: TriarLead },
 	{ token: VincularLeadAoCliente, instance: VincularLeadAoCliente },
+	// a esteira automática (08/12/2026): consulta sobre a fila, só Drizzle nos três modos, como as rotinas
+	{ token: EsteiraRepository, instance: EsteiraRepository },
+	{ token: VerEsteira, instance: VerEsteira },
+	{ token: DefinirEsteira, instance: DefinirEsteira },
+	{ token: DefinirRecebimentoDeLeads, instance: DefinirRecebimentoDeLeads },
+	{ token: EnviarLeadPelaEsteira, instance: EnviarLeadPelaEsteira },
+	{ token: DevolverLeadAGerente, instance: DevolverLeadAGerente },
+	{ token: CobrarPrimeiroContato, instance: CobrarPrimeiroContato },
+	{ token: AvisarGerenteSemContato, instance: AvisarGerenteSemContato },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

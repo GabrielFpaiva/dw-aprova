@@ -22,6 +22,8 @@ export const TIPOS_DA_G04 = [
 	'FOLLOW_UP',
 	'FORMULARIO_LIBERADO',
 	'CARTEIRA_RECEBIDA',
+	'LEAD_SEM_CONTATO',
+	'LEAD_DEVOLVIDO',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -94,6 +96,15 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Carteira recebida',
 		detalhe: 'O Gerente passou para você a carteira de outro corretor',
 	},
+	/** A esteira automática (08/12/2026): fora do pen, como o follow-up. */
+	LEAD_SEM_CONTATO: {
+		titulo: 'Lead sem primeiro contato',
+		detalhe: 'Um lead do rodízio foi aceito e o contato ainda não foi registrado; sempre na hora',
+	},
+	LEAD_DEVOLVIDO: {
+		titulo: 'Lead devolvido pelo rodízio',
+		detalhe: 'Ninguém aceitou um lead da esteira automática e ele voltou para você; sempre na hora',
+	},
 }
 
 /**
@@ -108,6 +119,9 @@ const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	FORMULARIO_LIBERADO: ['CORRETOR', 'GERENTE'],
 	// a carteira de outro corretor, na redistribuição (task 98)
 	CARTEIRA_RECEBIDA: ['CORRETOR'],
+	// a esteira automática (08/12/2026): a cobrança ao corretor e o aviso à gerente; a devolução, só à gerente
+	LEAD_SEM_CONTATO: ['CORRETOR', 'GERENTE'],
+	LEAD_DEVOLVIDO: ['GERENTE'],
 }
 
 /**

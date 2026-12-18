@@ -11,7 +11,8 @@ export interface EnvioDoLeadProps {
 	id: string
 	leadId: string
 	corretorId: string
-	enviadoPor: string
+	/** Nulo no envio da esteira automática (08/12/2026). */
+	enviadoPor: string | null
 	enviadaEm: Date
 	expiraEm: Date
 	aceitaEm: Date | null
@@ -30,9 +31,10 @@ export class EnvioDoLead extends AggregateRoot {
 		id: Id,
 		readonly leadId: Id,
 		readonly corretorId: Id,
-		readonly enviadoPor: Id,
+		/** Quem enviou; nulo no envio da esteira automática, que não tem pessoa por trás. */
+		readonly enviadoPor: Id | null,
 		readonly enviadaEm: Date,
-		readonly expiraEm: Date,
+		private prazo: Date,
 		private aceito: Date | null,
 		private recusado: Date | null,
 	) {
@@ -87,17 +89,63 @@ export class EnvioDoLead extends AggregateRoot {
 		)
 	}
 
+	/**
+	 * O envio da esteira automática (08/12/2026): sem pessoa que envia, com o prazo das regras da esteira (os 5 minutos
+	 * são a proposta inicial, e mudam na linha `esteira_de_leads`).
+	 */
+	static pelaEsteira({
+		leadId,
+		corretorId,
+		agora,
+		prazoMinutos,
+	}: {
+		leadId: string
+		corretorId: string
+		agora: Date
+		prazoMinutos: number
+	}): EnvioDoLead {
+		return new EnvioDoLead(
+			new Id(),
+			new Id(leadId),
+			new Id(corretorId),
+			null,
+			agora,
+			new Date(agora.getTime() + prazoMinutos * 60 * 1000),
+			null,
+			null,
+		)
+	}
+
 	static restore(props: EnvioDoLeadProps): EnvioDoLead {
 		return new EnvioDoLead(
 			new Id(props.id),
 			new Id(props.leadId),
 			new Id(props.corretorId),
-			new Id(props.enviadoPor),
+			props.enviadoPor ? new Id(props.enviadoPor) : null,
 			props.enviadaEm,
 			props.expiraEm,
 			props.aceitaEm,
 			props.recusadaEm,
 		)
+	}
+
+	get expiraEm(): Date {
+		return this.prazo
+	}
+
+	/** Da esteira automática, e não da gerente. */
+	get automatico(): boolean {
+		return this.enviadoPor === null
+	}
+
+	/**
+	 * O prazo acaba agora: o corretor do envio foi desativado e não aceita mais (esteira automática). O envio passa a
+	 * expirado para todo mundo que lê, e a esteira segue ao próximo. Só o que está aguardando; o resto fica como está.
+	 * O banco pede `expira_em > enviada_em`: o envio do mesmo milissegundo fica com o milissegundo seguinte.
+	 */
+	encerrarAntes(agora: Date): void {
+		if (!this.aguardando(agora)) return
+		this.prazo = new Date(Math.max(agora.getTime(), this.enviadaEm.getTime() + 1))
 	}
 
 	get aceitaEm(): Date | null {
@@ -112,7 +160,7 @@ export class EnvioDoLead extends AggregateRoot {
 	situacao(agora: Date): SituacaoDoEnvio {
 		if (this.aceito) return SituacaoDoEnvio.ACEITO
 		if (this.recusado) return SituacaoDoEnvio.RECUSADO
-		return agora.getTime() < this.expiraEm.getTime() ? SituacaoDoEnvio.AGUARDANDO : SituacaoDoEnvio.EXPIRADO
+		return agora.getTime() < this.prazo.getTime() ? SituacaoDoEnvio.AGUARDANDO : SituacaoDoEnvio.EXPIRADO
 	}
 
 	/** O envio vivo: o que impede outro envio do mesmo lead. */

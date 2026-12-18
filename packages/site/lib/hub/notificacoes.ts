@@ -165,6 +165,8 @@ export const TIPOS_DA_CENTRAL = [
 	'FOLLOW_UP',
 	'FORMULARIO_LIBERADO',
 	'CARTEIRA_RECEBIDA',
+	'LEAD_SEM_CONTATO',
+	'LEAD_DEVOLVIDO',
 ] as const
 export type TipoDaCentral = (typeof TIPOS_DA_CENTRAL)[number]
 
@@ -191,7 +193,14 @@ export const ASSUNTOS_DA_CENTRAL: Record<
 	},
 	clientes: {
 		rotulo: 'Clientes e leads',
-		tipos: ['LEAD_ENVIADO', 'INTERESSE_NOVO', 'CLIENTE_SEM_CONTATO', 'FOLLOW_UP'],
+		tipos: [
+			'LEAD_ENVIADO',
+			'LEAD_SEM_CONTATO',
+			'LEAD_DEVOLVIDO',
+			'INTERESSE_NOVO',
+			'CLIENTE_SEM_CONTATO',
+			'FOLLOW_UP',
+		],
 	},
 	negociacoes: { rotulo: 'Negociações', tipos: ['DESISTENCIA_AVISADA', 'NEGOCIACAO_CANCELADA'] },
 	equipe: {
@@ -230,6 +239,10 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	CLIENTE_SEM_CONTATO: 'CORRETOR',
 	FOLLOW_UP: 'CORRETOR',
 	CARTEIRA_RECEBIDA: 'CORRETOR',
+	// a esteira automática (08/12/2026): a cobrança é do corretor que aceitou (a gerente recebe o aviso de 3 h); o
+	// lead devolvido, da gerente, que manda à mão
+	LEAD_SEM_CONTATO: 'CORRETOR',
+	LEAD_DEVOLVIDO: 'GERENTE',
 	SOLICITACAO_ADMINISTRATIVA: 'GERENTE',
 	DESISTENCIA_AVISADA: 'GERENTE',
 	NEGOCIACAO_CANCELADA: 'AVISO',

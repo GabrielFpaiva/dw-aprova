@@ -1,2 +1,5 @@
+export * from './esteira'
 export * from './filaDoGerente'
+export * from './horarioDaEsteira'
 export * from './OrigemComercial'
+export * from './RegrasDaEsteira'

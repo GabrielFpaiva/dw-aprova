@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
-import { eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
+import { esteiraDeLeads, eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -137,15 +137,42 @@ describe('rotinas · constraints', () => {
 	 * A frequência faz parte do contrato, não é detalhe: o aviso de visita tem hora marcada, e
 	 * pendurá-lo na diária faria o corte de seis horas do consumidor descartar quase tudo.
 	 */
-	cron.it('o pg_cron tem os quatro jobs, no horário da spec', async () => {
+	cron.it('o pg_cron tem os cinco jobs, no horário da spec', async () => {
 		const jobs = await db.execute<{ jobname: string; schedule: string }>(
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)
 		expect(jobs.rows).toEqual([
+			// a esteira automática dos leads (0086): a cada minuto, e só chama a API com a esteira ligada
+			{ jobname: 'dw-esteira-de-leads', schedule: '* * * * *' },
 			{ jobname: 'dw-lembretes-de-visita', schedule: '*/10 * * * *' },
 			{ jobname: 'dw-reconsulta-de-credito', schedule: '*/30 * * * *' },
 			{ jobname: 'dw-reenvio-de-emails', schedule: '*/15 * * * *' },
 			{ jobname: 'dw-rotina-diaria', schedule: '0 11 * * *' },
 		])
+	})
+
+	/** A esteira automática (0086) nasce desligada, e o job dela não chama a API enquanto estiver. */
+	cron.it('o job da esteira só chama a API com a esteira ligada', async () => {
+		const jobs = await db.execute<{ command: string }>(
+			sql`select command from cron.job where jobname = 'dw-esteira-de-leads'`,
+		)
+		expect(jobs.rows[0]?.command).toContain('EXISTS (SELECT 1 FROM public.esteira_de_leads e WHERE e.ligada)')
+	})
+
+	it('a esteira nasce desligada, com os números da proposta de 08/12', async () => {
+		await truncar(['esteira_de_leads'])
+		await db.insert(esteiraDeLeads).values({})
+		const [linha] = await db.select().from(esteiraDeLeads)
+		expect(linha).toMatchObject({
+			ligada: false,
+			ligadaEm: null,
+			prazoDoAceiteMinutos: 5,
+			tentativas: 3,
+			abreAs: 8,
+			fechaAs: 20,
+			cobrancaMinutos: 60,
+			avisoAGerenteMinutos: 180,
+		})
+		await truncar(['esteira_de_leads'])
 	})
 })

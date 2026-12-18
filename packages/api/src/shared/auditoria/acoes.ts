@@ -701,6 +701,30 @@ export const DADOS_POR_ACAO = {
 		/** Respondida junto com esta eliminação, do mesmo lead (D-35, P1 da #421). */
 		junto: z.string().optional(),
 	}),
+	// esteira automática dos leads (08/12/2026) — a chave e o rodízio são da gerente e do próprio corretor; o resto é
+	// a rotina (autor SISTEMA)
+	definir_esteira: z.object({ ligada: z.boolean() }),
+	definir_recebimento_de_leads: z.object({ recebeLeads: z.boolean() }),
+	/** `tentativa` começa em 1; `doLink`, o corretor do link recebeu primeiro; `encerrado`, o envio do desativado. */
+	enviar_lead_pela_esteira: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		expiraEm: z.string(),
+		prazoMinutos: z.number(),
+		tentativa: z.number(),
+		doLink: z.boolean(),
+		encerrado: z.string().optional(),
+	}),
+	devolver_lead_a_gerente: z.object({ tentativas: z.number(), encerrado: z.string().optional() }),
+	/** `minutos`: os minutos do horário desde o aceite, quando a rotina viu. */
+	cobrar_primeiro_contato: z.object({ envioId: z.string(), corretorId: z.string(), minutos: z.number() }),
+	avisar_gerente_sem_contato: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		minutos: z.number(),
+	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),
 	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram

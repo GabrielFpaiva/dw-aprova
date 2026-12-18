@@ -28,7 +28,7 @@ export class MockEnvioDoLeadRepository extends EnvioDoLeadRepository {
 					id,
 					leadId: paraLeadId,
 					corretorId: envio.corretorId.value,
-					enviadoPor: envio.enviadoPor.value,
+					enviadoPor: envio.enviadoPor?.value ?? null,
 					enviadaEm: envio.enviadaEm,
 					expiraEm: envio.expiraEm,
 					aceitaEm: envio.aceitaEm,

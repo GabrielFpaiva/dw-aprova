@@ -2,6 +2,8 @@ import {
 	AbrirLead,
 	AceitarLead,
 	CadastrarLeadPeloHub,
+	DefinirEsteira,
+	DefinirRecebimentoDeLeads,
 	DelegarTriagem,
 	EncerrarSemPossibilidade,
 	EnviarLead,
@@ -11,6 +13,7 @@ import {
 	RegistrarContato,
 	RetomarTriagem,
 	TriarLead,
+	VerEsteira,
 	VincularLeadAoCliente,
 } from '@lead/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
@@ -110,4 +113,11 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.delete('/leads/:id/triagem/delegacao', RetomarTriagem, {
 		erros: { ...NAO_ENCONTRADO, TRIAGEM_NAO_DELEGADA: 409 },
 	})
+	/**
+	 * A esteira automática dos leads (08/12/2026): o corretor vê e muda a própria chave do rodízio; a gerente vê a de
+	 * todos, muda a de qualquer um e liga e desliga a esteira. Nasce desligada.
+	 */
+	rota.get('/esteira', VerEsteira)
+	rota.put('/esteira', DefinirEsteira)
+	rota.put('/esteira/rodizio/:id', DefinirRecebimentoDeLeads, { erros: { PESSOA_FORA_DO_RODIZIO: 422 } })
 }

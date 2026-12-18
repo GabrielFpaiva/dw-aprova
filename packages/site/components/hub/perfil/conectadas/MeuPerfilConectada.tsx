@@ -15,6 +15,7 @@ import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, AREAS_DO_FINANCEIRO, type A
 import { MeuPerfil } from '../MeuPerfil'
 import { type CampoDaSenha, Seguranca } from '../Seguranca'
 import { AlertasConectada } from './AlertasConectada'
+import { RodizioDeLeadsConectada } from './RodizioDeLeadsConectada'
 
 /** O que `GET /equipe/me` devolve (`MeuPerfilOutputSchema`, na API). A API de antes não traz `whatsapp`, `creci` e `cpf`. */
 interface PerfilLido {
@@ -167,6 +168,11 @@ export function MeuPerfilConectada({ iniciais }: { iniciais: string }) {
 			}
 			carteira={carteiraDoPerfil(papel, { leads, clientes, equipe, processos })}
 			preferencias={<AlertasConectada />}
+			rodizio={
+				papel === 'CORRETOR' || papel === 'GERENTE' ? (
+					<RodizioDeLeadsConectada gerente={papel === 'GERENTE' && !lido.noModoCorretor} />
+				) : undefined
+			}
 		/>
 	)
 }

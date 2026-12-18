@@ -150,6 +150,13 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	enviar_lead: { titulo: 'Lead enviado para aceite', tipo: 'LEAD_LIBERADO' },
 	aceitar_lead: { titulo: 'Lead aceito', tipo: 'LEAD_LIBERADO' },
 	recusar_lead: { titulo: 'Lead recusado', tipo: 'ACESSO_NEGADO' },
+	// a esteira automática dos leads (08/12/2026)
+	definir_esteira: { titulo: 'Esteira automática ligada ou desligada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	definir_recebimento_de_leads: { titulo: 'Rodízio de leads alterado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_lead_pela_esteira: { titulo: 'Lead enviado pelo rodízio', tipo: 'LEAD_LIBERADO' },
+	devolver_lead_a_gerente: { titulo: 'Lead devolvido à gerente pelo rodízio', tipo: 'ACESSO_NEGADO' },
+	cobrar_primeiro_contato: { titulo: 'Primeiro contato cobrado do corretor', tipo: 'LEAD_LIBERADO' },
+	avisar_gerente_sem_contato: { titulo: 'Gerente avisada: lead aceito sem contato', tipo: 'LEAD_LIBERADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
 	vincular_lead: { titulo: 'Lead da captura vinculado ao cliente', tipo: 'LEAD_LIBERADO' },

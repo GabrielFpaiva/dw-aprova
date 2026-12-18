@@ -908,6 +908,80 @@ const leadEnviado: Regra = async (evento, _autor, tx) => {
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
+/** O nome de quem o lead é: o do cliente, ou o que a pessoa deixou na captura. */
+async function nomeDoLead(evento: EventoPendente, tx: Transaction): Promise<string | null> {
+	const [linha] = await tx.select({ nome: lead.nome }).from(lead).where(eq(lead.id, evento.entidadeId))
+	if (!linha) return null
+	return evento.clienteId ? nomeDoCliente(evento.clienteId, tx) : (linha.nome ?? CLIENTE_SEM_NOME)
+}
+
+/** "1 h", "3 h", "90 min": os prazos da esteira como a pessoa lê. */
+function duracao(minutos: number): string {
+	return minutos % 60 === 0 ? `${minutos / 60} h` : `${minutos} min`
+}
+
+/**
+ * A esteira automática mandou o lead (08/12/2026): o aviso do envio da gerente (`LEAD_ENVIADO`), com o prazo da esteira
+ * no texto (os minutos vêm das regras, não do código).
+ */
+const leadEnviadoPelaEsteira: Regra = async (evento, _autor, tx) => {
+	const { corretorId, expiraEm, prazoMinutos } = evento.dados as {
+		corretorId: string
+		expiraEm: string
+		prazoMinutos: number
+	}
+	const nome = await nomeDoLead(evento, tx)
+	if (nome === null) return null
+	const [destino] = await tx.select({ papel: usuario.papel }).from(usuario).where(eq(usuario.id, corretorId))
+	const ondeAceita =
+		destino && papelVigente(destino.papel) === Papel.GERENTE ? ' · aceite no modo corretor' : ''
+	return {
+		tipo: 'LEAD_ENVIADO',
+		titulo: `Lead do rodízio · aceite em ${prazoMinutos} minutos`,
+		descricao: `${nome} · aceite em até ${prazoMinutos} minutos, até ${hora(new Date(expiraEm))}${ondeAceita}`,
+		destinatarios: [corretorId],
+	}
+}
+
+/** Ninguém aceitou no rodízio: o lead volta às gerentes, que mandam à mão. */
+const leadDevolvido: Regra = async (evento, _autor, tx) => {
+	const { tentativas } = evento.dados as { tentativas: number }
+	const nome = await nomeDoLead(evento, tx)
+	if (nome === null) return null
+	return {
+		tipo: 'LEAD_DEVOLVIDO',
+		titulo: 'Lead voltou para você · ninguém aceitou',
+		descricao: `${nome} · ${plural(tentativas, 'corretor tentado', 'corretores tentados')} no rodízio; envie a quem quiser`,
+		destinatarios: await gerentesAtivos(tx),
+	}
+}
+
+/** A cobrança do primeiro contato, ao corretor que aceitou o lead da esteira. */
+const primeiroContatoCobrado: Regra = async (evento, _autor, tx) => {
+	const { corretorId, minutos } = evento.dados as { corretorId: string; minutos: number }
+	const nome = await nomeDoLead(evento, tx)
+	if (nome === null) return null
+	return {
+		tipo: 'LEAD_SEM_CONTATO',
+		titulo: 'Registre o primeiro contato',
+		descricao: `${nome} · você aceitou há ${duracao(minutos)} (no horário) e o contato ainda não foi registrado`,
+		destinatarios: [corretorId],
+	}
+}
+
+/** O aviso às gerentes: o lead aceito segue sem contato, e ela decide se passa a outro. */
+const gerenteAvisadaSemContato: Regra = async (evento, _autor, tx) => {
+	const { corretorNome, minutos } = evento.dados as { corretorNome: string; minutos: number }
+	const nome = await nomeDoLead(evento, tx)
+	if (nome === null) return null
+	return {
+		tipo: 'LEAD_SEM_CONTATO',
+		titulo: 'Lead aceito sem contato',
+		descricao: `${nome} · ${corretorNome} aceitou há ${duracao(minutos)} (no horário) e não registrou o contato; passe a outro se precisar`,
+		destinatarios: await gerentesAtivos(tx),
+	}
+}
+
 /**
  * Task 98: quem recebe a carteira ou os processos de outra pessoa é avisado. A carteira do corretor vai pelo
  * `CARTEIRA_RECEBIDA` e leva à carteira dele (a B04); os processos do correspondente, pelo
@@ -1122,6 +1196,10 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	avisar_follow_up_do_dia: followUpDoDia,
 	aplicar_resultado_de_credito: resultadoDeCredito,
 	enviar_lead: leadEnviado,
+	enviar_lead_pela_esteira: leadEnviadoPelaEsteira,
+	devolver_lead_a_gerente: leadDevolvido,
+	cobrar_primeiro_contato: primeiroContatoCobrado,
+	avisar_gerente_sem_contato: gerenteAvisadaSemContato,
 	transferir_carteira: carteiraRecebida,
 	redistribuir_processos: processosRecebidos,
 	desativar_usuario: comAvisoDasOrfas(saidaComDestino),

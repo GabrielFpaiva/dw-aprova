@@ -1,5 +1,6 @@
 import { DrizzleFollowUpRepository, FollowUpRepository } from '@followup/repositories'
 import { Relogio, RelogioDoSistema } from '@hub/objects'
+import { EsteiraRepository } from '@lead/repositories'
 import { DrizzleRegrasOperacionais, RegrasOperacionais } from '@regra/repositories'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { Candidatos, DrizzleCandidatos } from './repositories'
@@ -8,6 +9,7 @@ import {
 	EnviarLembreteDeVisita,
 	RecolherAnexoAbandonado,
 	ReconsultarCreditoPendente,
+	RodarEsteira,
 	RodarLembretes,
 	RodarReenvio,
 	RodarRotinaDiaria,
@@ -33,6 +35,8 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: ReconsultarCreditoPendente, instance: ReconsultarCreditoPendente },
 	{ token: RodarRotinaDiaria, instance: RodarRotinaDiaria },
 	{ token: RodarReenvio, instance: RodarReenvio },
+	{ token: EsteiraRepository, instance: EsteiraRepository },
+	{ token: RodarEsteira, instance: RodarEsteira },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

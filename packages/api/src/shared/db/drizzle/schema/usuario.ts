@@ -55,6 +55,13 @@ export const usuario = pgTable(
 		 */
 		disponivel: boolean('disponivel').notNull().default(true),
 		/**
+		 * Quem está no rodízio da esteira automática dos leads (08/12/2026): o corretor liga e desliga no Hub, e a
+		 * gerente muda o de qualquer um (o dela também: ela entra se quiser). Separado de `disponivel`, que é o do
+		 * correspondente. Nasce `false`: ninguém recebe lead sozinho sem ter ligado. Só vale para `CORRETOR` e
+		 * `GERENTE` ativos; nos outros papéis a esteira não olha.
+		 */
+		recebeLeads: boolean('recebe_leads').notNull().default(false),
+		/**
 		 * CRECI, WhatsApp e CPF, copiados do convite no aceite (task 64). Sem `CHECK` que os exija do
 		 * corretor, como a decisão 15 pedia: o corretor de antes da 0051 não os tem, e quem vira
 		 * corretor pela troca de papel (`EditarPermissoes`) também não. Um `CHECK` recusaria

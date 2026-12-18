@@ -1,6 +1,7 @@
 export * from './DrizzleEnvioDoLeadRepository'
 export * from './DrizzleLeadRepository'
 export * from './EnvioDoLeadRepository'
+export * from './EsteiraRepository'
 export * from './LeadRepository'
 export * from './MockEnvioDoLeadRepository'
 export * from './MockLeadRepository'

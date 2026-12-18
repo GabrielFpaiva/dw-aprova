@@ -27,7 +27,7 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 			id: envio.id.value,
 			leadId: envio.leadId.value,
 			corretorId: envio.corretorId.value,
-			enviadoPor: envio.enviadoPor.value,
+			enviadoPor: envio.enviadoPor?.value ?? null,
 			enviadaEm: envio.enviadaEm,
 			expiraEm: envio.expiraEm,
 			aceitaEm: envio.aceitaEm,
@@ -38,7 +38,7 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 	async save(envio: EnvioDoLead, tx?: Transaction): Promise<void> {
 		await (tx ?? db)
 			.update(envioDeLead)
-			.set({ aceitaEm: envio.aceitaEm, recusadaEm: envio.recusadaEm })
+			.set({ aceitaEm: envio.aceitaEm, recusadaEm: envio.recusadaEm, expiraEm: envio.expiraEm })
 			.where(eq(envioDeLead.id, envio.id.value))
 	}
 

@@ -70,3 +70,9 @@ export const ENVIO_NA_LINHA = (agora: Date, responsavel: SQL): SQL => sql`(case
 	when envio.corretor_id = ${responsavel} then false
 	else ${agora.toISOString()}::timestamptz - envio.fim < make_interval(hours => ${ENVIO_RESPONDIDO_NA_LINHA_HORAS})
 end)`
+
+/**
+ * Quem enviou, na B02, quando quem enviou foi a esteira automática (08/12/2026): o envio dela não tem pessoa por
+ * trás (`enviado_por` nulo).
+ */
+export const ENVIADO_PELA_ESTEIRA = 'Rodízio automático'

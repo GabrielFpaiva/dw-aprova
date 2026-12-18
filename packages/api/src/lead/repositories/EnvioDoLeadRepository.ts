@@ -4,7 +4,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 /** Os envios de lead ao corretor (task 63), uma linha por envio. */
 export abstract class EnvioDoLeadRepository {
 	abstract insert(envio: EnvioDoLead, tx?: Transaction): Promise<void>
-	/** Grava a resposta (aceite ou recusa). O resto do envio não muda. */
+	/** Grava a resposta (aceite ou recusa) e o prazo, que só muda no envio que a esteira encerra antes (`encerrarAntes`). */
 	abstract save(envio: EnvioDoLead, tx?: Transaction): Promise<void>
 	abstract findById(id: string, tx?: Transaction): Promise<EnvioDoLead | null>
 	/**
