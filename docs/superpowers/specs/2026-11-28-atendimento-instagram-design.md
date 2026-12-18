@@ -249,6 +249,10 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   "O que você contar aqui é usado no seu atendimento com a DW…" e o link da `/privacidade`; o Gabriel pediu para tirar. A
   página continua no ar e diz o que a Duda guarda. Em 17/12 a `ATENDIMENTO_SO_ANUNCIO` também foi desligada no Render: quem viu o
   anúncio e escreveu pelo perfil chegava sem o anúncio e ficava sem resposta, e a Duda passou a responder todo mundo no Direct.
+- **D-39 (decisão do Gabriel, 17/12) · A primeira resposta é um oi.** "Oi, tudo bem? Aqui é a Duda, da DW." e "Como posso te
+  ajudar?", ou uma resposta curta se a pessoa já perguntou algo. Nenhuma pergunta da qualificação nessa primeira resposta, e
+  o anúncio de origem não é puxado se a pessoa não puxou: no anúncio do FGTS a Duda abria perguntando do FGTS, e o Gabriel
+  achou forçado. O roteiro `oi` confere com o modelo de verdade.
 
 Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
 

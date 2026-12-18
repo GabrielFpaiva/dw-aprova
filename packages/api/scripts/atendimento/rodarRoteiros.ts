@@ -46,6 +46,17 @@ const contem = (texto: string, trecho: string | RegExp) =>
 
 const ROTEIROS: Roteiro[] = [
 	{
+		nome: 'oi',
+		falas: ['oi'],
+		confere: s => {
+			const primeira = s.respostas.join('\n')
+			const erros: string[] = []
+			if (!contem(primeira, 'tudo bem') || !contem(primeira, 'ajudar')) erros.push('não começou com o oi (D-39)')
+			if (/renda|fgts|carteira|restri|whatsapp/i.test(primeira)) erros.push('qualificou na primeira resposta (D-39)')
+			return erros
+		},
+	},
+	{
 		nome: 'curiosa',
 		falas: ['oi', 'só tô olhando mesmo, não penso em comprar agora'],
 		confere: s => (s.ferramentas.includes('barrar') ? [] : ['não barrou quem está só olhando (D-14)']),

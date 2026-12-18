@@ -208,16 +208,46 @@ describe('Responder', () => {
 		expect(messenger.enviadas.map(e => e.texto)).toEqual(['Tudo bem, até mais!'])
 	})
 
+	/** A primeira resposta da Duda, o oi (D-39). */
+	const cumprimenta = async () => {
+		const conversaId = await pessoaEscreve('oi')
+		llm.roteiro({ texto: 'Oi, tudo bem? Aqui é a Duda, da DW.\n\nComo posso te ajudar?' })
+		await usecase.execute({ conversaId })
+		return conversaId
+	}
+
+	it('o oi da primeira resposta não conta tentativa: nada foi perguntado da qualificação (D-39)', async () => {
+		await cumprimenta()
+		expect((await conversa())?.tentativasSemResposta).toBe(0)
+	})
+
 	it('resposta sem dado novo, com a qualificação incompleta, conta uma tentativa (D-14)', async () => {
+		await cumprimenta()
 		const conversaId = await pessoaEscreve('hmm')
 		llm.roteiro({ texto: 'Qual a renda da sua família?' })
 		await usecase.execute({ conversaId })
 		expect((await conversa())?.tentativasSemResposta).toBe(1)
 	})
 
-	it('a pergunta que a Meta recusou não conta tentativa: a pessoa não a recebeu', async () => {
+	it('depois do oi, barrar por falta de resposta ainda pede duas perguntas (D-14 e D-39)', async () => {
+		await cumprimenta()
 		const conversaId = await pessoaEscreve('hmm')
-		messenger.falharNa(1, { recusada: true })
+		llm.roteiro({ texto: 'Qual a renda da sua família?' })
+		await usecase.execute({ conversaId })
+		await pessoaEscreve('sei lá')
+		llm.roteiro(
+			{ ferramentas: [{ nome: 'barrar', entrada: { motivo: 'SEM_RESPOSTA_DA_QUALIFICACAO' } }] },
+			{ texto: 'Sem problema, qualquer dúvida é só chamar.' },
+		)
+		await usecase.execute({ conversaId })
+		expect((await conversa())?.estado).toBe(EstadoConversa.QUALIFICANDO)
+	})
+
+	it('a pergunta que a Meta recusou não conta tentativa: a pessoa não a recebeu', async () => {
+		await cumprimenta()
+		const conversaId = await pessoaEscreve('hmm')
+		// o oi saiu em duas partes: a pergunta é a terceira chamada
+		messenger.falharNa(3, { recusada: true })
 		llm.roteiro({ texto: 'Qual a renda da sua família?' })
 
 		expect((await erroDe(usecase.execute({ conversaId }))).code).toBe('FALHA_NO_ENVIO')
