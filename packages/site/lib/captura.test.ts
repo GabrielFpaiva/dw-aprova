@@ -306,11 +306,9 @@ describe('captura · o texto de privacidade diz o que a exclusão apaga (D-35)',
 		'utf8',
 	).replace(/\s+/g, ' ')
 
-	it('quem ainda não é cliente tem o cadastro apagado quando o pedido é atendido; o prazo de 12 meses ainda não', () => {
+	it('quem ainda não é cliente tem o cadastro apagado quando o pedido é atendido ou depois do prazo sem contato (D-35)', () => {
 		expect(pagina).toContain(
-			'Quando o pedido de exclusão é atendido e você ainda não é cliente da DW, o cadastro é apagado, com as conversas ligadas a ele.',
+			'Se você ainda não é cliente da DW, o cadastro é apagado, com as conversas ligadas a ele, quando o pedido de exclusão é atendido ou depois de {MESES_DE_GUARDA} meses sem contato.',
 		)
-		// a guarda só apaga com LIMPEZA_DE_LEADS=apagar: até lá, a página não promete prazo
-		expect(pagina).not.toMatch(/12 meses/)
 	})
 })

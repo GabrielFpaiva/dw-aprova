@@ -13,6 +13,7 @@ import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
 import { APP, TELAS } from '@/lib/app'
 import { capturaLigada } from '@/lib/captura'
 import { WHATSAPP } from '@/lib/conteudo'
+import { MESES_DE_GUARDA } from '../../../../api/src/atendimento/objects/guarda'
 import '@/styles/campanha.css'
 
 export const metadata: Metadata = {
@@ -172,9 +173,9 @@ export default function SeuApartamento() {
 					</p>
 					<p>
 						Ao continuar, você solicita esse atendimento e será encaminhado ao WhatsApp. Para pedir
-						informações, correção ou exclusão do seu cadastro, <a href={WHATSAPP}>fale com a DW</a>. Quando o
-						pedido de exclusão é atendido e você ainda não é cliente da DW, o cadastro é apagado, com as
-						conversas ligadas a ele.
+						informações, correção ou exclusão do seu cadastro, <a href={WHATSAPP}>fale com a DW</a>. Se você
+						ainda não é cliente da DW, o cadastro é apagado, com as conversas ligadas a ele, quando o pedido
+						de exclusão é atendido ou depois de {MESES_DE_GUARDA} meses sem contato.
 					</p>
 					<p>
 						Com sua permissão, o Pixel da Meta mede visitas e cadastros nesta página por meio de cookies e
