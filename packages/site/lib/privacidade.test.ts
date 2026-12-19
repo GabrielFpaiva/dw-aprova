@@ -121,13 +121,16 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 		expect(texto).not.toContain('até a exclusão')
 	})
 
-	it('a guarda: com a última mensagem sai tudo o que a Duda anotou; o cadastro da equipe não tem prazo (D-32)', () => {
+	it('a guarda: com a última mensagem sai tudo o que a Duda anotou; o cadastro de quem não é cliente sai pelo mesmo prazo sem contato (D-32, D-35)', () => {
 		expect(texto).toContain('Quando a última mensagem sai, o resto da conversa sai junto')
 		expect(texto).toMatch(/cadastro que a equipe usa[^.]*continua/)
-		// a rotina só conta os leads até LIMPEZA_DE_LEADS=apagar: a página não promete prazo para o cadastro
-		expect(texto).toContain('Hoje ele não tem prazo para sair')
-		// os dois da guarda e o da conversa anônima do chat, que só sai pelo prazo
-		expect(texto.match(/12 meses/g)).toHaveLength(3)
+		// D-35: LIMPEZA_DE_LEADS=apagar ligada em 18/12, o cadastro de quem não é cliente sai pelo mesmo prazo
+		expect(texto).not.toContain('não tem prazo')
+		expect(texto).toContain(
+			`Se você ainda não é cliente da DW, ele é apagado depois de ${MESES_DE_GUARDA} meses sem contato`,
+		)
+		// as duas mensagens, os dois cadastros e a conversa anônima do chat, que só sai pelo prazo
+		expect(texto.match(/12 meses/g)).toHaveLength(5)
 	})
 
 	it('o cadastro nasce também na passagem para a equipe, com nome e WhatsApp (D-28), e a página diz nos dois lugares', () => {
