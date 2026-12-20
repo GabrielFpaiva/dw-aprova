@@ -44,7 +44,11 @@ export function RodizioDeLeads(props: RodizioDeLeadsProps) {
 				{props.gerente ? (
 					<Interruptor
 						titulo="Esteira automática"
-						detalhe="Desligada, nenhum lead sai sozinho; os que já estão na fila nunca saem sozinhos"
+						detalhe={
+							props.ligada
+								? 'Ligada, cada lead novo sai sozinho; os que já estavam na fila continuam com você'
+								: 'Desligada, nenhum lead sai sozinho; os que já estão na fila nunca saem sozinhos'
+						}
 						ligado={props.ligada}
 						desabilitado={props.salvando === 'esteira'}
 						aoAlternar={props.aoAlternarEsteira}
