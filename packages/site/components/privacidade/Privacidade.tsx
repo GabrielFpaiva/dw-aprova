@@ -146,8 +146,8 @@ export function Privacidade() {
 				que a equipe usa para falar com você, com o seu nome, o seu WhatsApp e o resumo do que você contou,
 				continua. Se você ainda não é cliente da DW, ele é apagado depois de {MESES_DE_GUARDA} meses sem
 				contato, com a conversa ligada a ele. Contato é uma mensagem sua ou da equipe na conversa, um cadastro
-				novo seu, um pedido seu sobre os seus dados ou qualquer coisa que alguém da equipe faça no cadastro. Ele
-				também é apagado antes, quando a equipe atende um pedido de exclusão seu.
+				novo seu, um pedido seu sobre os seus dados ou qualquer coisa que alguém da equipe faça no cadastro.
+				Ele também é apagado antes, quando a equipe atende um pedido de exclusão seu.
 			</p>
 
 			<h2>Seus direitos</h2>
