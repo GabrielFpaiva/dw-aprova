@@ -260,6 +260,10 @@ A primeira mensagem de quem veio do anúncio traz `message.referral` com `ad_id`
   anúncio: fala do imóvel desde o oi, e, sem saber qual é, cita os empreendimentos e pergunta qual a pessoa viu. A D-39 deixa
   de dizer "não puxe o anúncio": o assunto de quem veio do anúncio é o imóvel dele, só sem pergunta da qualificação no oi.
   Roteiros `anuncio-com-legenda` e `anuncio-sem-legenda` conferem com o modelo de verdade.
+- **D-41 (decisão do Gabriel, 20/12) · A Duda não conta o que falta no cadastro dos imóveis.** No teste do chat no site, ela
+  respondeu "O Porto Resort e o Vila Real estão sem bairro informado" e "não tenho parcela, quartos nem metragem preenchidos".
+  Agora, no Direct, no site e no app, o dado que não veio (parcela, quartos, metragem, entrega ou bairro) é só "o corretor passa
+  essa informação", sem dizer que falta nem em quais empreendimentos.
 
 Em aberto, antes de ligar a Duda (revisão da Vigia na #419):
 

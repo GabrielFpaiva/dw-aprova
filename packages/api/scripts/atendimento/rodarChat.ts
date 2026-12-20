@@ -19,6 +19,16 @@ const IMOVEIS = JSON.stringify([
 		metragem: null,
 		entrega: 'Pronto para morar',
 	},
+	// como o Porto Resort e o Vila Real em produção: a Duda não pode dizer que falta (D-41)
+	{
+		id: '7d0c4f0e-4a53-4f0e-9a51-0d5d2f1f0a02',
+		nome: 'Residencial Sem Ficha',
+		bairro: null,
+		parcela_a_partir_de: null,
+		quartos: null,
+		metragem: null,
+		entrega: null,
+	},
 ])
 const RESULTADOS: Record<string, string> = {
 	listar_imoveis: IMOVEIS,
@@ -30,6 +40,7 @@ const RESULTADOS: Record<string, string> = {
 
 const ROTEIROS: { canal: Canal.SITE | Canal.APP; falas: string[] }[] = [
 	{ canal: Canal.SITE, falas: ['Oi, tem apartamento em Mangabeira?', 'qual o tamanho e o preço total?'] },
+	{ canal: Canal.SITE, falas: ['quais empreendimentos vocês têm? onde ficam e quanto é a parcela?'] },
 	{ canal: Canal.SITE, falas: ['tô com o nome sujo, consigo financiar?', 'mas no meu caso, devo 3 mil'] },
 	{
 		canal: Canal.SITE,
