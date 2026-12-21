@@ -1,4 +1,4 @@
-import { PaperPlaneRight } from '@phosphor-icons/react'
+import { PaperPlaneRight, WhatsappLogo } from '@phosphor-icons/react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 import {
@@ -8,10 +8,22 @@ import {
 	TAMANHO_DA_MENSAGEM,
 } from '../lib/duda'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
-import { Botao, BotaoLink } from '../ui/Botao'
+import { Botao } from '../ui/Botao'
 import { Apoio, Titulo } from '../ui/Tela'
 
 const PARA_FORA = { target: '_blank', rel: 'noopener noreferrer' }
+
+/** A foto da Duda ao lado da fala dela, para a pessoa ver que quem responde é a assistente (Gabriel, 21/12). */
+function FotoDaDuda({ visivel }: { visivel: boolean }) {
+	// no meio de um grupo de falas dela, o espaço fica e a foto não repete
+	return visivel ? (
+		<img src="/mascote/duda-rosto.png" alt="" className="size-8 shrink-0 rounded-full" />
+	) : (
+		<span className="size-8 shrink-0" aria-hidden="true" />
+	)
+}
+
+const FALA = 'max-w-[85%] whitespace-pre-wrap break-words rounded-campo px-4 py-3 text-corpo text-ink'
 
 /**
  * O aviso antes da conversa. A Apple (5.1.2(i)) pede dizer para onde o dado vai e ter a permissão antes de mandá-lo a uma IA
@@ -49,7 +61,7 @@ export function AvisoDaDuda({ aoAceitar, aoIr }: { aoAceitar: () => void; aoIr: 
 	)
 }
 
-/** A conversa. O WhatsApp fica sempre no pé, e embaixo da fala quando a Duda chama ou não consegue responder. */
+/** A conversa. O WhatsApp aparece embaixo da fala quando a Duda chama ou não consegue responder. */
 export function Duda({
 	conversa,
 	urlDoWhatsapp,
@@ -89,32 +101,50 @@ export function Duda({
 				aria-label="Conversa com a Duda"
 				className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-3"
 			>
-				<p className="max-w-[85%] self-start rounded-campo bg-surface px-4 py-3 text-corpo text-ink">
-					Oi! Sou a Duda. Pode perguntar sobre os imóveis da DW ou sobre como comprar o seu.
-				</p>
-				{conversa.falas.map((fala, i) => (
-					<div
+				<div className="flex items-start gap-2">
+					<FotoDaDuda visivel />
+					<p className={`${FALA} bg-surface`}>
+						Oi! Sou a Duda. Pode perguntar sobre os imóveis da DW ou sobre como comprar o seu.
+					</p>
+				</div>
+				{conversa.falas.map((fala, i) =>
+					fala.de === 'pessoa' ? (
 						// biome-ignore lint/suspicious/noArrayIndexKey: a lista só cresce no fim
-						key={i}
-						className={`flex flex-col gap-2 ${fala.de === 'pessoa' ? 'items-end' : 'items-start'}`}
-					>
-						<p
-							className={`max-w-[85%] whitespace-pre-wrap break-words rounded-campo px-4 py-3 text-corpo text-ink ${fala.de === 'pessoa' ? 'bg-green-soft' : 'bg-surface'}`}
-						>
-							<span className="sr-only">{fala.de === 'pessoa' ? 'Você: ' : 'Duda: '}</span>
-							{fala.texto}
-						</p>
-						{fala.whatsapp && (
-							<BotaoLink href={urlDoWhatsapp} {...PARA_FORA} tamanho="pequeno">
-								Continuar no WhatsApp
-							</BotaoLink>
-						)}
-					</div>
-				))}
+						<div key={i} className="flex flex-col items-end">
+							<p className={`${FALA} bg-green-soft`}>
+								<span className="sr-only">Você: </span>
+								{fala.texto}
+							</p>
+						</div>
+					) : (
+						// biome-ignore lint/suspicious/noArrayIndexKey: a lista só cresce no fim
+						<div key={i} className="flex items-start gap-2">
+							{/* a abertura conta como a fala de antes da primeira */}
+							<FotoDaDuda visivel={(conversa.falas[i - 1]?.de ?? 'pessoa') === 'pessoa'} />
+							<div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+								<p className={`${FALA} bg-surface`}>
+									<span className="sr-only">Duda: </span>
+									{fala.texto}
+								</p>
+								{fala.whatsapp && (
+									<a
+										href={urlDoWhatsapp}
+										{...PARA_FORA}
+										aria-label="Continuar no WhatsApp"
+										className="flex min-h-12 items-center gap-1.5 font-bold text-corpo text-green-dark underline"
+									>
+										<WhatsappLogo weight="fill" size={20} aria-hidden="true" />
+										WhatsApp
+									</a>
+								)}
+							</div>
+						</div>
+					),
+				)}
 				{esperando && <p className="text-ink-soft text-nota">A Duda está escrevendo…</p>}
 				<div ref={fim} />
 			</div>
-			<form onSubmit={enviar} className="flex shrink-0 items-center gap-2 px-6 pt-2">
+			<form onSubmit={enviar} className="flex shrink-0 items-center gap-2 px-6 pt-2 pb-3">
 				<input
 					aria-label="Sua mensagem"
 					placeholder="Escreva sua dúvida"
@@ -134,13 +164,6 @@ export function Duda({
 					<PaperPlaneRight weight="bold" size={22} aria-hidden="true" />
 				</button>
 			</form>
-			<a
-				href={urlDoWhatsapp}
-				{...PARA_FORA}
-				className="flex h-12 shrink-0 items-center justify-center font-bold text-green-dark text-nota underline"
-			>
-				Falar com uma pessoa no WhatsApp
-			</a>
 			<BarraDeBaixo ativa="duda" aoIr={aoIr} />
 		</main>
 	)

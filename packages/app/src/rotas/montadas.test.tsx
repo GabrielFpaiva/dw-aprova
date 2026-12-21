@@ -870,9 +870,30 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			;(await esperarAte(() => botao(raiz, 'Concordo e quero conversar'))).click()
 			await escrever(raiz, 'oi')
 			const link = await esperarAte(() =>
-				[...raiz.querySelectorAll('a')].find(a => a.textContent === 'Continuar no WhatsApp'),
+				[...raiz.querySelectorAll('a')].find(a => a.getAttribute('aria-label') === 'Continuar no WhatsApp'),
 			)
 			await esperarAte(() => link.href.startsWith('https://wa.me/5583999124477?text='))
+			await desmontar()
+		})
+
+		it('o WhatsApp só aparece embaixo da fala da Duda, e a foto dela marca quem fala (Gabriel, 21/12)', async () => {
+			const { api } = apiDaDuda(async () => ({
+				sessao: 's1',
+				respostas: ['Temos sim.', 'Quer ver?'],
+				whatsapp: false,
+			}))
+			const { raiz, desmontar } = await montarEm('/duda', api)
+			;(await esperarAte(() => botao(raiz, 'Concordo e quero conversar'))).click()
+			await esperarAte(() => raiz.querySelector('[aria-label="Sua mensagem"]'))
+			// sem o link fixo do pé: a tela nova não tem WhatsApp nenhum
+			expect(raiz.textContent).not.toContain('Falar com uma pessoa no WhatsApp')
+			expect([...raiz.querySelectorAll('a')].some(a => a.href.includes('wa.me'))).toBe(false)
+			// a abertura é da Duda e leva a foto
+			expect(raiz.querySelectorAll('img[src="/mascote/duda-rosto.png"]')).toHaveLength(1)
+			await escrever(raiz, 'tem apartamento?')
+			await esperarAte(() => raiz.textContent?.includes('Quer ver?'))
+			// as duas falas seguidas dela levam uma foto só, como um grupo
+			expect(raiz.querySelectorAll('img[src="/mascote/duda-rosto.png"]')).toHaveLength(2)
 			await desmontar()
 		})
 
