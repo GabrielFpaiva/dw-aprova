@@ -46,7 +46,7 @@ describe('rotas das rotinas', () => {
 			'/rotinas/diaria',
 			'/rotinas/reenvio',
 			'/rotinas/reconsulta-de-credito',
-			'/rotinas/esteira',
+			'/rotinas/distribuicao',
 		]) {
 			expect((await chamar(caminho)).status).toBe(401)
 		}
@@ -66,12 +66,12 @@ describe('rotas das rotinas', () => {
 		expect(await resposta.json()).toEqual({ error: 'ROTINAS_DESLIGADAS' })
 	})
 
-	/** A esteira automática (0086) nasce desligada: com o token certo, responde sem mexer em nada. */
-	it('a esteira, desligada, responde sem fazer nada', async () => {
-		await truncar(['esteira_de_leads'])
-		const esteira = await chamar('/rotinas/esteira', { 'x-rotinas-token': TOKEN })
-		expect(esteira.status).toBe(200)
-		expect(await esteira.json()).toMatchObject({ ligada: false, matriculados: 0, enviados: 0 })
+	/** A distribuição automática (0086) nasce desligada: com o token certo, responde sem mexer em nada. */
+	it('a distribuição, desligada, responde sem fazer nada', async () => {
+		await truncar(['distribuicao_de_leads'])
+		const distribuicao = await chamar('/rotinas/distribuicao', { 'x-rotinas-token': TOKEN })
+		expect(distribuicao.status).toBe(200)
+		expect(await distribuicao.json()).toMatchObject({ ligada: false, matriculados: 0, enviados: 0 })
 	})
 
 	it('token certo executa e devolve as contagens', async () => {

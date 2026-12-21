@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
-import { esteiraDeLeads, eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
+import { distribuicaoDeLeads, eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -142,8 +142,8 @@ describe('rotinas · constraints', () => {
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)
 		expect(jobs.rows).toEqual([
-			// a esteira automática dos leads (0086): a cada minuto, e só chama a API com a esteira ligada
-			{ jobname: 'dw-esteira-de-leads', schedule: '* * * * *' },
+			// a distribuição automática dos leads (0086): a cada minuto, e só chama a API com a distribuição ligada
+			{ jobname: 'dw-distribuicao-de-leads', schedule: '* * * * *' },
 			{ jobname: 'dw-lembretes-de-visita', schedule: '*/10 * * * *' },
 			{ jobname: 'dw-reconsulta-de-credito', schedule: '*/30 * * * *' },
 			{ jobname: 'dw-reenvio-de-emails', schedule: '*/15 * * * *' },
@@ -151,18 +151,20 @@ describe('rotinas · constraints', () => {
 		])
 	})
 
-	/** A esteira automática (0086) nasce desligada, e o job dela não chama a API enquanto estiver. */
-	cron.it('o job da esteira só chama a API com a esteira ligada', async () => {
+	/** A distribuição automática (0086) nasce desligada, e o job dela não chama a API enquanto estiver. */
+	cron.it('o job da distribuição só chama a API com a distribuição ligada', async () => {
 		const jobs = await db.execute<{ command: string }>(
-			sql`select command from cron.job where jobname = 'dw-esteira-de-leads'`,
+			sql`select command from cron.job where jobname = 'dw-distribuicao-de-leads'`,
 		)
-		expect(jobs.rows[0]?.command).toContain('EXISTS (SELECT 1 FROM public.esteira_de_leads e WHERE e.ligada)')
+		expect(jobs.rows[0]?.command).toContain(
+			'EXISTS (SELECT 1 FROM public.distribuicao_de_leads e WHERE e.ligada)',
+		)
 	})
 
-	it('a esteira nasce desligada, com os números da proposta de 08/12', async () => {
-		await truncar(['esteira_de_leads'])
-		await db.insert(esteiraDeLeads).values({})
-		const [linha] = await db.select().from(esteiraDeLeads)
+	it('a distribuição nasce desligada, com os números da proposta de 08/12 e os de 21/12', async () => {
+		await truncar(['distribuicao_de_leads'])
+		await db.insert(distribuicaoDeLeads).values({})
+		const [linha] = await db.select().from(distribuicaoDeLeads)
 		expect(linha).toMatchObject({
 			ligada: false,
 			ligadaEm: null,
@@ -172,7 +174,27 @@ describe('rotinas · constraints', () => {
 			fechaAs: 20,
 			cobrancaMinutos: 60,
 			avisoAGerenteMinutos: 180,
+			perdidosParaPausar: 2,
+			semNinguemMinutos: 10,
 		})
-		await truncar(['esteira_de_leads'])
+		await truncar(['distribuicao_de_leads'])
+	})
+
+	it('a distribuição recusa números fora da faixa da saída automática e do "ninguém disponível"', async () => {
+		await truncar(['distribuicao_de_leads'])
+		for (const numeros of [
+			{ perdidosParaPausar: 0 },
+			{ perdidosParaPausar: 21 },
+			{ semNinguemMinutos: 0 },
+			{ semNinguemMinutos: 241 },
+		]) {
+			const erro = await db
+				.insert(distribuicaoDeLeads)
+				.values(numeros)
+				.then(() => null)
+				.catch((e: unknown) => e)
+			expect(erro).not.toBeNull()
+		}
+		await truncar(['distribuicao_de_leads'])
 	})
 })

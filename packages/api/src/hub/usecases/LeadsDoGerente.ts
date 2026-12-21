@@ -94,7 +94,13 @@ export const LeadsDoGerenteOutputSchema = z.object({
 			origem: z.string().nullable(),
 			/** O último envio ao corretor que não foi aceito (task 63), pelo relógio da leitura. */
 			envio: z
-				.object({ situacao: z.enum(SITUACOES_DO_ENVIO_NA_FILA), corretor: z.string(), expiraEm: z.date() })
+				.object({
+					situacao: z.enum(SITUACOES_DO_ENVIO_NA_FILA),
+					corretor: z.string(),
+					expiraEm: z.date(),
+					/** O envio da distribuição automática (21/12): a tentativa e de quantas; nulo no da gerente. */
+					distribuicao: z.object({ tentativa: z.number(), de: z.number() }).nullable(),
+				})
 				.nullable(),
 			/** Sem envio aguardando: a A02 oferece "Enviar"/"Redistribuir". */
 			podeEnviar: z.boolean(),

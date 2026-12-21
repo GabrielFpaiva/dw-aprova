@@ -11,6 +11,8 @@ export interface AlvoDaNotificacao {
 	entidade: string
 	entidadeId: string
 	clienteId: string | null
+	/** O tipo, para o alvo que leva a telas diferentes conforme o aviso (a pausa da distribuição, na `usuario`). */
+	tipo?: string
 }
 
 /**
@@ -43,6 +45,8 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			return '/dwhub'
 		// quem recebeu a carteira ou os processos de outra pessoa (task 98): a lista dele
 		case 'usuario':
+			// a pausa da distribuição automática (21/12): o selo da barra está em toda tela; a lista de leads é onde o envio chega
+			if (alvo.tipo === 'DISTRIBUICAO_PAUSADA') return gerenteOuCorretor ? '/dwhub/leads' : '/dwhub'
 			if (papel === Papel.CORRETOR) return '/dwhub/clientes'
 			return papel === Papel.CORRESPONDENTE ? '/dwhub/financiamentos' : '/dwhub'
 		case 'financeiro':

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { dentroDoHorario, minutosNoHorario } from './horarioDaEsteira'
-import { REGRAS_DA_ESTEIRA_PADRAO } from './RegrasDaEsteira'
+import { dentroDoHorario, minutosNoHorario, proximaAbertura } from './horarioDaDistribuicao'
+import { REGRAS_DA_DISTRIBUICAO_PADRAO } from './RegrasDaDistribuicao'
 
 /** A hora de João Pessoa (-03:00), para os testes lerem como a pessoa lê. */
 const em = (texto: string) => new Date(`${texto}-03:00`)
-const horario = REGRAS_DA_ESTEIRA_PADRAO
+const horario = REGRAS_DA_DISTRIBUICAO_PADRAO
 
-describe('horário da esteira · das 8 h às 20 h, todos os dias', () => {
+describe('horário da distribuição · das 8 h às 20 h, todos os dias', () => {
 	it('8h em ponto está dentro; 20h em ponto já está fora', () => {
 		expect(dentroDoHorario(em('2026-12-10T08:00:00'), horario)).toBe(true)
 		expect(dentroDoHorario(em('2026-12-10T19:59:59'), horario)).toBe(true)
@@ -50,5 +50,19 @@ describe('minutos no horário · o relógio da cobrança', () => {
 		const t = em('2026-12-10T10:00:00')
 		expect(minutosNoHorario(t, t, horario)).toBe(0)
 		expect(minutosNoHorario(t, em('2026-12-10T09:00:00'), horario)).toBe(0)
+	})
+})
+
+describe('próxima abertura · a volta da pausa até amanhã e da pausa automática', () => {
+	it('de dia, a abertura de amanhã', () => {
+		expect(proximaAbertura(em('2026-12-10T15:00:00'), horario)).toEqual(em('2026-12-11T08:00:00'))
+	})
+
+	it('de noite, depois da meia-noite, a abertura do mesmo dia', () => {
+		expect(proximaAbertura(em('2026-12-11T02:00:00'), horario)).toEqual(em('2026-12-11T08:00:00'))
+	})
+
+	it('em cima da abertura, a do dia seguinte', () => {
+		expect(proximaAbertura(em('2026-12-11T08:00:00'), horario)).toEqual(em('2026-12-12T08:00:00'))
 	})
 })

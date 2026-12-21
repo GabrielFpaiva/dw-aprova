@@ -48,7 +48,11 @@ export const ENVIO_RESPONDIDO_NA_LINHA_HORAS = 24
  */
 export const ULTIMO_ENVIO_DO_LEAD = (agora: Date): SQL => sql`left join lateral (
 	select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
-		coalesce(e.recusada_em, e.expira_em) as fim
+		coalesce(e.recusada_em, e.expira_em) as fim,
+		-- a distribuição automática (21/12): o envio dela e qual tentativa ele é, para a A02 dizer "2 de 3"
+		e.enviado_por is null as automatico,
+		(select count(*) from envio_de_lead t
+			where t.lead_id = e.lead_id and t.enviado_por is null and t.ordem <= e.ordem) as tentativa
 	from envio_de_lead e join usuario ue on ue.id = e.corretor_id
 	where e.lead_id = l.id
 	order by e.ordem desc
@@ -72,7 +76,7 @@ export const ENVIO_NA_LINHA = (agora: Date, responsavel: SQL): SQL => sql`(case
 end)`
 
 /**
- * Quem enviou, na B02, quando quem enviou foi a esteira automática (08/12/2026): o envio dela não tem pessoa por
- * trás (`enviado_por` nulo).
+ * Quem enviou, na B02, quando quem enviou foi a distribuição automática (08/12/2026; o nome é de 21/12): o envio dela não
+ * tem pessoa por trás (`enviado_por` nulo).
  */
-export const ENVIADO_PELA_ESTEIRA = 'Rodízio automático'
+export const ENVIADO_PELA_DISTRIBUICAO = 'Distribuição automática'

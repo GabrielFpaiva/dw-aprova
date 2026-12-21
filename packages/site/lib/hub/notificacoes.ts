@@ -75,6 +75,8 @@ export function destinoDaNotificacao(alvo: Alvo, papel: Papel): string | null {
 			return corretorOuGerente(papel) ? '/dwhub/follow-ups' : null
 		// quem recebeu a carteira ou os processos de outra pessoa (task 98): a lista dele
 		case 'usuario':
+			// a pausa da distribuição automática (21/12): leva à lista de leads, onde o envio chega
+			if (alvo.tipo === 'DISTRIBUICAO_PAUSADA') return corretorOuGerente(papel) ? '/dwhub/leads' : null
 			if (papel === 'CORRETOR') return '/dwhub/clientes'
 			return papel === 'CORRESPONDENTE' ? '/dwhub/financiamentos' : null
 		case 'interesse':
@@ -167,6 +169,7 @@ export const TIPOS_DA_CENTRAL = [
 	'CARTEIRA_RECEBIDA',
 	'LEAD_SEM_CONTATO',
 	'LEAD_DEVOLVIDO',
+	'DISTRIBUICAO_PAUSADA',
 ] as const
 export type TipoDaCentral = (typeof TIPOS_DA_CENTRAL)[number]
 
@@ -197,6 +200,7 @@ export const ASSUNTOS_DA_CENTRAL: Record<
 			'LEAD_ENVIADO',
 			'LEAD_SEM_CONTATO',
 			'LEAD_DEVOLVIDO',
+			'DISTRIBUICAO_PAUSADA',
 			'INTERESSE_NOVO',
 			'CLIENTE_SEM_CONTATO',
 			'FOLLOW_UP',
@@ -239,10 +243,11 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	CLIENTE_SEM_CONTATO: 'CORRETOR',
 	FOLLOW_UP: 'CORRETOR',
 	CARTEIRA_RECEBIDA: 'CORRETOR',
-	// a esteira automática (08/12/2026): a cobrança é do corretor que aceitou (a gerente recebe o aviso de 3 h); o
-	// lead devolvido, da gerente, que manda à mão
+	// a distribuição automática (08/12/2026): a cobrança é do corretor que aceitou (a gerente recebe o aviso de 3 h); o
+	// lead devolvido, da gerente, que manda à mão; a saída por falta de resposta, do corretor, que volta quando puder
 	LEAD_SEM_CONTATO: 'CORRETOR',
 	LEAD_DEVOLVIDO: 'GERENTE',
+	DISTRIBUICAO_PAUSADA: 'CORRETOR',
 	SOLICITACAO_ADMINISTRATIVA: 'GERENTE',
 	DESISTENCIA_AVISADA: 'GERENTE',
 	NEGOCIACAO_CANCELADA: 'AVISO',

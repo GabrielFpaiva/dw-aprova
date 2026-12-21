@@ -701,12 +701,19 @@ export const DADOS_POR_ACAO = {
 		/** Respondida junto com esta eliminação, do mesmo lead (D-35, P1 da #421). */
 		junto: z.string().optional(),
 	}),
-	// esteira automática dos leads (08/12/2026) — a chave e o rodízio são da gerente e do próprio corretor; o resto é
-	// a rotina (autor SISTEMA)
-	definir_esteira: z.object({ ligada: z.boolean() }),
-	definir_recebimento_de_leads: z.object({ recebeLeads: z.boolean() }),
+	// distribuição automática dos leads (08/12/2026, refeita em 21/12) — a pausa é do próprio corretor e da gerente; o
+	// resto é a rotina (autor SISTEMA)
+	/** Uma por corretor; `pausadaAte` nulo é a volta; `pausadaPor`, quem tinha pausado, quando estava pausado. */
+	definir_pausa_na_distribuicao: z.object({
+		opcao: z.enum(['UMA_HORA', 'ATE_AMANHA', 'VOLTAR']),
+		pausadaAte: z.string().nullable(),
+		estavaPausada: z.boolean(),
+		pausadaPor: z.string().nullable().optional(),
+	}),
+	/** `perdidos`: os envios seguidos sem resposta; `pausadaAte`, a próxima abertura. */
+	pausar_por_falta_de_resposta: z.object({ perdidos: z.number(), pausadaAte: z.string() }),
 	/** `tentativa` começa em 1; `doLink`, o corretor do link recebeu primeiro; `encerrado`, o envio do desativado. */
-	enviar_lead_pela_esteira: z.object({
+	enviar_lead_pela_distribuicao: z.object({
 		envioId: z.string(),
 		corretorId: z.string(),
 		corretorNome: z.string(),

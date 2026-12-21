@@ -187,6 +187,18 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(
 			alvoDoEvento(evento('declarar_estado_civil', { de: null, para: 'CASADO' }, 'Ana Paula', 'cliente')),
 		).toBe('Ana Paula · para Casado(a)')
+		// a distribuição automática (21/12): os passos da rotina dela levam o nome dela
+		expect(
+			autorDoEvento({
+				autor: null,
+				papel: null,
+				autorTipo: 'SISTEMA',
+				acao: 'enviar_lead_pela_distribuicao',
+			}),
+		).toEqual({ nome: 'Distribuição automática', perfil: null })
+		expect(
+			autorDoEvento({ autor: null, papel: null, autorTipo: 'SISTEMA', acao: 'rodar_rotina_diaria' }).nome,
+		).toBe('Sistema')
 		expect(autorDoEvento({ autor: null, papel: null, autorTipo: 'CLIENTE' })).toEqual({
 			nome: 'Cliente',
 			perfil: 'pelo app',

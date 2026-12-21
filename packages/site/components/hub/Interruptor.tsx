@@ -1,4 +1,4 @@
-/** Uma linha com título, detalhe e o interruptor (C06; também o rodízio de leads do perfil). */
+/** Uma linha com título, detalhe e o interruptor (C06). */
 export function Interruptor(props: {
 	titulo: string
 	detalhe: string

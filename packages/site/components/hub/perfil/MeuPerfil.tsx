@@ -37,8 +37,6 @@ export interface MeuPerfilProps {
 	carteira?: { rotulo: string; valor: string }[]
 	/** Os alertas por e-mail (antes a G04, em `/dwhub/alertas`), com o salvar deles. */
 	preferencias?: ReactNode
-	/** O rodízio da esteira automática dos leads (08/12/2026): do corretor e da gerente. */
-	rodizio?: ReactNode
 }
 
 /** Com DDD: o `TelefoneSchema` da API pede 10 ou 11 dígitos (a máscara não deixa passar de 11). */
@@ -115,7 +113,6 @@ export function MeuPerfil(props: MeuPerfilProps) {
 						<ListaDados dados={props.carteira} />
 					</Painel>
 				) : null}
-				{props.rodizio}
 				{props.preferencias}
 			</div>
 		</TelaHub>

@@ -338,8 +338,9 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			/>
 			{props.enviados?.length ? (
 				<Painel
-					titulo="Enviados pelo Gerente"
-					subtitulo="Aceite em até 5 minutos; sem resposta, o lead volta para o Gerente"
+					// 21/12: o envio pode vir da gerente ou da distribuição automática; sem resposta, ele segue para outro
+					titulo="Enviados para você"
+					subtitulo="Aceite em até 5 minutos; sem resposta, o lead sai da sua lista"
 				>
 					<Tabela
 						respiro={12}

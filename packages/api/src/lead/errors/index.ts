@@ -23,8 +23,7 @@ export type DomainErrors =
 export type ApplicationErrors =
 	| 'LEAD_NAO_ENCONTRADO'
 	/**
-	 * A chave do rodízio da esteira (08/12/2026) de quem não pode receber lead: não é corretor nem gerente, ou está
-	 * inativo. O corretor só mexe na própria.
+	 * A pausa da distribuição (21/12) de quem não recebe lead da distribuição: não é corretor, ou está inativo.
 	 */
 	| 'PESSOA_FORA_DO_RODIZIO'
 	/**

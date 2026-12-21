@@ -35,6 +35,11 @@ export interface EnvioNaLinha {
 	corretor: string
 	/** `Date` ou o texto ISO do JSON da API. */
 	expiraEm: Date | string
+	/**
+	 * O envio da distribuição automática (21/12): a tentativa e de quantas, para a A02 dizer "Com Bruno · 3 min ·
+	 * 2 de 3". Nulo no envio da gerente; ausente na API de antes.
+	 */
+	distribuicao?: { tentativa: number; de: number } | null
 }
 
 const instante = (valor: Date | string) => (valor instanceof Date ? valor : new Date(valor))
@@ -67,6 +72,13 @@ export function seloDoEnvio(
 ): { rotulo: string; apoio: string; tom: 'warn' } | null {
 	if (!envio || situacaoNaTela(envio, agora) !== 'AGUARDANDO') return null
 	const falta = prazoRestante(envio.expiraEm, agora).replace('expira em ', '')
+	// a distribuição automática (21/12): o lead está "com" o corretor da vez, e a tentativa diz quantas faltam
+	if (envio.distribuicao)
+		return {
+			rotulo: `Com ${envio.corretor}`,
+			apoio: `Não alterar notificação • ${falta} · ${envio.distribuicao.tentativa} de ${envio.distribuicao.de}`,
+			tom: 'warn',
+		}
 	return {
 		rotulo: `Aguardando ${envio.corretor}`,
 		apoio: `Não alterar notificação • ${falta}`,
@@ -173,7 +185,7 @@ const DO_ENVIO: Record<string, string> = {
 }
 
 const DA_RESPOSTA: Record<string, string> = {
-	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead voltou ao Gerente.',
+	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.',
 	ENVIO_JA_RESPONDIDO: 'Este envio já foi respondido.',
 	ENVIO_NAO_ENCONTRADO: 'Este envio não está mais com você.',
 	LEAD_FORA_DA_FILA: 'Este lead saiu da fila do Gerente: abriu negociação ou foi encerrado.',

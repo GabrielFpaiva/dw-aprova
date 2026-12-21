@@ -29,7 +29,7 @@ import {
 	simulacoesDoProcesso,
 } from './DrizzleLeiturasDoCorrespondente'
 import { filtroDaBuscaDeLeads } from './DrizzleLeiturasDoGerente'
-import { ENVIADO_PELA_ESTEIRA, envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
+import { ENVIADO_PELA_DISTRIBUICAO, envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
@@ -520,7 +520,7 @@ export async function leadsDoCorretor(
 		expira_em: string
 	}>(sql`
 		select e.id as envio_id, l.id as lead_id, coalesce(c.nome, l.nome) as cliente, l.origem,
-			coalesce(g.nome, ${ENVIADO_PELA_ESTEIRA}) as enviado_por, e.expira_em
+			coalesce(g.nome, ${ENVIADO_PELA_DISTRIBUICAO}) as enviado_por, e.expira_em
 		from envio_de_lead e
 			join lead l on l.id = e.lead_id
 			left join cliente c on c.id = l.cliente_id

@@ -349,9 +349,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		if (ok)
 			setAviso({
 				texto:
-					acao === 'aceite'
-						? 'Lead aceito. Ele está na sua fila.'
-						: 'Lead recusado. Ele volta para o Gerente.',
+					acao === 'aceite' ? 'Lead aceito. Ele está na sua fila.' : 'Lead recusado. Ele sai da sua lista.',
 				chave: Date.now(),
 			})
 	}

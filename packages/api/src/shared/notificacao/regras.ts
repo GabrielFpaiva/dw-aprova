@@ -915,16 +915,16 @@ async function nomeDoLead(evento: EventoPendente, tx: Transaction): Promise<stri
 	return evento.clienteId ? nomeDoCliente(evento.clienteId, tx) : (linha.nome ?? CLIENTE_SEM_NOME)
 }
 
-/** "1 h", "3 h", "90 min": os prazos da esteira como a pessoa lê. */
+/** "1 h", "3 h", "90 min": os prazos da distribuição como a pessoa lê. */
 function duracao(minutos: number): string {
 	return minutos % 60 === 0 ? `${minutos / 60} h` : `${minutos} min`
 }
 
 /**
- * A esteira automática mandou o lead (08/12/2026): o aviso do envio da gerente (`LEAD_ENVIADO`), com o prazo da esteira
+ * A distribuição automática mandou o lead (08/12/2026): o aviso do envio da gerente (`LEAD_ENVIADO`), com o prazo da distribuição
  * no texto (os minutos vêm das regras, não do código).
  */
-const leadEnviadoPelaEsteira: Regra = async (evento, _autor, tx) => {
+const leadEnviadoPelaDistribuicao: Regra = async (evento, _autor, tx) => {
 	const { corretorId, expiraEm, prazoMinutos } = evento.dados as {
 		corretorId: string
 		expiraEm: string
@@ -937,26 +937,50 @@ const leadEnviadoPelaEsteira: Regra = async (evento, _autor, tx) => {
 		destino && papelVigente(destino.papel) === Papel.GERENTE ? ' · aceite no modo corretor' : ''
 	return {
 		tipo: 'LEAD_ENVIADO',
-		titulo: `Lead do rodízio · aceite em ${prazoMinutos} minutos`,
+		titulo: `Lead da distribuição automática · aceite em ${prazoMinutos} minutos`,
 		descricao: `${nome} · aceite em até ${prazoMinutos} minutos, até ${hora(new Date(expiraEm))}${ondeAceita}`,
 		destinatarios: [corretorId],
 	}
 }
 
-/** Ninguém aceitou no rodízio: o lead volta às gerentes, que mandam à mão. */
+/**
+ * Ninguém aceitou na distribuição, ou não havia ninguém disponível (sem nenhuma tentativa): o lead volta às gerentes,
+ * que mandam à mão.
+ */
 const leadDevolvido: Regra = async (evento, _autor, tx) => {
 	const { tentativas } = evento.dados as { tentativas: number }
 	const nome = await nomeDoLead(evento, tx)
 	if (nome === null) return null
+	return tentativas === 0
+		? {
+				tipo: 'LEAD_DEVOLVIDO',
+				titulo: 'Lead voltou para você · ninguém disponível',
+				descricao: `${nome} · nenhum corretor estava recebendo leads; envie a quem quiser`,
+				destinatarios: await gerentesAtivos(tx),
+			}
+		: {
+				tipo: 'LEAD_DEVOLVIDO',
+				titulo: 'Lead voltou para você · ninguém aceitou',
+				descricao: `${nome} · ${plural(tentativas, 'corretor tentado', 'corretores tentados')}; envie a quem quiser`,
+				destinatarios: await gerentesAtivos(tx),
+			}
+}
+
+/**
+ * O corretor perdeu envios seguidos sem responder e saiu da distribuição (plano de 21/12): o aviso diz por quê e como
+ * voltar. O alvo é o evento (`usuario`, ele mesmo); o link leva à lista de leads (`caminhoNoHub`).
+ */
+const distribuicaoPausada: Regra = async evento => {
+	const { perdidos } = evento.dados as { perdidos: number }
 	return {
-		tipo: 'LEAD_DEVOLVIDO',
-		titulo: 'Lead voltou para você · ninguém aceitou',
-		descricao: `${nome} · ${plural(tentativas, 'corretor tentado', 'corretores tentados')} no rodízio; envie a quem quiser`,
-		destinatarios: await gerentesAtivos(tx),
+		tipo: 'DISTRIBUICAO_PAUSADA',
+		titulo: 'Você saiu da distribuição de leads',
+		descricao: `${plural(perdidos, 'lead ficou', 'leads seguidos ficaram')} sem resposta. Volte pelo selo da barra, ou amanhã na abertura você volta sozinho`,
+		destinatarios: [evento.entidadeId],
 	}
 }
 
-/** A cobrança do primeiro contato, ao corretor que aceitou o lead da esteira. */
+/** A cobrança do primeiro contato, ao corretor que aceitou o lead da distribuição. */
 const primeiroContatoCobrado: Regra = async (evento, _autor, tx) => {
 	const { corretorId, minutos } = evento.dados as { corretorId: string; minutos: number }
 	const nome = await nomeDoLead(evento, tx)
@@ -1196,10 +1220,11 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	avisar_follow_up_do_dia: followUpDoDia,
 	aplicar_resultado_de_credito: resultadoDeCredito,
 	enviar_lead: leadEnviado,
-	enviar_lead_pela_esteira: leadEnviadoPelaEsteira,
+	enviar_lead_pela_distribuicao: leadEnviadoPelaDistribuicao,
 	devolver_lead_a_gerente: leadDevolvido,
 	cobrar_primeiro_contato: primeiroContatoCobrado,
 	avisar_gerente_sem_contato: gerenteAvisadaSemContato,
+	pausar_por_falta_de_resposta: distribuicaoPausada,
 	transferir_carteira: carteiraRecebida,
 	redistribuir_processos: processosRecebidos,
 	desativar_usuario: comAvisoDasOrfas(saidaComDestino),

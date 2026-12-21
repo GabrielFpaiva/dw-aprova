@@ -1573,6 +1573,11 @@ export interface EnvioNaFilaDoGerente {
 	/** O nome do corretor para quem foi. */
 	corretor: string
 	expiraEm: Date
+	/**
+	 * O envio da distribuição automática (21/12): qual tentativa é e de quantas, para a A02 dizer "com Bruno · 3 min ·
+	 * 2 de 3". Nulo no envio da gerente.
+	 */
+	distribuicao: { tentativa: number; de: number } | null
 }
 
 /** Um envio aguardando o aceite do corretor (B02, task 63). */

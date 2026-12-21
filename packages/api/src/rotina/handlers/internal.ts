@@ -1,6 +1,6 @@
 import {
 	ReconsultarCreditoPendente,
-	RodarEsteira,
+	RodarDistribuicao,
 	RodarLembretes,
 	RodarReenvio,
 	RodarRotinaDiaria,
@@ -11,14 +11,14 @@ import { exigirTokenDeRotina } from './token'
 /**
  * As chamadas do `pg_cron`: a rotina das 8 h e o reenvio a cada 15 minutos (migration 0017), os
  * avisos de visita a cada 10 (migration 0021), e a reconsulta de crédito a cada 30 (migration
- * 0030), e a esteira automática dos leads a cada minuto, só ligada (migration 0086). Não há sessão — o que protege é o token. Os usecases declaram `sistema`, então nem uma
+ * 0030), e a distribuição automática dos leads a cada minuto, só ligada (migration 0086). Não há sessão — o que protege é o token. Os usecases declaram `sistema`, então nem uma
  * sessão válida do Hub os executa sem ele.
  */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/rotinas/diaria', RodarRotinaDiaria, { middlewares: [exigirTokenDeRotina] })
 	rota.post('/rotinas/reenvio', RodarReenvio, { middlewares: [exigirTokenDeRotina] })
 	rota.post('/rotinas/lembretes', RodarLembretes, { middlewares: [exigirTokenDeRotina] })
-	rota.post('/rotinas/esteira', RodarEsteira, { middlewares: [exigirTokenDeRotina] })
+	rota.post('/rotinas/distribuicao', RodarDistribuicao, { middlewares: [exigirTokenDeRotina] })
 	/** Sem efeito desde a task 58: atende o job da 0030 até ele sair do pg_cron à mão. */
 	rota.post('/rotinas/reconsulta-de-credito', ReconsultarCreditoPendente, {
 		middlewares: [exigirTokenDeRotina],

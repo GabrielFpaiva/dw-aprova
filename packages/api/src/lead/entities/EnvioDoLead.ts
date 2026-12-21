@@ -11,7 +11,7 @@ export interface EnvioDoLeadProps {
 	id: string
 	leadId: string
 	corretorId: string
-	/** Nulo no envio da esteira automática (08/12/2026). */
+	/** Nulo no envio da distribuição automática (08/12/2026). */
 	enviadoPor: string | null
 	enviadaEm: Date
 	expiraEm: Date
@@ -31,7 +31,7 @@ export class EnvioDoLead extends AggregateRoot {
 		id: Id,
 		readonly leadId: Id,
 		readonly corretorId: Id,
-		/** Quem enviou; nulo no envio da esteira automática, que não tem pessoa por trás. */
+		/** Quem enviou; nulo no envio da distribuição automática, que não tem pessoa por trás. */
 		readonly enviadoPor: Id | null,
 		readonly enviadaEm: Date,
 		private prazo: Date,
@@ -90,10 +90,10 @@ export class EnvioDoLead extends AggregateRoot {
 	}
 
 	/**
-	 * O envio da esteira automática (08/12/2026): sem pessoa que envia, com o prazo das regras da esteira (os 5 minutos
-	 * são a proposta inicial, e mudam na linha `esteira_de_leads`).
+	 * O envio da distribuição automática (08/12/2026): sem pessoa que envia, com o prazo das regras da distribuição (os 5 minutos
+	 * são a proposta inicial, e mudam na linha `distribuicao_de_leads`).
 	 */
-	static pelaEsteira({
+	static pelaDistribuicao({
 		leadId,
 		corretorId,
 		agora,
@@ -133,14 +133,14 @@ export class EnvioDoLead extends AggregateRoot {
 		return this.prazo
 	}
 
-	/** Da esteira automática, e não da gerente. */
+	/** Da distribuição automática, e não da gerente. */
 	get automatico(): boolean {
 		return this.enviadoPor === null
 	}
 
 	/**
-	 * O prazo acaba agora: o corretor do envio foi desativado e não aceita mais (esteira automática). O envio passa a
-	 * expirado para todo mundo que lê, e a esteira segue ao próximo. Só o que está aguardando; o resto fica como está.
+	 * O prazo acaba agora: o corretor do envio foi desativado e não aceita mais (distribuição automática). O envio passa a
+	 * expirado para todo mundo que lê, e a distribuição segue ao próximo. Só o que está aguardando; o resto fica como está.
 	 * O banco pede `expira_em > enviada_em`: o envio do mesmo milissegundo fica com o milissegundo seguinte.
 	 */
 	encerrarAntes(agora: Date): void {

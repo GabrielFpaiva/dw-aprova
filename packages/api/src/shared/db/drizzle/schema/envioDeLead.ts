@@ -34,7 +34,7 @@ export const envioDeLead = pgTable(
 		corretorId: uuid('corretor_id')
 			.notNull()
 			.references(() => usuario.id),
-		/** Quem enviou; nulo no envio da esteira automática (08/12/2026), que não tem pessoa por trás. */
+		/** Quem enviou; nulo no envio da distribuição automática (08/12/2026), que não tem pessoa por trás. */
 		enviadoPor: uuid('enviado_por').references(() => usuario.id),
 		enviadaEm: timestamp('enviada_em', { withTimezone: true }).notNull(),
 		expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
