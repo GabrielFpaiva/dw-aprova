@@ -198,6 +198,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   `UPDATE ... where lead_id` fecha o círculo. Trave os filhos antes do pai (`select ... for update`), na ordem
   do outro caminho, e prove com a transação de fora segurando o filho. *Task 75, `VincularLeadAoCliente` ×
   `CorrigirDados` (`travarDoLead`).*
+- **Régua conferida no começo da passada e o relógio que anda dentro dela.** A pausa automática ("perdeu 2 seguidos") era
+  conferida antes do laço dos leads; o segundo envio, criado no meio da passada anterior, vencia alguns milissegundos depois
+  da conferência, e um lead mais adiante no mesmo laço ia ao corretor que já tinha perdido os dois, e esperava 5 minutos à
+  toa. A régua que tira alguém da escolha vale também onde se escolhe, no relógio de cada passo (`perdeuSeguidos` nos
+  `candidatos`). Prove com um `Relogio` que anda entre as leituras da mesma passada. *Revisão antes de abrir a PR da
+  esteira automática, `RodarDistribuicao`.*
 - **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*

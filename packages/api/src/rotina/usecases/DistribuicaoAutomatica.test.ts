@@ -4,6 +4,7 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { rotasInternas } from '@lead/handlers'
@@ -11,8 +12,13 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { DistribuicaoRepository } from '@lead/repositories'
 import {
 	AceitarLead,
+	AvisarGerenteSemContato,
+	CobrarPrimeiroContato,
 	DefinirPausaNaDistribuicao,
+	DevolverLeadAGerente,
 	EnviarLead,
+	EnviarLeadPelaDistribuicao,
+	PausarPorFaltaDeResposta,
 	RecusarLead,
 	RegistrarContato,
 	VerDistribuicao,
@@ -533,6 +539,61 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 			const lead = await leadNovo()
 			expect(await passar()).toMatchObject({ pausados: 0 })
 			expect((await enviosDo(lead.id))[0]?.corretorId).toBe(CORRETOR_ID)
+		})
+	})
+
+	describe('o envio que vence no meio da passada (review antes da PR)', () => {
+		beforeEach(async () => {
+			await ligar()
+			aos('2026-12-10T10:00:00')
+			await soRecebem(CORRETOR_ID)
+		})
+
+		/** O relógio da passada: as primeiras leituras (a matrícula e a pausa) um instante antes, as outras depois. */
+		class RelogioQueAnda extends Relogio {
+			private leituras = 0
+			constructor(
+				private readonly antes: Date,
+				private readonly depois: Date,
+				private readonly quantasAntes: number,
+			) {
+				super()
+			}
+			agora(): Date {
+				this.leituras += 1
+				return this.leituras <= this.quantasAntes ? this.antes : this.depois
+			}
+		}
+
+		it('o segundo perdido vence depois da conferência da pausa: ele não recebe outro lead na mesma passada', async () => {
+			await leadNovo()
+			await passar()
+			aos('2026-12-10T10:05:00')
+			await passar()
+			aos('2026-12-10T10:06:00')
+			await leadNovo()
+			await passar()
+			aos('2026-12-10T10:10:30')
+			const terceiro = await leadNovo()
+			expect(await passar()).toMatchObject({ enviados: 0 })
+
+			// a passada das 10h11 começa um instante antes de o segundo envio (até 10h11) vencer
+			aos('2026-12-10T10:11:00')
+			const passada = new RodarDistribuicao(
+				new RelogioQueAnda(new Date(em('2026-12-10T10:11:00').getTime() - 100), new Date(), 2),
+				testBed.resolve(DistribuicaoRepository),
+				testBed.resolve(EnviarLeadPelaDistribuicao),
+				testBed.resolve(DevolverLeadAGerente),
+				testBed.resolve(CobrarPrimeiroContato),
+				testBed.resolve(AvisarGerenteSemContato),
+				testBed.resolve(PausarPorFaltaDeResposta),
+			)
+			expect(await passada.execute({}, SISTEMA)).toMatchObject({ pausados: 0 })
+
+			expect(await enviosDo(terceiro.id)).toHaveLength(0)
+			aos('2026-12-10T10:12:00')
+			expect(await passar()).toMatchObject({ pausados: 1, enviados: 0 })
+			expect(await enviosDo(terceiro.id)).toHaveLength(0)
 		})
 	})
 

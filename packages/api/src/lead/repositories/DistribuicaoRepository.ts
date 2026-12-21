@@ -73,6 +73,25 @@ const envioEsperando = (corretor: ReturnType<typeof sql>, agora: Date) => sql`ex
 const semPausa = (agora: Date) =>
 	sql`(u.distribuicao_pausada_ate is null or u.distribuicao_pausada_ate <= ${agora.toISOString()}::timestamptz)`
 
+/**
+ * Perdeu os últimos `perdidos` envios da distribuição sem responder, no relógio de `agora`: o prazo venceu (a recusa e o
+ * aceite são resposta). Só contam os envios depois da última pausa: quem volta não sai de novo pelos mesmos. É a régua
+ * da pausa automática (`quemPerdeuEnvios`) e a que tira o corretor dos candidatos (`candidatos`): o envio que vence no
+ * meio da passada, depois de a pausa ser conferida, não deixa o corretor receber outro lead antes de sair.
+ */
+const perdeuSeguidos = (agora: Date, perdidos: number) => sql`${perdidos} = (
+	select count(*) filter (where r.aceita_em is null and r.recusada_em is null)
+	from (
+		select e.aceita_em, e.recusada_em from envio_de_lead e
+		where e.corretor_id = u.id and e.enviado_por is null
+			and (e.aceita_em is not null or e.recusada_em is not null
+				or e.expira_em <= ${agora.toISOString()}::timestamptz)
+			and (u.distribuicao_pausada_em is null or e.enviada_em > u.distribuicao_pausada_em)
+		order by e.enviada_em desc
+		limit ${perdidos}
+	) r
+)`
+
 /** A linha da distribuição de um lead, lida travada. */
 export interface PassagemTravada {
 	entrouEm: Date
@@ -242,18 +261,7 @@ export class DistribuicaoRepository {
 			select u.id from usuario u
 			where u.ativo and u.papel = ${PAPEL_DA_DISTRIBUICAO} and ${semPausa(agora)}
 				${corretorId ? sql`and u.id = ${corretorId}` : sql``}
-				and ${perdidos} = (
-					select count(*) filter (where r.aceita_em is null and r.recusada_em is null)
-					from (
-						select e.aceita_em, e.recusada_em from envio_de_lead e
-						where e.corretor_id = u.id and e.enviado_por is null
-							and (e.aceita_em is not null or e.recusada_em is not null
-								or e.expira_em <= ${agora.toISOString()}::timestamptz)
-							and (u.distribuicao_pausada_em is null or e.enviada_em > u.distribuicao_pausada_em)
-						order by e.enviada_em desc
-						limit ${perdidos}
-					) r
-				)
+				and ${perdeuSeguidos(agora, perdidos)}
 			order by u.id
 		`)
 		return rows.map(r => r.id)
@@ -363,9 +371,10 @@ export class DistribuicaoRepository {
 	/**
 	 * Quem está recebendo agora, na ordem do rodízio: corretores ativos sem pausa em vigor, quem recebeu da distribuição
 	 * há mais tempo (ou nunca) primeiro, e o nome para desempatar. `ocupado`: tem envio esperando o aceite. Travados para
-	 * leitura até o fim da passada, pulando quem está sendo desativado.
+	 * leitura até o fim da passada, pulando quem está sendo desativado. Quem já perdeu `perdidos` envios seguidos fica de
+	 * fora, mesmo antes de a pausa automática ser gravada (a próxima passada a grava).
 	 */
-	async candidatos(agora: Date, tx: Transaction): Promise<CandidatoNaDistribuicao[]> {
+	async candidatos(agora: Date, perdidos: number, tx: Transaction): Promise<CandidatoNaDistribuicao[]> {
 		const { rows } = await tx.execute<{ id: string; ocupado: boolean }>(sql`
 			select u.id, ${envioEsperando(sql`u.id`, agora)} as ocupado
 			from usuario u
@@ -375,6 +384,7 @@ export class DistribuicaoRepository {
 					where e.corretor_id = u.id and e.enviado_por is null
 				) r on true
 			where u.ativo and u.papel = ${PAPEL_DA_DISTRIBUICAO} and ${semPausa(agora)}
+				and not ${perdeuSeguidos(agora, perdidos)}
 			order by r.ultimo asc nulls first, u.nome, u.id
 			for share of u skip locked
 		`)

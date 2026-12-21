@@ -150,7 +150,7 @@ export class RodarDistribuicao extends Handler<
 			const agora = this.relogio.agora()
 			const lead = await this.distribuicao.leadNaDistribuicao(leadId, agora, tx)
 			if (!lead) return
-			const candidatos = await this.distribuicao.candidatos(agora, tx)
+			const candidatos = await this.distribuicao.candidatos(agora, regras.perdidosParaPausar, tx)
 			const passo = await this.passoComReserva(lead, candidatos, agora, regras, tx)
 			const noPasso = { ...ctx, tx }
 
