@@ -23,7 +23,8 @@ const VAZIO: DigitadoDoForcar = { para: '', motivo: '', resultadoDoCredito: '' }
 export function useForcarEtapa(
 	entidade: EntidadeDoForcar,
 	id: string | null,
-	recarregar: () => Promise<unknown>,
+	/** A releitura que diz se releu (`recarregarComResultado`): a recusa de tela velha só diz "atualizada" se releu. */
+	recarregar: () => Promise<boolean>,
 	avisar: (texto: string) => void,
 ) {
 	const [direcao, setDirecao] = useState<DirecaoDoForcar | null>(null)
@@ -62,8 +63,9 @@ export function useForcarEtapa(
 			setDirecao(null)
 			avisar(avisoDoForcar(r.direcao, entidade, r.para))
 		} catch (e) {
-			if (e instanceof ErroDaApi && e.codigo && FORCAR_COM_TELA_VELHA.has(e.codigo)) void recarregar()
-			setErro(mensagemDoErroDoForcar(e))
+			const telaVelha = e instanceof ErroDaApi && e.codigo !== null && FORCAR_COM_TELA_VELHA.has(e.codigo)
+			const relida = telaVelha ? await recarregar().catch(() => false) : true
+			setErro(mensagemDoErroDoForcar(e, relida))
 		} finally {
 			emVoo.current = false
 			setSalvando(false)

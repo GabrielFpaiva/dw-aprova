@@ -263,11 +263,16 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		if (direcao === 'VOLTAR') {
 			if (de === EtapaNegociacao.CONTRATO_ASSINADO)
 				throw new BaseError<ApplicationErrors>('VOLTA_APAGARIA_VENDA', { de, para })
-			if (await this.processos.findVivoDaNegociacao(lida.id.value, tx))
-				throw new BaseError<ApplicationErrors>('VOLTA_COM_PROCESSO_VIVO', { de, para })
 			const travada = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, tx, true)
 			if (travada.etapa !== de)
 				throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA', { de: travada.etapa, para })
+			/**
+			 * O processo vivo conferido depois da trava da negociação (revisão antes da PR): o `AbrirProcessoCaixa` grava o
+			 * processo e só então trava a negociação, e segura a trava até o commit. Lido antes, a abertura em voo não
+			 * aparecia, e a negociação voltava ao início com o processo novo andando.
+			 */
+			if (await this.processos.findVivoDaNegociacao(lida.id.value, tx))
+				throw new BaseError<ApplicationErrors>('VOLTA_COM_PROCESSO_VIVO', { de, para })
 			travada.voltarAoInicio()
 			await this.negociacoes.save(travada, tx)
 		} else {
@@ -276,10 +281,18 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 			 * contrato segue; vivo, vai à conformidade; sem processo (ou cancelado, ou com crédito não aprovado), a
 			 * gerente abre um, sem correspondente se a negociação não tem (`AbrirProcessoCaixa`).
 			 */
+			/**
+			 * Ao contrato, o processo vai à conformidade, e a conferência da segunda leva lê o cliente `FOR SHARE`
+			 * (`conferirLevas`). Sem processo, a abertura trava a negociação antes disso: a ordem negociação → cliente
+			 * cruzava com a saída de carteira (cliente → negociação, `CarteiraDoCorretor.transferir`) e dava 40P01
+			 * (revisão antes da PR). O cliente é travado primeiro, na ordem da saída.
+			 */
+			if (para === EtapaNegociacao.CONTRATO_ASSINADO)
+				await this.clientes.findByIdCompartilhado(lida.clienteId.value, tx)
 			const ultimo = await this.processos.findAtivoDoCliente(lida.clienteId.value, tx)
 			let processo = ultimo && ultimo.negociacaoId.value === lida.id.value ? ultimo : null
 			if (!processo || (!processo.estaVivo && processo.etapa !== EtapaProcesso.CONFORME)) {
-				const aberto = await this.abrirProcesso.execute({ negociacaoId: lida.id.value }, contexto)
+				const aberto = await this.abrirProcesso.peloForcar(lida.id.value, contexto)
 				processo = await this.processos.findById(aberto.id, tx)
 			} else if (processo.estaVivo) {
 				// a trava do processo antes da negociação, a ordem do financiamento

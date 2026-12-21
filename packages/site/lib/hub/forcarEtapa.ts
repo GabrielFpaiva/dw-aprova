@@ -1,6 +1,7 @@
 import { caracteresDaCondicao, textoLongo } from './analiseDeCredito'
 import { chamarApi, ErroDaApi } from './api'
 import { mensagemDoErro } from './errosDaNegociacao'
+import { textoSemReleitura } from './negociacaoDoCliente'
 
 /**
  * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): `POST /forcar-etapa`, na API o
@@ -215,10 +216,18 @@ export const FORCAR_COM_TELA_VELHA = new Set([
 	'NEGOCIACAO_ENCERRADA',
 ])
 
-export function mensagemDoErroDoForcar(erro: unknown): string {
-	if (erro instanceof ErroDaApi && erro.codigo && MENSAGEM[erro.codigo])
-		return MENSAGEM[erro.codigo] as string
-	return mensagemDoErro(erro)
+/**
+ * O texto da recusa. `relida`: a tela velha releu de fato (`recarregarComResultado`). Sem a releitura, o texto não diz
+ * que a tela foi atualizada e manda atualizar a página (revisão antes da PR, o molde da #322).
+ */
+export function mensagemDoErroDoForcar(erro: unknown, relida = true): string {
+	const texto =
+		erro instanceof ErroDaApi && erro.codigo && MENSAGEM[erro.codigo]
+			? (MENSAGEM[erro.codigo] as string)
+			: mensagemDoErro(erro)
+	if (relida || !(erro instanceof ErroDaApi && erro.codigo && FORCAR_COM_TELA_VELHA.has(erro.codigo)))
+		return texto
+	return textoSemReleitura(texto.replace(' A tela já foi atualizada.', ''), false)
 }
 
 /** O aviso verde depois do forçar: o corretor e o correspondente do caso foram avisados. */

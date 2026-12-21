@@ -5,6 +5,7 @@ import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { DocumentoRepository } from '@documento/repositories'
 import { AprovarDocumento, DevolverDocumento } from '@documento/usecases'
 import { FinanceiroRepository } from '@financeiro/repositories'
+import { ProcessoCaixa } from '@financiamento/entities'
 import { EtapaProcesso } from '@financiamento/enums'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
@@ -31,9 +32,19 @@ import { EncerrarSemPossibilidade, RegistrarContato } from '@lead/usecases'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { negociacao, notificacao, usuario } from '@shared/db/drizzle/schema'
+import { cliente, negociacao, notificacao, processoCaixa, unidade, usuario } from '@shared/db/drizzle/schema'
+import type { HonoEnv } from '@shared/http/HonoEnv'
+import { createRouter } from '@shared/http/Router'
 import { DocumentoStorage, type MockDocumentoStorage } from '@shared/storage'
-import { ADMIN_ID, CLIENTE_ID, CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCliente } from '@test/support'
+import {
+	ADMIN_ID,
+	CLIENTE_ID,
+	CORRETOR_ID,
+	eventosDe,
+	OUTRO_CORRETOR,
+	semearCliente,
+	semearContaDeAcesso,
+} from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
 	anexarAsDuasLevas,
@@ -46,9 +57,27 @@ import {
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { container } from 'tsyringe-neo'
 import { ZodError } from 'zod'
+import { rotasInternas } from '../handlers'
 import { ForcarEtapa } from './ForcarEtapa'
+
+/** Espera o banco relatar uma sessão bloqueada por outra (o molde do `AceitarLead.corrida.test`). */
+const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
+	const limite = Date.now() + timeoutMs
+	while (Date.now() < limite) {
+		const { rows } = await db.execute<{ bloqueados: number }>(sql`
+			select count(*)::int as bloqueados
+			from pg_stat_activity
+			where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+		`)
+		if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+		await new Promise(resolve => setTimeout(resolve, 25))
+	}
+	return false
+}
 
 const financeiroDoHub = { usuario: { id: crypto.randomUUID(), email: 'fin@dw.com', papel: Papel.FINANCEIRO } }
 const MOTIVO = 'Processo feito por fora do Hub, com o correspondente da construtora'
@@ -503,6 +532,149 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 				.resolve<EncerrarSemPossibilidade>(EncerrarSemPossibilidade)
 				.execute({ id: lead.id.value }, gerente)
 			expect(encerrado.estado).toBe(EstadoLead.SEM_POSSIBILIDADE)
+		})
+	})
+	describe('revisão antes da PR', () => {
+		it('o avanço da negociação que abre o processo avisa cada um uma vez só, e não também pela abertura', async () => {
+			await anexarPrimeiraLeva(env.bed, env.n)
+			await db.delete(notificacao)
+
+			await forcar({
+				entidade: 'negociacao',
+				id: env.n.id.value,
+				para: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+				motivo: MOTIVO,
+			})
+
+			const lidos = await avisos()
+			const porPessoa = (id: string) => lidos.filter(a => a.destinatarioId === id).map(a => a.titulo)
+			expect(porPessoa(CORRETOR_ID)).toEqual(['Jhulyenne avançou uma etapa'])
+			expect(porPessoa(OUTRO_CORRETOR)).toEqual(['Jhulyenne avançou uma etapa'])
+		})
+
+		it('a conformidade forçada que abre o financeiro avisa o Financeiro, como o retorno do banco', async () => {
+			const FINANCEIRO_ID = await semearContaDeAcesso('5b6f1c2a-8d3e-4f7a-9b1c-2d3e4f5a6b7c')
+			await db.insert(usuario).values({
+				id: FINANCEIRO_ID,
+				nome: 'Fin',
+				email: 'fin@dwimoveisjp.com.br',
+				papel: Papel.FINANCEIRO,
+			})
+			await anexarPrimeiraLeva(env.bed, env.n)
+			const { id } = await abrir()
+			await db.delete(notificacao)
+
+			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.CONFORME, motivo: MOTIVO })
+
+			const financeiro = await env.bed
+				.resolve<FinanceiroRepository>(FinanceiroRepository)
+				.daNegociacao(env.n.id.value)
+			const doFinanceiro = await db
+				.select()
+				.from(notificacao)
+				.where(eq(notificacao.destinatarioId, FINANCEIRO_ID))
+			expect(doFinanceiro).toHaveLength(1)
+			expect(doFinanceiro[0]).toMatchObject({
+				tipo: 'RETORNO_DA_CAIXA',
+				titulo: 'Venda pronta para o financeiro',
+				entidade: 'financeiro',
+				entidadeId: financeiro?.id.value,
+			})
+		})
+
+		it('a volta ao início confere o processo vivo depois de travar a negociação', async () => {
+			await anexarPrimeiraLeva(env.bed, env.n)
+			const { id } = await abrir()
+			// o processo anterior encerrado (cancelado): a negociação fica no financiamento, sem processo vivo
+			await db
+				.update(processoCaixa)
+				.set({ etapa: EtapaProcesso.CANCELADO, encerradoEm: new Date() })
+				.where(eq(processoCaixa.id, id))
+
+			// a abertura do correspondente em voo: o INSERT feito e a negociação travada, como no `AbrirProcessoCaixa`
+			let volta: Promise<unknown> | undefined
+			await db.transaction(async tx => {
+				await processos().salvar(
+					ProcessoCaixa.criar({ negociacaoId: env.n.id.value, abertoPor: OUTRO_CORRETOR }),
+					tx,
+				)
+				await env.ns.findByIdTravada(env.n.id.value, tx)
+				volta = forcar({
+					entidade: 'negociacao',
+					id: env.n.id.value,
+					para: EtapaNegociacao.INICIADA,
+					motivo: MOTIVO,
+				}).catch((erro: unknown) => erro)
+				expect(await alguemEsperandoTrava()).toBe(true)
+			})
+
+			const resultado = await volta
+			expect(String((resultado as Error | undefined)?.message)).toContain('VOLTA_COM_PROCESSO_VIVO')
+			expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		})
+		it('o contrato sem processo trava o cliente antes da negociação, na ordem da saída de carteira (sem 40P01)', async () => {
+			await anexarPrimeiraLeva(env.bed, env.n)
+			// a saída de carteira (`CarteiraDoCorretor.transferir`): o cliente, e depois a negociação
+			let contrato: Promise<unknown> | undefined
+			const saida = db.transaction(async tx => {
+				await tx.update(cliente).set({ updatedAt: new Date() }).where(eq(cliente.id, CLIENTE_ID))
+				contrato = forcar({
+					entidade: 'negociacao',
+					id: env.n.id.value,
+					para: EtapaNegociacao.CONTRATO_ASSINADO,
+					motivo: MOTIVO,
+				}).then(
+					() => 'ok',
+					(erro: unknown) => String((erro as Error).message),
+				)
+				expect(await alguemEsperandoTrava()).toBe(true)
+				await tx.update(negociacao).set({ updatedAt: new Date() }).where(eq(negociacao.id, env.n.id.value))
+			})
+			const [daSaida, doContrato] = await Promise.all([
+				saida.then(
+					() => 'ok',
+					(erro: unknown) => String((erro as Error).message),
+				),
+				(async () => {
+					await saida.catch(() => undefined)
+					return contrato
+				})(),
+			])
+			expect({ daSaida, doContrato }).toEqual({ daSaida: 'ok', doContrato: 'ok' })
+			expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
+		})
+
+		it('a rota traduz a venda inválida do contrato (unidade de valor 0, que o cadastro aceita) como 422, não 500', async () => {
+			const unidadeId = env.n.unidadeId?.value
+			if (!unidadeId) throw new Error('a negociação do teste tem unidade')
+			await db.update(unidade).set({ valor: '0' }).where(eq(unidade.id, unidadeId))
+			await anexarPrimeiraLeva(env.bed, env.n)
+			// biome-ignore lint/suspicious/noExplicitAny: token concreto aceito pelo container em runtime
+			container.registerInstance(ForcarEtapa as any, env.bed.resolve(ForcarEtapa))
+			try {
+				const app = new Hono<HonoEnv>()
+				app.use('*', async (c, next) => {
+					c.set('usuario', gerente.usuario)
+					await next()
+				})
+				rotasInternas(createRouter(app))
+				const resposta = await app.request('/forcar-etapa', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						entidade: 'negociacao',
+						id: env.n.id.value,
+						para: EtapaNegociacao.CONTRATO_ASSINADO,
+						motivo: MOTIVO,
+					}),
+				})
+				expect({ status: resposta.status, body: await resposta.json() }).toEqual({
+					status: 422,
+					body: { error: 'VENDA_INVALIDA' },
+				})
+			} finally {
+				container.clearInstances()
+			}
 		})
 	})
 })

@@ -450,7 +450,12 @@ export const DADOS_POR_ACAO = {
 	 * `preAnalise` (task 106.5, E-12): o processo aberto encerra a pré-análise do cliente, e quem perdeu o acesso fica
 	 * na trilha, como na recusa. Opcional: os eventos de antes não a têm.
 	 */
-	abrir_processo_caixa: z.object({ etapa: z.string(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
+	// `peloForcar`: aberto pelo "Avançar para…" da negociação (21/12); o aviso da gerente sai do `forcar_etapa`
+	abrir_processo_caixa: z.object({
+		etapa: z.string(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
+		peloForcar: z.literal(true).optional(),
+	}),
 	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
 	/** O banco entrou com a task 33; o evento de antes dela não tem o campo. */
 	registrar_envio_a_caixa: z.object({

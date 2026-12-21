@@ -353,23 +353,51 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 		alvo: daNegociacao,
 	}
 	if (!financeiroId) return doCorretor
-	/**
-	 * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
-	 * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
-	 * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
-	 * e-mail leva à fila (`caminhoNoHub`). Vem antes do aviso do corretor: com o corretor inativo e sem
-	 * financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
-	 */
-	return [
-		{
-			tipo: 'RETORNO_DA_CAIXA',
-			titulo: 'Venda pronta para o financeiro',
-			descricao,
-			destinatarios: await financeirosOuGerentes(tx),
-			alvo: { entidade: 'financeiro', entidadeId: financeiroId },
-		},
-		doCorretor,
-	]
+	return [await vendaProntaParaOFinanceiro(financeiroId, descricao, tx), doCorretor]
+}
+
+/**
+ * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
+ * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
+ * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
+ * e-mail leva à fila (`caminhoNoHub`). No retorno do banco, vem antes do aviso do corretor: com o corretor
+ * inativo e sem financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
+ */
+async function vendaProntaParaOFinanceiro(
+	financeiroId: string,
+	descricao: string,
+	tx: Transaction,
+): Promise<Aviso> {
+	return {
+		tipo: 'RETORNO_DA_CAIXA',
+		titulo: 'Venda pronta para o financeiro',
+		descricao,
+		destinatarios: await financeirosOuGerentes(tx),
+		alvo: { entidade: 'financeiro', entidadeId: financeiroId },
+	}
+}
+
+/**
+ * A conformidade do "Avançar para…" da gerente (21/12) abre o financeiro como o retorno do banco, e avisa quem o
+ * registra do mesmo jeito (revisão antes da PR: o financeiro aberto pelo forçar ficava sem aviso). O corretor e o
+ * correspondente já recebem o aviso da gerente (`avisoDaGerente`). Só o evento do processo leva `financeiroId`,
+ * inclusive o do processo que o forçar da negociação levou junto (`pelaNegociacao`).
+ */
+const financeiroPeloForcar: Regra = async (evento, _autor, tx) => {
+	const { entidade, financeiroId } = evento.dados as { entidade: string; financeiroId?: string }
+	if (entidade !== 'processo_caixa' || !financeiroId) return null
+	const [linha] = await tx
+		.select({
+			unidadeId: negociacao.unidadeId,
+			empreendimentoId: negociacao.empreendimentoId,
+			preferenciaAndar: negociacao.preferenciaAndar,
+		})
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+	const descricao = juntar(await nomeDoCliente(evento.clienteId, tx), await alvoDescrito(linha, tx))
+	return vendaProntaParaOFinanceiro(financeiroId, descricao, tx)
 }
 
 /** Quem registra o financeiro: o papel financeiro, ativo; sem nenhum, os Gerentes. */
@@ -1214,6 +1242,8 @@ export async function avisoDaGerente(
 	}
 	const rotulo = FEITO_NO_LUGAR[evento.acao as AcaoAuditada]
 	if (!rotulo) return null
+	// o processo que o "Avançar para…" da negociação abriu: o evento do forçar avisa, com o motivo
+	if ((evento.dados as { peloForcar?: true }).peloForcar) return null
 	const destinatarios = await envolvidosDoCaso(evento, tx)
 	if (destinatarios.length === 0) return null
 	return {
@@ -1242,6 +1272,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	pedir_documento_personalizado: documentoPedido,
 	// o anexo do personalizado confirma pelo `confirmar_anexo` de sempre, que já avisa o correspondente
 	registrar_retorno: retornoDaCaixa,
+	forcar_etapa: financeiroPeloForcar,
 	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,
 	liberar_formulario: formularioLiberado,

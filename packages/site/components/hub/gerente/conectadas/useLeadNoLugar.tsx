@@ -70,7 +70,8 @@ export function itensDoLeadNoLugar(lead: LeadNoLugarDaGerente, acoes: AcoesNoLug
  * fila e avisa; as recusas de linha velha releem e fecham, como na B02.
  */
 export function useLeadNoLugar(opcoes: {
-	recarregar: () => Promise<unknown>
+	/** A releitura da fila que diz se releu (`recarregarComResultado`). */
+	recarregar: () => Promise<boolean>
 	avisar: (texto: string) => void
 	focoDeRetorno: () => HTMLElement | null
 }) {
@@ -151,10 +152,7 @@ export function useLeadNoLugar(opcoes: {
 			avisar(`${lead.cliente} saiu da fila: sem possibilidade.`)
 		} catch (falha) {
 			if (!encerramentoFechaODialogo(falha)) return setErroNoDialogo(mensagemDoEncerramentoDoLead(falha))
-			const relida = await recarregar().then(
-				() => true,
-				() => false,
-			)
+			const relida = await recarregar().catch(() => false)
 			setEncerrando(null)
 			setErroNaTela(mensagemDoEncerramentoDoLead(falha, relida))
 		} finally {

@@ -98,6 +98,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 			CORRECAO_EM_ABERTO: 409,
 			PROCESSO_JA_ABERTO: 409,
 			EMPREENDIMENTO_SEM_VALOR: 409,
+			// o contrato pelo caminho de sempre (`AvancarEtapa.peloFinanciamento`): o VGV de valor 0, como na rota dele
+			VENDA_INVALIDA: 422,
 			UNIDADE_INDISPONIVEL: 409,
 			TRANSICAO_DE_UNIDADE_INVALIDA: 409,
 			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,

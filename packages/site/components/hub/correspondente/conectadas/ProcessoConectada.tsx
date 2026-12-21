@@ -171,7 +171,7 @@ export function ProcessoCorrespondenteConectada({
 	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
 	const cancelamentoEmVoo = useRef(false)
 	/** O "Avançar para…" e o "Voltar para…" da gerente (21/12). */
-	const forcar = useForcarEtapa('processo_caixa', id, leitura.recarregar, texto =>
+	const forcar = useForcarEtapa('processo_caixa', id, leitura.recarregarComResultado, texto =>
 		setAviso({ texto, chave: Date.now() }),
 	)
 	const base = `/dwhub/financiamentos/${id}`

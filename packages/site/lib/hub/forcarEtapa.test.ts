@@ -85,4 +85,15 @@ describe('hub · o forçar de etapa da gerente (21/12)', () => {
 			'Voltado para Simulação. O corretor e o correspondente do caso foram avisados.',
 		)
 	})
+	it('a recusa de tela velha só diz que a tela foi atualizada quando a releitura deu certo', () => {
+		const velha = new ErroDaApi(422, 'ETAPA_DE_DESTINO_INVALIDA')
+		expect(mensagemDoErroDoForcar(velha, true)).toContain('A tela já foi atualizada.')
+		const semReleitura = mensagemDoErroDoForcar(velha, false)
+		expect(semReleitura).not.toContain('já foi atualizada')
+		expect(semReleitura).toContain('Atualize a página para ver a situação de agora.')
+		// a recusa que não é de tela velha não releu nem diz que releu
+		expect(mensagemDoErroDoForcar(new ErroDaApi(409, 'VOLTA_APAGARIA_VENDA'), false)).not.toContain(
+			'Atualize',
+		)
+	})
 })

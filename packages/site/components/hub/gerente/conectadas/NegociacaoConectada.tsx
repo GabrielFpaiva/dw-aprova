@@ -125,7 +125,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const registro = useRegistrarFinanceiro(leitura.recarregar)
 	/** O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12). */
-	const forcar = useForcarEtapa('negociacao', id, leitura.recarregar, texto =>
+	const forcar = useForcarEtapa('negociacao', id, leitura.recarregarComResultado, texto =>
 		setDepois({ tom: 'ok', texto, chave: Date.now() }),
 	)
 	const { limparAviso } = registro

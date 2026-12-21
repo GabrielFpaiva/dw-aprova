@@ -450,6 +450,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
+- **Usecase aninhado que avisa por conta própria.** O "Avançar para…" da negociação chamava o `AbrirProcessoCaixa.execute`,
+  cujo evento também gerava o aviso da gerente ("abriu o processo"), e o corretor e o correspondente recebiam dois avisos
+  pela mesma ação. Quem chama outro usecase dentro da sua ação confere os avisos que o evento de dentro deriva; o de dentro
+  entra por uma porta interna que marca o evento (`peloForcar`), e a regra o cala. O contrário também: o efeito que o atalho
+  reproduz (abrir o financeiro) leva o aviso do caminho normal ("Venda pronta para o financeiro"). *Revisão antes da PR de
+  `feat/gerente-avanca-etapas`, `ForcarEtapa` × `avisoDaGerente` e `financeiroPeloForcar`.*
 - **Aviso cujo próximo passo é do próprio autor.** O aviso da pré-análise órfã vai aos Gerentes, e só
   um Gerente desativa o correspondente ou troca o papel dele: o filtro do autor no `derivar` apagava o
   único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação

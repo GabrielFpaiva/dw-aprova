@@ -119,11 +119,24 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		return this.abrir(negociacaoId, ctx, correspondenteId, substitui)
 	}
 
+	/**
+	 * Entrada interna do "Avançar para…" da negociação (`conducao/usecases/ForcarEtapa`): a gerente abre o processo
+	 * como parte do forçar, e o evento leva `peloForcar` para o aviso da gerente sair só do evento do forçar, com o
+	 * motivo (revisão antes da PR: o corretor e o correspondente recebiam "abriu o processo" e "avançou uma etapa"
+	 * pela mesma ação). Não passa pelo `execute`, como a `naSinalizacao`.
+	 */
+	async peloForcar(negociacaoId: string, ctx: ExecutionContext): Promise<Aberto> {
+		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
+		if (ctx.usuario.papel !== Papel.GERENTE) throw new BaseError('NAO_AUTORIZADO')
+		return this.abrir(negociacaoId, ctx, null, null, true)
+	}
+
 	private async abrir(
 		negociacaoId: string,
 		ctx: ExecutionContext,
 		correspondenteEscolhido: string | null,
 		substitui: string | null = null,
+		peloForcar = false,
 	): Promise<Aberto> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
@@ -184,7 +197,11 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 				entidadeId: p.id.value,
 				clienteId: n.clienteId.value,
 				// quem perdeu o acesso da pré-análise que a abertura encerrou (E-12, LGPD), como na recusa
-				dados: { etapa: p.etapa, preAnalise: trocaNaTrilha(troca) },
+				dados: {
+					etapa: p.etapa,
+					preAnalise: trocaNaTrilha(troca),
+					...(peloForcar ? { peloForcar: true as const } : {}),
+				},
 			})
 			return { id: p.id.value, preAnalise: trocaNaTrilha(troca) }
 		})

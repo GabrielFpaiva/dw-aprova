@@ -488,7 +488,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const triar = useDialogoDeTriagem(leitura.recarregar, regiaoDaLista)
 	// 21/12: o contato, o "Liberar", o "Sem possibilidade" e o forçar de etapa, no lugar do corretor
 	const noLugar = useLeadNoLugar({
-		recarregar: leitura.recarregar,
+		recarregar: leitura.recarregarComResultado,
 		avisar: texto => setAviso({ texto, chave: Date.now() }),
 		focoDeRetorno: regiaoDaLista,
 	})
