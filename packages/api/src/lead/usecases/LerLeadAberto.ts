@@ -77,6 +77,9 @@ export const LerLeadAbertoOutputSchema = z.object({
  * também: só a gerente e o corretor responsável leem. O corretor que recebeu o envio e ainda não aceitou não é o
  * responsável, e outro corretor também não: os dois recebem a recusa da carteira alheia (404, como o resto do lead —
  * não se conta que o lead existe).
+ *
+ * **Auditoria.** Cada leitura entra na trilha (`ler_lead_aberto`), como a abertura do documento (`obter_documento`):
+ * quem viu o dado financeiro e a conversa de quem, e quando. Só a leitura que alcançou o lead: a recusa não é leitura.
  */
 @injectable()
 export class LerLeadAberto extends Handler<
@@ -84,7 +87,7 @@ export class LerLeadAberto extends Handler<
 	typeof LerLeadAbertoOutputSchema
 > {
 	readonly name = 'ler_lead_aberto'
-	readonly auditoria = 'somente-leitura'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = LerLeadAbertoInputSchema
 	readonly outputSchema = LerLeadAbertoOutputSchema
@@ -101,7 +104,15 @@ export class LerLeadAberto extends Handler<
 				: ({ tipo: 'CARTEIRA', corretorId: usuario.id } as const)
 		const lido = await this.leitura.ler(input.id, alcance, ctx.tx)
 		if (!lido) throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
-		const { conversas, ...resto } = lido
+		await this.withTransaction(ctx, async tx => {
+			await this.auditar(tx, ctx, {
+				entidade: 'lead',
+				entidadeId: lido.id,
+				clienteId: lido.clienteId,
+				dados: { comConversa: lido.conversas.length > 0 },
+			})
+		})
+		const { conversas, clienteId: _clienteId, ...resto } = lido
 		return conversas.length ? { ...resto, conversas } : resto
 	}
 }

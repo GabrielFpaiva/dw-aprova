@@ -35,6 +35,8 @@ export interface ConversaLida {
 
 export interface LeadAbertoLido {
 	id: string
+	/** O cliente do lead (nulo no da captura), para o evento da leitura na trilha. Fica fora da saída da API. */
+	clienteId: string | null
 	nome: string | null
 	estado: string
 	responsavel: { id: string; nome: string } | null
@@ -57,6 +59,9 @@ export interface LeadAbertoLido {
 	caminho: PassoLido[]
 	conversas: ConversaLida[]
 }
+
+/** O autor do envio que a distribuição automática fez (o mesmo nome da B02). */
+export const ENVIADO_PELA_DISTRIBUICAO = 'Distribuição automática'
 
 const data = (valor: string | Date | null): Date | null => (valor === null ? null : new Date(valor))
 
@@ -150,6 +155,7 @@ export class LeituraDoLeadAberto {
 
 		return {
 			id: lead.id,
+			clienteId: lead.cliente_id,
 			nome: lead.nome,
 			estado: lead.estado,
 			responsavel:
@@ -263,9 +269,11 @@ export class LeituraDoLeadAberto {
 			enviada_em: string | Date
 			aceita_em: string | Date | null
 			por_nome: string | null
+			automatico: boolean
 			corretor_nome: string
 		}>(sql`
-			select e.enviada_em, e.aceita_em, p.nome as por_nome, d.nome as corretor_nome
+			select e.enviada_em, e.aceita_em, p.nome as por_nome, e.enviado_por is null as automatico,
+				d.nome as corretor_nome
 			from envio_de_lead e
 				join usuario d on d.id = e.corretor_id
 				left join usuario p on p.id = e.enviado_por
@@ -276,7 +284,8 @@ export class LeituraDoLeadAberto {
 			passos.push({
 				passo: 'ENVIO',
 				em: new Date(e.enviada_em),
-				autor: e.por_nome,
+				// o envio da distribuição automática (21/12) não tem pessoa por trás (`enviado_por` nulo)
+				autor: e.automatico ? ENVIADO_PELA_DISTRIBUICAO : e.por_nome,
 				corretor: e.corretor_nome,
 			})
 			const aceitaEm = data(e.aceita_em)

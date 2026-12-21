@@ -18,6 +18,7 @@ import {
 	criarLeadDaCaptura,
 	criarUnidade,
 	criarVisita,
+	eventosDe,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
@@ -197,9 +198,21 @@ describe('lead aberto (130.3) · a leitura da API', () => {
 		expect(lido.caminho.map(p => p.passo)).toContain('ACEITE')
 	})
 
-	it('outro corretor é recusado', async () => {
+	it('outro corretor é recusado, e a recusa não entra na trilha como leitura', async () => {
 		const { leadId } = await leadDaDuda()
 		expect((await erroDe(ler.execute({ id: leadId }, como(outro)))).code).toBe('LEAD_NAO_ENCONTRADO')
+		expect(await eventosDe('ler_lead_aberto')).toHaveLength(0)
+	})
+
+	it('cada leitura entra na trilha, como a abertura do documento: quem leu, qual lead e se tinha conversa', async () => {
+		const { leadId } = await leadDaDuda()
+		await ler.execute({ id: leadId }, como(corretor))
+		await ler.execute({ id: leadId }, como(gerente))
+
+		const eventos = await eventosDe('ler_lead_aberto')
+		expect(eventos).toHaveLength(2)
+		expect(eventos.map(e => e.autorId).sort()).toEqual([ADMIN_ID, CORRETOR_ID].sort())
+		expect(eventos[0]).toMatchObject({ entidade: 'lead', entidadeId: leadId, dados: { comConversa: true } })
 	})
 
 	it('o corretor que recebeu o envio e ainda não aceitou é recusado', async () => {
