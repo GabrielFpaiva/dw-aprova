@@ -287,6 +287,27 @@ export const DADOS_POR_ACAO = {
 	anotar_etapa: z.object({ anotacaoId: z.string(), caracteres: z.number() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): a entidade, de onde para onde, a
+	 * direção, as etapas do meio (puladas ao avançar, desfeitas ao voltar), o que deixou de valer (marcos, envio) e o
+	 * motivo. No processo, `etapa` é a nova, para a trilha da C02; `semSegundaLeva` diz que o envio passou sem a segunda
+	 * leva aprovada no Hub (documentos conferidos por fora); `pelaNegociacao`, que foi o forçar da negociação que o levou.
+	 */
+	forcar_etapa: z.object({
+		entidade: z.enum(['lead', 'negociacao', 'processo_caixa']),
+		de: z.string(),
+		para: z.string(),
+		direcao: z.enum(['AVANCAR', 'VOLTAR']),
+		puladas: z.array(z.string()),
+		desfeitos: z.array(z.string()),
+		motivo: z.string(),
+		etapa: z.string().optional(),
+		semSegundaLeva: z.literal(true).optional(),
+		resultadoDoCredito: z.string().optional(),
+		financeiroId: z.string().optional(),
+		processoId: z.string().optional(),
+		pelaNegociacao: z.literal(true).optional(),
+	}),
 	cancelar_negociacao: z.object({
 		de: z.string(),
 		para: z.string(),

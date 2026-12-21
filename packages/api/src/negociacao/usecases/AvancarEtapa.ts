@@ -63,8 +63,11 @@ function vendaNoEvento(negociacao: Negociacao, de: EtapaNegociacao) {
 	return { vgv: venda.vgv, comissaoPercentual: venda.comissaoPercentual, comissao: venda.comissao }
 }
 
-/** Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. */
-const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.CORRESPONDENTE]
+/**
+ * Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. A gerente
+ * entra desde o "fazer no lugar" (pedido da Jhulyenne, 21/12): ela abre o processo e registra o contrato por eles.
+ */
+const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE]
 
 /**
  * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.

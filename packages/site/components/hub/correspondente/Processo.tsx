@@ -2,13 +2,16 @@ import {
 	BadgeCheck,
 	Calculator,
 	Check,
+	CircleArrowLeft,
 	CircleArrowRight,
 	Download,
 	FileCheck,
 	FileUp,
 	Landmark,
 	type LucideIcon,
+	MessageSquareText,
 	Send,
+	Signature,
 	TriangleAlert,
 } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
@@ -24,7 +27,7 @@ import { Colunas } from '../Colunas'
 import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
-import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
+import { AREAS_DO_CORRESPONDENTE, AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
@@ -55,6 +58,10 @@ export type AcaoDoProcesso =
 	| 'REFAZER_SIMULACAO'
 	/** O PDF assinado que o corretor subiu (task 88), para mandar ao banco. Em qualquer etapa. */
 	| 'BAIXAR_ASSINADO'
+	/** Só a gerente, no lugar do corretor (pedido da Jhulyenne, 21/12): o aceite, a entrevista e o contrato. */
+	| 'REGISTRAR_ACEITE'
+	| 'REGISTRAR_ENTREVISTA'
+	| 'REGISTRAR_CONTRATO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -72,6 +79,14 @@ export type AbaDoProcesso = 'ETAPAS' | 'DOCUMENTOS' | 'SIMULACOES' | 'RETORNOS' 
 
 export interface ProcessoProps {
 	iniciaisUsuario: string
+	/** A gerente abre a C02 desde 21/12: o menu dela, e não o do correspondente. */
+	daGerente?: boolean
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (21/12), cada um só com destino que a API oferece. Sem eles,
+	 * os botões não aparecem.
+	 */
+	aoAvancarPara?: () => void
+	aoVoltarPara?: () => void
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
@@ -152,7 +167,21 @@ export interface ProcessoProps {
 }
 
 /** As ações que a C02 dispara direto, sem navegar nem escolher arquivo. */
-export type AcaoDireta = 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | 'REGISTRAR_ASSINADO_RECEBIDO'
+export type AcaoDireta =
+	| 'REGISTRAR_ENVIO'
+	| 'AVANCAR_ETAPA'
+	| 'REENVIAR'
+	| 'REGISTRAR_ASSINADO_RECEBIDO'
+	| 'REGISTRAR_ACEITE'
+	| 'REGISTRAR_ENTREVISTA'
+	| 'REGISTRAR_CONTRATO'
+
+/** As ações da gerente no lugar do corretor (21/12): o rótulo e o ícone do botão. */
+const NO_LUGAR_DO_CORRETOR: { acao: AcaoDireta & AcaoDoProcesso; rotulo: string; icone: LucideIcon }[] = [
+	{ acao: 'REGISTRAR_ACEITE', rotulo: 'Registrar aceite da simulação', icone: Check },
+	{ acao: 'REGISTRAR_ENTREVISTA', rotulo: 'Registrar entrevista da renda', icone: MessageSquareText },
+	{ acao: 'REGISTRAR_CONTRATO', rotulo: 'Registrar contrato assinado', icone: Signature },
+]
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
 
@@ -168,8 +197,8 @@ export function Processo(props: ProcessoProps) {
 	return (
 		<TelaHub
 			navbar={{
-				ativa: 'financiamentos',
-				areas: AREAS_DO_CORRESPONDENTE,
+				ativa: props.daGerente ? 'clientes' : 'financiamentos',
+				areas: props.daGerente ? AREAS_DO_GERENTE : AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciaisUsuario,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
@@ -194,6 +223,16 @@ export function Processo(props: ProcessoProps) {
 						rotulo="WhatsApp do corretor"
 						de={processo.corretor}
 					/>
+				) : null}
+				{props.aoVoltarPara ? (
+					<Botao variante="secundario" icone={CircleArrowLeft} aoClicar={props.aoVoltarPara}>
+						Voltar para…
+					</Botao>
+				) : null}
+				{props.aoAvancarPara ? (
+					<Botao variante="secundario" icone={CircleArrowRight} aoClicar={props.aoAvancarPara}>
+						Avançar para…
+					</Botao>
 				) : null}
 				{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
 					<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
@@ -227,6 +266,19 @@ export function Processo(props: ProcessoProps) {
 					<>
 						<Painel titulo="O que fazer agora">
 							<div className="dwhub-acoes-empilhadas">
+								{NO_LUGAR_DO_CORRETOR.filter(({ acao }) => pode(props, acao)).map(
+									({ acao, rotulo, icone }) => (
+										<Botao
+											key={acao}
+											variante="primario"
+											icone={icone}
+											carregando={props.ocupada === acao}
+											aoClicar={() => props.aoAgir?.(acao)}
+										>
+											{rotulo}
+										</Botao>
+									),
+								)}
 								{pode(props, 'REGISTRAR_ANALISE_DE_CREDITO') && props.aoRegistrarCredito ? (
 									<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
 										Registrar análise de crédito

@@ -38,7 +38,7 @@ export const AbrirLeadOutputSchema = z.object({
 export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof AbrirLeadOutputSchema> {
 	readonly name = 'abrir_lead'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = AbrirLeadInputSchema
 	readonly outputSchema = AbrirLeadOutputSchema
 

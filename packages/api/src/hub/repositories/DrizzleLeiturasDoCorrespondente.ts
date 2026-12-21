@@ -1,6 +1,7 @@
 import { TipoRenda } from '@cliente/enums'
 import { exigencias } from '@documento/objects'
-import { type Banco, NOME_DO_BANCO } from '@financiamento/enums'
+import { destinosDoForcar } from '@financiamento/entities'
+import { type Banco, type EtapaProcesso, NOME_DO_BANCO } from '@financiamento/enums'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
@@ -170,12 +171,37 @@ export async function etapasDoProcesso(
 	// Do mais recente para o mais antigo; `tem_etapa` separa o evento sem etapa (um sinal) do que
 	// tem a chave com valor nulo, que quebra a sequência como antes.
 	const trilha = (
-		await db.execute<{ etapa: string | null; tem_etapa: boolean; em: string | Date }>(sql`
-			select dados ->> 'etapa' as etapa, dados ? 'etapa' as tem_etapa, em from evento_auditoria
+		await db.execute<{
+			etapa: string | null
+			tem_etapa: boolean
+			em: string | Date
+			acao: string
+			direcao: string | null
+			puladas: string[] | null
+		}>(sql`
+			select dados ->> 'etapa' as etapa, dados ? 'etapa' as tem_etapa, em, acao,
+				dados ->> 'direcao' as direcao, dados -> 'puladas' as puladas
+			from evento_auditoria
 			where entidade = 'processo_caixa' and entidade_id = ${id}
 			order by em desc, id desc
 		`)
 	).rows
+
+	/**
+	 * As etapas que a gerente pulou no "Avançar para…" (pedido da Jhulyenne, 21/12), com a hora do forçar: feitas por
+	 * fora, registradas por ela. A volta que veio depois desfaz o pulo; a etapa que um evento registrou depois deixa de
+	 * ser por fora (a trilha a viu). Da mais antiga para a mais recente.
+	 */
+	const porFora = new Map<string, Date>()
+	for (const evento of [...trilha].reverse()) {
+		if (evento.acao !== 'forcar_etapa') continue
+		const em = data(evento.em)
+		if (evento.direcao === 'VOLTAR') {
+			for (const etapa of evento.puladas ?? []) porFora.delete(etapa)
+			continue
+		}
+		if (em) for (const etapa of evento.puladas ?? []) porFora.set(etapa, em)
+	}
 
 	// A primeira e a última vez que a trilha viu cada etapa.
 	const marcos = new Map<string, { em: Date; ultima: Date }>()
@@ -233,18 +259,45 @@ export async function etapasDoProcesso(
 	 * etapa fica como não alcançada, sem data, e não como feita — como o contato pulado da jornada.
 	 */
 	const pulada = (etapa: Etapa, i: number) => etapa === 'ANALISE_CREDITO' && i < atual && !creditoEm
+	const feitaPorFora = (etapa: Etapa, i: number) => i < atual && porFora.has(etapa) && !quando.get(etapa)
 	const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
 		etapa,
-		estado: (pulada(etapa, i)
+		estado: (pulada(etapa, i) && !feitaPorFora(etapa, i)
 			? 'futuro'
 			: i < atual || (i === atual && i === fim && conforme)
 				? 'feito'
 				: i === atual
 					? 'atual'
 					: 'futuro') as 'feito' | 'atual' | 'futuro',
-		em: i <= atual && !pulada(etapa, i) ? (quando.get(etapa) ?? null) : null,
+		em: feitaPorFora(etapa, i)
+			? (porFora.get(etapa) ?? null)
+			: i <= atual && !pulada(etapa, i)
+				? (quando.get(etapa) ?? null)
+				: null,
+		...(feitaPorFora(etapa, i) ? { porFora: true } : {}),
 	}))
 	return { etapas, quando, naEtapaDesdeEm }
+}
+
+/**
+ * O que a gerente faz na C02 no lugar do corretor (pedido da Jhulyenne, 21/12), pelas mesmas regras dos usecases:
+ * o aceite com a simulação registrada (`registrarAceite`), a entrevista só em renda informal e uma vez
+ * (`registrarEntrevista`), e o contrato com o processo em conformidade e a negociação ainda no financiamento
+ * (`RegistrarContratoAssinado`).
+ */
+export function acoesDaGerente(
+	etapa: string,
+	etapaDaNegociacao: string,
+	m: AssinaturaLida,
+	temSimulacao: boolean,
+): AcaoDoProcesso[] {
+	const acoes: AcaoDoProcesso[] = []
+	if (etapa === 'SIMULACAO' && temSimulacao) acoes.push('REGISTRAR_ACEITE')
+	if (etapa === 'AGUARDANDO_ASSINATURA' && m.pedeEntrevista && !m.entrevistaEm)
+		acoes.push('REGISTRAR_ENTREVISTA')
+	if (etapa === 'CONFORME' && etapaDaNegociacao === 'FINANCIAMENTO_EM_ANDAMENTO')
+		acoes.push('REGISTRAR_CONTRATO')
+	return acoes
 }
 
 /** C01: a ação que cada situação oferece na linha. */
@@ -456,10 +509,17 @@ export async function simulacoesDoProcesso(id: string): Promise<SimulacaoLida[]>
 	}))
 }
 
+/**
+ * A C02. `correspondenteId` nulo é a gerente (pedido da Jhulyenne, 21/12): lê o processo de qualquer correspondente, e
+ * o sem correspondente, com as ações que ela faz no lugar do corretor e os destinos do "Avançar para…". `leitorId` é
+ * quem lê, para o "cancelar pedido" de quem pediu (task 97); sem ele, o correspondente.
+ */
 export async function processoDoCorrespondente(
 	id: string,
-	correspondenteId: string,
+	correspondenteId: string | null,
+	leitorId: string | undefined = correspondenteId ?? undefined,
 ): Promise<ProcessoDoCorrespondenteLido | null> {
+	const daGerente = correspondenteId === null
 	const [p] = (
 		await db.execute<{
 			id: string
@@ -478,10 +538,11 @@ export async function processoDoCorrespondente(
 			corretor_whatsapp: string | null
 			negociacao_id: string
 			negociacao_ativa: boolean
+			negociacao_etapa: string
 		}>(sql`
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
 				c.telefone as cliente_whatsapp, cor.whatsapp as corretor_whatsapp,
-				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
+				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa, n.etapa::text as negociacao_etapa,
 				p.enviado_em, p.banco, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
 				${alvoDescrito('e', 'u', 'n')} as unidade,
 				cor.nome as corretor
@@ -491,7 +552,7 @@ export async function processoDoCorrespondente(
 			left join unidade u on u.id = n.unidade_id
 			join empreendimento e on e.id = n.empreendimento_id
 			join usuario cor on cor.id = n.corretor_id
-			where p.id = ${id} and n.correspondente_id = ${correspondenteId}
+			where p.id = ${id}${daGerente ? sql`` : sql` and n.correspondente_id = ${correspondenteId}`}
 		`)
 	).rows
 	if (!p) return null
@@ -601,7 +662,7 @@ export async function processoDoCorrespondente(
 		}>(sql`
 			select v.id, v.nome, v.descricao, v.created_at as criado_em, u.nome as pedido_por,
 				-- task 97: quem pediu cancela enquanto nenhum documento aponta para a vaga, nem um envio parado
-				(v.criado_por = ${correspondenteId} and ${p.negociacao_ativa}::boolean
+				(v.criado_por = ${leitorId ?? null} and ${p.negociacao_ativa}::boolean
 					and not exists (select 1 from documento d where d.personalizado_id = v.id)) as pode_cancelar
 			from documento_personalizado v
 				left join usuario u on u.id = v.criado_por
@@ -661,17 +722,29 @@ export async function processoDoCorrespondente(
 		},
 		// Reenviar e a conformidade esperam o corretor terminar as correções que são dele: é a
 		// mesma recusa (CORRECAO_EM_ABERTO) de `AvancarEtapaBancaria` e de `ProcessoCaixa.registrarRetorno`.
-		acoes: comOAssinado(
-			(p.etapa === 'AGUARDANDO_ASSINATURA'
-				? acoesDaAssinatura(assinatura)
-				: (ACOES_DA_ETAPA[p.etapa] ?? [])
-			).filter(
-				acao =>
-					(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
-					!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+		acoes: [
+			...comOAssinado(
+				(p.etapa === 'AGUARDANDO_ASSINATURA'
+					? acoesDaAssinatura(assinatura)
+					: (ACOES_DA_ETAPA[p.etapa] ?? [])
+				).filter(
+					acao =>
+						(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
+						!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+				),
+				assinatura,
 			),
-			assinatura,
-		),
+			...(daGerente && p.negociacao_ativa
+				? acoesDaGerente(p.etapa, p.negociacao_etapa, assinatura, simulacoes.length > 0)
+				: []),
+		],
+		...(daGerente
+			? {
+					forcar: p.negociacao_ativa
+						? destinosDoForcar(p.etapa as EtapaProcesso)
+						: { avancar: [], voltar: [] },
+				}
+			: {}),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,
 		retornos,

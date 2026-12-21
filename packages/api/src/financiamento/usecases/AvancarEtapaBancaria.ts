@@ -17,7 +17,7 @@ const Output = EtapaOutput
 export class AvancarEtapaBancaria extends Handler<typeof Input, typeof Output> {
 	readonly name = 'avancar_etapa_bancaria'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

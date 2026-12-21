@@ -261,12 +261,13 @@ export async function historico(recorte: RecorteDaAba, corretorId?: string): Pro
  */
 export async function historicoDoProcesso(
 	processoId: string,
-	correspondenteId: string,
+	/** Nulo para a gerente, que lê o processo de qualquer correspondente (e o sem correspondente). */
+	correspondenteId: string | null,
 ): Promise<HistoricoLido | null> {
 	const { rows } = await db.execute<{ cliente_id: string; negociacao_id: string }>(sql`
 		select n.cliente_id, n.id as negociacao_id
 		from processo_caixa p join negociacao n on n.id = p.negociacao_id
-		where p.id = ${processoId} and n.correspondente_id = ${correspondenteId}
+		where p.id = ${processoId}${correspondenteId === null ? sql`` : sql` and n.correspondente_id = ${correspondenteId}`}
 	`)
 	const processo = rows[0]
 	if (!processo) return null

@@ -512,6 +512,30 @@ export class Lead extends AggregateRoot {
 		this.delegacao = null
 	}
 
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): leva o lead a qualquer etapa do
+	 * atendimento (novo, contato pendente, contato realizado, em avaliação), à frente ou atrás, fora de `TRANSICOES`.
+	 * O motivo fica na auditoria (`forcar_etapa`). Recuperado e sem possibilidade não entram: o recuperado tem o rastro
+	 * próprio (`liberar`, com motivo, e o CHECK `lead_recuperado_exige_rastro`), e o sem possibilidade é decisão do
+	 * encerramento, que tem caminho próprio de ida e volta.
+	 */
+	forcarEtapa(para: EstadoLead): {
+		de: EstadoLead
+		para: EstadoLead
+		direcao: 'AVANCAR' | 'VOLTAR'
+		puladas: EstadoLead[]
+	} {
+		const linha = ORDEM_DO_ATENDIMENTO as readonly EstadoLead[]
+		const de = this.estadoAtual
+		if (!linha.includes(de)) throw new BaseError<DomainErrors>('FORCAR_DE_ETAPA_ENCERRADA')
+		if (!linha.includes(para) || para === de) throw new BaseError<DomainErrors>('ETAPA_DE_DESTINO_INVALIDA')
+		const [daqui, ali] = [linha.indexOf(de), linha.indexOf(para)]
+		const direcao = ali > daqui ? 'AVANCAR' : 'VOLTAR'
+		const puladas = linha.slice(Math.min(daqui, ali) + 1, Math.max(daqui, ali))
+		this.estadoAtual = para
+		return { de, para, direcao, puladas: [...puladas] }
+	}
+
 	liberar({ motivo, usuarioId }: { motivo: string; usuarioId: string }): void {
 		const limpo = motivo.trim()
 		if (limpo.length === 0) {

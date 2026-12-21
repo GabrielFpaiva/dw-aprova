@@ -26,7 +26,7 @@ export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Outp
 	 * contrato. A pré-condição é o processo em `CONFORME`. Move a negociação (e reserva a unidade),
 	 * não o processo.
 	 */
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

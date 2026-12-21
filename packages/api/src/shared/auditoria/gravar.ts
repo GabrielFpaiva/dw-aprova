@@ -142,6 +142,7 @@ export async function gravarEventos(
 					tipo: autor.tipo,
 					id: autor.id,
 					nome: autor.nome,
+					papel: autor.papel,
 					...(ctx.usuario?.papelReal ? { noModoCorretor: true as const } : {}),
 				},
 				tx,

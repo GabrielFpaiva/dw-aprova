@@ -153,7 +153,32 @@ export const NegociacaoDoGerenteOutputSchema = DetalheDaNegociacaoOutputSchema.e
 	avisoDeDesistencia: z
 		.object({ id: z.string(), motivo: z.string(), corretor: z.string(), avisadoEm: z.date() })
 		.nullable(),
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da negociação (pedido da Jhulyenne, 21/12), pelas regras do `ForcarEtapa`:
+	 * à frente até o contrato; para trás só do financiamento ao início, sem processo vivo. Encerrada ou no contrato,
+	 * nada para trás.
+	 */
+	forcar: z.object({ avancar: z.array(z.string()), voltar: z.array(z.string()) }),
 })
+
+/** A linha que o forçar da negociação alcança (`ForcarEtapa`): a entrega fica com o "Imóvel entregue". */
+const LINHA_DO_FORCAR = ['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO', 'CONTRATO_ASSINADO'] as const
+/** As etapas do processo que já não vivem: a volta ao início não esbarra nelas. */
+const PROCESSO_ENCERRADO: ReadonlySet<string> = new Set(['CONFORME', 'CANCELADO', 'CREDITO_NAO_APROVADO'])
+
+/** Os destinos do forçar da negociação, para a A06 mostrar só o que a API aceita. */
+export function destinosDaNegociacao(
+	etapa: string,
+	etapaDoProcesso: string | null,
+): { avancar: string[]; voltar: string[] } {
+	const i = LINHA_DO_FORCAR.indexOf(etapa as (typeof LINHA_DO_FORCAR)[number])
+	if (i < 0) return { avancar: [], voltar: [] }
+	const processoVivo = etapaDoProcesso !== null && !PROCESSO_ENCERRADO.has(etapaDoProcesso)
+	return {
+		avancar: LINHA_DO_FORCAR.slice(i + 1),
+		voltar: etapa === 'FINANCIAMENTO_EM_ANDAMENTO' && !processoVivo ? ['INICIADA'] : [],
+	}
+}
 
 /**
  * A06 · Negociação, na visão do Gerente (D06), e as abas Negociação e Financiamento do cliente (D05):
@@ -180,6 +205,6 @@ export class DetalheDaNegociacao extends Handler<
 	protected async handle(input: this['input']): Promise<this['output']> {
 		const detalhe = await this.leituras.detalheDaNegociacao(input.id)
 		if (!detalhe) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA', { id: input.id })
-		return detalhe
+		return { ...detalhe, forcar: destinosDaNegociacao(detalhe.etapa, detalhe.financiamento?.etapa ?? null) }
 	}
 }

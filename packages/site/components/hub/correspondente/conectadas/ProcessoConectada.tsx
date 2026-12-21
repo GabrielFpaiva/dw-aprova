@@ -34,16 +34,19 @@ import { caminhoDoAssinado, liberarFormulario, problemaDoFormulario } from '@/li
 import { useAcao } from '@/lib/hub/useAcao'
 import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
+import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
+import { DialogoDeForcarEtapa } from '../../DialogoDeForcarEtapa'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
+import { NAVBAR_DO_GERENTE } from '../../gerente/navbar'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, type AcaoDireta, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -66,6 +69,9 @@ const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> =
 	EM_ANALISE: 'Em análise',
 	CONFORME: 'Conformidade',
 }
+
+/** A etapa que a gerente pulou no "Avançar para…" (21/12), na linha do tempo. */
+const FEITA_POR_FORA = 'feito por fora, registrado pela gerente'
 
 const ABAS: AbaDoProcesso[] = ['ETAPAS', 'DOCUMENTOS', 'SIMULACOES', 'RETORNOS', 'HISTORICO']
 
@@ -101,7 +107,19 @@ function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
  * `DialogoDeEnvio`, que valida protocolo e data antes de chamar a API e mostra o erro dela sem
  * fechar. "Avançar etapa" é a única transição manual que a API aceita (enviado → em análise).
  */
-export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; iniciais: string }) {
+export function ProcessoCorrespondenteConectada({
+	id,
+	iniciais,
+	daGerente = false,
+}: {
+	id: string
+	iniciais: string
+	/**
+	 * A gerente abre a C02 desde 21/12 (pedido da Jhulyenne): o menu dela, o "Avançar para…" e o "Voltar para…", e as
+	 * ações que ela faz no lugar do corretor. A leitura é a mesma; a API manda o que é dela.
+	 */
+	daGerente?: boolean
+}) {
 	const leitura = useProcessoDoCorrespondente(id)
 	// Pelo router, e não por `window.location`: vindo da C04 sem recarregar, a tela nova renderiza
 	// antes de o endereço mudar, e `window.location.search` ainda seria o da C04.
@@ -152,12 +170,14 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	} | null>(null)
 	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
 	const cancelamentoEmVoo = useRef(false)
+	/** O "Avançar para…" e o "Voltar para…" da gerente (21/12). */
+	const forcar = useForcarEtapa('processo_caixa', id, leitura.recarregar, texto =>
+		setAviso({ texto, chave: Date.now() }),
+	)
 	const base = `/dwhub/financiamentos/${id}`
-	const navbar = {
-		ativa: 'financiamentos' as const,
-		iniciais,
-		...NAVBAR_DO_CORRESPONDENTE,
-	}
+	const navbar = daGerente
+		? { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
+		: { ativa: 'financiamentos' as const, iniciais, ...NAVBAR_DO_CORRESPONDENTE }
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -182,6 +202,26 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				protocolo: '',
 				data: hojeDigitado(),
 			})
+		// no lugar do corretor (21/12): as rotas dele, que aceitam a gerente
+		const daGerenteNoLugar: Partial<Record<AcaoDireta, { caminho: string; aviso: string }>> = {
+			REGISTRAR_ACEITE: { caminho: 'aceite', aviso: 'Aceite registrado. O corretor foi avisado.' },
+			REGISTRAR_ENTREVISTA: {
+				caminho: 'entrevista',
+				aviso: 'Entrevista registrada. O corretor foi avisado.',
+			},
+			REGISTRAR_CONTRATO: {
+				caminho: 'contrato-assinado',
+				aviso: 'Contrato registrado. O corretor e o correspondente foram avisados.',
+			},
+		}
+		const noLugar = daGerenteNoLugar[qual]
+		if (noLugar) {
+			const registrou = await andamento.executar(qual, () =>
+				escreverEReler(`/processos-caixa/${id}/${noLugar.caminho}`, 'POST', {}),
+			)
+			if (registrou) setAviso({ texto: noLugar.aviso, chave: Date.now() })
+			return
+		}
 		if (qual === 'REGISTRAR_ASSINADO_RECEBIDO') {
 			const registrou = await andamento.executar(qual, () =>
 				escreverEReler(`/processos-caixa/${id}/assinado-recebido`, 'POST', {}),
@@ -413,6 +453,12 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	/** O mesmo para o "Refazer simulação": sem a ação na leitura, o diálogo não fica aberto. */
 	const refazerAberto = refazer !== null && l.acoes.includes('REFAZER_SIMULACAO') ? refazer : null
 
+	const destinos = l.forcar ?? { avancar: [], voltar: [] }
+	const abrirForcar = (direcao: 'AVANCAR' | 'VOLTAR') => () => {
+		andamento.limparErro()
+		forcar.abrir(direcao)
+	}
+
 	const mudarEnvio = (campo: CampoDoEnvio, valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
@@ -423,8 +469,15 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		<>
 			<Processo
 				iniciaisUsuario={iniciais}
-				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
-				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
+				daGerente={daGerente}
+				aoAvancarPara={
+					daGerente && destinos.avancar.length > 0 && !andamento.ocupada ? abrirForcar('AVANCAR') : undefined
+				}
+				aoVoltarPara={
+					daGerente && destinos.voltar.length > 0 && !andamento.ocupada ? abrirForcar('VOLTAR') : undefined
+				}
+				perfilHref={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilHref}
+				perfilRotulo={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				processo={{
 					titulo: [l.processo.cliente, l.processo.protocolo].filter(Boolean).join(' · '),
 					iniciais: iniciaisDe(l.processo.cliente),
@@ -448,7 +501,9 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					l.etapas.map(e => ({
 						passo: {
 							titulo: TITULO_DA_ETAPA[e.etapa],
-							detalhe: detalheDaEtapa(e, complemento[e.etapa]),
+							detalhe: e.porFora
+								? [e.em ? diaMes(e.em) : null, FEITA_POR_FORA].filter(Boolean).join(' · ')
+								: detalheDaEtapa(e, complemento[e.etapa]),
 							estado: e.estado,
 						},
 						em: e.em,
@@ -534,7 +589,24 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				}
 			/>
 			<AnimatePresence>
-				{analise.aberto && podeAnalisar ? (
+				{forcar.direcao ? (
+					<DialogoDeForcarEtapa
+						key="forcar"
+						entidade="processo_caixa"
+						id={id}
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						direcao={forcar.direcao}
+						de={l.processo.etapa}
+						destinos={forcar.direcao === 'AVANCAR' ? destinos.avancar : destinos.voltar}
+						temCredito={credito !== null}
+						digitado={forcar.digitado}
+						salvando={forcar.salvando}
+						erro={forcar.erro}
+						aoMudar={forcar.mudar}
+						aoCancelar={forcar.fechar}
+						aoSalvar={() => forcar.salvar(credito !== null)}
+					/>
+				) : analise.aberto && podeAnalisar ? (
 					<DialogoDeAnaliseDeCredito
 						key="analise"
 						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}

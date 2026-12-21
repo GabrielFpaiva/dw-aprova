@@ -1,0 +1,70 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { ErroDaApi } from './api'
+import {
+	avisoDoForcar,
+	conferirForcar,
+	type DigitadoDoForcar,
+	type DirecaoDoForcar,
+	type EntidadeDoForcar,
+	FORCAR_COM_TELA_VELHA,
+	forcarEtapa,
+	mensagemDoErroDoForcar,
+} from './forcarEtapa'
+
+const VAZIO: DigitadoDoForcar = { para: '', motivo: '', resultadoDoCredito: '' }
+
+/**
+ * O estado do "Avançar para…" e do "Voltar para…" da gerente (21/12): a direção aberta, o digitado, o envio e a
+ * recusa da API. Fecha com a tela relida; a recusa de tela velha relê e deixa o erro no diálogo.
+ */
+export function useForcarEtapa(
+	entidade: EntidadeDoForcar,
+	id: string,
+	recarregar: () => Promise<unknown>,
+	avisar: (texto: string) => void,
+) {
+	const [direcao, setDirecao] = useState<DirecaoDoForcar | null>(null)
+	const [digitado, setDigitado] = useState<DigitadoDoForcar>(VAZIO)
+	const [salvando, setSalvando] = useState(false)
+	const [erro, setErro] = useState<string | undefined>()
+	/** O `salvando` só chega na próxima renderização: o segundo clique no mesmo instante passaria. */
+	const emVoo = useRef(false)
+
+	const abrir = (qual: DirecaoDoForcar) => {
+		setDigitado(VAZIO)
+		setErro(undefined)
+		setDirecao(qual)
+	}
+	const fechar = () => {
+		if (!emVoo.current) setDirecao(null)
+	}
+	const mudar = (novo: DigitadoDoForcar) => {
+		setErro(undefined)
+		setDigitado(novo)
+	}
+
+	async function salvar(temCredito: boolean) {
+		if (!direcao || emVoo.current) return
+		const conferido = conferirForcar(entidade, id, digitado, temCredito)
+		if ('erro' in conferido) return setErro(conferido.erro)
+		emVoo.current = true
+		setSalvando(true)
+		setErro(undefined)
+		try {
+			const r = await forcarEtapa(conferido.corpo)
+			await recarregar()
+			setDirecao(null)
+			avisar(avisoDoForcar(r.direcao, entidade, r.para))
+		} catch (e) {
+			if (e instanceof ErroDaApi && e.codigo && FORCAR_COM_TELA_VELHA.has(e.codigo)) void recarregar()
+			setErro(mensagemDoErroDoForcar(e))
+		} finally {
+			emVoo.current = false
+			setSalvando(false)
+		}
+	}
+
+	return { direcao, digitado, salvando, erro, abrir, fechar, mudar, salvar }
+}

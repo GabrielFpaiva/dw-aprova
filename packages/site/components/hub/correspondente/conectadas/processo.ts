@@ -34,7 +34,8 @@ export interface ProcessoLido {
 		corretorWhatsapp?: string | null
 	}
 	contagem: { documentos: number; simulacoes: number; retornos: number }
-	etapas: { etapa: EtapaDaLinha; estado: 'feito' | 'atual' | 'futuro'; em: Date | null }[]
+	/** `porFora`: pulada pela gerente no "Avançar para…" (21/12); a API de antes não manda. */
+	etapas: { etapa: EtapaDaLinha; estado: 'feito' | 'atual' | 'futuro'; em: Date | null; porFora?: boolean }[]
 	complemento: {
 		documentos: { quantidade: number; ultimoAnexadoPor: string | null }
 		simulacao: { parcelaEstimada: string } | null
@@ -55,6 +56,8 @@ export interface ProcessoLido {
 		assinatura?: AssinaturaLida
 	}
 	acoes: AcaoDoProcesso[]
+	/** Só na leitura da gerente (21/12): os destinos do "Avançar para…" e do "Voltar para…". */
+	forcar?: { avancar: string[]; voltar: string[] }
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
 	limiteDeArquivoMb: number
 	simulacoes: {

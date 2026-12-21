@@ -17,7 +17,7 @@ const Output = EtapaOutput
 export class ResolverPendencia extends Handler<typeof Input, typeof Output> {
 	readonly name = 'resolver_pendencia'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

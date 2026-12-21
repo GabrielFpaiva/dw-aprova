@@ -1,6 +1,7 @@
 import {
 	AvisarDesistencia,
 	CancelarNegociacao,
+	ForcarEtapa,
 	ManterVenda,
 	SinalizarDocumentacaoAnexada,
 	TrocarUnidade,
@@ -75,6 +76,32 @@ export const rotasInternas: RouteRegistrar = rota => {
 			/** Sobem de `AbrirProcessoCaixa`: o mesmo status das rotas do financiamento (`ERROS_FINANCIAMENTO`). */
 			TRANSICAO_DE_PROCESSO_INVALIDA: 422,
 			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 422,
+		},
+	})
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): o lead, a negociação ou o processo
+	 * da Caixa, pela `entidade` do corpo. Fora de `/negociacoes/:id` porque serve às três.
+	 */
+	rota.post('/forcar-etapa', ForcarEtapa, {
+		erros: {
+			LEAD_NAO_ENCONTRADO: 404,
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			PROCESSO_NAO_ENCONTRADO: 404,
+			NEGOCIACAO_ENCERRADA: 409,
+			FORCAR_DE_ETAPA_ENCERRADA: 409,
+			ETAPA_DE_DESTINO_INVALIDA: 422,
+			CREDITO_OBRIGATORIO: 422,
+			ANALISE_DE_CREDITO_INVALIDA: 422,
+			VOLTA_APAGARIA_VENDA: 409,
+			VOLTA_APAGARIA_ANALISE_DE_CREDITO: 409,
+			VOLTA_COM_PROCESSO_VIVO: 409,
+			CORRECAO_EM_ABERTO: 409,
+			PROCESSO_JA_ABERTO: 409,
+			EMPREENDIMENTO_SEM_VALOR: 409,
+			UNIDADE_INDISPONIVEL: 409,
+			TRANSICAO_DE_UNIDADE_INVALIDA: 409,
+			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,
+			TRANSICAO_DE_PROCESSO_INVALIDA: 409,
 		},
 	})
 }

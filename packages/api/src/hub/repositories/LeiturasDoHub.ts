@@ -367,6 +367,11 @@ export interface EtapaDoProcessoLida {
 	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
 	estado: 'feito' | 'atual' | 'futuro'
 	em: Date | null
+	/**
+	 * A etapa que a gerente pulou no "Avançar para…" (pedido da Jhulyenne, 21/12) e que nenhum evento registrou depois:
+	 * feita por fora, registrada pela gerente. Ausente (falso) nas outras.
+	 */
+	porFora?: boolean
 }
 
 export const ESTADOS_DE_UNIDADE = [
@@ -1084,6 +1089,13 @@ export const ACOES_DO_PROCESSO = [
 	'REFAZER_SIMULACAO',
 	/** O PDF assinado que o corretor subiu (task 88), para o correspondente mandar ao banco. */
 	'BAIXAR_ASSINADO',
+	/**
+	 * Só para a gerente, que faz no lugar do corretor (pedido da Jhulyenne, 21/12): o aceite da simulação, a entrevista
+	 * da renda informal e o contrato assinado. O correspondente nunca recebe.
+	 */
+	'REGISTRAR_ACEITE',
+	'REGISTRAR_ENTREVISTA',
+	'REGISTRAR_CONTRATO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 
@@ -1182,6 +1194,11 @@ export interface ProcessoDoCorrespondenteLido {
 	anotacoes: AnotacaoLida[]
 	/** O financeiro que este processo abriu na conformidade (task 68); o correspondente só lê. */
 	financeiro: FinanceiroLido | null
+	/**
+	 * Só na leitura da gerente: para onde o "Avançar para…" e o "Voltar para…" levam o processo agora
+	 * (`destinosDoForcar`). Ausente para o correspondente.
+	 */
+	forcar?: { avancar: string[]; voltar: string[] }
 }
 
 /**
@@ -1719,7 +1736,10 @@ export abstract class LeiturasDoHub {
 	 * Os eventos do processo, das simulações e dos retornos dele e dos documentos da negociação dele (task 19,
 	 * C02). `null` quando o processo não existe ou a negociação não é deste correspondente.
 	 */
-	abstract historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null>
+	abstract historicoDoProcesso(
+		processoId: string,
+		correspondenteId: string | null,
+	): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(
 		corretorId: string | undefined,
@@ -1736,9 +1756,11 @@ export abstract class LeiturasDoHub {
 	/** null quando o processo não existe ou a negociação dele não é da carteira dele. */
 	abstract simulacaoDoCorretor(id: string, corretorId?: string): Promise<SimulacaoDoCorretorLida | null>
 	/** null quando o processo não existe ou não é dele. */
+	/** `correspondenteId` nulo: a gerente, que lê qualquer processo (e recebe as ações dela). */
 	abstract processoDoCorrespondente(
 		id: string,
-		correspondenteId: string,
+		correspondenteId: string | null,
+		leitorId?: string,
 	): Promise<ProcessoDoCorrespondenteLido | null>
 	/** null quando o documento não existe ou é de cliente sem negociação com ele. */
 	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>

@@ -39,7 +39,7 @@ const Output = EtapaOutput
 export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_aceite_da_simulacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 

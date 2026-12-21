@@ -5,7 +5,7 @@ import { notificacao, preferenciaNotificacao, usuario } from '@shared/db/drizzle
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, eq, inArray } from 'drizzle-orm'
 import { decidirEmail } from './preferencia'
-import { type AutorDoEvento, type Aviso, REGRAS_POR_ACAO } from './regras'
+import { type AutorDoEvento, type Aviso, avisoDaGerente, REGRAS_POR_ACAO } from './regras'
 
 /**
  * As notificações de um evento de auditoria, gravadas na transação da ação — ela desfeita, elas
@@ -26,10 +26,13 @@ export async function derivarNotificacoes(
 	tx: Transaction,
 ): Promise<string[]> {
 	const regra = REGRAS_POR_ACAO[evento.acao as AcaoAuditada]
-	if (!regra) return []
+	const daGerente = await avisoDaGerente(evento, autor, tx)
+	if (!regra && !daGerente) return []
 
-	const resultado = await regra(evento, autor, tx)
-	const avisos: readonly Aviso[] = resultado === null ? [] : 'tipo' in resultado ? [resultado] : resultado
+	const resultado = regra ? await regra(evento, autor, tx) : null
+	const daRegra: readonly Aviso[] = resultado === null ? [] : 'tipo' in resultado ? [resultado] : resultado
+	// o da gerente primeiro: quem aparece nos dois recebe o que diz que foi ela quem fez (pedido de 21/12)
+	const avisos: readonly Aviso[] = daGerente ? [daGerente, ...daRegra] : daRegra
 
 	const vistos = new Set<string>()
 	const porAviso = avisos.map(aviso => {

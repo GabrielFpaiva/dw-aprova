@@ -33,6 +33,8 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 			etapa: z.enum(ETAPAS_DO_PROCESSO),
 			estado: z.enum(['feito', 'atual', 'futuro']),
 			em: z.date().nullable(),
+			/** Pulada pela gerente no "Avançar para…" (21/12): feita por fora, registrada por ela. */
+			porFora: z.boolean().optional(),
 		}),
 	),
 	complemento: z.object({
@@ -52,6 +54,8 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 		assinatura: AssinaturaLidaSchema,
 	}),
 	acoes: z.array(z.enum(ACOES_DO_PROCESSO)),
+	/** Só na leitura da gerente (21/12): os destinos do "Avançar para…" e do "Voltar para…". */
+	forcar: z.object({ avancar: z.array(z.string()), voltar: z.array(z.string()) }).optional(),
 	limiteDeArquivoMb: z.number(),
 	simulacoes: z.array(
 		z.object({
@@ -124,7 +128,8 @@ export class ProcessoDoCorrespondente extends Handler<
 > {
 	readonly name = 'hub_processo_do_correspondente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	/** A gerente lê a C02 de qualquer processo desde o "fazer no lugar" (pedido da Jhulyenne, 21/12). */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = ProcessoDoCorrespondenteInputSchema
 	readonly outputSchema = ProcessoDoCorrespondenteOutputSchema
 
@@ -133,7 +138,12 @@ export class ProcessoDoCorrespondente extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const processo = await this.leituras.processoDoCorrespondente(input.id, correspondenteDe(ctx))
+		const leitor = correspondenteDe(ctx)
+		const processo = await this.leituras.processoDoCorrespondente(
+			input.id,
+			ctx.usuario?.papel === Papel.GERENTE ? null : leitor,
+			leitor,
+		)
 		if (!processo) throw new BaseError('PROCESSO_NAO_ENCONTRADO', { id: input.id })
 		return processo
 	}

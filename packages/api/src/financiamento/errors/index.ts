@@ -102,6 +102,14 @@ export type ApplicationErrors =
 	 * `negociacao.correspondente_id`. Quem atribui é a sinalização "documentação anexada" (fase 1D).
 	 */
 	| 'NEGOCIACAO_SEM_CORRESPONDENTE'
+	/** O "Avançar para…" da gerente (21/12), na entidade: processo encerrado não sai do lugar. */
+	| 'FORCAR_DE_ETAPA_ENCERRADA'
+	/** O destino não é etapa da linha do processo, ou é a atual. */
+	| 'ETAPA_DE_DESTINO_INVALIDA'
+	/** Voltar aos documentos recebidos apagaria a análise de crédito registrada, com a descrição e o print. */
+	| 'VOLTA_APAGARIA_ANALISE_DE_CREDITO'
+	/** Chegar à análise de crédito sem análise gravada pede o resultado (o `CHECK` da etapa). */
+	| 'CREDITO_OBRIGATORIO'
 	/**
 	 * O corretor abre o processo só pela sinalização "documentação anexada", que confere a leva,
 	 * atribui o correspondente e o avisa. A abertura direta pularia os três (review interna de

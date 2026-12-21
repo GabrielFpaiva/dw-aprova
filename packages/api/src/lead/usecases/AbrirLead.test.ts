@@ -20,7 +20,6 @@ import { consultaSerasa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
-	ADMIN_ID,
 	CORRETOR_ID,
 	eventosDe,
 	OUTRO_CORRETOR,
@@ -37,9 +36,6 @@ const CPF_A = '52998224725'
 const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
-
-/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
-const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /** Um CPF válido a mais, para o cliente do cadastro manual. */
 const CPF_MANUAL = '11144477735'
@@ -266,11 +262,11 @@ describe('AbrirLead', () => {
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
-	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
-	it('o Gerente não abre lead', async () => {
+	/** A gerente abre no lugar do corretor desde 21/12 (pedido da Jhulyenne); o Financeiro, não. */
+	it('o Financeiro não abre lead', async () => {
 		await jornadaBloqueada()
 
-		expect(await erroDe(abrirLead.execute({ clienteId }, gerente))).toMatchObject({
+		expect(await erroDe(abrirLead.execute({ clienteId }, como(Papel.FINANCEIRO)))).toMatchObject({
 			code: 'NAO_AUTORIZADO',
 		})
 	})

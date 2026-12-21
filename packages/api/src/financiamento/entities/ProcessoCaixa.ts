@@ -273,6 +273,54 @@ const marcosDe = (p: ProcessoCaixaProps): MarcosDaAssinatura => ({
 	assinadoRecebido: p.assinadoRecebido ?? null,
 })
 
+/**
+ * A linha do processo para o "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): as etapas
+ * em ordem, a mesma da C02 (`ETAPAS_DO_PROCESSO`). O inconforme fica entre a análise e a conformidade, e não é
+ * destino: é resposta do banco. Cancelado e crédito não aprovado também não são (ver `forcarEtapa`).
+ */
+export const LINHA_DO_PROCESSO: readonly E[] = [
+	E.DOCUMENTOS_RECEBIDOS,
+	E.ANALISE_CREDITO,
+	E.SIMULACAO,
+	E.AGUARDANDO_ASSINATURA,
+	E.DOCUMENTACAO_ENVIADA,
+	E.EM_ANALISE,
+	E.CONFORME,
+]
+
+/** A posição na linha; o inconforme conta entre a análise e a conformidade. */
+function posicaoNaLinha(etapa: E): number {
+	if (etapa === E.INCONFORME) return LINHA_DO_PROCESSO.indexOf(E.EM_ANALISE) + 0.5
+	return LINHA_DO_PROCESSO.indexOf(etapa)
+}
+
+/** O que a gerente desfaz ao voltar: os marcos da assinatura e os dados do envio. */
+export type DesfeitoNoProcesso = 'ACEITE' | 'FORMULARIO' | 'ENTREVISTA' | 'ASSINADO' | 'ENVIO'
+
+/** O resultado do forçar: para onde foi, as etapas do meio e o que deixou de valer. */
+export interface EtapaForcada {
+	de: E
+	para: E
+	direcao: 'AVANCAR' | 'VOLTAR'
+	/** As etapas entre a de antes e a nova, nas duas direções, na ordem da linha. */
+	puladas: E[]
+	desfeitos: DesfeitoNoProcesso[]
+}
+
+/**
+ * Para onde a gerente pode levar o processo agora, pela régua de `forcarEtapa`: vivo, e as etapas da linha à frente
+ * e atrás. As recusas que dependem do que está gravado (a volta que apagaria a análise de crédito) vêm do
+ * `forcarEtapa`, não daqui: a tela oferece e a API diz o porquê.
+ */
+export function destinosDoForcar(etapa: E): { avancar: E[]; voltar: E[] } {
+	if (ETAPAS_ENCERRADAS_PROCESSO.has(etapa)) return { avancar: [], voltar: [] }
+	const aqui = posicaoNaLinha(etapa)
+	return {
+		avancar: LINHA_DO_PROCESSO.filter(e => posicaoNaLinha(e) > aqui),
+		voltar: LINHA_DO_PROCESSO.filter(e => posicaoNaLinha(e) < aqui),
+	}
+}
+
 export class ProcessoCaixa extends AggregateRoot {
 	private constructor(private props: ProcessoCaixaProps) {
 		super(new Id(props.id))
@@ -514,6 +562,105 @@ export class ProcessoCaixa extends AggregateRoot {
 	/** Corrigido, o correspondente reenvia: o processo volta para análise. */
 	reenviar(): void {
 		this.avancar(E.EM_ANALISE)
+	}
+
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): leva o processo a qualquer etapa
+	 * da linha, à frente ou atrás, fora de `TRANSICOES`, como o `cancelar` e o `refazerSimulacao`. Quem chama grava o
+	 * motivo na auditoria (`forcar_etapa`).
+	 *
+	 * Ao avançar, o que o banco cobra das etapas puladas é preenchido com a hora e o id dela (`por`): a análise de
+	 * crédito, quando o destino é a própria análise (o resultado vem de `resultadoDoCredito`, só os que aprovam), e o
+	 * aceite, ao passar pela assinatura. O formulário, a entrevista e o assinado ficam nulos: pedem arquivo ou só
+	 * cabem em renda informal, e o processo de antes da task 03 já vive sem eles. O envio fica sem protocolo.
+	 *
+	 * Ao voltar, deixa de valer o que é das etapas desfeitas, como no `refazerSimulacao`: antes da assinatura, os
+	 * quatro marcos; antes do envio, o protocolo, a data e o banco (o evento do envio continua na auditoria, e o
+	 * arquivo no bucket). A análise de crédito registrada não se desfaz: voltar aos documentos recebidos a apagaria,
+	 * com a descrição e o print, e isso é recusado (`VOLTA_APAGARIA_ANALISE_DE_CREDITO`).
+	 *
+	 * Estados encerrados ficam como estão: a conformidade abriu o financeiro, o cancelado veio da negociação e o
+	 * crédito não aprovado é resposta do banco. Também não são destino.
+	 */
+	forcarEtapa(
+		para: E,
+		por: string,
+		opcoes: {
+			resultadoDoCredito?: ResultadoAnaliseCredito | null
+			correcoesAbertas?: readonly string[]
+		} = {},
+	): EtapaForcada {
+		const de = this.etapa
+		if (!this.estaVivo) throw new BaseError('FORCAR_DE_ETAPA_ENCERRADA', { de })
+		if (!LINHA_DO_PROCESSO.includes(para) || para === de)
+			throw new BaseError('ETAPA_DE_DESTINO_INVALIDA', { de, para })
+		const resultado = opcoes.resultadoDoCredito ?? null
+		if (resultado !== null && !RESULTADOS_QUE_APROVAM.has(resultado))
+			throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
+		const autor = new Id(por).value
+		const daqui = posicaoNaLinha(de)
+		const ali = posicaoNaLinha(para)
+		const direcao = ali > daqui ? 'AVANCAR' : 'VOLTAR'
+		const [menor, maior] = direcao === 'AVANCAR' ? [daqui, ali] : [ali, daqui]
+		const puladas = LINHA_DO_PROCESSO.filter(e => posicaoNaLinha(e) > menor && posicaoNaLinha(e) < maior)
+		const desfeitos: DesfeitoNoProcesso[] = []
+		const indice = (e: E) => LINHA_DO_PROCESSO.indexOf(e)
+
+		if (direcao === 'VOLTAR' && para === E.DOCUMENTOS_RECEBIDOS && this.props.credito)
+			throw new BaseError('VOLTA_APAGARIA_ANALISE_DE_CREDITO', { de, para })
+		if (para === E.ANALISE_CREDITO && !this.props.credito && resultado === null)
+			throw new BaseError('CREDITO_OBRIGATORIO', { para })
+		if (para === E.CONFORME && (opcoes.correcoesAbertas?.length ?? 0) > 0)
+			throw new BaseError('CORRECAO_EM_ABERTO', { retornos: [...(opcoes.correcoesAbertas ?? [])] })
+
+		this.props.etapa = para
+		this.atualizar()
+		const agora = this.props.atualizadoEm
+
+		if (direcao === 'AVANCAR') {
+			// o resultado informado vale só sobre crédito nenhum: a análise registrada não se reescreve por aqui
+			if (resultado !== null && !this.props.credito)
+				this.props.credito = {
+					resultado,
+					condicao: null,
+					em: agora,
+					por: autor,
+					descricao: null,
+					print: null,
+				}
+			if (indice(para) >= indice(E.AGUARDANDO_ASSINATURA) && !this.props.aceite)
+				this.props.aceite = { em: agora, por: autor }
+		} else {
+			if (indice(para) < indice(E.AGUARDANDO_ASSINATURA)) {
+				const marcos = marcosDe(this.props)
+				if (marcos.aceite) desfeitos.push('ACEITE')
+				if (marcos.formulario) desfeitos.push('FORMULARIO')
+				if (marcos.entrevista) desfeitos.push('ENTREVISTA')
+				if (marcos.assinadoRecebido) desfeitos.push('ASSINADO')
+				this.props.aceite = null
+				this.props.formulario = null
+				this.props.entrevista = null
+				this.props.assinadoRecebido = null
+			}
+			if (indice(para) < indice(E.DOCUMENTACAO_ENVIADA) && (this.props.enviadoEm || this.props.protocolo)) {
+				desfeitos.push('ENVIO')
+				this.props.protocolo = null
+				this.props.enviadoEm = null
+				this.props.banco = null
+			}
+			// voltar à análise sem crédito gravado (o processo que a gerente fez pular a análise) pede o resultado
+			if (para === E.ANALISE_CREDITO && !this.props.credito && resultado !== null)
+				this.props.credito = {
+					resultado,
+					condicao: null,
+					em: agora,
+					por: autor,
+					descricao: null,
+					print: null,
+				}
+		}
+		if (!this.estaVivo) this.props.encerradoEm = agora
+		return { de, para, direcao, puladas, desfeitos }
 	}
 
 	/**
