@@ -1555,6 +1555,17 @@ export interface LeadsDoGerenteLidos {
 		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
 		podeEnviar: boolean
 		/**
+		 * O que a gerente faz no lugar do corretor desde 21/12 (pedido da Jhulyenne), pela mesma régua da B02: o
+		 * próximo contato, o "Sem possibilidade" e o "Liberar" da jornada travada.
+		 */
+		proximoContato: EstadoNaFilaDoCorretor | null
+		podeEncerrar: boolean
+		podeLiberar: boolean
+		/** Os destinos do "Avançar para…" e do "Voltar para…" (`destinosDoForcarDoLead`). */
+		forcar: { avancar: string[]; voltar: string[] }
+		/** A etapa de agora veio do "Avançar para…" da gerente, sem contato registrado depois: feita por fora. */
+		porFora: boolean
+		/**
 		 * O lead da captura sem envio aguardando: o "Vincular ao cliente" da A02 (task 75), a mesma régua do
 		 * `VincularLeadAoCliente`. Falso no lead que já tem cliente.
 		 */

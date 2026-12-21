@@ -44,6 +44,17 @@ const ORDEM_DO_ATENDIMENTO = [
 	EstadoLead.EM_AVALIACAO,
 ] as const
 
+/**
+ * Os destinos do "Avançar para…" e do "Voltar para…" da gerente (21/12), pelas regras de `Lead.forcarEtapa`: as
+ * etapas do atendimento à frente e atrás. Recuperado e sem possibilidade não saem por aqui.
+ */
+export function destinosDoForcarDoLead(estado: EstadoLead): { avancar: EstadoLead[]; voltar: EstadoLead[] } {
+	const linha = ORDEM_DO_ATENDIMENTO as readonly EstadoLead[]
+	const i = linha.indexOf(estado)
+	if (i < 0) return { avancar: [], voltar: [] }
+	return { avancar: linha.slice(i + 1), voltar: linha.slice(0, i) }
+}
+
 export interface LeadProps extends DadosDaOrigemComercial {
 	id: string
 	/** Nulo no lead da captura, que nasce antes do CPF (task 60). */

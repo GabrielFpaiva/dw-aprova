@@ -17,22 +17,26 @@ const VAZIO: DigitadoDoForcar = { para: '', motivo: '', resultadoDoCredito: '' }
 
 /**
  * O estado do "Avançar para…" e do "Voltar para…" da gerente (21/12): a direção aberta, o digitado, o envio e a
- * recusa da API. Fecha com a tela relida; a recusa de tela velha relê e deixa o erro no diálogo.
+ * recusa da API. Fecha com a tela relida; a recusa de tela velha relê e deixa o erro no diálogo. Na lista (os leads
+ * da A02), o id é o da linha, dado no `abrir`.
  */
 export function useForcarEtapa(
 	entidade: EntidadeDoForcar,
-	id: string,
+	id: string | null,
 	recarregar: () => Promise<unknown>,
 	avisar: (texto: string) => void,
 ) {
 	const [direcao, setDirecao] = useState<DirecaoDoForcar | null>(null)
+	/** O id da entidade com o diálogo aberto: o fixo da tela, ou o da linha escolhida. */
+	const [alvo, setAlvo] = useState<string | null>(id)
 	const [digitado, setDigitado] = useState<DigitadoDoForcar>(VAZIO)
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 	/** O `salvando` só chega na próxima renderização: o segundo clique no mesmo instante passaria. */
 	const emVoo = useRef(false)
 
-	const abrir = (qual: DirecaoDoForcar) => {
+	const abrir = (qual: DirecaoDoForcar, daLinha?: string) => {
+		setAlvo(daLinha ?? id)
 		setDigitado(VAZIO)
 		setErro(undefined)
 		setDirecao(qual)
@@ -46,8 +50,8 @@ export function useForcarEtapa(
 	}
 
 	async function salvar(temCredito: boolean) {
-		if (!direcao || emVoo.current) return
-		const conferido = conferirForcar(entidade, id, digitado, temCredito)
+		if (!direcao || !alvo || emVoo.current) return
+		const conferido = conferirForcar(entidade, alvo, digitado, temCredito)
 		if ('erro' in conferido) return setErro(conferido.erro)
 		emVoo.current = true
 		setSalvando(true)
@@ -66,5 +70,5 @@ export function useForcarEtapa(
 		}
 	}
 
-	return { direcao, digitado, salvando, erro, abrir, fechar, mudar, salvar }
+	return { direcao, alvo, digitado, salvando, erro, abrir, fechar, mudar, salvar }
 }

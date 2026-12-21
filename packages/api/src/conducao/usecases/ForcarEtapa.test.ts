@@ -22,7 +22,7 @@ import {
 	ResolverPendencia,
 } from '@financiamento/usecases'
 import { INSTANCE_REGISTRY as HUB } from '@hub/registry'
-import { DetalheDaNegociacao, ProcessoDoCorrespondente } from '@hub/usecases'
+import { DetalheDaNegociacao, LeadsDoGerente, ProcessoDoCorrespondente } from '@hub/usecases'
 import { Lead } from '@lead/entities'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD } from '@lead/registry'
@@ -33,7 +33,7 @@ import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { negociacao, notificacao, usuario } from '@shared/db/drizzle/schema'
 import { DocumentoStorage, type MockDocumentoStorage } from '@shared/storage'
-import { ADMIN_ID, CLIENTE_ID, CORRETOR_ID, eventosDe, OUTRO_CORRETOR } from '@test/support'
+import { ADMIN_ID, CLIENTE_ID, CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCliente } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
 	anexarAsDuasLevas,
@@ -315,6 +315,48 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 	})
 
 	describe('o lead', () => {
+		it('a A02 da gerente traz os destinos, a marca do feito por fora e as ações de contato', async () => {
+			// um cliente sem negociação viva, para o lead estar na fila da gerente
+			const clienteId = await semearCliente(crypto.randomUUID(), '39053344705')
+			const lead = Lead.create({ clienteId })
+			await env.bed.resolve<LeadRepository>(LeadRepository).save(lead)
+			const linha = async () =>
+				(await env.bed.resolve<LeadsDoGerente>(LeadsDoGerente).execute({}, gerente)).leads.find(
+					l => l.id === lead.id.value,
+				)
+
+			expect(await linha()).toMatchObject({
+				estado: EstadoLead.NOVO,
+				proximoContato: EstadoLead.CONTATO_PENDENTE,
+				podeEncerrar: true,
+				podeLiberar: false,
+				porFora: false,
+				forcar: {
+					avancar: [EstadoLead.CONTATO_PENDENTE, EstadoLead.CONTATO_REALIZADO, EstadoLead.EM_AVALIACAO],
+					voltar: [],
+				},
+			})
+			await forcar({
+				entidade: 'lead',
+				id: lead.id.value,
+				para: EstadoLead.CONTATO_REALIZADO,
+				motivo: MOTIVO,
+			})
+			expect(await linha()).toMatchObject({
+				estado: EstadoLead.CONTATO_REALIZADO,
+				porFora: true,
+				forcar: {
+					avancar: [EstadoLead.EM_AVALIACAO],
+					voltar: [EstadoLead.NOVO, EstadoLead.CONTATO_PENDENTE],
+				},
+			})
+			// o contato registrado depois tira a marca: a etapa de agora não é mais a do forçar
+			await env.bed
+				.resolve<RegistrarContato>(RegistrarContato)
+				.execute({ id: lead.id.value, estado: EstadoLead.EM_AVALIACAO }, gerente)
+			expect((await linha())?.porFora).toBe(false)
+		})
+
 		it('avança e volta entre as etapas do atendimento, com o evento e o motivo', async () => {
 			const lead = Lead.create({ clienteId: CLIENTE_ID })
 			await env.bed.resolve<LeadRepository>(LeadRepository).save(lead)

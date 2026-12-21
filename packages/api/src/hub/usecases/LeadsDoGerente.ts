@@ -3,6 +3,7 @@ import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import {
 	ESTADOS_DA_FILA,
+	ESTADOS_DA_FILA_DO_CORRETOR,
 	FILTROS_DE_ATRIBUICAO,
 	FILTROS_DE_CREDITO_DO_LEAD,
 	FILTROS_DE_ORIGEM,
@@ -98,6 +99,14 @@ export const LeadsDoGerenteOutputSchema = z.object({
 				.nullable(),
 			/** Sem envio aguardando: a A02 oferece "Enviar"/"Redistribuir". */
 			podeEnviar: z.boolean(),
+			/** O que a gerente faz no lugar do corretor (21/12), pela régua da B02. */
+			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
+			podeEncerrar: z.boolean(),
+			podeLiberar: z.boolean(),
+			/** Os destinos do "Avançar para…" e do "Voltar para…" do lead (21/12). */
+			forcar: z.object({ avancar: z.array(z.string()), voltar: z.array(z.string()) }),
+			/** A etapa de agora veio do "Avançar para…" da gerente: feita por fora, registrada por ela. */
+			porFora: z.boolean(),
 			/** O lead da captura sem envio aguardando: o "Vincular ao cliente" (task 75). */
 			podeVincular: z.boolean(),
 			/** Só no lead da captura: o cliente com o mesmo WhatsApp, sugestão para o vínculo (task 75). */

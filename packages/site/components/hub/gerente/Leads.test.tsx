@@ -1059,3 +1059,34 @@ describe('A02 · a linha de indicadores e a aba Vencendo o prazo (125-D)', () =>
 		expect(abas(falhou('TODOS', false)).map(([id]) => id)).not.toContain('VENCENDO')
 	})
 })
+
+describe('A02 · a gerente no lugar do corretor (21/12)', () => {
+	const sozinho = (extra: Partial<LeadNaFilaDoGerente>): LeadNaFilaDoGerente => ({
+		id: 'x',
+		nome: 'Ana',
+		href: null,
+		cpf: '—',
+		corretor: 'Rafael',
+		espera: '1 d',
+		estado: 'CONTATO_REALIZADO',
+		vencendoOPrazo: false,
+		...extra,
+	})
+	const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
+		linhasDe(
+			// sem a triagem, a linha não tem outra ação: o ⋯ é só das da gerente
+			renderToStaticMarkup(<LeadsParaRecuperar {...props} triagem={undefined} leads={[sozinho(extra)]} />),
+		)[0] ?? ''
+
+	it('marca "feito por fora" ao lado do selo da etapa que veio do "Avançar para…"', () => {
+		expect(linha({ porFora: true })).toContain('data-slot="por-fora"')
+		expect(linha({ porFora: true })).toContain('feito por fora')
+		expect(linha({})).not.toContain('data-slot="por-fora"')
+	})
+
+	it('as ações da gerente abrem o ⋯ mesmo na linha sem outra ação', () => {
+		const item = { id: 'AVANCAR_PARA', rotulo: 'Avançar para…', aoEscolher: () => {} }
+		expect(linha({})).not.toContain('Mais ações para Ana')
+		expect(linha({ itensDaGerente: [item] })).toContain('Mais ações para Ana')
+	})
+})
