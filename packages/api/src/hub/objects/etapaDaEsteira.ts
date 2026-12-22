@@ -86,6 +86,8 @@ export interface Posicao {
 	motivo: MotivoDoCartao
 	/** O início da espera, para o texto "há N dias" e para a ordem. */
 	desde: Date
+	/** Quando vence o prazo, para ordenar por atraso; nulo sem prazo. */
+	venceEm: Date | null
 	/** Passou do prazo. */
 	parado: boolean
 	/** Visita: o início. Espera do aceite: quando expira. Senão, nulo. */
@@ -135,17 +137,21 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 		desde: Date,
 		prazoDias: number | null,
 		extra: Partial<Posicao> = {},
-	): Posicao => ({
-		coluna,
-		motivo,
-		desde,
-		parado: prazoDias !== null && agora.getTime() - desde.getTime() > prazoDias * DIA_MS,
-		quando: null,
-		quantidade: null,
-		etapa: null,
-		corretor: responsavel,
-		...extra,
-	})
+	): Posicao => {
+		const venceEm = prazoDias === null ? null : new Date(desde.getTime() + prazoDias * DIA_MS)
+		return {
+			coluna,
+			motivo,
+			desde,
+			venceEm,
+			parado: venceEm !== null && agora > venceEm,
+			quando: null,
+			quantidade: null,
+			etapa: null,
+			corretor: responsavel,
+			...extra,
+		}
+	}
 
 	if (negociacao?.viva) {
 		const movimento = processo?.movimentoEm ?? negociacao.movimentoEm
