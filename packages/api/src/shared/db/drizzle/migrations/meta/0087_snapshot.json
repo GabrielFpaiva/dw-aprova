@@ -3286,6 +3286,10 @@
           "name": "processo_caixa_banco_check",
           "value": "\"processo_caixa\".\"banco\" is null or \"processo_caixa\".\"banco\" in ('CAIXA', 'BANCO_DO_BRASIL', 'BRADESCO', 'ITAU', 'SANTANDER')"
         },
+        "processo_caixa_banco_no_envio_check": {
+          "name": "processo_caixa_banco_no_envio_check",
+          "value": "\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"banco\" is not null"
+        },
         "processo_caixa_credito_check": {
           "name": "processo_caixa_credito_check",
           "value": "(\"processo_caixa\".\"credito_resultado\" is null) = (\"processo_caixa\".\"credito_em\" is null) and (\"processo_caixa\".\"credito_resultado\" is null) = (\"processo_caixa\".\"credito_por\" is null) and (\"processo_caixa\".\"credito_condicao\" is not null) = coalesce(\"processo_caixa\".\"credito_resultado\" = 'CONDICIONADO', false) and (\"processo_caixa\".\"credito_condicao\" is null or (\"processo_caixa\".\"credito_condicao\" = trim(\"processo_caixa\".\"credito_condicao\") and char_length(\"processo_caixa\".\"credito_condicao\") between 2 and 500))"
