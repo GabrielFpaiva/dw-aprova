@@ -70,6 +70,7 @@ test('as listas do Hub com centenas de registros', async ({ browser }) => {
 		'/dwhub',
 		'/dwhub/clientes',
 		'/dwhub/leads',
+		'/dwhub/leads/lista',
 		'/dwhub/financiamentos',
 		'/dwhub/equipe',
 		'/dwhub/auditoria',

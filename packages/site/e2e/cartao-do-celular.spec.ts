@@ -285,7 +285,7 @@ const LISTAS: Lista[] = [
 		linhas: 4,
 		rota: /\/hub\/dono\/leads(\?.*)?$/,
 		corpo: FILA_A02,
-		caminho: '/dwhub/leads',
+		caminho: '/dwhub/leads/lista',
 	},
 	{
 		codigo: 'B02',
