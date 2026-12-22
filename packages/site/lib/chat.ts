@@ -14,7 +14,6 @@ export const TEXTOS_DO_CHAT = {
 	escrevendo: 'A Duda está escrevendo…',
 	semResposta: 'Não consegui responder agora. A equipe da DW atende você pelo WhatsApp.',
 	whatsapp: 'Continuar no WhatsApp',
-	pessoa: 'Falar com uma pessoa no WhatsApp',
 } as const
 
 export const WHATSAPP_DO_CHAT = conversaNoWhatsapp(

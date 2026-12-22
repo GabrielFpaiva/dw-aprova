@@ -125,12 +125,36 @@
 }
 .chat-linha {
 	display: flex;
-	flex-direction: column;
 	align-items: flex-start;
 	gap: 8px;
 }
 .chat-linha[data-de="pessoa"] {
+	flex-direction: column;
 	align-items: flex-end;
+}
+.chat-foto {
+	flex-shrink: 0;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+}
+.chat-corpo {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+}
+.chat-whatsapp {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 48px;
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--color-green-dark);
+	text-decoration: underline;
 }
 .chat-fala {
 	align-self: flex-start;
@@ -166,7 +190,8 @@
 	display: flex;
 	align-items: flex-end;
 	gap: 8px;
-	padding: 12px 12px 4px 16px;
+	/* sem o link do pé, o campo é o fim da janela: a margem de baixo e a do iPhone ficam aqui */
+	padding: 12px 12px calc(12px + env(safe-area-inset-bottom)) 16px;
 	border-top: 1px solid var(--color-divider);
 }
 .chat-campo textarea {
@@ -191,16 +216,6 @@
 	background: var(--color-divider);
 	color: var(--color-ink-soft);
 	cursor: default;
-}
-.chat-pessoa {
-	display: grid;
-	place-items: center;
-	min-height: 48px;
-	padding-bottom: env(safe-area-inset-bottom);
-	font-size: 14px;
-	font-weight: 700;
-	color: var(--color-green-dark);
-	text-decoration: underline;
 }
 .chat :focus-visible {
 	outline: 3px solid var(--color-foco);

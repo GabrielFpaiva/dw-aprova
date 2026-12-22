@@ -5,6 +5,7 @@ import {
 	DrizzleLeadRepository,
 	EnvioDoLeadRepository,
 	LeadRepository,
+	LeituraDoLeadAberto,
 	MockEnvioDoLeadRepository,
 	MockLeadRepository,
 } from './repositories'
@@ -22,6 +23,7 @@ import {
 	EncerrarSemPossibilidade,
 	EnviarLead,
 	EnviarLeadPelaDistribuicao,
+	LerLeadAberto,
 	LiberarContinuacao,
 	ListarLeads,
 	PausarPorFaltaDeResposta,
@@ -58,6 +60,9 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: DevolverLeadAGerente, instance: DevolverLeadAGerente },
 	{ token: CobrarPrimeiroContato, instance: CobrarPrimeiroContato },
 	{ token: AvisarGerenteSemContato, instance: AvisarGerenteSemContato },
+	// a folha do lead aberto (130.3): leitura de várias tabelas, só Drizzle nos três modos, como as do Hub
+	{ token: LeituraDoLeadAberto, instance: LeituraDoLeadAberto },
+	{ token: LerLeadAberto, instance: LerLeadAberto },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

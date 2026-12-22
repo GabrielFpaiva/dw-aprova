@@ -2,7 +2,7 @@ import { WHATSAPP } from '@/lib/conteudo'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 
 /** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
-export const PRIVACIDADE_VIGENTE = '2026-12.5'
+export const PRIVACIDADE_VIGENTE = '2026-12.6'
 
 /** D-34: só o canal. Se um dia houver nome, ele entra na linha do contato, abaixo da empresa. */
 const CONTATO_DE_PRIVACIDADE = 'suporte@dwimoveisjp.com.br'
@@ -46,8 +46,8 @@ export function Privacidade() {
 				<li>Esses dados passam por empresas fora do Brasil.</li>
 				<li>
 					Cada mensagem é apagada depois de {MESES_DE_GUARDA} meses. O cadastro que a equipe usa, se você
-					tiver um, não tem prazo para sair: ele é apagado se você pedir a exclusão e ainda não for cliente da
-					DW.
+					tiver um e ainda não for cliente da DW, é apagado depois de {MESES_DE_GUARDA} meses sem contato, ou
+					antes, se você pedir a exclusão.
 				</li>
 				<li>
 					Você pode pedir cópia, correção ou exclusão dos seus dados por e-mail, pelo WhatsApp da DW ou pelo
@@ -144,8 +144,10 @@ export function Privacidade() {
 			<p>
 				Se a Duda passou você a um corretor, ou à equipe depois de você dar o nome e o WhatsApp, o cadastro
 				que a equipe usa para falar com você, com o seu nome, o seu WhatsApp e o resumo do que você contou,
-				continua. Hoje ele não tem prazo para sair. Ele é apagado quando a equipe atende um pedido de exclusão
-				seu, se você ainda não é cliente da DW.
+				continua. Se você ainda não é cliente da DW, ele é apagado depois de {MESES_DE_GUARDA} meses sem
+				contato, com a conversa ligada a ele. Contato é uma mensagem sua ou da equipe na conversa, um cadastro
+				novo seu, um pedido seu sobre os seus dados ou qualquer coisa que alguém da equipe faça no cadastro.
+				Ele também é apagado antes, quando a equipe atende um pedido de exclusão seu.
 			</p>
 
 			<h2>Seus direitos</h2>
@@ -201,7 +203,7 @@ export function Privacidade() {
 				equipe diz o que mais ficou e por quê. As mensagens que estão no Instagram seguem as regras da Meta.
 			</p>
 
-			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 8 de dezembro de 2026</p>
+			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 19 de dezembro de 2026</p>
 		</article>
 	)
 }

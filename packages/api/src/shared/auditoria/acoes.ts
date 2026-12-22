@@ -422,6 +422,8 @@ export const DADOS_POR_ACAO = {
 		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
 	obter_documento: z.object({ tipo: z.string() }),
+	/** A folha do lead aberto (130.3): leitura de dado financeiro e da conversa, auditada como a abertura do documento. */
+	ler_lead_aberto: z.object({ comConversa: z.boolean() }),
 	abrir_arquivo_do_documento: z.object({ tipo: z.string() }),
 	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),
 	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui

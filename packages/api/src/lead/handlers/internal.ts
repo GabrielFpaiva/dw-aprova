@@ -6,6 +6,7 @@ import {
 	DelegarTriagem,
 	EncerrarSemPossibilidade,
 	EnviarLead,
+	LerLeadAberto,
 	LiberarContinuacao,
 	ListarLeads,
 	RecusarLead,
@@ -25,6 +26,11 @@ const NAO_ENCONTRADO = { LEAD_NAO_ENCONTRADO: 404 }
  */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/leads', ListarLeads)
+	/**
+	 * A folha do lead aberto (130.3): de onde veio, o que a Duda apurou, o caminho e a conversa. Só a gerente e o
+	 * corretor responsável; os outros recebem 404, como a carteira alheia.
+	 */
+	rota.get('/leads/:id/aberto', LerLeadAberto, { erros: NAO_ENCONTRADO })
 	rota.post('/leads', AbrirLead, {
 		status: 201,
 		erros: {
