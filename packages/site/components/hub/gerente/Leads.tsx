@@ -169,9 +169,19 @@ export function dimensoesDaFila(filtros: FiltrosDaFila | undefined): DimensaoDoF
 
 const semTroca = () => {}
 
-/** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
-const TITULO_DA_FILA = 'Leads para recuperar'
-const SUBTITULO_DA_FILA = 'Quem foi bloqueado na simulação e ainda pode virar cliente'
+/** O nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
+const NOME_DA_FILA = 'Leads para recuperar'
+
+/** O subtítulo fica abaixo da linha: as abas não saem do lugar na troca com a Esteira (Gabriel, 22/12). */
+function CabecalhoDaFila({ children }: { children?: ReactNode }) {
+	return (
+		<Cabecalho titulo="Leads">
+			<AbasDeLeads ativa="lista" />
+			{children}
+			<p className="dwhub-cabecalho-abaixo">Quem foi bloqueado na simulação e ainda pode virar cliente</p>
+		</Cabecalho>
+	)
+}
 
 /**
  * As abas da barra: "Todos", a "Vencendo o prazo" na posição 1, só com a API que recorta por prazo (125-D, D-3), e uma
@@ -389,9 +399,7 @@ function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProp
 		: undefined
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
-			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA}>
-				<AbasDeLeads ativa="lista" />
-			</Cabecalho>
+			<CabecalhoDaFila />
 			{null}
 			{null}
 			<BarraDeFiltros
@@ -516,13 +524,12 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
-			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA}>
-				<AbasDeLeads ativa="lista" />
+			<CabecalhoDaFila>
 				{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
 				<Link className="dwhub-cabecalho-atalho" href="/dwhub/follow-ups">
 					Follow-up mensal
 				</Link>
-			</Cabecalho>
+			</CabecalhoDaFila>
 			{/* 125-D (C-20): os três cartões viraram uma linha de texto, logo abaixo do cabeçalho (pen LrjjM) */}
 			<IndicadoresEmLinha indicadores={props.indicadores} />
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
@@ -601,7 +608,7 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 				}
 			/>
 			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
-			<section className="dwhub-lista-da-tela" aria-label={TITULO_DA_FILA}>
+			<section className="dwhub-lista-da-tela" aria-label={NOME_DA_FILA}>
 				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
 					{props.subtituloDaFila}
 				</p>

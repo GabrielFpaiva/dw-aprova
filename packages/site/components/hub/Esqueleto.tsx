@@ -73,6 +73,7 @@ function Texto({ altura, largura, osso = 14 }: { altura: number; largura: string
 }
 
 function Topo({ topo, seletor }: { topo: DesenhoDoEsqueleto['topo']; seletor: boolean }) {
+	if (topo === 'nenhum') return null
 	if (topo === 'entidade')
 		return (
 			<div className="dwhub-entidade dwhub-esqueleto-entidade">

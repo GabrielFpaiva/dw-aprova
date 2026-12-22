@@ -7193,7 +7193,6 @@ html:has(.dwhub-fundo-escurecido) {
 	background: var(--surface);
 	box-shadow: 0 1px 3px #12284c26;
 	color: var(--navy);
-	font-weight: 700;
 }
 
 .dwhub-cabecalho:has(> .dwhub-abas-de-leads) > .dwhub-cabecalho-copy {
@@ -7201,8 +7200,28 @@ html:has(.dwhub-fundo-escurecido) {
 	margin-right: var(--espaco-8);
 }
 
+/* O subtítulo da Lista, numa linha só dele abaixo do título e das abas. */
+.dwhub-cabecalho:has(> .dwhub-cabecalho-abaixo) {
+	flex-wrap: wrap;
+}
+
+.dwhub-cabecalho > .dwhub-cabecalho-abaixo {
+	flex: 1 0 100%;
+	color: var(--text-secondary);
+	font-size: var(--texto-4);
+}
+
+/* A barra no cabeçalho já tem o recuo dele. */
+.dwhub-cabecalho > .dwhub-barra-de-filtros > .dwhub-barra-de-filtros-linha {
+	padding: 0;
+}
+
 /* A barra de filtros à direita do título: os chips descem sem tirar o título da linha dos botões, e a folha abre para dentro. */
 @media (min-width: 901px) {
+	.dwhub-cabecalho:has(> .dwhub-cabecalho-abaixo) {
+		row-gap: 3px;
+	}
+
 	.dwhub-cabecalho:has(> .dwhub-barra-de-filtros) {
 		align-items: flex-start;
 	}
@@ -7214,7 +7233,6 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-cabecalho > .dwhub-barra-de-filtros > .dwhub-barra-de-filtros-linha {
 		justify-content: flex-end;
-		padding: 0;
 	}
 
 	.dwhub-cabecalho > .dwhub-barra-de-filtros .dwhub-barra-de-filtros-espaco {
@@ -7228,6 +7246,13 @@ html:has(.dwhub-fundo-escurecido) {
 	.dwhub-cabecalho > .dwhub-barra-de-filtros .dwhub-folha-de-filtros {
 		right: 0;
 		left: auto;
+	}
+}
+
+/* No celular, o cabeçalho da esteira se alinha ao resumo, que vai até a borda; o da Lista, às linhas dela, com recuo. */
+@media (max-width: 900px) {
+	.dwhub-cabecalho:has(> .dwhub-abas-de-leads):not(:has(> .dwhub-cabecalho-abaixo)) {
+		padding-inline: 0;
 	}
 }
 
@@ -7290,8 +7315,8 @@ html:has(.dwhub-fundo-escurecido) {
 
 /* A linha verde vai do limão da marca ao $green ao longo das colunas; cada uma desenha o trecho dela e o vão. */
 .dwhub-esteira-trilho {
-	--trilho-de: color-mix(in srgb, #97d700 var(--limao, 100%), var(--green));
-	--trilho-ate: color-mix(in srgb, #97d700 calc(var(--limao, 100%) - 25%), var(--green));
+	--trilho-de: color-mix(in srgb, var(--lime) var(--limao, 100%), var(--green));
+	--trilho-ate: color-mix(in srgb, var(--lime) calc(var(--limao, 100%) - 25%), var(--green));
 
 	position: relative;
 	height: 30px;

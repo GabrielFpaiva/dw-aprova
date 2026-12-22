@@ -31,6 +31,22 @@ describe('hub · EstadoDaTela', () => {
 		expect(botao).toContain('disabled=""')
 		expect(botao).toMatch(/lucide-plus dwhub-botao-flutuante-no-celular/)
 	})
+	/** Task 130.1: as abas da tela de leads ficam no carregando e no erro. */
+	it('com `cabecalho`, ele fica à vista nos dois, e só o miolo vira esqueleto', () => {
+		const cabecalho = <header>Leads</header>
+		const lendo = renderToStaticMarkup(
+			<EstadoDaTela navbar={{ iniciais: 'GP' }} cabecalho={cabecalho} forma={ESQUELETO_DA_TELA.ESTEIRA} />,
+		)
+		expect(lendo).toContain('<header>Leads</header>')
+		expect(lendo).toContain('data-slot="esqueleto"')
+		expect(lendo).not.toContain('dwhub-cabecalho')
+		const falhou = renderToStaticMarkup(
+			<EstadoDaTela navbar={{ iniciais: 'GP' }} cabecalho={cabecalho} erro={new Error('x')} />,
+		)
+		expect(falhou).toContain('<header>Leads</header>')
+		expect(falhou).toContain('Tentar de novo')
+	})
+
 	it('com erro, avisa e não desenha esqueleto', () => {
 		const html = renderToStaticMarkup(<EstadoDaTela navbar={{ iniciais: 'GP' }} erro={new Error('x')} />)
 		expect(html).toContain('role="alert"')

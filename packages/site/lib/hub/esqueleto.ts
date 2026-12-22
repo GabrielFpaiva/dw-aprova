@@ -8,8 +8,8 @@ export type FormaDaTela = 'lista' | 'detalhe' | 'formulario' | 'visao-geral' | '
 
 export interface DesenhoDoEsqueleto {
 	forma: FormaDaTela
-	/** O que abre a tela: título e subtítulo, o cabeçalho de entidade (avatar e nome) ou a capa de 180. */
-	topo: 'cabecalho' | 'entidade' | 'capa'
+	/** O que abre a tela: título e subtítulo, o cabeçalho de entidade (avatar e nome) ou a capa de 180; `nenhum` com o cabeçalho de verdade à vista. */
+	topo: 'cabecalho' | 'entidade' | 'capa' | 'nenhum'
 	/** A fileira de indicadores. O Hub só tem fileiras de 3 (anexo B, item 58). */
 	indicadores: 0 | 3
 	abas: boolean
@@ -98,6 +98,8 @@ export const ESQUELETO_DA_TELA = {
 	// listas
 	// 125-D (C-20): os três indicadores viraram uma linha de texto, e a linha não tem esqueleto de cartão
 	A02: com('lista', { semPainel: true }),
+	// a esteira (task 130.1): sem nó no pen; o título e as abas ficam, e só os cartões são esqueleto
+	ESTEIRA: com('lista', { topo: 'nenhum', abas: false, principal: 'grade', linhas: 3 }),
 	A03: com('lista', { semPainel: true }),
 	B04: com('lista', { semPainel: true }),
 	B02: com('lista', { semPainel: true }),

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+	abrirMais,
 	type CartaoLido,
+	COLUNAS_FECHADAS,
 	caminhoDaEsteira,
 	cartaoNaTela,
 	ehLinkAntigoDaLista,
 	lerFiltrosDaEsteira,
+	noMesDaColuna,
 	origemDoCartao,
 	textoDoCartao,
 } from './esteira'
@@ -160,6 +163,15 @@ describe('cartaoNaTela', () => {
 			corretor: 'Bruno',
 		}))
 
+	it.each(['ENVIO_RECUSADO', 'ENVIO_EXPIRADO'])(
+		'%s diz o nome na frase, mas o lead não é de ninguém',
+		motivo => {
+			const naTela = cartaoNaTela(cartao(motivo, { corretor: BRUNO }), AGORA)
+			expect(naTela.situacao).toStartWith('Bruno ')
+			expect(naTela.corretor).toBeNull()
+		},
+	)
+
 	it('vencido é vermelho, seja qual for o motivo', () => {
 		expect(tom(vencido('CHEGOU', 2))).toBe('danger')
 		expect(tom(vencido('FALTAM_DOCUMENTOS', 12, { quantidade: 2 }))).toBe('danger')
@@ -245,6 +257,38 @@ describe('caminhoDaEsteira', () => {
 		expect(caminho('mes=2026-11&canal=SITE&corretores=23')).toBe(
 			'/hub/gerente/esteira?mes=2026-11&canal=SITE&corretores=23',
 		))
+})
+
+describe('abrirMais e COLUNAS_FECHADAS', () => {
+	const ler = (texto: string) => lerFiltrosDaEsteira(consulta(texto), AGORA)
+
+	it('soma 20 à coluna, com o nome dela na URL', () => {
+		expect(abrirMais('CORRETOR', ler(''))).toEqual({ corretores: '23' })
+		expect(abrirMais('CORRETOR', ler('corretores=23&visita=43'))).toEqual({ corretores: '43' })
+	})
+	it('não passa do que a API aceita', () =>
+		expect(abrirMais('TRIAGEM', ler('triagem=990'))).toEqual({ triagem: '1000' }))
+	it('fechar tira as cinco da URL', () =>
+		expect(COLUNAS_FECHADAS).toEqual({
+			triagem: null,
+			corretores: null,
+			visita: null,
+			credito: null,
+			contrato: null,
+		}))
+})
+
+describe('noMesDaColuna', () => {
+	it.each([
+		['TRIAGEM', 148, '148 leads no mês'],
+		['CORRETOR', 1, '1 lead no mês'],
+		['VISITA', 0, '0 visitas no mês'],
+		['VISITA', 1, '1 visita no mês'],
+		['CREDITO', 26, '26 processos no mês'],
+		['CREDITO', 1, '1 processo no mês'],
+		['CONTRATO', 8, 'assinados no mês'],
+		['CONTRATO', 1, 'assinado no mês'],
+	] as const)('%s com %d', (coluna, n, esperado) => expect(noMesDaColuna(coluna, n)).toBe(esperado))
 })
 
 describe('ehLinkAntigoDaLista', () => {

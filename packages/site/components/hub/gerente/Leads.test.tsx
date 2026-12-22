@@ -45,6 +45,12 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html).toMatch(/aria-current="page"[^>]*>Lista<\/a>/)
 	})
 
+	it('o título é "Leads", como na Esteira, e o subtítulo vem depois das abas', () => {
+		const cabecalho = html.match(/<header class="dwhub-cabecalho">([\s\S]*?)<\/header>/)?.[1] ?? ''
+		expect(cabecalho).toContain('<h1>Leads</h1>')
+		expect(cabecalho.indexOf('Quem foi bloqueado')).toBeGreaterThan(cabecalho.indexOf('</nav>'))
+	})
+
 	it('nem "Registrar", nem "Liberar" (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')
@@ -131,7 +137,7 @@ describe('hub · A02 leads do Gerente', () => {
 	 */
 	it('os filtros viram o "Filtrar (n)" da barra, acima da fila; o cabeçalho fica sem eles', () => {
 		const cabecalho = html.match(/<header class="dwhub-cabecalho">([\s\S]*?)<\/header>/)?.[1] ?? ''
-		expect(cabecalho).toContain('Leads para recuperar')
+		expect(cabecalho).toContain('<h1>Leads</h1>')
 		expect(cabecalho).not.toContain('dwhub-filtros')
 		expect(cabecalho).not.toContain('data-slot="seletor"')
 		expect(html).not.toContain('data-slot="filtros-da-fila"')

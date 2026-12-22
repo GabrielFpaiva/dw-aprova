@@ -1,7 +1,7 @@
 import { rotuloDaOrigem } from './cadastroDeLead'
 import { mesDoInstante } from './desempenho'
 import { prazoRestante } from './envioDoLead'
-import { type ConsultaDaUrl, comFiltros, lerFiltro, lerId } from './filtrosNaUrl'
+import { type ConsultaDaUrl, comFiltros, lerFiltro, lerId, type MudancaDeFiltros } from './filtrosNaUrl'
 import { diaMes, esperaDesde, hora } from './formatar'
 import { ORIGENS_DA_FILA, type OrigemNaFila } from './leadsDoGerente'
 
@@ -64,6 +64,33 @@ const CHAVE_DOS_CARTOES: Record<ColunaDaEsteira, string> = {
 /** Os limites da API: fora deles ela recusa (400). */
 const CARTOES_DE_INICIO = 3
 const TETO_DE_CARTOES = 1000
+const CARTOES_DO_MAIS = 20
+
+/** O "mais N", como mudança da URL. */
+export function abrirMais(coluna: ColunaDaEsteira, { quantos }: FiltrosDaEsteira): MudancaDeFiltros {
+	return {
+		[CHAVE_DOS_CARTOES[coluna]]: String(Math.min(quantos[coluna] + CARTOES_DO_MAIS, TETO_DE_CARTOES)),
+	}
+}
+
+/** Trocar o mês ou o filtro volta as cinco colunas ao começo. */
+export const COLUNAS_FECHADAS: MudancaDeFiltros = Object.fromEntries(
+	COLUNAS_DA_ESTEIRA.map(c => [CHAVE_DOS_CARTOES[c], null]),
+)
+
+const NO_MES: Record<ColunaDaEsteira, readonly [string, string]> = {
+	TRIAGEM: ['lead', 'leads'],
+	CORRETOR: ['lead', 'leads'],
+	VISITA: ['visita', 'visitas'],
+	CREDITO: ['processo', 'processos'],
+	CONTRATO: ['assinado', 'assinados'],
+}
+
+/** "148 leads no mês". O de Contrato sai sem número, que é o mesmo do título da coluna. */
+export function noMesDaColuna(coluna: ColunaDaEsteira, n: number): string {
+	const palavra = NO_MES[coluna][n === 1 ? 0 : 1]
+	return coluna === 'CONTRATO' ? `${palavra} no mês` : `${n} ${palavra} no mês`
+}
 
 export function lerFiltrosDaEsteira(
 	consulta: { get(chave: string): string | null },
@@ -202,6 +229,8 @@ export interface CartaoNaTela {
 	corretor: string | null
 }
 
+/** O `corretor` destes é quem não aceitou, e não o dono: o nome fica só na frase. */
+const SEM_DONO = ['ENVIO_RECUSADO', 'ENVIO_EXPIRADO']
 const ETAPAS_QUE_ESPERAM = ['SIMULACAO', 'AGUARDANDO_ASSINATURA', 'INCONFORME']
 
 function tomDoCartao({ parado, motivo, etapa }: CartaoLido): TomDoCartao | undefined {
@@ -224,6 +253,6 @@ export function cartaoNaTela(c: CartaoLido, agora: Date): CartaoNaTela {
 		tom: tomDoCartao(c),
 		origem,
 		tipoDaOrigem: !doCanal ? 'ANUNCIO' : canal === 'INDICACAO' || canal === 'PLANTAO_LOJA' ? canal : 'OUTRA',
-		corretor: c.corretor?.nome ?? null,
+		corretor: SEM_DONO.includes(c.motivo) ? null : (c.corretor?.nome ?? null),
 	}
 }

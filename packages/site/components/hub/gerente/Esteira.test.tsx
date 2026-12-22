@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import type { ComponentProps, ReactElement } from 'react'
+import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
-import { elementos, montarSemDom } from '@/lib/testes/semDom'
+import { chamar, clicar, doTipo, elementos, montarSemDom } from '@/lib/testes/semDom'
+import { Botao } from '../Botao'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
 const { Cheia, Vazia, SemResultado } = await import('./Esteira.stories')
@@ -58,19 +59,29 @@ describe('hub · esteira de leads', () => {
 		expect(texto(colunas(desenhar({ colunas: inteira }))[0] as string)).not.toMatch(/mais \d/)
 	})
 
-	it('clicar em "mais 4" pede mais da Triagem', () => {
+	it('clicar em "mais N" pede mais daquela coluna', () => {
 		const pedidas: string[] = []
-		const { arvore } = montarSemDom(ColunaNaTela, {
-			coluna: 'TRIAGEM' as const,
-			dados: props.colunas.TRIAGEM,
-			aoAbrirMais: (coluna: string) => pedidas.push(coluna),
+		const { arvore } = montarSemDom(Esteira, { ...props, aoAbrirMais: coluna => pedidas.push(coluna) })
+		for (const coluna of doTipo(arvore, ColunaNaTela)) {
+			const daColuna = montarSemDom(
+				ColunaNaTela,
+				coluna.props as unknown as ComponentProps<typeof ColunaNaTela>,
+			)
+			clicar(elementos(daColuna.arvore).find(e => e.type === 'button'))
+		}
+		expect(pedidas).toEqual(['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
+	})
+
+	it('clicar em "Limpar filtros" chama aoLimparFiltros', () => {
+		let limpou = 0
+		const { arvore } = montarSemDom(Esteira, {
+			...(SemResultado.args as Props),
+			aoLimparFiltros: () => limpou++,
 		})
-		const botoes = elementos(arvore).filter(
-			(e): e is ReactElement<{ onClick: () => void }> => e.type === 'button',
-		)
+		const botoes = doTipo(arvore, Botao)
 		expect(botoes).toHaveLength(1)
-		botoes[0]?.props.onClick()
-		expect(pedidas).toEqual(['TRIAGEM'])
+		chamar(botoes[0]?.props.aoClicar)
+		expect(limpou).toBe(1)
 	})
 
 	it('coluna vazia diz "Ninguém aqui agora"', () => {

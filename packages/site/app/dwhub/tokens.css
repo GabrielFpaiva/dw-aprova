@@ -7,6 +7,8 @@
 :root {
 	--navy: #12284c;
 	--navy-soft: #eaeff7;
+	/* o limão da marca, sem variável no pen: o começo da linha da esteira (task 130.1) */
+	--lime: #97d700;
 	--green: #1e9e5a;
 	--green-dark: #157a45;
 	--green-soft: #e4f4ec;
