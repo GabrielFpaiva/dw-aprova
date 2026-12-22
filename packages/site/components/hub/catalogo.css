@@ -5079,6 +5079,11 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	border-radius: var(--radius-card);
 }
 
+.dwhub-esqueleto-cartao-da-esteira {
+	height: 128px;
+	border-radius: var(--radius-card);
+}
+
 .dwhub-esqueleto-formulario-corpo,
 .dwhub-esqueleto-pares {
 	display: flex;

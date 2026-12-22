@@ -1,5 +1,6 @@
 import { CalendarDays, Handshake, type LucideIcon, Megaphone, Store, Tag, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { type CartaoNaTela, COLUNAS_DA_ESTEIRA, type ColunaDaEsteira } from '@/lib/hub/esteira'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { iniciais } from '@/lib/hub/formatar'
@@ -7,6 +8,8 @@ import { Avatar } from '../Avatar'
 import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
+import { CarregandoARota } from '../Esqueleto'
+import { FalhaDaLeitura } from '../EstadoDaTela'
 import { type OpcaoDoSeletor, Seletor } from '../Seletor'
 import { TelaHub } from '../TelaHub'
 import { AbasDeLeads } from './AbasDeLeads'
@@ -25,24 +28,33 @@ interface FiltroDaEsteira {
 	opcoes: readonly OpcaoDoSeletor[]
 }
 
-export interface EsteiraProps {
+/** O que a tela mostra com ou sem a leitura: o título, as abas, os filtros, o mês e o diálogo. */
+export interface MolduraDaEsteira {
 	iniciais: string
 	/** `AAAA-MM` e o rótulo dele ("dezembro de 2026"). */
 	mes: OpcaoDoSeletor
 	meses: readonly OpcaoDoSeletor[]
 	/** As chaves são as da URL. */
 	filtros: { corretor: FiltroDaEsteira; canal: FiltroDaEsteira }
+	aoTrocarMes?: (mes: string) => void
+	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
+	aoNovoLead?: () => void
+	/** O diálogo do novo lead, por cima da tela. */
+	sobreposicao?: ReactNode
+}
+
+export interface EsteiraProps extends MolduraDaEsteira {
 	contratosNoMes: number
 	meta: number | null
 	parados: number
 	colunas: Record<ColunaDaEsteira, ColunaDaTela>
 	aoAbrirMais?: (coluna: ColunaDaEsteira) => void
-	aoTrocarMes?: (mes: string) => void
-	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
 	aoLimparFiltros?: () => void
-	aoNovoLead?: () => void
-	/** O diálogo do novo lead, por cima da tela. */
-	sobreposicao?: ReactNode
+}
+
+/** Sem leitura: a falha, ou `null` enquanto ela corre. */
+export interface EsteiraSemLeituraProps extends MolduraDaEsteira {
+	erro: Error | null
 }
 
 const TITULO: Record<ColunaDaEsteira, string> = {
@@ -65,22 +77,24 @@ const semTroca = () => {}
 /**
  * A esteira de leads da Gerente (task 130.1): em que etapa cada pessoa está e quem passou do prazo. O desenho é o
  * esboço aprovado na task, sem nó no pen. O cartão não abre nada até a folha do lead existir (130.3).
+ * Sem leitura, só o miolo muda: a barra não remonta, e o filtro que falhou se desfaz ali.
  */
-export function Esteira(props: EsteiraProps) {
+export function Esteira(props: EsteiraProps | EsteiraSemLeituraProps) {
 	const { corretor, canal } = props.filtros
+	const semLeitura = 'erro' in props
 	const dimensoes: DimensaoDoFiltro[] = [
 		{
 			chave: 'corretor',
 			nome: 'Corretor',
 			icone: Users,
 			todos: 'Todos os corretores',
-			ausente: 'Fora da equipe',
+			// sem leitura não há a equipe para comparar
+			ausente: semLeitura ? 'Corretor escolhido' : 'Fora da equipe',
 			...corretor,
 		},
 		{ chave: 'canal', nome: 'Origem', icone: Megaphone, todos: 'Toda origem', ...canal },
 	]
-	const filtrada = corretor.escolhido !== null || canal.escolhido !== null
-	const semResultado = filtrada && COLUNAS_DA_ESTEIRA.every(coluna => props.colunas[coluna].agora === 0)
+	const acao = props.aoNovoLead && acaoNovoLead(props.aoNovoLead)
 
 	return (
 		<TelaHub
@@ -88,7 +102,8 @@ export function Esteira(props: EsteiraProps) {
 				...NAVBAR_DO_GERENTE,
 				ativa: 'leads',
 				iniciais: props.iniciais,
-				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
+				// sem leitura, a ação aparece desabilitada, como no `EstadoDaTela`
+				acao: acao && semLeitura ? { ...acao, aoClicar: undefined, desabilitado: true } : acao,
 			}}
 		>
 			<Cabecalho titulo="Leads">
@@ -107,6 +122,25 @@ export function Esteira(props: EsteiraProps) {
 					}
 				/>
 			</Cabecalho>
+			{!semLeitura ? (
+				quadro(props)
+			) : props.erro ? (
+				<FalhaDaLeitura erro={props.erro} />
+			) : (
+				<CarregandoARota forma={ESQUELETO_DA_TELA.ESTEIRA} />
+			)}
+			{props.sobreposicao}
+		</TelaHub>
+	)
+}
+
+/** O resumo e as colunas. Sem hook: a `Esteira` a chama como função. */
+function quadro(props: EsteiraProps) {
+	const { corretor, canal } = props.filtros
+	const filtrada = corretor.escolhido !== null || canal.escolhido !== null
+	const semResultado = filtrada && COLUNAS_DA_ESTEIRA.every(coluna => props.colunas[coluna].agora === 0)
+	return (
+		<>
 			<dl className="dwhub-esteira-resumo">
 				<div>
 					<dt>Contratos no mês</dt>
@@ -146,8 +180,7 @@ export function Esteira(props: EsteiraProps) {
 					))}
 				</section>
 			)}
-			{props.sobreposicao}
-		</TelaHub>
+		</>
 	)
 }
 

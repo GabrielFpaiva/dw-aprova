@@ -169,11 +169,11 @@ export function dimensoesDaFila(filtros: FiltrosDaFila | undefined): DimensaoDoF
 
 const semTroca = () => {}
 
-/** O nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
+/** O nome da região da lista (125-D3, C-22), e não o da página, que é "Leads": os e2e e o leitor de tela a acham por ele. */
 const NOME_DA_FILA = 'Leads para recuperar'
 
 /** O subtítulo fica abaixo da linha: as abas não saem do lugar na troca com a Esteira (Gabriel, 22/12). */
-function CabecalhoDaFila({ children }: { children?: ReactNode }) {
+export function CabecalhoDaFila({ children }: { children?: ReactNode }) {
 	return (
 		<Cabecalho titulo="Leads">
 			<AbasDeLeads ativa="lista" />
@@ -607,7 +607,7 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 					) : undefined
 				}
 			/>
-			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
+			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da fila e a nota é o subtítulo dela */}
 			<section className="dwhub-lista-da-tela" aria-label={NOME_DA_FILA}>
 				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
 					{props.subtituloDaFila}

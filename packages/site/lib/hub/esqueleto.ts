@@ -14,7 +14,7 @@ export interface DesenhoDoEsqueleto {
 	indicadores: 0 | 3
 	abas: boolean
 	/** O conteúdo da coluna principal. */
-	principal: 'tabela' | 'linhas' | 'grade' | 'campos' | 'folha'
+	principal: 'tabela' | 'linhas' | 'grade' | 'campos' | 'folha' | 'esteira'
 	/** Linhas da tabela ou do painel; pares de campos no formulário. */
 	linhas: number
 	/** A largura da coluna da direita, como a tela passa ao `Colunas`; 0 é sem coluna. */
@@ -97,9 +97,9 @@ export const ESQUELETO_DA_TELA = {
 	C01: com('visao-geral', { principal: 'tabela', linhas: 8 }),
 	// listas
 	// 125-D (C-20): os três indicadores viraram uma linha de texto, e a linha não tem esqueleto de cartão
-	A02: com('lista', { semPainel: true }),
-	// a esteira (task 130.1): sem nó no pen; o título e as abas ficam, e só os cartões são esqueleto
-	ESTEIRA: com('lista', { topo: 'nenhum', abas: false, principal: 'grade', linhas: 3 }),
+	// nas duas telas de leads da Gerente, o título e as abas de verdade ficam à vista, fora do esqueleto (task 130.1)
+	A02: com('lista', { topo: 'nenhum', semPainel: true }),
+	ESTEIRA: com('lista', { topo: 'nenhum', abas: false, principal: 'esteira' }),
 	A03: com('lista', { semPainel: true }),
 	B04: com('lista', { semPainel: true }),
 	B02: com('lista', { semPainel: true }),

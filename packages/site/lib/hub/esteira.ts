@@ -15,8 +15,9 @@ interface PessoaDaEquipe {
 	nome: string
 }
 
-/** `EsteiraDoGerenteOutputSchema`, na API. As datas ficam em texto: `reviverDatas` não pega `desde` nem `quando`. */
+/** `EsteiraDoGerenteOutputSchema`, na API. As datas ficam em texto: `reviverDatas` não pega `agora`, `desde` nem `quando`. */
 export interface EsteiraLida {
+	agora: string
 	mes: string
 	contratosNoMes: number
 	meta: number | null

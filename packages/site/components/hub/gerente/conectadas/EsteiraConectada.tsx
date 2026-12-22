@@ -1,8 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { mesDoInstante, mesesDoSeletor, rotuloDoMes } from '@/lib/hub/desempenho'
-import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	abrirMais,
 	COLUNAS_DA_ESTEIRA,
@@ -16,17 +16,18 @@ import {
 } from '@/lib/hub/esteira'
 import { type MudancaDeFiltros, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { ORIGENS_DA_FILA } from '@/lib/hub/leadsDoGerente'
+import { useAgoraDoServidor } from '@/lib/hub/useAgora'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
-import { Cabecalho } from '../../Cabecalho'
 import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
-import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
-import { AbasDeLeads } from '../AbasDeLeads'
-import { Esteira, type EsteiraProps } from '../Esteira'
-import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
+import { Esteira, type EsteiraProps, type MolduraDaEsteira } from '../Esteira'
 
-/** A leitura, já escrita. O mês e os filtros à vista são os da URL, mesmo com o quadro anterior ainda na tela. */
-export function esteiraNaTela(lida: EsteiraLida, filtros: FiltrosDaEsteira, agora: Date) {
+/** O mês e os filtros à vista são os da URL, mesmo com o quadro anterior na tela ou sem leitura. */
+export function molduraNaTela(
+	filtros: FiltrosDaEsteira,
+	agora: Date,
+	corretores: EsteiraLida['corretores'] | undefined,
+): Pick<MolduraDaEsteira, 'mes' | 'meses' | 'filtros'> {
 	const corrente = mesDoInstante(agora)
 	const mes = filtros.mes ?? corrente
 	return {
@@ -34,9 +35,18 @@ export function esteiraNaTela(lida: EsteiraLida, filtros: FiltrosDaEsteira, agor
 		// a API recusa mês no futuro, que o seletor de Desempenho oferece para a meta
 		meses: mesesDoSeletor(corrente).filter(m => m.id <= corrente),
 		filtros: {
-			corretor: { escolhido: filtros.corretor, opcoes: opcoesDaLeitura(lida.corretores) },
+			corretor: { escolhido: filtros.corretor, opcoes: opcoesDaLeitura(corretores) },
 			canal: { escolhido: filtros.canal, opcoes: ORIGENS_DA_FILA },
 		},
+	}
+}
+
+/** A leitura, já escrita. */
+export function quadroNaTela(
+	lida: EsteiraLida,
+	agora: Date,
+): Pick<EsteiraProps, 'contratosNoMes' | 'meta' | 'parados' | 'colunas'> {
+	return {
 		contratosNoMes: lida.contratosNoMes,
 		meta: lida.meta,
 		parados: lida.parados,
@@ -53,7 +63,7 @@ export function esteiraNaTela(lida: EsteiraLida, filtros: FiltrosDaEsteira, agor
 				]
 			}),
 		) as EsteiraProps['colunas'],
-	} satisfies Partial<EsteiraProps>
+	}
 }
 
 /**
@@ -62,38 +72,35 @@ export function esteiraNaTela(lida: EsteiraLida, filtros: FiltrosDaEsteira, agor
  */
 export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 	const { consulta, trocar } = useFiltrosNaUrl()
-	const agora = new Date()
+	// a última leitura: o relógio do servidor e a equipe servem também enquanto a próxima corre ou falha
+	const [ultima, setUltima] = useState<EsteiraLida>()
+	const agora = useAgoraDoServidor(ultima?.agora, 60_000)
 	const filtros = lerFiltrosDaEsteira(consulta, agora)
 	const leitura = useLeitura<EsteiraLida>(caminhoDaEsteira(filtros), { manterAoTrocar: true })
+	if (leitura.estado === 'pronta' && leitura.dados !== ultima) setUltima(leitura.dados)
 	const novoLead = useNovoLead(leitura.recarregar, true)
 	const trocarQuadro = (mudancas: MudancaDeFiltros) => trocar({ ...COLUNAS_FECHADAS, ...mudancas })
-
-	if (leitura.estado !== 'pronta')
-		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.ESTEIRA}
-				navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais, acao: acaoNovoLead(novoLead.abrir) }}
-				cabecalho={
-					<Cabecalho titulo="Leads">
-						<AbasDeLeads ativa="esteira" />
-					</Cabecalho>
-				}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
-		)
+	const moldura: MolduraDaEsteira = {
+		...molduraNaTela(filtros, agora, ultima?.corretores),
+		iniciais,
+		aoTrocarMes: mes => trocarQuadro({ mes: mes === mesDoInstante(agora) ? null : mes }),
+		aoTrocarFiltros: trocarQuadro,
+		aoNovoLead: novoLead.abrir,
+		sobreposicao: novoLead.dialogo,
+	}
 
 	return (
-		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
-			<Esteira
-				{...esteiraNaTela(leitura.dados, filtros, agora)}
-				iniciais={iniciais}
-				aoAbrirMais={coluna => trocar(abrirMais(coluna, filtros))}
-				aoTrocarMes={mes => trocarQuadro({ mes: mes === mesDoInstante(agora) ? null : mes })}
-				aoTrocarFiltros={trocarQuadro}
-				aoLimparFiltros={() => trocarQuadro({ corretor: null, canal: null })}
-				aoNovoLead={novoLead.abrir}
-				sobreposicao={novoLead.dialogo}
-			/>
+		<EsmaeceAoRecarregar recarregando={leitura.estado === 'pronta' && leitura.recarregando}>
+			{leitura.estado === 'pronta' ? (
+				<Esteira
+					{...moldura}
+					{...quadroNaTela(leitura.dados, agora)}
+					aoAbrirMais={coluna => trocar(abrirMais(coluna, filtros))}
+					aoLimparFiltros={() => trocarQuadro({ corretor: null, canal: null })}
+				/>
+			) : (
+				<Esteira {...moldura} erro={leitura.estado === 'erro' ? leitura.erro : null} />
+			)}
 		</EsmaeceAoRecarregar>
 	)
 }

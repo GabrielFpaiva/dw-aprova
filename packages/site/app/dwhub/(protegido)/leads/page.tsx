@@ -6,6 +6,7 @@ import { LeadsDoCorretorConectada } from '@/components/hub/corretor/conectadas/L
 import { EstadoDaTela } from '@/components/hub/EstadoDaTela'
 import { EsteiraConectada } from '@/components/hub/gerente/conectadas/EsteiraConectada'
 import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
+import { CabecalhoDaFila } from '@/components/hub/gerente/Leads'
 import { NAVBAR_DO_GERENTE } from '@/components/hub/gerente/navbar'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ehLinkAntigoDaLista } from '@/lib/hub/esteira'
@@ -44,6 +45,7 @@ function LeadsDaGerente({ iniciais }: { iniciais: string }) {
 		return (
 			<EstadoDaTela
 				forma={ESQUELETO_DA_TELA.A02}
+				cabecalho={<CabecalhoDaFila />}
 				navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais }}
 			/>
 		)

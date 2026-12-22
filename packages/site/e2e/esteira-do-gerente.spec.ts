@@ -45,6 +45,7 @@ function quadro(url: URL) {
 		return [coluna, { agora, noMes: agora, cartoes }]
 	})
 	return {
+		agora: new Date().toISOString(),
 		contratosNoMes: 5,
 		meta: 12,
 		parados: 4,
@@ -196,6 +197,99 @@ for (const [quem, modoCorretor] of [
 		await expect(page).toHaveURL(/\/dwhub$/)
 	})
 }
+
+/** Segura a resposta da rota até soltar. */
+async function segurar(page: Page, rota: RegExp, corpo: (url: URL) => unknown) {
+	let soltar = () => {}
+	const solta = new Promise<void>(ok => {
+		soltar = ok
+	})
+	await page.route(rota, async route => {
+		await solta
+		await json(route, corpo(new URL(route.request().url())))
+	})
+	return soltar
+}
+const ROTA_DA_ESTEIRA = /\/hub\/gerente\/esteira(\?.*)?$/
+const ROTA_DA_LISTA = /\/hub\/dono\/leads(\?.*)?$/
+
+test('as abas não somem nem saem do lugar enquanto a Lista carrega ou falha', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await entrar(page, 'GERENTE')
+	const soltar = await segurar(page, ROTA_DA_LISTA, () => LISTA)
+	await page.goto('/dwhub/leads')
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	const naEsteira = await abas(page).boundingBox()
+
+	await abas(page).getByRole('link', { name: 'Lista' }).click()
+	await expect(page).toHaveURL(/\/lista$/)
+	await expect(page.locator('[data-slot="esqueleto"]')).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: 'Leads', exact: true })).toBeVisible()
+	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+	await expect(page.locator('.dwhub-cabecalho')).toHaveCount(1)
+	soltar()
+	await expect(page.getByRole('region', { name: 'Leads para recuperar' })).toBeVisible()
+	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+
+	await page.route(ROTA_DA_LISTA, route => route.fulfill({ status: 500, body: '' }))
+	await page.goto('/dwhub/leads/lista?estado=NOVO')
+	await expect(page.locator('.dwhub-estado-erro')).toBeVisible()
+	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+})
+
+test('com a leitura falhada, o filtro e o mês continuam à mão e se desfazem', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	await page.route(ROTA_DA_ESTEIRA, route => {
+		const url = new URL(route.request().url())
+		return url.searchParams.has('canal') ? route.fulfill({ status: 500, body: '' }) : json(route, quadro(url))
+	})
+	await page.goto(`/dwhub/leads?canal=SITE&corretor=${MARCOS}`)
+	await expect(page.locator('.dwhub-estado-erro')).toBeVisible()
+	await expect(page.getByRole('button', { name: /Escolher o mês/ })).toBeVisible()
+	await expect(page.getByText('Fora da equipe')).toHaveCount(0)
+
+	await page.getByRole('button', { name: /Tirar o filtro Origem/ }).click()
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	expect(consulta(page)).toEqual({ corretor: MARCOS })
+})
+
+test('o que se digita no "Novo lead" não se perde quando a leitura falha', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	await page.route(ROTA_DA_ESTEIRA, route => {
+		const url = new URL(route.request().url())
+		return url.searchParams.has('canal') ? route.fulfill({ status: 500, body: '' }) : json(route, quadro(url))
+	})
+	await page.goto('/dwhub/leads')
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	await page.getByRole('button', { name: 'Novo lead' }).click()
+	const nome = page.getByRole('dialog').getByRole('textbox', { name: /Nome/ })
+	await nome.fill('Joana Prado')
+
+	// como o Voltar do navegador, com o diálogo aberto
+	await page.evaluate(() => history.pushState(null, '', '?canal=SITE'))
+	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(1)
+	await expect(nome).toHaveValue('Joana Prado')
+})
+
+test('os tempos e o mês corrente seguem o relógio do servidor, e não o do aparelho', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	const servidor = new Date(Date.now() + 40 * 86_400_000)
+	await page.route(ROTA_DA_ESTEIRA, route => {
+		const lido = quadro(new URL(route.request().url()))
+		const [cartao] = lido.colunas.TRIAGEM.cartoes
+		cartao.desde = new Date(servidor.getTime() - 2 * 86_400_000).toISOString()
+		cartao.parado = true
+		return json(route, { ...lido, agora: servidor.toISOString() })
+	})
+	await page.goto('/dwhub/leads')
+	await expect(cartoes(page, 'Triagem').first()).toContainText('Espera há 2 dias')
+	const mes = new Intl.DateTimeFormat('pt-BR', {
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'America/Fortaleza',
+	}).format(servidor)
+	await expect(page.getByRole('button', { name: `Escolher o mês: ${mes}` })).toBeVisible()
+})
 
 test('o erro mostra as abas e tenta de novo', async ({ page }) => {
 	await entrar(page, 'GERENTE')

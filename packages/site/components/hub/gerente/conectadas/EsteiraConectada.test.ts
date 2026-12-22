@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { type EsteiraLida, lerFiltrosDaEsteira } from '@/lib/hub/esteira'
-import { esteiraNaTela } from './EsteiraConectada'
+import { molduraNaTela, quadroNaTela } from './EsteiraConectada'
 
 /** Quinta, 17/12/2026, 12h em Fortaleza. */
 const AGORA = new Date('2026-12-17T12:00:00-03:00')
@@ -8,6 +8,7 @@ const MARINA = { id: '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f', nome: 'Marina Souza
 
 const vazia = { agora: 0, noMes: 0, parados: 0, cartoes: [] }
 const lida: EsteiraLida = {
+	agora: AGORA.toISOString(),
 	mes: '2026-12',
 	contratosNoMes: 8,
 	meta: 15,
@@ -39,10 +40,13 @@ const lida: EsteiraLida = {
 		CONTRATO: vazia,
 	},
 }
-const naTela = (url = '') => esteiraNaTela(lida, lerFiltrosDaEsteira(new URLSearchParams(url), AGORA), AGORA)
+const naTela = (url = '') => ({
+	...molduraNaTela(lerFiltrosDaEsteira(new URLSearchParams(url), AGORA), AGORA, lida.corretores),
+	...quadroNaTela(lida, AGORA),
+})
 
 /** Task 130.1: a leitura e a URL viram as props da tela. */
-describe('gerente/conectadas/EsteiraConectada · esteiraNaTela', () => {
+describe('gerente/conectadas/EsteiraConectada · a leitura na tela', () => {
 	it('leva os números, o total do mês e os cartões já escritos', () => {
 		const tela = naTela()
 		expect(tela).toMatchObject({ contratosNoMes: 8, meta: 15, parados: 1 })

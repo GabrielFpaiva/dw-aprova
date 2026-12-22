@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mockarNavegacao } from '@/lib/testes/navegacao'
 import { chamar, clicar, doTipo, elementos, montarSemDom } from '@/lib/testes/semDom'
 import { Botao } from '../Botao'
+import type { EsteiraProps as Props } from './Esteira'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
 const { Cheia, Vazia, SemResultado } = await import('./Esteira.stories')
 const { ColunaNaTela, Esteira } = await import('./Esteira')
 const { AbasDeLeads } = await import('./AbasDeLeads')
 
-type Props = ComponentProps<typeof Esteira>
 const props = Cheia.args as Props
 const desenhar = (mudancas: Partial<Props> = {}) => renderToStaticMarkup(<Esteira {...props} {...mudancas} />)
 const html = desenhar()
@@ -65,7 +64,7 @@ describe('hub · esteira de leads', () => {
 		for (const coluna of doTipo(arvore, ColunaNaTela)) {
 			const daColuna = montarSemDom(
 				ColunaNaTela,
-				coluna.props as unknown as ComponentProps<typeof ColunaNaTela>,
+				coluna.props as unknown as Parameters<typeof ColunaNaTela>[0],
 			)
 			clicar(elementos(daColuna.arvore).find(e => e.type === 'button'))
 		}
