@@ -1,7 +1,12 @@
 import { CalendarDays, Handshake, type LucideIcon, Megaphone, Store, Tag, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { type CartaoNaTela, COLUNAS_DA_ESTEIRA, type ColunaDaEsteira } from '@/lib/hub/esteira'
+import {
+	CARTOES_DO_MAIS,
+	type CartaoNaTela,
+	COLUNAS_DA_ESTEIRA,
+	type ColunaDaEsteira,
+} from '@/lib/hub/esteira'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { iniciais } from '@/lib/hub/formatar'
 import { Avatar } from '../Avatar'
@@ -195,7 +200,7 @@ export function ColunaNaTela({
 }) {
 	const escondidos = dados.agora - dados.cartoes.length
 	return (
-		<section className="dwhub-esteira-coluna" aria-label={TITULO[coluna]}>
+		<section className="dwhub-esteira-coluna" aria-label={TITULO[coluna]} tabIndex={-1}>
 			<div className="dwhub-esteira-trilho" aria-hidden="true">
 				{coluna === 'CONTRATO' ? <Telhado /> : <span className="dwhub-esteira-ponto" />}
 			</div>
@@ -213,7 +218,16 @@ export function ColunaNaTela({
 				</ul>
 			)}
 			{escondidos > 0 ? (
-				<button type="button" className="dwhub-esteira-mais" onClick={() => aoAbrirMais?.(coluna)}>
+				<button
+					type="button"
+					className="dwhub-esteira-mais"
+					onClick={e => {
+						aoAbrirMais?.(coluna)
+						// o último "mais N" some com o foco nele, que cairia no `body`
+						if (escondidos <= CARTOES_DO_MAIS)
+							e.currentTarget.closest('section')?.focus({ preventScroll: true })
+					}}
+				>
 					mais {escondidos}
 					<span className="dwhub-sr"> em {TITULO[coluna]}</span>
 				</button>

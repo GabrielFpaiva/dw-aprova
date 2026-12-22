@@ -65,7 +65,7 @@ const CHAVE_DOS_CARTOES: Record<ColunaDaEsteira, string> = {
 /** Os limites da API: fora deles ela recusa (400). */
 const CARTOES_DE_INICIO = 3
 const TETO_DE_CARTOES = 1000
-const CARTOES_DO_MAIS = 20
+export const CARTOES_DO_MAIS = 20
 
 /** O "mais N", como mudança da URL. */
 export function abrirMais(coluna: ColunaDaEsteira, { quantos }: FiltrosDaEsteira): MudancaDeFiltros {

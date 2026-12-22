@@ -14,6 +14,7 @@ import {
 	lerFiltrosDaEsteira,
 	noMesDaColuna,
 } from '@/lib/hub/esteira'
+import { motivoDaFalha } from '@/lib/hub/falhas'
 import { type MudancaDeFiltros, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { ORIGENS_DA_FILA } from '@/lib/hub/leadsDoGerente'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
@@ -76,8 +77,16 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 	const [ultima, setUltima] = useState<EsteiraLida>()
 	const agora = useAgoraDoServidor(ultima?.agora, 60_000)
 	const filtros = lerFiltrosDaEsteira(consulta, agora)
-	const leitura = useLeitura<EsteiraLida>(caminhoDaEsteira(filtros), { manterAoTrocar: true })
+	// 404 aqui é a API de antes, ainda sem a rota: passa sozinho, e a tela segue tentando
+	const [semRota, setSemRota] = useState(false)
+	const leitura = useLeitura<EsteiraLida>(caminhoDaEsteira(filtros), {
+		manterAoTrocar: true,
+		releSemDado: semRota,
+	})
 	if (leitura.estado === 'pronta' && leitura.dados !== ultima) setUltima(leitura.dados)
+	const erro = leitura.estado === 'erro' ? leitura.erro : null
+	const erroSemRota = motivoDaFalha(erro) === 'nao-encontrado'
+	if (erro && erroSemRota !== semRota) setSemRota(erroSemRota)
 	const novoLead = useNovoLead(leitura.recarregar, true)
 	const trocarQuadro = (mudancas: MudancaDeFiltros) => trocar({ ...COLUNAS_FECHADAS, ...mudancas })
 	const moldura: MolduraDaEsteira = {
@@ -99,7 +108,10 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 					aoLimparFiltros={() => trocarQuadro({ corretor: null, canal: null })}
 				/>
 			) : (
-				<Esteira {...moldura} erro={leitura.estado === 'erro' ? leitura.erro : null} />
+				<Esteira
+					{...moldura}
+					erro={erroSemRota ? new Error('API sem a rota da esteira', { cause: erro }) : erro}
+				/>
 			)}
 		</EsmaeceAoRecarregar>
 	)

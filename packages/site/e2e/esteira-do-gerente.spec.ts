@@ -135,6 +135,21 @@ test('"mais N" soma 20 à coluna e continua aberto na releitura de 30 s', async 
 	await expect(cartoes(page, 'Triagem')).toHaveCount(40)
 })
 
+test('o último "mais N" some e o foco vai para a coluna, sem rolar a tela', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	await page.goto('/dwhub/leads')
+	await page.getByRole('button', { name: 'mais 37 em Triagem' }).press('Enter')
+	const ultimo = page.getByRole('button', { name: 'mais 17 em Triagem' })
+	await expect(ultimo).toBeFocused()
+
+	const rolagem = await page.evaluate(() => window.scrollY)
+	await ultimo.press('Enter')
+	await expect(cartoes(page, 'Triagem')).toHaveCount(40)
+	await expect(ultimo).toHaveCount(0)
+	await expect(page.getByRole('region', { name: 'Triagem', exact: true })).toBeFocused()
+	expect(await page.evaluate(() => window.scrollY)).toBe(rolagem)
+})
+
 test('trocar o filtro ou o mês fecha as colunas abertas', async ({ page }) => {
 	const { esteira } = await entrar(page, 'GERENTE')
 	await page.goto('/dwhub/leads?triagem=23&visita=23')
@@ -303,6 +318,30 @@ test('o erro mostra as abas e tenta de novo', async ({ page }) => {
 		json(route, quadro(new URL(route.request().url()))),
 	)
 	await page.getByRole('button', { name: 'Tentar de novo' }).click()
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+})
+
+test('com a API de antes, sem a rota, a tela tenta de novo no botão e sozinha', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	let publicada = false
+	let lidas = 0
+	await page.route(ROTA_DA_ESTEIRA, route => {
+		lidas++
+		return publicada
+			? json(route, quadro(new URL(route.request().url())))
+			: route.fulfill({ status: 404, body: '404 Not Found' })
+	})
+	await page.clock.install()
+	await page.goto('/dwhub/leads')
+	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
+
+	const antes = lidas
+	await page.getByRole('button', { name: 'Tentar de novo' }).click()
+	await expect.poll(() => lidas).toBeGreaterThan(antes)
+	await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
+
+	publicada = true
+	await page.clock.fastForward(31_000)
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
 })
 

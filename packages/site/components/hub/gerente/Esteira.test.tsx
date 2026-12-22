@@ -71,6 +71,23 @@ describe('hub · esteira de leads', () => {
 		expect(pedidas).toEqual(['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
 	})
 
+	it('só o "mais N" que abre o resto da coluna leva o foco a ela', () => {
+		const focos = (agora: number) => {
+			const pedidos: unknown[] = []
+			const { arvore } = montarSemDom(ColunaNaTela, {
+				coluna: 'TRIAGEM',
+				dados: { ...props.colunas.TRIAGEM, agora },
+			})
+			const botao = elementos(arvore).find(e => e.type === 'button')
+			const secao = { focus: (opcoes: unknown) => pedidos.push(opcoes) }
+			chamar(botao?.props.onClick, { currentTarget: { closest: () => secao } })
+			return pedidos
+		}
+		const abertos = props.colunas.TRIAGEM.cartoes.length
+		expect(focos(abertos + 20)).toEqual([{ preventScroll: true }])
+		expect(focos(abertos + 21)).toEqual([])
+	})
+
 	it('clicar em "Limpar filtros" chama aoLimparFiltros', () => {
 		let limpou = 0
 		const { arvore } = montarSemDom(Esteira, {

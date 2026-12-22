@@ -7507,6 +7507,7 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 /* o anel para dentro: a área que rola cortaria o de fora na primeira coluna */
+.dwhub-esteira-coluna:focus-visible,
 .dwhub-esteira-mais:focus-visible {
 	outline-offset: -2px;
 }
