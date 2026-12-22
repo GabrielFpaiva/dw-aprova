@@ -29,7 +29,7 @@ import {
 	simulacoesDoProcesso,
 } from './DrizzleLeiturasDoCorrespondente'
 import { filtroDaBuscaDeLeads } from './DrizzleLeiturasDoGerente'
-import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
+import { anuncioDoEnvio, CONVERSA_DO_ENVIO, envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
@@ -518,13 +518,18 @@ export async function leadsDoCorretor(
 		origem: string | null
 		enviado_por: string
 		expira_em: string
+		interesse: string | null
+		anuncio_titulo: string | null
+		anuncio: string | null
 	}>(sql`
 		select e.id as envio_id, l.id as lead_id, coalesce(c.nome, l.nome) as cliente, l.origem,
-			g.nome as enviado_por, e.expira_em
+			g.nome as enviado_por, e.expira_em,
+			conversa_do_envio.interesse, conversa_do_envio.anuncio_titulo, l.anuncio
 		from envio_de_lead e
 			join lead l on l.id = e.lead_id
 			left join cliente c on c.id = l.cliente_id
 			join usuario g on g.id = e.enviado_por
+			${CONVERSA_DO_ENVIO}
 		where e.corretor_id = ${corretorId} and ${envioAguardando(agora)} and ${LEAD_NA_FILA_DO_GERENTE}
 		order by e.expira_em asc, e.id asc
 	`)
@@ -566,6 +571,8 @@ export async function leadsDoCorretor(
 			origem: e.origem,
 			enviadoPor: e.enviado_por,
 			expiraEm: data(e.expira_em) as Date,
+			procura: e.interesse?.trim() || null,
+			anuncio: anuncioDoEnvio(e.anuncio_titulo, e.anuncio),
 		})),
 	}
 }

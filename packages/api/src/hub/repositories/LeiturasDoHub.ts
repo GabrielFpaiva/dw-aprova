@@ -1585,6 +1585,10 @@ export interface EnvioParaOCorretor {
 	/** O Gerente que enviou. */
 	enviadoPor: string
 	expiraEm: Date
+	/** O que a pessoa disse à Duda que procura (task 130.7). Sem renda nem restrição: ele ainda não aceitou. */
+	procura: string | null
+	/** O título do anúncio de onde ela veio (`anuncioDoEnvio`). */
+	anuncio: string | null
 }
 
 /** Um lead delegado ao correspondente para triar (task 62), no painel da C01. */

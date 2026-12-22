@@ -38,6 +38,26 @@ end)`
 export const envioAguardando = (agora: Date): SQL =>
 	sql`(e.aceita_em is null and e.recusada_em is null and e.expira_em > ${agora.toISOString()}::timestamptz)`
 
+/**
+ * O que a pessoa procura e o título do anúncio, da conversa mais recente da Duda com o lead `l` (task 130.7): a
+ * mesma conversa que o lead aberto mostra (`LeituraDoLeadAberto`). Só estas duas colunas: a renda e a restrição do
+ * nome estão na mesma linha, e o corretor não as vê antes de aceitar.
+ */
+export const CONVERSA_DO_ENVIO: SQL = sql`left join lateral (
+	select q.interesse, q.anuncio_titulo from conversa q
+	where q.lead_id = l.id
+	order by q.created_at desc, q.id desc
+	limit 1
+) conversa_do_envio on true`
+
+/**
+ * O anúncio como o corretor o lê (task 130.7): o título que veio na conversa e, sem ele, o do lead. A Duda grava o do
+ * lead como "número · título" (`EntregarLead`); o número não diz nada a quem lê e sai, e só o número é nulo.
+ */
+export function anuncioDoEnvio(titulo: string | null, doLead: string | null): string | null {
+	return titulo?.trim() || doLead?.replace(/^\d+(?: · |$)/, '').trim() || null
+}
+
 /** Quanto tempo o envio respondido (recusado ou expirado) fica na linha da A02 depois do fim. */
 export const ENVIO_RESPONDIDO_NA_LINHA_HORAS = 24
 

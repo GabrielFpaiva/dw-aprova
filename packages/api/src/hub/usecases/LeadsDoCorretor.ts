@@ -67,6 +67,9 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			origem: z.string().nullable(),
 			enviadoPor: z.string(),
 			expiraEm: z.date(),
+			/** O que a pessoa procura e o anúncio (task 130.7): a folha do celular mostra antes do aceite. */
+			procura: z.string().nullable(),
+			anuncio: z.string().nullable(),
 		}),
 	),
 })
