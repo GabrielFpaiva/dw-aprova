@@ -18,6 +18,7 @@
 - **C-6 · A pessoa é uma sessão anônima.** O servidor sorteia 32 bytes, o aparelho guarda, e o banco guarda só o SHA-256, em `contato`. Não há rota que leia a conversa. O CPF e o cadastro do app não vão para a conversa nem para a IA.
 - **C-7 · No chat ela diz que é automática.** A janela avisa antes da primeira mensagem, com o link da privacidade. A D-19 segue valendo no Instagram.
 - **C-8 · Tetos de custo:** 1.000 caracteres por mensagem, limite por IP, 40 respostas por conversa em 24 h e `CHAT_MENSAGENS_POR_DIA` (padrão 300) somando site e app. Passou do teto do dia, a API responde `CHAT_NO_LIMITE`, nada é gravado e a IA não é chamada. Na tela, qualquer falha mostra o botão do WhatsApp.
+- **C-9 · Um WhatsApp só, e a foto dela (Gabriel, 21/12/2026).** Sai o link fixo "Falar com uma pessoa no WhatsApp" do pé. O botão "Continuar no WhatsApp" vira um link pequeno, com o ícone e a palavra "WhatsApp", embaixo da fala em que a Duda chama alguém ou não consegue responder. O leitor de tela continua ouvindo "Continuar no WhatsApp". A foto da Duda, um círculo de 32 px com o rosto da ilustração, fica ao lado da primeira fala de cada grupo de falas dela, para a pessoa ver que quem responde é a assistente. A tela recém-aberta, sem conversa, fica sem WhatsApp à vista.
 
 ## Entregas
 
