@@ -170,7 +170,7 @@ describe('hub · leitura da esteira', () => {
 				fimEm: new Date(dias(-2).getTime() + 3_600_000),
 			},
 			negociacao: { viva: true, criadaEm: dias(15), movimentoEm: dias(15) },
-			processo: { etapa: 'SIMULACAO', movimentoEm: dias(11) },
+			processo: { etapa: 'SIMULACAO', movimentoEm: dias(11), encerradoEm: null },
 			documentosFaltando: 3,
 			followUp: null,
 			contratoEm: null,
@@ -321,6 +321,63 @@ describe('hub · leitura da esteira', () => {
 		const { fatos } = await pessoa(l.id)
 		expect(fatos.negociacao).toEqual({ viva: false, criadaEm: dias(14), movimentoEm: dias(3) })
 		expect(fatos.documentosFaltando).toBe(0)
+	})
+
+	describe('a visita marcada depois do crédito recusado, com a negociação ainda viva', () => {
+		const recusar = async (comFollowUp: boolean) => {
+			const c = await novoCliente()
+			const l = await criarLead({ clienteId: c.id, createdAt: dias(60) })
+			const n = await negociar(c.id, { etapa: 'FINANCIAMENTO_EM_ANDAMENTO', createdAt: dias(50) })
+			const p = await criarProcesso({
+				negociacaoId: n.id,
+				abertoPor: CORRESPONDENTE_ID,
+				etapa: 'CREDITO_NAO_APROVADO',
+				criadoEm: dias(45),
+				atualizadoEm: dias(40),
+				encerradoEm: dias(40),
+			})
+			if (comFollowUp)
+				await db.insert(followUp).values({
+					id: randomUUID(),
+					clienteId: c.id,
+					negociacaoId: n.id,
+					processoId: p.id,
+					motivo: 'CREDITO_RECUSADO',
+					proximoContatoEm: '2026-10-21',
+					estado: 'ATIVO',
+					criadoEm: dias(40),
+				})
+			return { c, l }
+		}
+		const posicaoDe = async (id: string) => {
+			const { fatos } = await pessoa(id)
+			expect(fatos.negociacao?.viva).toBe(true)
+			expect(fatos.processo?.encerradoEm).toEqual(dias(40))
+			return classificar(fatos, (await ler()).prazos, AGORA)
+		}
+
+		it('leva a Visita, sem vermelho', async () => {
+			const { c, l } = await recusar(true)
+			expect(await posicaoDe(l.id)).toBeNull()
+			await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(2) })
+			const posicao = await posicaoDe(l.id)
+			expect(posicao).toMatchObject({ coluna: 'VISITA', motivo: 'VISITA_MARCADA', parado: false })
+			expect(posicao?.quando).toEqual(dias(-1))
+		})
+
+		it('a esquecida de antes da recusa não esconde a nova, mesmo sem follow-up', async () => {
+			const { c, l } = await recusar(false)
+			await visitar(c.id, { inicioEm: dias(46), createdAt: dias(48) })
+			await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(2) })
+			expect((await posicaoDe(l.id))?.quando).toEqual(dias(-1))
+		})
+
+		it('nem a nova que já foi realizada', async () => {
+			const { c, l } = await recusar(true)
+			await visitar(c.id, { inicioEm: dias(46), createdAt: dias(48) })
+			await visitar(c.id, { inicioEm: dias(1), createdAt: dias(2), estado: 'REALIZADA' })
+			expect((await posicaoDe(l.id))?.motivo).toBe('VISITOU')
+		})
 	})
 
 	describe('entre as visitas agendadas', () => {

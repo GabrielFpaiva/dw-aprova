@@ -59,6 +59,7 @@ const negociacao = (m: Partial<Negociacao> = {}): Negociacao => ({
 const processo = (m: Partial<Processo> = {}): Processo => ({
 	etapa: 'EM_ANALISE',
 	movimentoEm: dias(1),
+	encerradoEm: null,
 	...m,
 })
 const followUp = (m: Partial<FollowUp> = {}): FollowUp => ({
@@ -291,6 +292,77 @@ describe('classificar: a etapa', () => {
 		else
 			for (const [campo, valor] of Object.entries(esperado))
 				expect(posicao?.[campo as keyof Posicao]).toEqual(valor)
+	})
+})
+
+describe('classificar: a visita nova depois do crédito recusado', () => {
+	const recusado = (mudancas: Partial<FatosDaPessoa> = {}) =>
+		fatos({
+			responsavel: A,
+			negociacao: negociacao({ criadaEm: dias(60), movimentoEm: dias(40) }),
+			// um evento de ontem no processo não muda a data da recusa
+			processo: processo({ etapa: 'CREDITO_NAO_APROVADO', movimentoEm: dias(1), encerradoEm: dias(40) }),
+			followUp: followUp({ criadoEm: dias(40) }),
+			registroEm: dias(40),
+			...mudancas,
+		})
+	const ler = (mudancas: Partial<FatosDaPessoa>) => {
+		const p = classificar(recusado(mudancas), PRAZOS, AGORA)
+		return p && [p.coluna, p.motivo, p.parado]
+	}
+	const nova = (m: Partial<Visita> = {}) => visita({ criadaEm: dias(3), ...m })
+	const feita = { estado: 'REALIZADA', inicioEm: dias(2), fimEm: dias(2) } as const
+
+	it('marcada para amanhã: Visita, sem vermelho e com a data dela', () => {
+		expect(ler({ visita: nova() })).toEqual(['VISITA', 'VISITA_MARCADA', false])
+		expect(classificar(recusado({ visita: nova() }), PRAZOS, AGORA)?.quando).toEqual(horas(-24))
+	})
+
+	it('passou sem resultado: falta o resultado', () => {
+		expect(ler({ visita: nova({ inicioEm: dias(1), fimEm: dias(1) }) })).toEqual([
+			'VISITA',
+			'VISITA_SEM_RESULTADO',
+			false,
+		])
+	})
+
+	it('realizada: falta negociar, no prazo de sempre, e a negociação viva não vira cancelada', () => {
+		const comRegistro = (registroEm: Date) =>
+			ler({ visita: nova(feita), negociacao: negociacao({ movimentoEm: dias(1) }), registroEm })
+		expect(comRegistro(dias(7))).toEqual(['VISITA', 'VISITOU', false])
+		expect(comRegistro(dias(8))).toEqual(['VISITA', 'VISITOU', true])
+	})
+
+	it('vale também com o lead SEM_POSSIBILIDADE e sem follow-up', () => {
+		expect(ler({ visita: nova(), lead: lead({ estado: 'SEM_POSSIBILIDADE' }), followUp: null })).toEqual([
+			'VISITA',
+			'VISITA_MARCADA',
+			false,
+		])
+	})
+
+	it('criada antes da recusa, ou sem visita: segue fora', () => {
+		expect(ler({ visita: nova({ criadaEm: dias(41) }) })).toBeNull()
+		expect(ler({})).toBeNull()
+	})
+
+	it('sem follow-up, a visita de antes da recusa ou a que não aconteceu não tira de Crédito', () => {
+		for (const v of [
+			nova({ criadaEm: dias(41) }),
+			nova({ estado: 'CANCELADA' }),
+			nova({ estado: 'NAO_COMPARECEU' }),
+		])
+			expect(ler({ visita: v, followUp: null })?.slice(0, 2)).toEqual(['CREDITO', 'PROCESSO'])
+	})
+
+	it('processo novo: volta a Crédito', () => {
+		expect(
+			ler({
+				visita: nova(),
+				processo: processo(),
+				followUp: followUp({ criadoEm: dias(40), retomado: true }),
+			}),
+		).toEqual(['CREDITO', 'PROCESSO', false])
 	})
 })
 

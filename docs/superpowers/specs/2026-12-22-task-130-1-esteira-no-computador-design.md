@@ -30,6 +30,7 @@ demora que não é de ninguém (por exemplo, lead aceito há 5 minutos que nasce
 
 - 22/12: os prazos da tabela "Prazo", abaixo. Triagem e Visita são novos e ficam fixos no código.
 - Crédito recusado ou condicionado e desistência pela parcela **saem da esteira**. Já têm a tela de Follow-ups.
+- 22/12: quem teve o crédito recusado e **marca outra visita volta para Visita**, e não para Crédito.
 - **O cartão não abre nada** até a tela da 130.3 existir: sem link e sem aparência de clicável.
 - A etapa é calculada por **uma função em TypeScript**.
 
@@ -62,9 +63,9 @@ A função testa nesta ordem e para no primeiro caso que servir:
 |---|---|---|
 | 1 | Assinou contrato e não começou de novo | fora |
 | 2 | Follow-up ativo, ou último follow-up encerrado sem interesse, e a pessoa não voltou depois dele | fora |
-| 3 | Negociação viva antes do contrato, com ou sem processo | Crédito |
+| 3 | Negociação viva antes do contrato, com ou sem processo, menos a de crédito recusado com visita nova | Crédito |
 | 4 | Lead `SEM_POSSIBILIDADE` | fora |
-| 5 | Visita agendada; ou visita realizada, sem negociação depois dela | Visita |
+| 5 | Visita agendada; ou visita realizada, sem negociação depois dela; inclusive a visita nova de quem teve o crédito recusado | Visita |
 | 6 | Envio dentro do prazo do aceite | Corretor |
 | 7 | Tem responsável (`cliente.corretor_id` ou `lead.responsavel_id`) | Corretor |
 | 8 | O resto: sem responsável, inclusive com envio recusado ou expirado | Triagem |
@@ -73,12 +74,15 @@ A função testa nesta ordem e para no primeiro caso que servir:
   vínculo de lead feitos depois do follow-up (depois do encerramento, se ele já acabou).
 - **Follow-up encerrado como `RETOMOU`, ainda sem processo novo:** Crédito, com "Retomou, falta nova análise". Essa
   pessoa já saiu da tela de Follow-ups, então precisa aparecer aqui.
+- **Crédito recusado com visita nova:** o último processo é `CREDITO_NAO_APROVADO` e a visita, agendada ou realizada, foi
+  criada depois da recusa (o encerramento do processo). Vale mesmo com o lead `SEM_POSSIBILIDADE`. A visita desmarcada,
+  a que a pessoa faltou e a criada antes da recusa não contam. Quando abre um processo novo, volta para Crédito.
 - **Visita desmarcada ou não comparecida:** cai em Corretor, com "Remarcar a visita". Vale a visita mais recente.
 - **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada". Se houve visita realizada,
   vale o que aconteceu por último: o cancelamento ou o início da visita, e não o dia em que ela foi marcada.
 - **Várias visitas:** a agendada vence; sem agendada, a mais recente. Entre as agendadas, primeiro a que já passou e está
-  sem resultado, que é a ação pendente; depois, a mais próxima. Se a pessoa voltou depois do contrato ou do follow-up,
-  as visitas marcadas depois dele vêm antes.
+  sem resultado, que é a ação pendente; depois, a mais próxima. Se a pessoa voltou depois do contrato, do follow-up ou
+  da recusa do crédito, as visitas marcadas depois disso vêm antes.
 
 ## Prazo
 

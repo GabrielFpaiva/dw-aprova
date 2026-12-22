@@ -80,6 +80,7 @@ type Linha = LinhaDaOrigem & {
 	negociacao_encerrada_em: Data
 	processo_etapa: NonNullable<FatosDaPessoa['processo']>['etapa'] | null
 	processo_movimento_em: Data
+	processo_encerrado_em: Data | null
 	follow_up_estado: 'ATIVO' | 'ENCERRADO' | null
 	follow_up_encerramento: NonNullable<FatosDaPessoa['followUp']>['encerramento']
 	follow_up_criado_em: Data
@@ -126,6 +127,7 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				neg.id as negociacao_id, neg.viva as negociacao_viva, neg.created_at as negociacao_criada_em,
 				neg.encerrada_em as negociacao_encerrada_em,
 				proc.etapa as processo_etapa, proc.movimento_em as processo_movimento_em,
+				proc.encerrado_em as processo_encerrado_em,
 				fu.estado as follow_up_estado, fu.encerramento as follow_up_encerramento,
 				fu.criado_em as follow_up_criado_em, fu.encerrado_em as follow_up_encerrado_em,
 				fu.retomado as follow_up_retomado,
@@ -134,6 +136,25 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				full join cliente c on c.id = l.cliente_id
 				left join usuario r on r.id = coalesce(c.corretor_id, l.responsavel_id)
 				${ULTIMO_ENVIO_DO_LEAD(agora)}
+				-- a viva (o banco só deixa uma por cliente) ou, sem ela, a última cancelada, assinada ou não
+				left join lateral (
+					select n.id, n.created_at, n.encerrada_em, ${VIVA} as viva
+					from negociacao n
+					where n.cliente_id = c.id and (${VIVA} or n.etapa = 'CANCELADA')
+					order by viva desc, n.encerrada_em desc, n.id
+					limit 1
+				) neg on true
+				-- a régua de Candidatos.processosParados, sem as leituras
+				left join lateral (
+					select p.etapa, p.encerrado_em, greatest(
+						p.criado_em, p.atualizado_em,
+						${ultimoEvento(sql`e.entidade = 'processo_caixa' and e.entidade_id = p.id and e.autor_tipo <> 'SISTEMA'`)}
+					) as movimento_em
+					from processo_caixa p
+					where p.negociacao_id = neg.id
+					order by p.criado_em desc, p.id
+					limit 1
+				) proc on true
 				left join lateral (
 					-- sem a data (contrato de antes da 0057), o mais perto dela
 					select max(coalesce(n.contrato_assinado_em, n.encerrada_em, n.updated_at)) as em from negociacao n
@@ -146,36 +167,20 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 					order by f.criado_em desc, f.id
 					limit 1
 				) fu on true
-				-- entre as agendadas, a de início mais antigo: a que passou sem resultado, depois a mais próxima. A marcada
-				-- depois do contrato ou do follow-up vem antes: a esquecida de antes deles não conta na regra
+				-- primeiro a marcada depois do contrato, do follow-up ou da recusa: a esquecida de antes deles não conta na
+				-- regra. Entre as agendadas, a de início mais antigo: a que passou sem resultado, depois a mais próxima
 				left join lateral (
 					select v.estado, v.created_at, v.inicio_em, v.fim_em from visita v
 					where v.cliente_id = c.id
-					order by v.estado = 'AGENDADA' desc,
-						v.created_at > greatest(con.em, fu.criado_em, fu.encerrado_em) desc,
+					order by v.created_at > greatest(
+							con.em, fu.criado_em, fu.encerrado_em,
+							case when proc.etapa = 'CREDITO_NAO_APROVADO' then proc.encerrado_em end
+						) desc,
+						v.estado = 'AGENDADA' desc,
 						case when v.estado = 'AGENDADA' then v.inicio_em end,
 						v.created_at desc, v.id
 					limit 1
 				) vis on true
-				-- a viva (o banco só deixa uma por cliente) ou, sem ela, a última cancelada, assinada ou não
-				left join lateral (
-					select n.id, n.created_at, n.encerrada_em, ${VIVA} as viva
-					from negociacao n
-					where n.cliente_id = c.id and (${VIVA} or n.etapa = 'CANCELADA')
-					order by viva desc, n.encerrada_em desc, n.id
-					limit 1
-				) neg on true
-				-- a régua de Candidatos.processosParados, sem as leituras
-				left join lateral (
-					select p.etapa, greatest(
-						p.criado_em, p.atualizado_em,
-						${ultimoEvento(sql`e.entidade = 'processo_caixa' and e.entidade_id = p.id and e.autor_tipo <> 'SISTEMA'`)}
-					) as movimento_em
-					from processo_caixa p
-					where p.negociacao_id = neg.id
-					order by p.criado_em desc, p.id
-					limit 1
-				) proc on true
 			where l.id is not null
 				or neg.viva
 				or exists (
@@ -244,7 +249,11 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 					}
 				: null,
 			processo: l.processo_etapa
-				? { etapa: l.processo_etapa, movimentoEm: new Date(l.processo_movimento_em) }
+				? {
+						etapa: l.processo_etapa,
+						movimentoEm: new Date(l.processo_movimento_em),
+						encerradoEm: data(l.processo_encerrado_em),
+					}
 				: null,
 			documentosFaltando:
 				l.negociacao_id && l.negociacao_viva

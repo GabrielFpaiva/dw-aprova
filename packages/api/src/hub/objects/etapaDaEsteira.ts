@@ -42,8 +42,8 @@ export interface FatosDaPessoa {
 	} | null
 	/** A viva antes do contrato; sem ela, a última cancelada, assinada ou não. */
 	negociacao: { viva: boolean; criadaEm: Date; movimentoEm: Date } | null
-	/** O último processo da negociação acima. */
-	processo: { etapa: `${EtapaProcesso}`; movimentoEm: Date } | null
+	/** O último processo da negociação acima. `encerradoEm`: no crédito não aprovado, o dia da recusa. */
+	processo: { etapa: `${EtapaProcesso}`; movimentoEm: Date; encerradoEm: Date | null } | null
 	documentosFaltando: number
 	followUp: {
 		ativo: boolean
@@ -128,6 +128,14 @@ function saiuPeloFollowUp({ followUp, visita, envio, vinculadoEm }: FatosDaPesso
 	return !followUp.retomado && !voltou
 }
 
+/** O crédito foi recusado e a pessoa marcou outra visita depois: quem decide é a visita (Gabriel, 22/12). */
+function visitaDepoisDaRecusa({ processo, visita }: FatosDaPessoa): boolean {
+	if (processo?.etapa !== 'CREDITO_NAO_APROVADO' || !processo.encerradoEm || !visita) return false
+	return (
+		(visita.estado === 'AGENDADA' || visita.estado === 'REALIZADA') && visita.criadaEm > processo.encerradoEm
+	)
+}
+
 export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora: Date): Posicao | null {
 	const fatos = desdeOContrato(todos)
 	if (!fatos || saiuPeloFollowUp(fatos)) return null
@@ -155,7 +163,8 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 		}
 	}
 
-	if (negociacao?.viva) {
+	const visitaNova = visitaDepoisDaRecusa(fatos)
+	if (negociacao?.viva && !visitaNova) {
 		const movimento = processo?.movimentoEm ?? negociacao.movimentoEm
 		// Retomou e ainda não há processo novo: o último é o recusado.
 		if (
@@ -175,7 +184,7 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 		})
 	}
 
-	if (lead?.estado === 'SEM_POSSIBILIDADE') return null
+	if (lead?.estado === 'SEM_POSSIBILIDADE' && !visitaNova) return null
 
 	if (visita?.estado === 'AGENDADA') {
 		const quando = visita.inicioEm
@@ -183,10 +192,10 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 			? posicao('VISITA', 'VISITA_SEM_RESULTADO', visita.fimEm, PRAZO_DA_VISITA_DIAS, { quando })
 			: posicao('VISITA', 'VISITA_MARCADA', visita.criadaEm, null, { quando })
 	}
-	// Daqui para baixo, `negociacao` só pode ser a cancelada.
+	// Daqui para baixo, `negociacao` é a cancelada, ou a viva do crédito recusado com visita nova.
 	// A realizada conta de quando aconteceu: a negociação pode ter caído entre a marcação e a visita.
 	const daVisita = visita?.estado === 'REALIZADA' ? visita.inicioEm : visita?.criadaEm
-	const canceladaDepois = negociacao && (!daVisita || negociacao.movimentoEm > daVisita)
+	const canceladaDepois = negociacao && !negociacao.viva && (!daVisita || negociacao.movimentoEm > daVisita)
 	if (visita?.estado === 'REALIZADA' && !canceladaDepois)
 		return posicao('VISITA', 'VISITOU', registroEm, prazos.clienteSemContatoDias, {
 			quando: visita.inicioEm,
