@@ -163680,6 +163680,298 @@
               "fill": "$text-secondary"
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "aUQW4",
+          "x": 29050,
+          "y": 0,
+          "name": "B02 · Lead novo no celular do corretor",
+          "clip": true,
+          "width": 390,
+          "height": 844,
+          "fill": "#f4f1ec",
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "A6MgrT",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo escurecido",
+              "width": 390,
+              "height": 844,
+              "fill": "#12284ca6",
+              "layout": "vertical",
+              "padding": "$espaco-2",
+              "justifyContent": "end",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "gMKVV",
+                  "name": "Folha",
+                  "width": "fill_container",
+                  "fill": "$surface",
+                  "cornerRadius": 20,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#12284c59",
+                    "offset": {
+                      "x": 0,
+                      "y": 24
+                    },
+                    "blur": 52
+                  },
+                  "layout": "vertical",
+                  "gap": "$espaco-9",
+                  "padding": "$espaco-12",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "jbZmk",
+                      "name": "Topo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "TZZnA",
+                          "name": "Cabeçalho",
+                          "width": "fill_container",
+                          "height": 36,
+                          "gap": "$espaco-2",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ovbqi",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Lead novo para você",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-9",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "o9RrE",
+                              "name": "Fechar",
+                              "width": 36,
+                              "height": 36,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "dShMK",
+                                  "name": "Ícone",
+                                  "width": 20,
+                                  "height": 20,
+                                  "icon": "x",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "cmXcZ",
+                          "name": "Prazo",
+                          "width": "fill_container",
+                          "height": 48,
+                          "gap": "$espaco-2",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "B63H40",
+                              "name": "Tempo",
+                              "fill": "$green-dark",
+                              "content": "3:12",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-16",
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Bb8hn",
+                              "name": "Rótulo",
+                              "fill": "$text-secondary",
+                              "content": "para aceitar",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "sWUXp",
+                      "name": "Dados",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": "$espaco-2",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Y3Nhw",
+                          "name": "Nome",
+                          "width": "fill_container",
+                          "gap": "$espaco-8",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "PxHjG",
+                              "name": "Rótulo",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": 72,
+                              "content": "Nome",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Z4ad5",
+                              "name": "Valor",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Juliana Prado",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "f4CtGP",
+                          "name": "Procura",
+                          "width": "fill_container",
+                          "gap": "$espaco-8",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "yeqzl",
+                              "name": "Rótulo",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": 72,
+                              "content": "Procura",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "m2q1Lv",
+                              "name": "Valor",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "2 quartos em Mangabeira",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "cvKqx",
+                          "name": "Anúncio",
+                          "width": "fill_container",
+                          "gap": "$espaco-8",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "k04WX",
+                              "name": "Rótulo",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": 72,
+                              "content": "Anúncio",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "GuKs6",
+                              "name": "Valor",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Use seu FGTS na entrada",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "i8hFhf",
+                      "name": "Ações",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": "$espaco-2",
+                      "children": [
+                        {
+                          "id": "vtgLL",
+                          "type": "ref",
+                          "ref": "fsoOG",
+                          "name": "Aceitar",
+                          "width": "fill_container",
+                          "descendants": {
+                            "k8d8NU": {
+                              "enabled": false
+                            },
+                            "JHnmN": {
+                              "content": "Aceitar"
+                            }
+                          }
+                        },
+                        {
+                          "id": "tZG9t",
+                          "type": "ref",
+                          "ref": "D17x6v",
+                          "name": "Recusar",
+                          "width": "fill_container",
+                          "descendants": {
+                            "kQudk": {
+                              "enabled": false
+                            },
+                            "bA9ac": {
+                              "content": "Recusar"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }
