@@ -45,29 +45,37 @@ demora que não é de ninguém (por exemplo, lead aceito há 5 minutos que nasce
 
 ## A regra da etapa
 
-**Quem entra:** todo lead, e também o cliente antigo sem lead que tenha visita, negociação viva ou contrato no mês
-(aparece sem origem). Sem isso, "Contratos no mês" não bateria com Desempenho.
+**Quem entra:** todo lead, e também o cliente antigo sem lead que tenha visita agendada, visita realizada nos últimos 30
+dias, negociação viva ou contrato no mês (aparece sem origem). Sem isso, "Contratos no mês" não bateria com Desempenho. A
+visita antiga desmarcada não traz ninguém de volta: encheria a coluna Corretor de vermelhos no primeiro dia.
+
+**Contrato é a lista das vendas do mês escolhido**, separada das outras quatro colunas. Traz um cartão por contrato
+assinado no mês, com negociação não cancelada e com vendedor (a régua de Desempenho). Trocar o mês não mexe nas outras.
+
+**Nas outras quatro, cada pessoa aparece no máximo uma vez.** Quem assinou contrato está fora delas, a não ser que tenha
+começado de novo: visita, envio ou negociação criados depois da assinatura. Só esses fatos novos contam. Essa pessoa pode
+aparecer em Contrato, pela venda, e em outra coluna, pelo atendimento novo.
 
 A função testa nesta ordem e para no primeiro caso que servir:
 
 | # | Situação | Coluna |
 |---|---|---|
-| 1 | Contrato assinado no mês escolhido, negociação não cancelada, com vendedor (a régua de Desempenho) | Contrato |
-| 2 | Follow-up ativo e não retomado (`RETOMADO`), ou último follow-up encerrado sem interesse e não retomado | fora |
-| 3 | Negociação viva cujo último processo é `CREDITO_NAO_APROVADO` | fora |
-| 4 | Negociação viva antes do contrato, com ou sem processo | Crédito |
-| 5 | Contrato assinado em outro mês, sem negociação nova | fora |
-| 6 | Lead `SEM_POSSIBILIDADE` | fora |
-| 7 | Visita agendada; ou visita realizada, sem negociação depois dela | Visita |
-| 8 | Envio dentro do prazo do aceite | Corretor |
-| 9 | Tem responsável (`cliente.corretor_id` ou `lead.responsavel_id`) | Corretor |
-| 10 | O resto: sem responsável, inclusive com envio recusado ou expirado | Triagem |
+| 1 | Assinou contrato e não começou de novo | fora |
+| 2 | Follow-up ativo, ou último follow-up encerrado sem interesse, e a pessoa não voltou depois dele | fora |
+| 3 | Negociação viva antes do contrato, com ou sem processo | Crédito |
+| 4 | Lead `SEM_POSSIBILIDADE` | fora |
+| 5 | Visita agendada; ou visita realizada, sem negociação depois dela | Visita |
+| 6 | Envio dentro do prazo do aceite | Corretor |
+| 7 | Tem responsável (`cliente.corretor_id` ou `lead.responsavel_id`) | Corretor |
+| 8 | O resto: sem responsável, inclusive com envio recusado ou expirado | Triagem |
 
+- **Voltou depois do follow-up:** a régua `RETOMADO` (negociação ou processo novos), ou uma visita, um envio ou um
+  vínculo de lead feitos depois do follow-up (depois do encerramento, se ele já acabou).
+- **Follow-up encerrado como `RETOMOU`, ainda sem processo novo:** Crédito, com "Retomou, falta nova análise". Essa
+  pessoa já saiu da tela de Follow-ups, então precisa aparecer aqui.
 - **Visita desmarcada ou não comparecida:** cai em Corretor, com "Remarcar a visita". Vale a visita mais recente.
 - **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada".
 - **Várias visitas:** a agendada vence; sem agendada, a mais recente.
-- **Contrato de quem comprou duas vezes no mês:** um cartão por contrato, como Desempenho conta. É a única exceção a "um
-  cartão por pessoa".
 
 ## Prazo
 
@@ -75,18 +83,26 @@ A função testa nesta ordem e para no primeiro caso que servir:
 
 | Coluna e situação | Conta desde | Prazo |
 |---|---|---|
-| Triagem | a chegada do lead ou a última volta à fila (envio sem aceite, retorno pela Duda, saída do corretor), a mais recente | 1 dia, fixo |
+| Triagem | a chegada do lead ou a última volta à fila (envio sem aceite, retorno pela Duda), a mais recente | 1 dia, fixo |
 | Corretor, esperando aceite | não conta | nunca fica vermelho |
-| Corretor, sem contato (`NOVO`, `CONTATO_PENDENTE`) | `lead.updated_at` ou o aceite, o mais recente | `leadSemContatoDias` (2) |
-| Corretor, já em contato | o último registro da equipe sobre a pessoa | `clienteSemContatoDias` (7) |
+| Corretor, sem contato (`NOVO` ou `CONTATO_PENDENTE`, sem visita nem negociação) | `lead.updated_at` ou o aceite, o mais recente | `leadSemContatoDias` (2) |
+| Corretor, já em contato (os outros) | o último registro da equipe sobre a pessoa | `clienteSemContatoDias` (7) |
 | Visita agendada | o fim da visita, quando passou sem resultado | 2 dias, fixo |
 | Visita realizada | o último registro da equipe sobre a pessoa | `clienteSemContatoDias` (7) |
-| Crédito | o último movimento do processo; sem processo, da negociação | `processoParadoDias` (10) |
+| Crédito | o último movimento do processo; sem processo, da negociação; na retomada, o fim do follow-up | `processoParadoDias` (10) |
 | Contrato | não conta | nunca |
 
 Os prazos que já existem vêm de Regras operacionais, lidos na hora. "Último registro" e "último movimento" seguem as
-réguas de `Candidatos` (`clientesSemContato`, `processosParados`): evento do sistema não conta. O processo `CONFORME`,
+réguas de `Candidatos` (`clientesSemContato`, `processosParados`), com uma diferença: **olhar não conta**. Abrir o lead,
+abrir ou baixar um documento gera evento na auditoria, e sem essa exceção a gerente apagaria o vermelho só de investigar.
+As rotinas de aviso de hoje ficam como estão. Evento do sistema não conta. O processo `CONFORME`,
 que falta assinar, também conta os 10 dias, embora a rotina de hoje não o sinalize.
+
+**Transferir a carteira não zera o prazo.** A pessoa continua esperando, então o corretor novo pode receber cartões já
+vermelhos.
+
+Quem já teve visita ou negociação está em contato, mesmo que o estado do lead não tenha andado: marcar visita não mexe no
+lead. Sem isso, quem faltou ontem apareceria como "Sem contato há 20 dias".
 
 O aceite entra na conta do "sem contato" porque aceitar o lead de quem tem cliente não mexe em `lead.updated_at`: sem
 isso, o lead que esperou três dias na Triagem chegaria ao corretor já vermelho.
@@ -121,9 +137,10 @@ título. Anúncio que é só número não diz nada à gerente: usa a campanha ou
 - **Total do mês:** Triagem, leads que chegaram; Corretor, leads aceitos; Visita, visitas com data no mês, fora as
   canceladas; Crédito, processos abertos; Contrato, só "assinados no mês". Mês civil de Fortaleza (`Mes`).
 - **O mês** muda os totais, "Contratos no mês" e a coluna Contrato. As outras colunas mostram sempre o agora.
-- **Contratos no mês:** o mesmo número da coluna Contrato. A meta é a soma de Desempenho, ou a do corretor filtrado. Com
+- **Contratos no mês:** o mesmo número da coluna Contrato (sem filtro, o mesmo de Desempenho). A meta é a soma de Desempenho, ou a do corretor filtrado. Com
   filtro de origem a meta some, porque não existe meta por origem.
 - **Parados além do prazo:** a soma dos vermelhos de todas as colunas, com o filtro aplicado.
+- **Filtro de origem:** o canal (`OrigemDoLead` ou sem origem), como na Lista. Não filtra por anúncio.
 - **Filtro de corretor:** o responsável; na espera do aceite, quem recebeu; em Contrato, o vendedor. Vale para tudo.
 - **Ordem:** vencidos primeiro, do maior atraso para o menor. Depois: Triagem e Corretor, quem espera há mais tempo;
   Visita, a data mais próxima; Crédito, o mais parado; Contrato, o mais recente.
@@ -145,7 +162,8 @@ título. Anúncio que é só número não diz nada à gerente: usa a campanha ou
 ## Site
 
 - A Lista passa a morar em `/dwhub/leads/lista`. Todo link que hoje leva a gerente à fila (`rotaDosLeads`, avisos) aponta
-  para lá, e `/dwhub/leads` com os filtros da A02 na URL redireciona. Para o corretor nada muda.
+  para lá, e `/dwhub/leads` com os filtros da A02 na URL redireciona. A origem da esteira usa outro nome na URL (`canal`),
+  porque `origem` já é filtro da Lista. Para o corretor nada muda.
 - Mês, filtro e colunas abertas ficam na URL, como nas outras listas. Trocar o mês ou o filtro fecha as colunas abertas.
 - Relê sozinha a cada 30 s, a régua das outras filas do Hub.
 - Estados: esqueleto ao carregar; erro com "Tentar de novo"; coluna vazia com "Ninguém aqui agora"; filtro sem ninguém
