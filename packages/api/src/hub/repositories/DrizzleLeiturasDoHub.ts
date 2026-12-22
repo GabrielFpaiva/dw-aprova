@@ -4,7 +4,7 @@ import { soDaSegundaLeva } from '@documento/objects'
 import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraDoCorretor'
 import { DrizzleProcessosDoCorrespondente } from '@equipe/repositories/DrizzleProcessosDoCorrespondente'
 import type { EtapaFinanceiro } from '@financeiro/enums'
-import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
+import { type FiltroDaEsteira, mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { preAprovacaoPendenteSql } from '@negociacao/objects/exigirCreditoLiberado'
 import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
@@ -20,6 +20,7 @@ import {
 } from './creditoNaCarteira'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import * as daBusca from './DrizzleBuscaGlobal'
+import * as daEsteira from './DrizzleLeituraDaEsteira'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
@@ -49,6 +50,7 @@ import {
 	ESTADOS_DE_UNIDADE,
 	type EstadoDeUnidade,
 	type EstadoNaFilaDoCorretor,
+	type EsteiraLida,
 	type EstoqueLido,
 	type EtapaDoCliente,
 	type FilaDePedidosLida,
@@ -346,6 +348,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido> {
 		return doGerente.desempenhoDosCorretores(mes)
+	}
+
+	esteira(agora: Date, mes: string, filtro: FiltroDaEsteira): Promise<EsteiraLida> {
+		return daEsteira.esteira(agora, mes, filtro)
 	}
 
 	triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
