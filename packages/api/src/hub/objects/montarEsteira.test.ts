@@ -147,6 +147,23 @@ describe('montarEsteira', () => {
 		expect(ids(colunas.CONTRATO.cartoes)).toEqual(['a', 'b', 'antigo'])
 	})
 
+	it('a Visita põe a data mais perto de agora primeiro, passada ou futura', () => {
+		const visitou = (id: string, inicioEm: Date) =>
+			pessoa(id, { visita: { estado: 'REALIZADA', criadaEm: dias(30), inicioEm, fimEm: inicioEm } })
+		const marcada = (id: string, inicioEm: Date) =>
+			pessoa(id, { visita: { estado: 'AGENDADA', criadaEm: dias(30), inicioEm, fimEm: inicioEm } })
+		const { colunas } = montar({
+			pessoas: [
+				visitou('há três semanas', dias(21)),
+				marcada('em dez dias', dias(-10)),
+				visitou('ontem', dias(1)),
+				marcada('amanhã', horas(-20)),
+			],
+		})
+		expect(ids(colunas.VISITA.cartoes)).toEqual(['amanhã', 'ontem', 'em dez dias', 'há três semanas'])
+		expect(colunas.VISITA.parados).toBe(0)
+	})
+
 	it('o filtro de corretor usa quem recebeu o envio na espera do aceite, e o vendedor no Contrato', () => {
 		const espera = pessoa('espera', {
 			responsavel: A,

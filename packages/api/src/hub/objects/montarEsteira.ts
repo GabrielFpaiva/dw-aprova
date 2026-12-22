@@ -4,7 +4,6 @@
  */
 import { CLIENTE_SEM_NOME } from '@shared/notificacao/textos'
 import {
-	type ColunaDaPessoa,
 	classificar,
 	type FatosDaPessoa,
 	type MotivoDoCartao,
@@ -98,16 +97,14 @@ export function montarEsteira(dados: {
 		// Na Triagem, `corretor` é quem recusou: não é o dono.
 		const dono = resto.motivo === 'ESPERA_ACEITE' ? resto.corretor : fatos.responsavel
 		if (!doCorretor(dono?.id)) continue
-		const porData: Record<ColunaDaPessoa, Date> = {
-			TRIAGEM: resto.desde,
-			CORRETOR: resto.desde,
-			VISITA: resto.quando ?? resto.desde,
-			CREDITO: resto.desde,
-		}
 		itens[coluna].push({
 			cartao: { id, nome: nome ?? CLIENTE_SEM_NOME, origem, ...resto },
 			venceEm: resto.parado && venceEm ? venceEm.getTime() : Number.POSITIVE_INFINITY,
-			ordem: porData[coluna].getTime(),
+			// Na Visita vale a distância até agora: a de amanhã antes da feita há três semanas.
+			ordem:
+				coluna === 'VISITA' && resto.quando
+					? Math.abs(resto.quando.getTime() - agora.getTime())
+					: resto.desde.getTime(),
 		})
 	}
 
