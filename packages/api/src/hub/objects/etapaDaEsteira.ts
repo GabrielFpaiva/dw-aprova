@@ -164,7 +164,9 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 			processo?.etapa === 'CREDITO_NAO_APROVADO'
 		)
 			return posicao('CREDITO', 'RETOMOU', followUp.encerradoEm, prazos.processoParadoDias)
-		if (fatos.documentosFaltando > 0)
+		// Como no próximo passo da ficha: a correção e o crédito vêm antes dos documentos.
+		const antesDosDocumentos = processo?.etapa === 'INCONFORME' || processo?.etapa === 'CREDITO_NAO_APROVADO'
+		if (fatos.documentosFaltando > 0 && !antesDosDocumentos)
 			return posicao('CREDITO', 'FALTAM_DOCUMENTOS', movimento, prazos.processoParadoDias, {
 				quantidade: fatos.documentosFaltando,
 			})
@@ -182,7 +184,9 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 			: posicao('VISITA', 'VISITA_MARCADA', visita.criadaEm, null, { quando })
 	}
 	// Daqui para baixo, `negociacao` só pode ser a cancelada.
-	const canceladaDepois = negociacao && (!visita || negociacao.movimentoEm > visita.criadaEm)
+	// A realizada conta de quando aconteceu: a negociação pode ter caído entre a marcação e a visita.
+	const daVisita = visita?.estado === 'REALIZADA' ? visita.inicioEm : visita?.criadaEm
+	const canceladaDepois = negociacao && (!daVisita || negociacao.movimentoEm > daVisita)
 	if (visita?.estado === 'REALIZADA' && !canceladaDepois)
 		return posicao('VISITA', 'VISITOU', registroEm, prazos.clienteSemContatoDias, {
 			quando: visita.inicioEm,
@@ -200,9 +204,9 @@ export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora
 		if (visita) return posicao('CORRETOR', 'REMARCAR_VISITA', registroEm, cliente)
 		if (lead?.estado !== 'NOVO' && lead?.estado !== 'CONTATO_PENDENTE')
 			return posicao('CORRETOR', 'COMBINAR_VISITA', registroEm, cliente)
-		// Aceitar não mexe no lead: sem o aceite, quem esperou na Triagem chegaria vencido.
-		const desde =
-			envio?.situacao === 'ACEITO' && envio.fim > lead.atualizadoEm ? envio.fim : lead.atualizadoEm
+		// Aceitar ou vincular não mexe no lead: sem essa data, quem esperou na Triagem chegaria vencido.
+		const chegou = envio?.situacao === 'ACEITO' ? envio.fim : fatos.vinculadoEm
+		const desde = chegou && chegou > lead.atualizadoEm ? chegou : lead.atualizadoEm
 		return posicao('CORRETOR', 'FALAR', desde, prazos.leadSemContatoDias)
 	}
 

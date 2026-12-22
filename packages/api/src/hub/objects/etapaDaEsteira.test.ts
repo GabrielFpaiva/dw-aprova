@@ -87,7 +87,7 @@ const fatos = (mudancas: Partial<FatosDaPessoa> = {}): FatosDaPessoa => ({
 	...mudancas,
 })
 
-const realizada = (criadaEm = dias(3)) => visita({ estado: 'REALIZADA', criadaEm })
+const realizada = () => visita({ estado: 'REALIZADA', inicioEm: dias(2), fimEm: dias(2) })
 const cancelada = (movimentoEm: Date) => negociacao({ viva: false, movimentoEm })
 
 describe('classificar: a etapa', () => {
@@ -155,6 +155,11 @@ describe('classificar: a etapa', () => {
 			{ coluna: 'CORRETOR', motivo: 'NEGOCIACAO_CANCELADA' },
 		],
 		[
+			'negociação cancelada entre a marcação e a visita realizada',
+			{ responsavel: A, visita: realizada(), negociacao: cancelada(dias(2.5)) },
+			{ coluna: 'VISITA', motivo: 'VISITOU' },
+		],
+		[
 			'negociação cancelada e depois visita desmarcada',
 			{
 				responsavel: A,
@@ -172,6 +177,18 @@ describe('classificar: a etapa', () => {
 			'negociação viva, processo EM_ANALISE',
 			{ negociacao: negociacao(), processo: processo() },
 			{ coluna: 'CREDITO', motivo: 'PROCESSO', etapa: 'EM_ANALISE', quantidade: null },
+		],
+		...(['INCONFORME', 'CREDITO_NAO_APROVADO'] as const).map(
+			(etapa): [string, Partial<FatosDaPessoa>, object] => [
+				`processo ${etapa}, faltam 2 documentos`,
+				{ negociacao: negociacao(), processo: processo({ etapa }), documentosFaltando: 2 },
+				{ coluna: 'CREDITO', motivo: 'PROCESSO', etapa, quantidade: null },
+			],
+		),
+		[
+			'processo SIMULACAO, faltam 2 documentos',
+			{ negociacao: negociacao(), processo: processo({ etapa: 'SIMULACAO' }), documentosFaltando: 2 },
+			{ coluna: 'CREDITO', motivo: 'FALTAM_DOCUMENTOS', quantidade: 2 },
 		],
 		[
 			'negociação viva e visita agendada',
@@ -297,6 +314,29 @@ describe('classificar: o prazo', () => {
 				responsavel: A,
 				lead: lead({ atualizadoEm: dias(30) }),
 				envio: envio({ situacao: 'ACEITO', fim: em }),
+			}),
+		],
+		[
+			'FALAR desde o vínculo do lead da captura',
+			'FALAR',
+			2,
+			em => ({ responsavel: A, lead: lead({ atualizadoEm: dias(30) }), vinculadoEm: em }),
+		],
+		[
+			'FALAR desde atualizadoEm, com vínculo anterior',
+			'FALAR',
+			2,
+			em => ({ responsavel: A, lead: lead({ atualizadoEm: em }), vinculadoEm: dias(30) }),
+		],
+		[
+			'FALAR desde o aceite, com vínculo recente',
+			'FALAR',
+			2,
+			em => ({
+				responsavel: A,
+				lead: lead({ atualizadoEm: dias(30) }),
+				envio: envio({ situacao: 'ACEITO', fim: em }),
+				vinculadoEm: horas(1),
 			}),
 		],
 		[

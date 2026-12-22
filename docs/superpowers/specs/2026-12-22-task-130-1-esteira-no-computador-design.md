@@ -74,7 +74,8 @@ A função testa nesta ordem e para no primeiro caso que servir:
 - **Follow-up encerrado como `RETOMOU`, ainda sem processo novo:** Crédito, com "Retomou, falta nova análise". Essa
   pessoa já saiu da tela de Follow-ups, então precisa aparecer aqui.
 - **Visita desmarcada ou não comparecida:** cai em Corretor, com "Remarcar a visita". Vale a visita mais recente.
-- **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada".
+- **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada". Se houve visita realizada,
+  vale o que aconteceu por último: o cancelamento ou o início da visita, e não o dia em que ela foi marcada.
 - **Várias visitas:** a agendada vence; sem agendada, a mais recente.
 
 ## Prazo
@@ -85,7 +86,7 @@ A função testa nesta ordem e para no primeiro caso que servir:
 |---|---|---|
 | Triagem | a chegada do lead ou a última volta à fila (envio sem aceite, retorno pela Duda), a mais recente | 1 dia, fixo |
 | Corretor, esperando aceite | não conta | nunca fica vermelho |
-| Corretor, sem contato (`NOVO` ou `CONTATO_PENDENTE`, sem visita nem negociação) | `lead.updated_at` ou o aceite, o mais recente | `leadSemContatoDias` (2) |
+| Corretor, sem contato (`NOVO` ou `CONTATO_PENDENTE`, sem visita nem negociação) | o mais recente entre `lead.updated_at` e o aceite; sem envio aceito, entre `lead.updated_at` e o vínculo ao cliente | `leadSemContatoDias` (2) |
 | Corretor, já em contato (os outros) | o último registro da equipe sobre a pessoa | `clienteSemContatoDias` (7) |
 | Visita agendada | o fim da visita, quando passou sem resultado | 2 dias, fixo |
 | Visita realizada | o último registro da equipe sobre a pessoa | `clienteSemContatoDias` (7) |
@@ -105,7 +106,8 @@ Quem já teve visita ou negociação está em contato, mesmo que o estado do lea
 lead. Sem isso, quem faltou ontem apareceria como "Sem contato há 20 dias".
 
 O aceite entra na conta do "sem contato" porque aceitar o lead de quem tem cliente não mexe em `lead.updated_at`: sem
-isso, o lead que esperou três dias na Triagem chegaria ao corretor já vermelho.
+isso, o lead que esperou três dias na Triagem chegaria ao corretor já vermelho. O vínculo entra pelo mesmo motivo: o lead
+da captura ligado hoje a um cliente que já tem corretor chega a ele sem envio.
 
 ## O cartão
 
@@ -121,7 +123,7 @@ A situação vencida fica em vermelho, com a borda esquerda vermelha; o atraso t
 | Corretor em contato | "Combinar a visita", "Remarcar a visita" ou "Negociação cancelada"; vencido, "Sem novidade há 8 dias" |
 | Visita agendada | "Sexta, 18/12, às 10h"; passada, "Falta o resultado da visita"; vencida, "Sem retorno há 2 dias" |
 | Visita realizada | "Visitou, falta negociar"; vencido, "Sem novidade há 8 dias" |
-| Crédito | "Faltam 2 documentos", ou a etapa em palavras ("Em análise na Caixa", "Conforme, falta assinar"); vencido, a etapa e "parado há 12 dias" |
+| Crédito | "Faltam 2 documentos", ou a etapa em palavras ("Em análise na Caixa", "Conforme, falta assinar"); vencido, a etapa e "parado há 12 dias". Não conforme e crédito não aprovado vêm antes dos documentos, como na ficha do cliente |
 | Contrato | "Assinou em 14/12" |
 
 A API devolve o **motivo** (um código) e os dados dele (data, quantidade, nome); o site escreve a frase, como nas outras
