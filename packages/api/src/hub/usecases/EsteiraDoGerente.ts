@@ -60,6 +60,8 @@ const coluna = z.object({
 })
 
 export const EsteiraDoGerenteOutputSchema = z.object({
+	/** O instante da leitura: a tela conta os prazos por ele, e não pelo relógio do aparelho. */
+	agora: z.date(),
 	mes: z.string(),
 	contratosNoMes: z.number(),
 	meta: z.number().nullable(),
@@ -115,6 +117,7 @@ export class EsteiraDoGerente extends Handler<
 		})
 
 		return {
+			agora,
 			mes,
 			contratosNoMes: colunas.CONTRATO.agora,
 			meta: lida.meta,

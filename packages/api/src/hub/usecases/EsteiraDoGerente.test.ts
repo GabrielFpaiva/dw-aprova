@@ -98,6 +98,10 @@ describe('hub · esteira do gerente', () => {
 	})
 	afterAll(() => bed.destroy())
 
+	it('traz o seu agora, para a tela contar os prazos pelo relógio do servidor', async () => {
+		expect((await ler()).agora).toEqual(AGORA)
+	})
+
 	it('sem entrada, lê o mês corrente e traz 3 cartões por coluna', async () => {
 		await encher()
 
