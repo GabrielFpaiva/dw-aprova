@@ -1396,7 +1396,7 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 				)
 			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.SIMULACAO, motivo: MOTIVO })
 			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.EM_ANALISE, motivo: MOTIVO })
-			expect((await processos().findById(id))?.banco).toBe('CAIXA')
+			expect((await processos().findById(id))?.banco).toBe(Banco.CAIXA)
 			const pedido = await criarPedidoTitular({
 				clienteId: CLIENTE_ID,
 				meioConfirmacao: 'CONTATO_CADASTRADO',
