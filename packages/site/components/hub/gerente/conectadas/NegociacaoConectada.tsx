@@ -220,9 +220,12 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				corpo: {},
 			})
 			await leitura.recarregar()
+			// o erro do avançar recusado pela correção sai junto (terceira revisão da #441). O texto não promete a etapa
+			// livre: com outra correção aberta, a tela relida ainda mostra o bloqueio
+			forcar.limparErroForaDoDialogo()
 			setDepois({
 				tom: 'ok',
-				texto: 'Correção marcada como feita: a etapa já pode mudar.',
+				texto: 'Correção marcada como feita.',
 				chave: Date.now(),
 			})
 		} catch (e) {

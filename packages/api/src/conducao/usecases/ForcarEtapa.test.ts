@@ -1365,6 +1365,49 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 			expect(detalhe.respostaSugerida).toContain('com o Banco do Brasil e a Caixa Econômica Federal, para')
 		})
 
+		/**
+		 * Revisão 3 (LGPD): o envio real ao Banco do Brasil, a volta à Simulação (que apaga o banco do processo) e o avanço
+		 * de novo (que grava a Caixa). Os dados foram aos dois: a resposta de "com quem compartilhamos" nomeia os dois.
+		 */
+		it('revisão 3 · voltar e avançar não apaga da resposta de compartilhamento o banco do envio real', async () => {
+			await anexarAsDuasLevas(env.bed, env.n)
+			const { id } = await abrir()
+			await env.bed
+				.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
+				.execute({ id, resultado: 'APROVADO_30' } as never, correspondente)
+			await env.bed
+				.resolve<RegistrarSimulacao>(RegistrarSimulacao)
+				.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
+			await env.bed.resolve<RegistrarAceiteDaSimulacao>(RegistrarAceiteDaSimulacao).execute({ id }, gerente)
+			const { chave } = await env.bed
+				.resolve<IniciarFormulario>(IniciarFormulario)
+				.execute({ id, contentType: 'application/pdf', tamanhoBytes: PDF_MINIMO.byteLength }, correspondente)
+			env.bed.resolve<MockDocumentoStorage>(DocumentoStorage).enviados.set(chave, {
+				bytes: PDF_MINIMO,
+				contentType: 'application/pdf',
+			})
+			await env.bed.resolve<LiberarFormulario>(LiberarFormulario).execute({ id, chave }, correspondente)
+			await env.bed.resolve<RegistrarAssinadoRecebido>(RegistrarAssinadoRecebido).execute({ id }, gerente)
+			await env.bed
+				.resolve<RegistrarEnvioACaixa>(RegistrarEnvioACaixa)
+				.execute(
+					{ id, protocolo: 'BB-1', enviadoEm: new Date(), banco: 'BANCO_DO_BRASIL' } as never,
+					correspondente,
+				)
+			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.SIMULACAO, motivo: MOTIVO })
+			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.EM_ANALISE, motivo: MOTIVO })
+			expect((await processos().findById(id))?.banco).toBe('CAIXA')
+			const pedido = await criarPedidoTitular({
+				clienteId: CLIENTE_ID,
+				meioConfirmacao: 'CONTATO_CADASTRADO',
+				registradoPor: ADMIN_ID,
+				tipo: 'COMPARTILHAMENTO',
+				estado: 'EM_ANALISE',
+			})
+			const detalhe = await resolver(DetalheDoPedidoDoTitular).execute({ id: pedido.id }, gerente)
+			expect(detalhe.respostaSugerida).toContain('com o Banco do Brasil e a Caixa Econômica Federal, para')
+		})
+
 		it('menor · depois da volta à simulação, a C02 da gerente só oferece o aceite com a simulação nova', async () => {
 			await anexarPrimeiraLeva(env.bed, env.n)
 			const { id } = await abrir()

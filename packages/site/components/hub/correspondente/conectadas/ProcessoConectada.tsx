@@ -233,11 +233,20 @@ export function ProcessoCorrespondenteConectada({
 			const registrou = await andamento.executar(qual, () =>
 				escreverEReler(`/processos-caixa/${id}/retornos/${correcao.id}/resolucao`, 'PATCH', {}),
 			)
-			if (registrou)
+			if (registrou) {
+				// o erro do avançar recusado pela correção sai junto (terceira revisão da #441); com outra correção aberta, a
+				// etapa ainda não muda
+				forcar.limparErroForaDoDialogo()
+				const outras = l.retornos.filter(r => r.abrePendencia && !r.resolvidoEm).length > 1
 				setAviso({
-					texto: comAviso('Correção marcada como feita: a etapa já pode mudar.'),
+					texto: comAviso(
+						outras
+							? 'Correção marcada como feita. Ainda há outra correção aberta.'
+							: 'Correção marcada como feita: a etapa já pode mudar.',
+					),
 					chave: Date.now(),
 				})
+			}
 			return
 		}
 		const noLugar = daGerenteNoLugar[qual]
