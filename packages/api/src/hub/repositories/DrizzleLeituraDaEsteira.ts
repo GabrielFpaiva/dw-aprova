@@ -11,7 +11,6 @@ import {
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
-import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import { desempenhoDosCorretores, filtroDaOrigem } from './DrizzleLeiturasDoGerente'
 import { ULTIMO_ENVIO_DO_LEAD, umaLista } from './envioDoLead'
@@ -37,8 +36,8 @@ const ultimoEvento = (quais: SQL): SQL => sql`(
 	select max(e.em) from evento_auditoria e where ${quais} and e.acao not in ${umaLista(ACOES_DE_LEITURA)}
 )`
 
-/** A negociação de alias `n` está viva e antes do contrato. */
-const VIVA = sql`(n.etapa not in ${umaLista(ETAPAS_ENCERRADAS)} and n.contrato_assinado_em is null)`
+/** A negociação de alias `n` está viva e antes do contrato. Pela etapa: o contrato de antes da 0057 não tem data. */
+const VIVA = sql`n.etapa in ('INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO')`
 
 type Data = string | Date
 const data = (valor: Data | null): Date | null => (valor === null ? null : new Date(valor))
@@ -131,8 +130,9 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				fu.criado_em as follow_up_criado_em, fu.encerrado_em as follow_up_encerrado_em,
 				fu.retomado as follow_up_retomado,
 				(
-					select max(n.contrato_assinado_em) from negociacao n
-					where n.cliente_id = c.id and n.etapa <> 'CANCELADA'
+					-- sem a data (contrato de antes da 0057), o mais perto dela
+					select max(coalesce(n.contrato_assinado_em, n.encerrada_em, n.updated_at)) from negociacao n
+					where n.cliente_id = c.id and n.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE')
 				) as contrato_em
 			from lead l
 				full join cliente c on c.id = l.cliente_id
@@ -144,12 +144,11 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 					order by v.estado = 'AGENDADA' desc, v.created_at desc, v.id
 					limit 1
 				) vis on true
-				-- a viva (o banco só deixa uma por cliente) ou, sem ela, a última cancelada sem contrato
+				-- a viva (o banco só deixa uma por cliente) ou, sem ela, a última cancelada, assinada ou não
 				left join lateral (
 					select n.id, n.created_at, n.encerrada_em, ${VIVA} as viva
 					from negociacao n
-					where n.cliente_id = c.id
-						and (${VIVA} or (n.etapa = 'CANCELADA' and n.contrato_assinado_em is null))
+					where n.cliente_id = c.id and (${VIVA} or n.etapa = 'CANCELADA')
 					order by viva desc, n.encerrada_em desc, n.id
 					limit 1
 				) neg on true

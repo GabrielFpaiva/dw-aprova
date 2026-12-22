@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraDoCorretor'
-import { type FiltroDaEsteira, montarEsteira } from '@hub/objects'
+import { classificar, type FiltroDaEsteira, montarEsteira } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { db } from '@shared/db/drizzle'
 import { conversa, envioDeLead, followUp, metaDeVenda } from '@shared/db/drizzle/schema'
@@ -245,7 +245,7 @@ describe('hub · leitura da esteira', () => {
 		})
 	})
 
-	it('a negociação assinada vira contratoEm, a mais recente; a cancelada depois do contrato, nenhum dos dois', async () => {
+	it('a negociação assinada vira contratoEm, a mais recente; a cancelada depois do contrato, a negociação', async () => {
 		const c = await novoCliente()
 		const l = await criarLead({ clienteId: c.id, createdAt: dias(50) })
 		await vender(c.id, dias(40))
@@ -254,10 +254,65 @@ describe('hub · leitura da esteira', () => {
 
 		const { fatos } = await pessoa(l.id)
 		expect(fatos.contratoEm).toEqual(dias(20))
-		expect(fatos.negociacao).toBeNull()
+		expect(fatos.negociacao).toEqual({ viva: false, criadaEm: dias(15), movimentoEm: dias(10) })
 	})
 
-	it('sem negociação viva, a última cancelada sem contrato, com o encerramento como movimento', async () => {
+	it('a única venda, cancelada depois da assinatura, volta a Corretor como negociação cancelada', async () => {
+		const c = await novoCliente()
+		const l = await criarLead({ clienteId: c.id, createdAt: dias(50) })
+		await vender(c.id, dias(10), { etapa: 'CANCELADA', encerradaEm: dias(3) })
+
+		const { fatos } = await pessoa(l.id)
+		expect(fatos.contratoEm).toBeNull()
+		expect(classificar(fatos, (await ler()).prazos, AGORA)).toMatchObject({
+			coluna: 'CORRETOR',
+			motivo: 'NEGOCIACAO_CANCELADA',
+		})
+	})
+
+	describe('o contrato de antes da 0057, sem data', () => {
+		it('CONTRATO_ASSINADO com o processo conforme parado há 90 dias está fora, e não em Crédito', async () => {
+			const c = await novoCliente({ createdAt: dias(200) })
+			const l = await criarLead({ clienteId: c.id, createdAt: dias(200) })
+			const n = await negociar(c.id, {
+				etapa: 'CONTRATO_ASSINADO',
+				createdAt: dias(120),
+				updatedAt: dias(90),
+			})
+			await criarProcesso({
+				negociacaoId: n.id,
+				abertoPor: CORRESPONDENTE_ID,
+				etapa: 'CONFORME',
+				criadoEm: dias(110),
+				atualizadoEm: dias(90),
+				encerradoEm: dias(90),
+			})
+
+			const { fatos } = await pessoa(l.id)
+			expect(fatos.negociacao).toBeNull()
+			expect(fatos.documentosFaltando).toBe(0)
+			expect(fatos.contratoEm).toEqual(dias(90))
+			expect(classificar(fatos, (await ler()).prazos, AGORA)).toBeNull()
+		})
+
+		it('IMOVEL_ENTREGUE está fora desde a entrega, e não em Visita', async () => {
+			const c = await novoCliente({ createdAt: dias(200) })
+			const l = await criarLead({ clienteId: c.id, createdAt: dias(200) })
+			await visitar(c.id, { inicioEm: dias(130), createdAt: dias(140), estado: 'REALIZADA' })
+			await negociar(c.id, {
+				etapa: 'IMOVEL_ENTREGUE',
+				createdAt: dias(120),
+				encerradaEm: dias(80),
+				updatedAt: dias(5),
+			})
+
+			const { fatos } = await pessoa(l.id)
+			expect(fatos.contratoEm).toEqual(dias(80))
+			expect(classificar(fatos, (await ler()).prazos, AGORA)).toBeNull()
+		})
+	})
+
+	it('sem negociação viva, a última cancelada, com o encerramento como movimento', async () => {
 		const c = await novoCliente()
 		const l = await criarLead({ clienteId: c.id })
 		await negociar(c.id, { ...cancelada(dias(9)), createdAt: dias(12) })

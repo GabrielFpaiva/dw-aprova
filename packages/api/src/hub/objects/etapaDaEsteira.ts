@@ -40,7 +40,7 @@ export interface FatosDaPessoa {
 		inicioEm: Date
 		fimEm: Date
 	} | null
-	/** A viva antes do contrato; sem ela, a última cancelada sem contrato. */
+	/** A viva antes do contrato; sem ela, a última cancelada, assinada ou não. */
 	negociacao: { viva: boolean; criadaEm: Date; movimentoEm: Date } | null
 	/** O último processo da negociação acima. */
 	processo: { etapa: `${EtapaProcesso}`; movimentoEm: Date } | null
