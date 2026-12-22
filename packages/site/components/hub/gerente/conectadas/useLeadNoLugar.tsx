@@ -235,6 +235,6 @@ export function useLeadNoLugar(opcoes: {
 	return {
 		itens: (lead: LeadNoLugarDaGerente) => itensDoLeadNoLugar(lead, acoes),
 		dialogos,
-		erro: contato.erro ?? erroNaTela,
+		erro: contato.erro ?? erroNaTela ?? forcar.erroForaDoDialogo,
 	}
 }

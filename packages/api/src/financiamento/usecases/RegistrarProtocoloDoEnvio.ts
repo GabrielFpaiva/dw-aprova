@@ -47,7 +47,11 @@ export class RegistrarProtocoloDoEnvio extends Handler<typeof Input, typeof Outp
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,
 				clienteId,
-				dados: { etapa: p.etapa, protocolo: input.protocolo },
+				/**
+				 * Sem `etapa` (segunda revisão da #441): o protocolo não muda a etapa, e as leituras que contam pela trilha
+				 * ("conformes no mês" da A07, "concluídos no mês" da C06, o "desde quando" da C02) a leriam como uma chegada.
+				 */
+				dados: { protocolo: input.protocolo },
 			})
 			return { etapa: p.etapa }
 		})

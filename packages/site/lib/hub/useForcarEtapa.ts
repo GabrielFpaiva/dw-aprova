@@ -27,8 +27,10 @@ export interface AberturaDoForcar {
 
 /**
  * O estado do "Avançar para…" e do "Voltar para…" da gerente (21/12): a direção aberta, o digitado, o envio e a
- * recusa da API. Fecha com a tela relida; a recusa de tela velha relê e deixa o erro no diálogo. Na lista (os leads
- * da A02), o id é o da linha, dado no `abrir`.
+ * recusa da API. Fecha com a tela relida. A recusa de tela velha (`ETAPA_MUDOU` e as irmãs) relê e fecha o diálogo,
+ * com o texto em `erroForaDoDialogo` (segunda revisão da #441): aberto, o diálogo mandava de novo o `de` velho e o
+ * segundo clique dava 409 outra vez. As outras recusas ficam no diálogo, que ainda vale. Na lista (os leads da A02),
+ * o id é o da linha, dado no `abrir`.
  */
 export function useForcarEtapa(
 	entidade: EntidadeDoForcar,
@@ -44,6 +46,8 @@ export function useForcarEtapa(
 	const [tela, setTela] = useState<AberturaDoForcar | null>(null)
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** A recusa de tela velha, com o diálogo já fechado: a tela a mostra no `ErroFlutuante` até a próxima abertura. */
+	const [erroForaDoDialogo, setErroForaDoDialogo] = useState<string | undefined>()
 	/** O `salvando` só chega na próxima renderização: o segundo clique no mesmo instante passaria. */
 	const emVoo = useRef(false)
 
@@ -52,6 +56,7 @@ export function useForcarEtapa(
 		setTela(aberta)
 		setDigitado(digitadoVazio())
 		setErro(undefined)
+		setErroForaDoDialogo(undefined)
 		setDirecao(qual)
 	}
 	const fechar = () => {
@@ -89,12 +94,29 @@ export function useForcarEtapa(
 		} catch (e) {
 			const telaVelha = e instanceof ErroDaApi && e.codigo !== null && FORCAR_COM_TELA_VELHA.has(e.codigo)
 			const relida = telaVelha ? await recarregar().catch(() => false) : true
-			setErro(mensagemDoErroDoForcar(e, relida))
+			if (!telaVelha) return setErro(mensagemDoErroDoForcar(e, relida))
+			setDirecao(null)
+			setErroForaDoDialogo(mensagemDoErroDoForcar(e, relida))
 		} finally {
 			emVoo.current = false
 			setSalvando(false)
 		}
 	}
 
-	return { direcao, alvo, contexto, digitado, salvando, erro, abrir, fechar, mudar, salvar }
+	const limparErroForaDoDialogo = () => setErroForaDoDialogo(undefined)
+
+	return {
+		direcao,
+		alvo,
+		contexto,
+		digitado,
+		salvando,
+		erro,
+		erroForaDoDialogo,
+		limparErroForaDoDialogo,
+		abrir,
+		fechar,
+		mudar,
+		salvar,
+	}
 }

@@ -9,13 +9,14 @@ import { INSTANCE_REGISTRY as EQUIPE } from '@equipe/registry'
 import { RedistribuirProcessos } from '@equipe/usecases'
 import { FinanceiroRepository } from '@financeiro/repositories'
 import { destinosDoForcar, ProcessoCaixa } from '@financiamento/entities'
-import { EtapaProcesso } from '@financiamento/enums'
+import { Banco, EtapaProcesso } from '@financiamento/enums'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
 	IniciarFormulario,
 	LiberarFormulario,
+	RefazerSimulacao,
 	RegistrarAceiteDaSimulacao,
 	RegistrarAnaliseDeCredito,
 	RegistrarAssinadoRecebido,
@@ -29,8 +30,11 @@ import {
 import { INSTANCE_REGISTRY as HUB } from '@hub/registry'
 import {
 	DetalheDaNegociacao,
+	DetalheDoPedidoDoTitular,
 	DocumentoEmRevisao,
+	FilaDeProcessos,
 	LeadsDoGerente,
+	MinhaDisponibilidade,
 	ProcessoDoCorrespondente,
 } from '@hub/usecases'
 import { destinosDoForcarDoLead, Lead } from '@lead/entities'
@@ -77,6 +81,14 @@ import {
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
+import {
+	criarEmpreendimento,
+	criarEvento,
+	criarNegociacao,
+	criarPedidoTitular,
+	criarProcesso,
+	diasAtras,
+} from '@test/support/hub'
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
@@ -976,7 +988,7 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 
 		/**
 		 * Item 5, pela decisão do Gabriel (22/12): no envio forçado nada é exigido. A data é a de agora, gravada sozinha; o
-		 * protocolo é opcional e se completa depois; banco não se pede.
+		 * protocolo é opcional e se completa depois; o banco, que não se pede, é a Caixa (segunda revisão da #441).
 		 */
 		it('5 · o avanço até o envio grava a data de agora sem pedir nada, e o protocolo se completa depois', async () => {
 			await anexarPrimeiraLeva(env.bed, env.n)
@@ -997,14 +1009,14 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 			})
 			const gravado = (await processos().findById(id))?.toProps()
 			expect(gravado?.enviadoEm?.getTime()).toBeGreaterThanOrEqual(antes - 1000)
-			expect([gravado?.protocolo, gravado?.banco]).toEqual([null, null])
+			expect([gravado?.protocolo, gravado?.banco]).toEqual([null, Banco.CAIXA])
 			const [evento] = await eventosDe('forcar_etapa')
 			expect(evento?.dados).toMatchObject({ envioPorFora: true })
 			expect(evento?.dados).not.toHaveProperty('protocolo')
 
 			// a C02 mostra o envio sem protocolo e oferece completar, ao correspondente e à gerente
 			const lida = await resolver(ProcessoDoCorrespondente).execute({ id }, correspondente)
-			expect(lida.complemento.envio).toMatchObject({ protocolo: null, banco: null })
+			expect(lida.complemento.envio).toMatchObject({ protocolo: null, banco: Banco.CAIXA })
 			expect(lida.complemento.envio.enviadoEm).not.toBeNull()
 			expect(lida.acoes).toContain('REGISTRAR_PROTOCOLO')
 			expect((await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)).forcar?.pedemEnvio).toEqual(
@@ -1015,8 +1027,9 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 			const completo = await resolver(ProcessoDoCorrespondente).execute({ id }, correspondente)
 			expect(completo.complemento.envio.protocolo).toBe('CX-2026-0441')
 			expect(completo.acoes).not.toContain('REGISTRAR_PROTOCOLO')
+			// sem a etapa: completar o protocolo não é chegar a uma (segunda revisão da #441)
 			expect((await eventosDe('registrar_protocolo_do_envio')).map(e => e.dados)).toEqual([
-				{ etapa: EtapaProcesso.EM_ANALISE, protocolo: 'CX-2026-0441' },
+				{ protocolo: 'CX-2026-0441' },
 			])
 			// uma vez só: o protocolo gravado não se reescreve
 			const deNovo = await erroDe(
@@ -1039,7 +1052,7 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 			const p = await processos().findAtivoDoCliente(CLIENTE_ID)
 			expect(p?.etapa).toBe(EtapaProcesso.CONFORME)
 			expect(p?.toProps().enviadoEm).not.toBeNull()
-			expect([p?.protocolo, p?.banco]).toEqual([null, null])
+			expect([p?.protocolo, p?.banco]).toEqual([null, Banco.CAIXA])
 			// a conformidade forçada também deixa completar o protocolo
 			const id = p?.id.value as string
 			expect((await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)).acoes).toContain(
@@ -1059,7 +1072,7 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 				protocolo: '  CX-NEG-7  ',
 			})
 			const p = await processos().findAtivoDoCliente(CLIENTE_ID)
-			expect([p?.etapa, p?.protocolo, p?.banco]).toEqual([EtapaProcesso.CONFORME, 'CX-NEG-7', null])
+			expect([p?.etapa, p?.protocolo, p?.banco]).toEqual([EtapaProcesso.CONFORME, 'CX-NEG-7', Banco.CAIXA])
 			const doProcesso = (await eventosDe('forcar_etapa')).find(
 				e => (e.dados as { entidade: string }).entidade === 'processo_caixa',
 			)
@@ -1155,6 +1168,223 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 				motivo: MOTIVO,
 			})
 			expect(await doFinanciamento()).not.toContain('feito por fora')
+		})
+	})
+
+	describe('segunda revisão da #441', () => {
+		const resolver = <T>(token: new (...args: never[]) => T) => env.bed.resolve<T>(token as never)
+		/** O processo em "Não está em conformidade", com a correção passada ao corretor ainda aberta. */
+		const comCorrecaoAberta = async () => {
+			await anexarAsDuasLevas(env.bed, env.n)
+			const { id } = await abrir()
+			await forcar({
+				entidade: 'processo_caixa',
+				id,
+				para: EtapaProcesso.EM_ANALISE,
+				motivo: MOTIVO,
+				resultadoDoCredito: 'APROVADO_30',
+			})
+			const correcao = (await resolver(RegistrarRetorno).execute(
+				{
+					id,
+					tipo: 'INCONFORMIDADE',
+					abrePendencia: true,
+					descricao: 'Falta',
+					recebidoEm: new Date(),
+				} as never,
+				correspondente,
+			)) as unknown as { id: string }
+			return { id, retornoId: correcao.id }
+		}
+
+		it('P2-1 · com a correção aberta, a C02 da gerente não oferece destino, diz por quê e tem o "Corrigido"', async () => {
+			const { id } = await comCorrecaoAberta()
+			const c02 = await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)
+			expect(c02.forcar).toMatchObject({ avancar: [], voltar: [], bloqueio: 'CORRECAO_EM_ABERTO' })
+			expect(c02.acoes).toContain('MARCAR_CORRIGIDO')
+			// o correspondente não marca no lugar do corretor por aqui
+			const doCorrespondente = await resolver(ProcessoDoCorrespondente).execute({ id }, correspondente)
+			expect(doCorrespondente.acoes).not.toContain('MARCAR_CORRIGIDO')
+
+			// o "Corrigido" é a rota do corretor, que aceita a gerente; depois dele, os destinos voltam
+			const retornoId = c02.retornos.find(r => r.abrePendencia && !r.resolvidoEm)?.id as string
+			await resolver(ResolverPendencia).execute({ id, retornoId }, gerente)
+			const depois = await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)
+			expect(depois.forcar?.avancar).toContain(EtapaProcesso.CONFORME)
+			expect(depois.forcar?.voltar).toContain(EtapaProcesso.EM_ANALISE)
+			expect(depois.forcar).not.toHaveProperty('bloqueio')
+			expect(depois.acoes).not.toContain('MARCAR_CORRIGIDO')
+			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.CONFORME, motivo: MOTIVO })
+			expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
+		})
+
+		it('P2-1 · na A06, o contrato sai do "Avançar para…" com a correção aberta, e volta depois do "Corrigido"', async () => {
+			const { id, retornoId } = await comCorrecaoAberta()
+			const a06 = () => resolver(DetalheDaNegociacao).execute({ id: env.n.id.value }, gerente)
+			const antes = await a06()
+			expect(antes.forcar.avancar).not.toContain(EtapaNegociacao.CONTRATO_ASSINADO)
+			expect(antes.forcar.bloqueio).toBe('CORRECAO_EM_ABERTO')
+			// o que a A06 escondeu é o que a API recusaria
+			const recusa = await erroDe(
+				forcar({
+					entidade: 'negociacao',
+					id: env.n.id.value,
+					para: EtapaNegociacao.CONTRATO_ASSINADO,
+					motivo: MOTIVO,
+				}),
+			)
+			expect(recusa.message).toContain('CORRECAO_EM_ABERTO')
+
+			await resolver(ResolverPendencia).execute({ id, retornoId }, gerente)
+			const depois = await a06()
+			expect(depois.forcar.avancar).toContain(EtapaNegociacao.CONTRATO_ASSINADO)
+			expect(depois.forcar).not.toHaveProperty('bloqueio')
+		})
+
+		/**
+		 * P2-3: o processo em conformidade há 40 dias. Completar o protocolo (e registrar o contrato) não é chegar à
+		 * conformidade de novo: os "conformes no mês" da A07 e os "concluídos no mês" da C06 ficam em zero.
+		 */
+		it('P2-3 · completar o protocolo e registrar o contrato não contam a conformidade de novo no mês', async () => {
+			// a trilha é só de inserção: o processo chega à conformidade por fora há 40 dias, com o evento dessa data
+			const ha40 = diasAtras(40)
+			await db
+				.update(negociacao)
+				.set({ etapa: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO })
+				.where(eq(negociacao.id, env.n.id.value))
+			const { id } = await criarProcesso({
+				negociacaoId: env.n.id.value,
+				abertoPor: ADMIN_ID,
+				etapa: EtapaProcesso.CONFORME,
+				encerradoEm: ha40,
+				enviadoEm: diasAtras(41),
+				banco: Banco.CAIXA,
+				protocolo: null,
+				creditoResultado: 'APROVADO_30',
+				creditoEm: diasAtras(45),
+				creditoPor: ADMIN_ID,
+			})
+			await criarEvento({
+				acao: 'forcar_etapa',
+				entidade: 'processo_caixa',
+				entidadeId: id,
+				clienteId: CLIENTE_ID,
+				dados: {
+					etapa: EtapaProcesso.CONFORME,
+					de: EtapaProcesso.DOCUMENTOS_RECEBIDOS,
+					para: EtapaProcesso.CONFORME,
+				},
+				em: ha40,
+			})
+			const contagens = async () => ({
+				conformesNoMes: (await resolver(FilaDeProcessos).execute({} as never, gerente)).indicadores
+					.conformesNoMes,
+				concluidosNoMes: (await resolver(MinhaDisponibilidade).execute({}, correspondente)).concluidosNoMes,
+			})
+			expect(await contagens()).toEqual({ conformesNoMes: 0, concluidosNoMes: 0 })
+
+			await resolver(RegistrarProtocoloDoEnvio).execute({ id, protocolo: 'CX-40-DIAS' }, correspondente)
+			expect(await contagens()).toEqual({ conformesNoMes: 0, concluidosNoMes: 0 })
+			// o contrato também repete a etapa na trilha (`registrar_contrato_assinado`): é o irmão do defeito
+			await resolver(RegistrarContratoAssinado).execute({ id }, gerente)
+			expect(await contagens()).toEqual({ conformesNoMes: 0, concluidosNoMes: 0 })
+			// e o "desde quando" da C02 segue o da conformidade
+			const c02 = await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)
+			expect(Date.now() - c02.processo.naEtapaDesdeEm.getTime()).toBeGreaterThan(39 * 24 * 3600 * 1000)
+		})
+
+		it('P2-4 · duas atribuições da mesma tela "sem correspondente": a segunda é recusada e a primeira fica', async () => {
+			await db.update(negociacao).set({ correspondenteId: null }).where(eq(negociacao.id, env.n.id.value))
+			await anexarPrimeiraLeva(env.bed, env.n)
+			const { id } = await abrir(gerente)
+			const atribuir = (destinoId: string) =>
+				resolver(RedistribuirProcessos).execute(
+					{ processoIds: [env.n.id.value], destinoId, correspondenteEsperadoId: null } as never,
+					gerente,
+				)
+			await atribuir(OUTRO_CORRETOR)
+			const segunda = await erroDe(atribuir(correspondente.usuario.id))
+			expect(segunda.message).toContain('CORRESPONDENTE_MUDOU')
+			expect((await env.ns.findById(env.n.id.value))?.correspondenteId?.value).toBe(OUTRO_CORRETOR)
+			expect((await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)).correspondente?.id).toBe(
+				OUTRO_CORRETOR,
+			)
+			// com o correspondente que a tela via, a troca passa
+			await resolver(RedistribuirProcessos).execute(
+				{
+					processoIds: [env.n.id.value],
+					destinoId: correspondente.usuario.id,
+					correspondenteEsperadoId: OUTRO_CORRETOR,
+				} as never,
+				gerente,
+			)
+			expect((await env.ns.findById(env.n.id.value))?.correspondenteId?.value).toBe(correspondente.usuario.id)
+		})
+
+		/**
+		 * P2-5 (LGPD): o envio forçado grava a Caixa. Com outro processo do cliente enviado ao Banco do Brasil, a resposta de
+		 * "com quem compartilhamos" nomeia os dois, e não só o do outro processo.
+		 */
+		it('P2-5 · a resposta de compartilhamento nomeia o banco do envio forçado ao lado do de outro processo', async () => {
+			const emp = await criarEmpreendimento()
+			const antiga = await criarNegociacao({
+				clienteId: CLIENTE_ID,
+				unidadeId: null,
+				empreendimentoId: emp.id,
+				preferenciaAndar: 'TERREO',
+				corretorId: CORRETOR_ID,
+				correspondenteId: correspondente.usuario.id,
+				etapa: 'CANCELADA',
+			})
+			await criarProcesso({
+				negociacaoId: antiga.id,
+				abertoPor: correspondente.usuario.id,
+				etapa: 'CANCELADO',
+				encerradoEm: new Date(Date.now() - 20 * 24 * 3600 * 1000),
+				protocolo: 'BB-1',
+				enviadoEm: new Date(Date.now() - 30 * 24 * 3600 * 1000),
+				banco: 'BANCO_DO_BRASIL',
+			})
+			await anexarPrimeiraLeva(env.bed, env.n)
+			const { id } = await abrir()
+			await forcar({
+				entidade: 'processo_caixa',
+				id,
+				para: EtapaProcesso.EM_ANALISE,
+				motivo: MOTIVO,
+				resultadoDoCredito: 'APROVADO_30',
+			})
+			const pedido = await criarPedidoTitular({
+				clienteId: CLIENTE_ID,
+				meioConfirmacao: 'CONTATO_CADASTRADO',
+				registradoPor: ADMIN_ID,
+				tipo: 'COMPARTILHAMENTO',
+				estado: 'EM_ANALISE',
+			})
+			const detalhe = await resolver(DetalheDoPedidoDoTitular).execute({ id: pedido.id }, gerente)
+			expect(detalhe.respostaSugerida).toContain('com o Banco do Brasil e a Caixa Econômica Federal, para')
+		})
+
+		it('menor · depois da volta à simulação, a C02 da gerente só oferece o aceite com a simulação nova', async () => {
+			await anexarPrimeiraLeva(env.bed, env.n)
+			const { id } = await abrir()
+			await resolver(RegistrarAnaliseDeCredito).execute(
+				{ id, resultado: 'APROVADO_30' } as never,
+				correspondente,
+			)
+			await resolver(RegistrarSimulacao).execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
+			const acoes = async () => (await resolver(ProcessoDoCorrespondente).execute({ id }, gerente)).acoes
+			expect(await acoes()).toContain('REGISTRAR_ACEITE')
+			await resolver(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
+			await forcar({ entidade: 'processo_caixa', id, para: EtapaProcesso.SIMULACAO, motivo: MOTIVO })
+			expect(await acoes()).not.toContain('REGISTRAR_ACEITE')
+
+			await resolver(RegistrarSimulacao).execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
+			expect(await acoes()).toContain('REGISTRAR_ACEITE')
+			// o irmão: o "Refazer simulação" do correspondente também pede a nova antes do aceite
+			await resolver(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
+			await resolver(RefazerSimulacao).execute({ id, motivo: 'O banco mudou a taxa' }, correspondente)
+			expect(await acoes()).not.toContain('REGISTRAR_ACEITE')
 		})
 	})
 })

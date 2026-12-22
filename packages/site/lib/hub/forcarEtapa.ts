@@ -169,6 +169,17 @@ export interface DestinosDoForcar {
 	voltar: string[]
 	pedemEnvio?: string[]
 	avisados?: AvisadoDoForcar[]
+	/** Por que não há destino (segunda revisão da #441): a correção aberta com o corretor. Ausente sem bloqueio. */
+	bloqueio?: 'CORRECAO_EM_ABERTO'
+}
+
+/**
+ * O porquê dos destinos que faltam, na tela da gerente (segunda revisão da #441). A C02 tem o "Corrigido" ao lado; a A06
+ * leva ao processo, onde ele está.
+ */
+export const BLOQUEIO_DO_FORCAR: Record<NonNullable<DestinosDoForcar['bloqueio']>, string> = {
+	CORRECAO_EM_ABERTO:
+		'Há correção aberta com o corretor: enquanto ela estiver aberta, a etapa do processo não muda por "Avançar para…" nem por "Voltar para…". Marque "Corrigido" quando ela estiver feita.',
 }
 
 /**
@@ -259,13 +270,15 @@ const MENSAGEM: Record<string, string> = {
 	CREDITO_OBRIGATORIO: 'Escolha o resultado da análise de crédito feita por fora.',
 	ANALISE_DE_CREDITO_INVALIDA: 'Só o crédito aprovado leva o processo adiante por aqui.',
 	CORRECAO_EM_ABERTO:
-		'Há correção aberta com o corretor. Marque-a como feita antes de mudar a etapa: senão ela some da tela e continua valendo.',
+		'Há correção aberta com o corretor. Marque "Corrigido" no processo antes de mudar a etapa. A tela já foi atualizada.',
 	PROCESSO_JA_ABERTO: 'Outro processo de financiamento foi aberto agora. A tela já foi atualizada.',
 }
 
 /** Os erros que dizem que a tela está velha: ela relê. */
 export const FORCAR_COM_TELA_VELHA = new Set([
 	'ETAPA_MUDOU',
+	// a tela não oferecia destino com a correção aberta (segunda revisão da #441): se chegou, ela abriu depois
+	'CORRECAO_EM_ABERTO',
 	'ETAPA_DE_DESTINO_INVALIDA',
 	'FORCAR_DE_ETAPA_ENCERRADA',
 	'PROCESSO_JA_ABERTO',

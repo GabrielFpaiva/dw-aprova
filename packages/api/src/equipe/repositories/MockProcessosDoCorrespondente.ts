@@ -49,7 +49,12 @@ export class MockProcessosDoCorrespondente extends ProcessosDoCorrespondente {
 		return ids.map(processoId => ({ processoId, origemId }))
 	}
 
-	async transferir(processoIds: string[], destinoId: string): Promise<MovimentoDeProcesso[]> {
+	async transferir(
+		processoIds: string[],
+		destinoId: string,
+		_tx?: unknown,
+		esperadoId?: string | null,
+	): Promise<MovimentoDeProcesso[]> {
 		const movimentos: MovimentoDeProcesso[] = []
 
 		for (const processoId of processoIds) {
@@ -57,6 +62,8 @@ export class MockProcessosDoCorrespondente extends ProcessosDoCorrespondente {
 			if (!processo || !processo.aberto) {
 				throw new BaseError<ApplicationErrors>('PROCESSO_NAO_ENCONTRADO', { processoId })
 			}
+			if (esperadoId !== undefined && processo.correspondenteId !== esperadoId)
+				throw new BaseError<ApplicationErrors>('CORRESPONDENTE_MUDOU', { processoId })
 			movimentos.push({ processoId, origemId: processo.correspondenteId })
 		}
 

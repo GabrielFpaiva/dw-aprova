@@ -10,4 +10,6 @@ export const DestinosDoForcarSchema = z.object({
 	voltar: z.array(z.string()),
 	pedemEnvio: z.array(z.string()),
 	avisados: z.array(z.enum(['CORRETOR', 'CORRESPONDENTE'])),
+	/** Por que não há destino: a correção aberta com o corretor (segunda revisão da #441). Ausente sem bloqueio. */
+	bloqueio: z.enum(['CORRECAO_EM_ABERTO']).optional(),
 })

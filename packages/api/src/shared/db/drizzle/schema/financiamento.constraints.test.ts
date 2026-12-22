@@ -50,7 +50,7 @@ describe('financiamento · constraints no Postgres', () => {
 		await db.insert(processoCaixa).values({ ...p.toProps(), id: crypto.randomUUID() })
 	})
 	/** Task 33: o banco é da lista, e o processo enviado tem o seu. */
-	it('o banco: fora da lista fere o CHECK; o enviado sem banco nem protocolo é o envio feito por fora (#441)', async () => {
+	it('o banco: fora da lista ou faltando no envio fere o CHECK; o envio sem protocolo é o feito por fora (#441)', async () => {
 		const enviar = (dados: { banco: string | null; protocolo?: string | null }) =>
 			tryCatchAsync(() =>
 				db
@@ -60,8 +60,10 @@ describe('financiamento · constraints no Postgres', () => {
 			)
 		const restricao = (error: unknown) => (error as { cause: { constraint: string } }).cause.constraint
 		expect(restricao((await enviar({ banco: 'NUBANK' })).error)).toBe('processo_caixa_banco_check')
-		// a 0086 tirou as exigências: a gerente avança pelo envio sem banco e, às vezes, sem protocolo
-		expect((await enviar({ banco: null, protocolo: null })).error).toBeFalsy()
+		// o banco no envio fica (segunda revisão da #441): o envio por fora grava a Caixa
+		expect(restricao((await enviar({ banco: null })).error)).toBe('processo_caixa_banco_no_envio_check')
+		// a 0086 tirou só a exigência do protocolo: a gerente avança pelo envio sem ele
+		expect((await enviar({ banco: 'CAIXA', protocolo: null })).error).toBeFalsy()
 		expect((await enviar({ banco: 'BANCO_DO_BRASIL' })).error).toBeFalsy()
 	})
 	for (const tipo of ['CONFORMIDADE', 'INCONFORMIDADE'] as const)

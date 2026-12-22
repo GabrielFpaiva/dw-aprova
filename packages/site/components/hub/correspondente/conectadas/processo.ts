@@ -203,3 +203,12 @@ export function complementosDasEtapas(
 			: undefined,
 	}
 }
+
+/**
+ * O corpo do "Atribuir correspondente" da C02 da gerente (revisão da #441): a redistribuição da lista, com o
+ * correspondente que a tela via (`null`, "sem correspondente"). A API recusa com `CORRESPONDENTE_MUDOU` se outra pessoa
+ * já atribuiu (segunda revisão da #441): sem ele, a segunda atribuição da mesma tela trocava a primeira.
+ */
+export function corpoDaAtribuicao(negociacaoId: string, destinoId: string) {
+	return { processoIds: [negociacaoId], destinoId, correspondenteEsperadoId: null }
+}

@@ -7,6 +7,7 @@ import {
 	type EtapaProcesso,
 	NOME_DO_BANCO,
 } from '@financiamento/enums'
+import { simulacaoPedeNova } from '@financiamento/usecases/simulacaoPedeNova'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
@@ -288,18 +289,22 @@ export async function etapasDoProcesso(
 
 /**
  * O que a gerente faz na C02 no lugar do corretor (pedido da Jhulyenne, 21/12), pelas mesmas regras dos usecases:
- * o aceite com a simulação registrada (`registrarAceite`), a entrevista só em renda informal e uma vez
- * (`registrarEntrevista`), e o contrato com o processo em conformidade e a negociação ainda no financiamento
- * (`RegistrarContratoAssinado`).
+ * o aceite com a simulação que ainda vale (`registrarAceite` e `simulacaoPedeNova`: depois do "Refazer simulação" ou da
+ * volta à simulação, só com uma nova, segunda revisão da #441), a entrevista só em renda informal e uma vez
+ * (`registrarEntrevista`), o contrato com o processo em conformidade e a negociação ainda no financiamento
+ * (`RegistrarContratoAssinado`) e o "Corrigido" com a correção do corretor aberta (`ResolverPendencia`, segunda
+ * revisão da #441: com ela aberta, a etapa não muda por nenhum outro caminho).
  */
 export function acoesDaGerente(
 	etapa: string,
 	etapaDaNegociacao: string,
 	m: AssinaturaLida,
-	temSimulacao: boolean,
+	simulacaoAceitavel: boolean,
+	correcaoAberta = false,
 ): AcaoDoProcesso[] {
 	const acoes: AcaoDoProcesso[] = []
-	if (etapa === 'SIMULACAO' && temSimulacao) acoes.push('REGISTRAR_ACEITE')
+	if (correcaoAberta) acoes.push('MARCAR_CORRIGIDO')
+	if (etapa === 'SIMULACAO' && simulacaoAceitavel) acoes.push('REGISTRAR_ACEITE')
 	if (etapa === 'AGUARDANDO_ASSINATURA' && m.pedeEntrevista && !m.entrevistaEm)
 		acoes.push('REGISTRAR_ENTREVISTA')
 	if (etapa === 'CONFORME' && etapaDaNegociacao === 'FINANCIAMENTO_EM_ANDAMENTO')
@@ -699,6 +704,16 @@ export async function processoDoCorrespondente(
 
 	const vigente = simulacoes[0]
 	const assinatura = await assinaturaDoProcesso(p.id)
+	// a do processo vivo, como o "Corrigido" da B08: a que a conformidade atropelou antes da recusa fica no CONFORME
+	const correcaoAberta =
+		!ETAPAS_ENCERRADAS_PROCESSO.has(p.etapa as EtapaProcesso) &&
+		retornos.some(r => r.abrePendencia && !r.resolvidoEm)
+	// o aceite da gerente só com a simulação que ainda vale (segunda revisão da #441): a mesma conta do usecase
+	const simulacaoAceitavel =
+		daGerente &&
+		p.etapa === 'SIMULACAO' &&
+		simulacoes.length > 0 &&
+		!(await simulacaoPedeNova(p.id, db as unknown as Transaction))
 	return {
 		processo: {
 			id: p.id,
@@ -745,7 +760,7 @@ export async function processoDoCorrespondente(
 				assinatura,
 			),
 			...(daGerente && p.negociacao_ativa
-				? acoesDaGerente(p.etapa, p.negociacao_etapa, assinatura, simulacoes.length > 0)
+				? acoesDaGerente(p.etapa, p.negociacao_etapa, assinatura, simulacaoAceitavel, correcaoAberta)
 				: []),
 			// o envio feito por fora sem protocolo (revisão da #441): o correspondente ou a gerente completa, também na
 			// conformidade aonde o contrato forçado leva (o mesmo de `ProcessoCaixa.faltaProtocolo`)
@@ -756,7 +771,7 @@ export async function processoDoCorrespondente(
 				? (['REGISTRAR_PROTOCOLO'] as const)
 				: []),
 		],
-		...(daGerente ? await daLeituraDaGerente(p, leitorId) : {}),
+		...(daGerente ? await daLeituraDaGerente(p, leitorId, correcaoAberta) : {}),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,
 		retornos,
@@ -774,6 +789,8 @@ export async function processoDoCorrespondente(
 /**
  * O que só a gerente lê na C02 (21/12; revisão da #441): os destinos do forçar, os que pedem o envio feito por fora,
  * quem o forçar avisa de fato, o correspondente da negociação (nulo sem um) e a quem ela pode atribuir o processo.
+ * Com a correção do corretor aberta, nenhum destino, e o `bloqueio` diz por quê (segunda revisão da #441): o
+ * `ProcessoCaixa.forcarEtapa` recusa todos com `CORRECAO_EM_ABERTO` até ela marcar "Corrigido".
  */
 async function daLeituraDaGerente(
 	p: {
@@ -787,10 +804,12 @@ async function daLeituraDaGerente(
 		correspondente_nome: string | null
 	},
 	leitorId: string | undefined,
+	correcaoAberta: boolean,
 ) {
-	const destinos = p.negociacao_ativa
-		? destinosDoForcar(p.etapa as EtapaProcesso, p.enviado_em !== null)
-		: { avancar: [], voltar: [], pedemEnvio: [] }
+	const destinos =
+		p.negociacao_ativa && !correcaoAberta
+			? destinosDoForcar(p.etapa as EtapaProcesso, p.enviado_em !== null)
+			: { avancar: [], voltar: [], pedemEnvio: [] }
 	const avisados = leitorId
 		? await avisadosPelaGerente(
 				{ entidade: 'processo_caixa', entidadeId: p.id, clienteId: p.cliente_id },
@@ -804,7 +823,11 @@ async function daLeituraDaGerente(
 		order by u.nome, u.id
 	`)
 	return {
-		forcar: { ...destinos, avisados },
+		forcar: {
+			...destinos,
+			avisados,
+			...(p.negociacao_ativa && correcaoAberta ? { bloqueio: 'CORRECAO_EM_ABERTO' as const } : {}),
+		},
 		correspondente:
 			p.correspondente_id && p.correspondente_nome
 				? { id: p.correspondente_id, nome: p.correspondente_nome }
@@ -924,12 +947,16 @@ export async function disponibilidade(agora: Date, correspondenteId: string): Pr
 		where n.correspondente_id = ${quem} and p.encerrado_em is null
 	)::int`
 	// Concluído = ficou em conformidade no mês, pela trilha — a técnica dos indicadores da A07.
+	// Pela primeira chegada à conformidade (segunda revisão da #441): o contrato e outros eventos depois dela repetem a
+	// etapa na trilha, e contariam o processo de novo no mês em que acontecem.
 	const concluidos = (quem: SQL) => sql`(
-		select count(distinct ev.entidade_id) from evento_auditoria ev
-		join processo_caixa p on p.id = ev.entidade_id
-		join negociacao n on n.id = p.negociacao_id
-		where ev.entidade = 'processo_caixa' and ev.dados ->> 'etapa' = 'CONFORME'
-		and ev.em >= ${mes.inicio} and ev.em < ${mes.fim} and n.correspondente_id = ${quem}
+		select count(*) from (
+			select min(ev.em) as em from evento_auditoria ev
+			join processo_caixa p on p.id = ev.entidade_id
+			join negociacao n on n.id = p.negociacao_id
+			where ev.entidade = 'processo_caixa' and ev.dados ->> 'etapa' = 'CONFORME' and n.correspondente_id = ${quem}
+			group by ev.entidade_id
+		) primeira where primeira.em >= ${mes.inicio} and primeira.em < ${mes.fim}
 	)::int`
 
 	const [eu] = (

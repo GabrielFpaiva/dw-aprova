@@ -4,7 +4,7 @@ import { EstadoLead } from '@lead/enums'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { BaseError } from '@shared/types/BaseError'
-import { EtapaProcesso as E, ResultadoAnaliseCredito, TipoRetorno } from '../enums'
+import { Banco, EtapaProcesso as E, ResultadoAnaliseCredito, TipoRetorno } from '../enums'
 import { chaveDoFormulario, destinosDoForcar, ProcessoCaixa } from './ProcessoCaixa'
 
 const id = () => crypto.randomUUID()
@@ -67,9 +67,9 @@ describe('ProcessoCaixa.forcarEtapa · o "Avançar para…" da gerente (21/12)',
 		// o formulário, a entrevista e o assinado pedem arquivo ou renda informal: ficam nulos
 		expect(p.marcos.formulario).toBeNull()
 		expect(p.marcos.assinadoRecebido).toBeNull()
-		// o envio feito por fora (revisão da #441): a data de agora, o protocolo que ela deu, e banco nenhum
+		// o envio feito por fora (revisões da #441): a data de agora, o protocolo que ela deu, e a Caixa
 		const props = p.toProps()
-		expect([props.protocolo, props.banco]).toEqual(['CX-77', null])
+		expect([props.protocolo, props.banco]).toEqual(['CX-77', Banco.CAIXA])
 		expect(props.enviadoEm).toEqual(props.atualizadoEm)
 		expect(() => relido(p)).not.toThrow()
 	})
@@ -77,7 +77,8 @@ describe('ProcessoCaixa.forcarEtapa · o "Avançar para…" da gerente (21/12)',
 	/**
 	 * Revisão da #441, item 5 (decisão do Gabriel, 22/12): o envio forçado ficava sem nada e não havia como completar.
 	 * Chegar ao envio ou além sem envio registrado grava a data de agora sem perguntar nada; o protocolo é opcional e se
-	 * completa depois; banco não se pede nem se inventa.
+	 * completa depois; o banco não se pede, e é a Caixa (segunda revisão da #441: sem ele, a resposta de "com quem
+	 * compartilhamos" da LGPD não o nomeava).
 	 */
 	it('chegar ao envio ou além sem envio registrado grava a data de agora, sem pedir nada', () => {
 		for (const para of [E.DOCUMENTACAO_ENVIADA, E.EM_ANALISE, E.CONFORME]) {
@@ -86,7 +87,7 @@ describe('ProcessoCaixa.forcarEtapa · o "Avançar para…" da gerente (21/12)',
 			p.forcarEtapa(para, GERENTE)
 			const props = p.toProps()
 			expect(props.enviadoEm?.getTime()).toBeGreaterThanOrEqual(antes)
-			expect([props.protocolo, props.banco]).toEqual([null, null])
+			expect([props.protocolo, props.banco]).toEqual([null, Banco.CAIXA])
 			expect(p.faltaProtocolo).toBe(true)
 			expect(() => relido(p)).not.toThrow()
 		}

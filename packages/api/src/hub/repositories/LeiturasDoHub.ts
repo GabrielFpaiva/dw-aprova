@@ -27,6 +27,11 @@ export interface DestinosDoForcarLidos {
 	voltar: string[]
 	pedemEnvio: string[]
 	avisados: ('CORRETOR' | 'CORRESPONDENTE')[]
+	/**
+	 * Por que não há destino (segunda revisão da #441): a correção aberta com o corretor, que o forçar recusa para todos
+	 * os lados. Ausente quando nada bloqueia.
+	 */
+	bloqueio?: 'CORRECAO_EM_ABERTO'
 }
 
 /** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
@@ -1114,6 +1119,11 @@ export const ACOES_DO_PROCESSO = [
 	 * processo vivo, com envio e sem protocolo.
 	 */
 	'REGISTRAR_PROTOCOLO',
+	/**
+	 * O "Corrigido" da gerente no lugar do corretor (segunda revisão da #441): com a correção aberta, o forçar recusa
+	 * (`CORRECAO_EM_ABERTO`), e a C02 dela não tinha como fechá-la.
+	 */
+	'MARCAR_CORRIGIDO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 

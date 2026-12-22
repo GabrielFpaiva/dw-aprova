@@ -253,10 +253,11 @@ describe('ProcessoCaixa · o banco do envio', () => {
 		expect(p.toProps().banco).toBeNull()
 	})
 
-	it('recusa restaurar processo com banco fora da lista; enviado sem banco é o envio feito por fora (#441)', () => {
+	it('recusa restaurar processo com banco fora da lista, ou enviado sem banco; sem protocolo, é o envio por fora', () => {
 		const enviado = enviadoAo(Banco.CAIXA).toProps()
-		// o envio que a gerente registra ao avançar não tem banco nem, às vezes, protocolo (revisão da #441)
-		expect(ProcessoCaixa.restore({ ...enviado, banco: null, protocolo: null }).banco).toBeNull()
+		// o envio que a gerente registra ao avançar pode não ter protocolo (revisão da #441), mas tem banco (a segunda)
+		expect(ProcessoCaixa.restore({ ...enviado, protocolo: null }).protocolo).toBeNull()
+		expect(() => ProcessoCaixa.restore({ ...enviado, banco: null })).toThrow('PROCESSO_CORROMPIDO')
 		expect(() => ProcessoCaixa.restore({ ...enviado, banco: 'CEF' as Banco })).toThrow('PROCESSO_CORROMPIDO')
 		expect(ProcessoCaixa.restore(enviado).banco).toBe(Banco.CAIXA)
 	})

@@ -29,7 +29,7 @@ import {
 	mensagemDoErroDoProcesso,
 } from '@/lib/hub/envioAoBanco'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { quemEAvisado } from '@/lib/hub/forcarEtapa'
+import { BLOQUEIO_DO_FORCAR, quemEAvisado } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { caminhoDoAssinado, liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -56,6 +56,7 @@ import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import {
 	acoesNaTela,
 	complementosDasEtapas,
+	corpoDaAtribuicao,
 	dadosDoProcesso,
 	detalheDaEtapa,
 	type ProcessoLido,
@@ -181,6 +182,8 @@ export function ProcessoCorrespondenteConectada({
 	const [atribuindo, setAtribuindo] = useState<{ escolhido: string; indo?: boolean; erro?: string } | null>(
 		null,
 	)
+	/** A recusa da atribuição de tela velha (`CORRESPONDENTE_MUDOU`), com o diálogo fechado: já não há o que escolher. */
+	const [atribuindoForaDoDialogo, setAtribuindoForaDoDialogo] = useState<string | undefined>()
 	/** O "Avançar para…" e o "Voltar para…" da gerente (21/12). */
 	const forcar = useForcarEtapa('processo_caixa', id, leitura.recarregarComResultado, texto =>
 		setAviso({ texto, chave: Date.now() }),
@@ -223,6 +226,19 @@ export function ProcessoCorrespondenteConectada({
 			REGISTRAR_ACEITE: { caminho: 'aceite', aviso: comAviso('Aceite registrado.') },
 			REGISTRAR_ENTREVISTA: { caminho: 'entrevista', aviso: comAviso('Entrevista registrada.') },
 			REGISTRAR_CONTRATO: { caminho: 'contrato-assinado', aviso: comAviso('Contrato registrado.') },
+		}
+		// o "Corrigido" no lugar do corretor (segunda revisão da #441): a rota dele, que aceita a gerente
+		const correcao = l.retornos.find(r => r.abrePendencia && !r.resolvidoEm)
+		if (qual === 'MARCAR_CORRIGIDO' && correcao) {
+			const registrou = await andamento.executar(qual, () =>
+				escreverEReler(`/processos-caixa/${id}/retornos/${correcao.id}/resolucao`, 'PATCH', {}),
+			)
+			if (registrou)
+				setAviso({
+					texto: comAviso('Correção marcada como feita: a etapa já pode mudar.'),
+					chave: Date.now(),
+				})
+			return
 		}
 		const noLugar = daGerenteNoLugar[qual]
 		if (noLugar) {
@@ -503,7 +519,7 @@ export function ProcessoCorrespondenteConectada({
 		try {
 			await chamarApi('/equipe/redistribuicao', {
 				metodo: 'POST',
-				corpo: { processoIds: [l.negociacaoId], destinoId: atribuindo.escolhido },
+				corpo: corpoDaAtribuicao(l.negociacaoId, atribuindo.escolhido),
 			})
 			await leitura.recarregar()
 			const nome = l.correspondentes?.find(c => c.id === atribuindo.escolhido)?.nome ?? 'O correspondente'
@@ -511,6 +527,11 @@ export function ProcessoCorrespondenteConectada({
 			setAviso({ texto: `${nome} agora cuida deste processo.`, chave: Date.now() })
 		} catch (e) {
 			void leitura.recarregar()
+			if (e instanceof ErroDaApi && e.codigo === 'CORRESPONDENTE_MUDOU') {
+				setAtribuindo(null)
+				setAtribuindoForaDoDialogo(mensagemDoErroDoProcesso(e, 'Não deu para atribuir.'))
+				return
+			}
 			setAtribuindo({
 				...atribuindo,
 				indo: false,
@@ -536,9 +557,15 @@ export function ProcessoCorrespondenteConectada({
 				aoVoltarPara={
 					daGerente && destinos.voltar.length > 0 && !andamento.ocupada ? abrirForcar('VOLTAR') : undefined
 				}
+				bloqueioDoForcar={daGerente && l.forcar?.bloqueio ? BLOQUEIO_DO_FORCAR[l.forcar.bloqueio] : undefined}
 				aoRegistrarProtocolo={!andamento.ocupada ? () => setProtocolo({ texto: '' }) : undefined}
 				aoAtribuirCorrespondente={
-					semCorrespondente && !andamento.ocupada ? () => setAtribuindo({ escolhido: '' }) : undefined
+					semCorrespondente && !andamento.ocupada
+						? () => {
+								setAtribuindoForaDoDialogo(undefined)
+								setAtribuindo({ escolhido: '' })
+							}
+						: undefined
 				}
 				perfilHref={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilHref}
 				perfilRotulo={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
@@ -812,7 +839,13 @@ export function ProcessoCorrespondenteConectada({
 				) : (
 					<ErroFlutuante
 						key="erro"
-						texto={andamento.erro ?? adicionarEtapa.erroForaDoDialogo ?? analise.erroForaDoDialogo}
+						texto={
+							andamento.erro ??
+							adicionarEtapa.erroForaDoDialogo ??
+							analise.erroForaDoDialogo ??
+							forcar.erroForaDoDialogo ??
+							atribuindoForaDoDialogo
+						}
 					/>
 				)}
 			</AnimatePresence>
