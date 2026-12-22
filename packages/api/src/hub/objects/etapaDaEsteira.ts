@@ -65,21 +65,23 @@ export interface PrazosDaEsteira {
 	processoParadoDias: number
 }
 
-export type MotivoDoCartao =
-	| 'CHEGOU'
-	| 'ENVIO_RECUSADO'
-	| 'ENVIO_EXPIRADO'
-	| 'ESPERA_ACEITE'
-	| 'FALAR'
-	| 'COMBINAR_VISITA'
-	| 'REMARCAR_VISITA'
-	| 'NEGOCIACAO_CANCELADA'
-	| 'VISITA_MARCADA'
-	| 'VISITA_SEM_RESULTADO'
-	| 'VISITOU'
-	| 'FALTAM_DOCUMENTOS'
-	| 'PROCESSO'
-	| 'RETOMOU'
+export const MOTIVOS_DO_CARTAO = [
+	'CHEGOU',
+	'ENVIO_RECUSADO',
+	'ENVIO_EXPIRADO',
+	'ESPERA_ACEITE',
+	'FALAR',
+	'COMBINAR_VISITA',
+	'REMARCAR_VISITA',
+	'NEGOCIACAO_CANCELADA',
+	'VISITA_MARCADA',
+	'VISITA_SEM_RESULTADO',
+	'VISITOU',
+	'FALTAM_DOCUMENTOS',
+	'PROCESSO',
+	'RETOMOU',
+] as const
+export type MotivoDoCartao = (typeof MOTIVOS_DO_CARTAO)[number]
 
 export interface Posicao {
 	coluna: ColunaDaPessoa

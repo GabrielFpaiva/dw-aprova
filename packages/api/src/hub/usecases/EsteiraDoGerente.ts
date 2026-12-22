@@ -1,0 +1,128 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import {
+	CARTOES_DE_INICIO,
+	COLUNAS_DA_ESTEIRA,
+	type ColunaDaEsteira,
+	MOTIVOS_DO_CARTAO,
+	montarEsteira,
+	Relogio,
+	TETO_DE_CARTOES,
+} from '@hub/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { FILTROS_DE_ORIGEM, LeiturasDoHub } from '@hub/repositories'
+import { Mes } from '@meta/objects'
+import { Papel } from '@shared/auth/Papel'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { ZodError, z } from 'zod'
+
+/** Quantos cartões trazer de uma coluna; vem da URL como texto. */
+const quantos = z.coerce.number().int().min(CARTOES_DE_INICIO).max(TETO_DE_CARTOES).default(CARTOES_DE_INICIO)
+
+export const EsteiraDoGerenteInputSchema = z.object({
+	/** `AAAA-MM`; sem ele, o mês corrente de Fortaleza. */
+	mes: z.string().refine(Mes.ehValido, 'mês no formato AAAA-MM').optional(),
+	corretor: z.uuid().optional(),
+	/** O canal; o que esta API não conhece é ignorado, como os filtros da A02. */
+	canal: z.enum(FILTROS_DE_ORIGEM).optional().catch(undefined),
+	triagem: quantos,
+	/** Os cartões da coluna Corretor; `corretor` é o filtro. */
+	corretores: quantos,
+	visita: quantos,
+	credito: quantos,
+	contrato: quantos,
+})
+
+const pessoaDaEquipe = z.object({ id: z.string(), nome: z.string() })
+
+const cartao = z.object({
+	id: z.string(),
+	nome: z.string(),
+	motivo: z.enum([...MOTIVOS_DO_CARTAO, 'ASSINOU']),
+	desde: z.date(),
+	parado: z.boolean(),
+	quando: z.date().nullable(),
+	quantidade: z.number().nullable(),
+	etapa: z.string().nullable(),
+	corretor: pessoaDaEquipe.nullable(),
+	origem: z.object({
+		canal: z.string().nullable(),
+		campanha: z.string().nullable(),
+		anuncio: z.string().nullable(),
+	}),
+})
+
+const coluna = z.object({
+	agora: z.number(),
+	noMes: z.number(),
+	parados: z.number(),
+	cartoes: z.array(cartao),
+})
+
+export const EsteiraDoGerenteOutputSchema = z.object({
+	mes: z.string(),
+	contratosNoMes: z.number(),
+	meta: z.number().nullable(),
+	parados: z.number(),
+	corretores: z.array(pessoaDaEquipe),
+	colunas: z.object(
+		Object.fromEntries(COLUNAS_DA_ESTEIRA.map(c => [c, coluna])) as Record<ColunaDaEsteira, typeof coluna>,
+	),
+})
+
+/** `GET /hub/gerente/esteira` (task 130.1): em que etapa cada pessoa está e quem passou do prazo. Só a Gerente. */
+@injectable()
+export class EsteiraDoGerente extends Handler<
+	typeof EsteiraDoGerenteInputSchema,
+	typeof EsteiraDoGerenteOutputSchema
+> {
+	readonly name = 'hub_esteira_do_gerente'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.GERENTE] as const
+	readonly inputSchema = EsteiraDoGerenteInputSchema
+	readonly outputSchema = EsteiraDoGerenteOutputSchema
+
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly relogio: Relogio,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input']): Promise<this['output']> {
+		const agora = this.relogio.agora()
+		const corrente = Mes.doInstante(agora)
+		const mes = input.mes ?? corrente.texto
+		// o schema não vê o relógio
+		if (corrente.antesDe(Mes.de(mes)))
+			throw new ZodError([{ code: 'custom', path: ['mes'], message: 'mês no futuro', input: mes }])
+
+		const filtro = { corretor: input.corretor, canal: input.canal }
+		const lida = await this.leituras.esteira(agora, mes, filtro)
+		const { colunas, parados } = montarEsteira({
+			pessoas: lida.pessoas,
+			contratos: lida.contratos,
+			prazos: lida.prazos,
+			filtro,
+			quantos: {
+				TRIAGEM: input.triagem,
+				CORRETOR: input.corretores,
+				VISITA: input.visita,
+				CREDITO: input.credito,
+				CONTRATO: input.contrato,
+			},
+			agora,
+		})
+
+		return {
+			mes,
+			contratosNoMes: colunas.CONTRATO.agora,
+			meta: lida.meta,
+			parados,
+			corretores: lida.corretores,
+			colunas: Object.fromEntries(
+				COLUNAS_DA_ESTEIRA.map(c => [c, { ...colunas[c], noMes: lida.noMes[c] }]),
+			) as this['output']['colunas'],
+		}
+	}
+}
