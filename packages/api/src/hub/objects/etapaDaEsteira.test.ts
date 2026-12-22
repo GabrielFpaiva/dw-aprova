@@ -4,6 +4,7 @@ import {
 	DIA_MS,
 	type FatosDaPessoa,
 	type MotivoDoCartao,
+	type Posicao,
 	type PrazosDaEsteira,
 } from './etapaDaEsteira'
 
@@ -239,12 +240,40 @@ describe('classificar: a etapa', () => {
 			{ contratoEm: dias(4), negociacao: cancelada(dias(1)) },
 			null,
 		],
+		[
+			'contrato assinado e envio feito depois dele',
+			{ contratoEm: dias(4), envio: envio() },
+			{ coluna: 'CORRETOR', motivo: 'ESPERA_ACEITE' },
+		],
+		[
+			'contrato assinado e negociação viva criada depois dele',
+			{ contratoEm: dias(4), negociacao: negociacao() },
+			{ coluna: 'CREDITO', motivo: 'PROCESSO' },
+		],
+		[
+			'lead atualizado depois do aceite',
+			{ responsavel: A, envio: envio({ situacao: 'ACEITO', fim: dias(3) }) },
+			{ coluna: 'CORRETOR', motivo: 'FALAR', desde: horas(1) },
+		],
+		[
+			'lead SEM_POSSIBILIDADE com negociação viva',
+			{ lead: lead({ estado: 'SEM_POSSIBILIDADE' }), negociacao: negociacao() },
+			{ coluna: 'CREDITO', motivo: 'PROCESSO' },
+		],
+		[
+			'recomeço depois do contrato ignora o follow-up anterior a ele',
+			{ contratoEm: dias(4), negociacao: negociacao(), followUp: followUp() },
+			{ coluna: 'CREDITO', motivo: 'PROCESSO' },
+		],
 	]
 
 	it.each(casos)('%s', (_nome, mudancas, esperado) => {
 		const posicao = classificar(fatos(mudancas), PRAZOS, AGORA)
 		if (esperado === null) expect(posicao).toBeNull()
-		else expect(posicao).toMatchObject(esperado)
+		// Campo a campo: o `toMatchObject` do Bun aceita qualquer `Date`.
+		else
+			for (const [campo, valor] of Object.entries(esperado))
+				expect(posicao?.[campo as keyof Posicao]).toEqual(valor)
 	})
 })
 
@@ -330,11 +359,9 @@ describe('classificar: o prazo', () => {
 
 	it.each(casos)('%s', (_nome, motivo, prazo, mudancas) => {
 		const noPrazo = dias(prazo)
-		expect(classificar(fatos(mudancas(noPrazo)), PRAZOS, AGORA)).toMatchObject({
-			motivo,
-			desde: noPrazo,
-			parado: false,
-		})
+		const emDia = classificar(fatos(mudancas(noPrazo)), PRAZOS, AGORA)
+		expect(emDia).toMatchObject({ motivo, parado: false })
+		expect(emDia?.desde).toEqual(noPrazo)
 		const vencido = antes(prazo * DIA_MS + 1)
 		expect(classificar(fatos(mudancas(vencido)), PRAZOS, AGORA)).toMatchObject({
 			motivo,
