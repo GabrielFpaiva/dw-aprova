@@ -112,6 +112,11 @@ const LISTA = {
 const cartoes = (page: Page, coluna: string) =>
 	page.getByRole('region', { name: coluna, exact: true }).getByRole('listitem')
 const abas = (page: Page) => page.getByRole('navigation', { name: 'Telas de leads' })
+/** Onde as abas estão, com a entrada do corpo (`ENTRADA_DO_CORPO`, 8 px de deslize a cada rota) já terminada. */
+async function lugarDasAbas(page: Page) {
+	await expect(page.locator('.dwhub-tela-corpo')).toHaveCSS('transform', 'none')
+	return abas(page).boundingBox()
+}
 const consulta = (page: Page) => Object.fromEntries(new URL(page.url()).searchParams)
 
 test('"mais N" soma 20 à coluna e continua aberto na releitura de 30 s', async ({ page }) => {
@@ -234,22 +239,22 @@ test('as abas não somem nem saem do lugar enquanto a Lista carrega ou falha', a
 	const soltar = await segurar(page, ROTA_DA_LISTA, () => LISTA)
 	await page.goto('/dwhub/leads')
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
-	const naEsteira = await abas(page).boundingBox()
+	const naEsteira = await lugarDasAbas(page)
 
 	await abas(page).getByRole('link', { name: 'Lista' }).click()
 	await expect(page).toHaveURL(/\/lista$/)
 	await expect(page.locator('[data-slot="esqueleto"]')).toBeVisible()
 	await expect(page.getByRole('heading', { level: 1, name: 'Leads', exact: true })).toBeVisible()
-	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+	expect(await lugarDasAbas(page)).toEqual(naEsteira)
 	await expect(page.locator('.dwhub-cabecalho')).toHaveCount(1)
 	soltar()
 	await expect(page.getByRole('region', { name: 'Leads para recuperar' })).toBeVisible()
-	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+	expect(await lugarDasAbas(page)).toEqual(naEsteira)
 
 	await page.route(ROTA_DA_LISTA, route => route.fulfill({ status: 500, body: '' }))
 	await page.goto('/dwhub/leads/lista?estado=NOVO')
 	await expect(page.locator('.dwhub-estado-erro')).toBeVisible()
-	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+	expect(await lugarDasAbas(page)).toEqual(naEsteira)
 })
 
 test('com a leitura falhada, o filtro e o mês continuam à mão e se desfazem', async ({ page }) => {
@@ -350,12 +355,12 @@ test('a 1440 px, as abas ficam no mesmo lugar nas duas telas', async ({ page }) 
 	await entrar(page, 'GERENTE')
 	await page.goto('/dwhub/leads')
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
-	const naEsteira = await abas(page).boundingBox()
+	const naEsteira = await lugarDasAbas(page)
 
 	await abas(page).getByRole('link', { name: 'Lista' }).click()
 	await expect(page.getByRole('region', { name: 'Leads para recuperar' })).toBeVisible()
 	expect(naEsteira).not.toBeNull()
-	expect(await abas(page).boundingBox()).toEqual(naEsteira)
+	expect(await lugarDasAbas(page)).toEqual(naEsteira)
 })
 
 test('a 390 px, as colunas rolam de lado, a página não, e os filtros se alinham às abas', async ({
