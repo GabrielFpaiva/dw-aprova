@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'bun:test'
+import type { ComponentProps, ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
+import { elementos, montarSemDom } from '@/lib/testes/semDom'
+
+mockarNavegacao({ pathname: '/dwhub/leads' })
+const { Cheia, Vazia, SemResultado } = await import('./Esteira.stories')
+const { ColunaNaTela, Esteira } = await import('./Esteira')
+const { AbasDeLeads } = await import('./AbasDeLeads')
+
+type Props = ComponentProps<typeof Esteira>
+const props = Cheia.args as Props
+const desenhar = (mudancas: Partial<Props> = {}) => renderToStaticMarkup(<Esteira {...props} {...mudancas} />)
+const html = desenhar()
+
+/** Cada coluna da tela, do título ao "mais N". */
+const colunas = (markup: string) =>
+	[...markup.matchAll(/<section class="dwhub-esteira-coluna"[\s\S]*?<\/section>/g)].map(m => m[0])
+const cartoes = (markup: string) =>
+	[...markup.matchAll(/<li class="dwhub-esteira-cartao"[\s\S]*?<\/li>/g)].map(m => m[0])
+const texto = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+/** Task 130.1: a esteira de leads da Gerente. */
+describe('hub · esteira de leads', () => {
+	it('mostra as cinco colunas com o número e o total do mês', () => {
+		expect(colunas(html).map(c => texto(c.match(/<h2[\s\S]*?<\/p>/)?.[0] ?? '').trim())).toEqual([
+			'Triagem 7 148 leads no mês',
+			'Corretor 18 110 leads no mês',
+			'Visita 11 47 visitas no mês',
+			'Crédito 14 26 processos no mês',
+			'Contrato 8 assinados no mês',
+		])
+	})
+
+	it('o cartão não é link nem botão', () => {
+		expect(cartoes(html)).toHaveLength(15)
+		for (const cartao of cartoes(html)) expect(cartao).not.toMatch(/<a |<button|tabindex|role="button"/)
+	})
+
+	it('o vencido tem o texto do atraso, e não só a cor', () => {
+		const vencidos = cartoes(html).filter(c => c.includes('data-tom="danger"'))
+		expect(vencidos.map(c => texto(c).match(/(Espera|Sem contato|Sem retorno) há \d+ dias/)?.[0])).toEqual([
+			'Espera há 2 dias',
+			'Sem contato há 3 dias',
+			'Sem retorno há 2 dias',
+		])
+	})
+
+	it('as iniciais do corretor têm o nome inteiro', () => {
+		expect(html).toMatch(/role="img" aria-label="Corretor: Marina Souza"[^>]*>[\s\S]*?MS/)
+		expect(cartoes(colunas(html)[0] as string).join('')).not.toContain('Corretor:')
+	})
+
+	it('"mais 4" aparece com 7 pessoas e 3 cartões, e some com a coluna inteira', () => {
+		expect(texto(colunas(html)[0] as string)).toContain('mais 4')
+		const inteira = { ...props.colunas, TRIAGEM: { ...props.colunas.TRIAGEM, agora: 3 } }
+		expect(texto(colunas(desenhar({ colunas: inteira }))[0] as string)).not.toMatch(/mais \d/)
+	})
+
+	it('clicar em "mais 4" pede mais da Triagem', () => {
+		const pedidas: string[] = []
+		const { arvore } = montarSemDom(ColunaNaTela, {
+			coluna: 'TRIAGEM' as const,
+			dados: props.colunas.TRIAGEM,
+			aoAbrirMais: (coluna: string) => pedidas.push(coluna),
+		})
+		const botoes = elementos(arvore).filter(
+			(e): e is ReactElement<{ onClick: () => void }> => e.type === 'button',
+		)
+		expect(botoes).toHaveLength(1)
+		botoes[0]?.props.onClick()
+		expect(pedidas).toEqual(['TRIAGEM'])
+	})
+
+	it('coluna vazia diz "Ninguém aqui agora"', () => {
+		const vazia = renderToStaticMarkup(<Esteira {...(Vazia.args as Props)} />)
+		expect(vazia.match(/Ninguém aqui agora/g)).toHaveLength(5)
+		expect(vazia).not.toContain('Limpar filtros')
+	})
+
+	it('filtro sem ninguém oferece "Limpar filtros"', () => {
+		const filtrada = renderToStaticMarkup(<Esteira {...(SemResultado.args as Props)} />)
+		expect(filtrada).toContain('Limpar filtros')
+		expect(filtrada).not.toContain('Ninguém aqui agora')
+		expect(html).not.toContain('Limpar filtros')
+	})
+
+	it('sem meta, o resumo não mostra "meta de"', () => {
+		expect(html).toContain('meta de 15')
+		expect(desenhar({ meta: null })).not.toContain('meta de')
+	})
+
+	it('sem ninguém parado, o zero não fica vermelho', () => {
+		expect(html).toMatch(/data-urgente="true">14</)
+		expect(desenhar({ parados: 0 })).not.toContain('data-urgente')
+	})
+
+	it('as abas mostram só Esteira e Lista, com a atual marcada', () => {
+		const abas = renderToStaticMarkup(<AbasDeLeads ativa="lista" />)
+		const links = [...abas.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)]
+		expect(links.map(l => l[2])).toEqual(['Esteira', 'Lista'])
+		expect(links[0]?.[1]).toContain('href="/dwhub/leads"')
+		expect(links[0]?.[1]).not.toContain('aria-current')
+		expect(links[1]?.[1]).toContain('href="/dwhub/leads/lista"')
+		expect(links[1]?.[1]).toContain('aria-current="page"')
+	})
+})

@@ -40,6 +40,11 @@ const cheias = (trecho: string) => trecho.match(/data-forma="botao" data-destaqu
 
 /** Task 53: a fila de leads do Gerente. */
 describe('hub · A02 leads do Gerente', () => {
+	it('tem as abas da tela de leads, com a Lista marcada (task 130.1)', () => {
+		expect(html).toMatch(/href="\/dwhub\/leads"[^>]*>Esteira<\/a>/)
+		expect(html).toMatch(/aria-current="page"[^>]*>Lista<\/a>/)
+	})
+
 	it('nem "Registrar", nem "Liberar" (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')

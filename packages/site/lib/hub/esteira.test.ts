@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
 	type CartaoLido,
 	caminhoDaEsteira,
+	cartaoNaTela,
 	ehLinkAntigoDaLista,
 	lerFiltrosDaEsteira,
 	origemDoCartao,
@@ -109,6 +112,79 @@ describe('textoDoCartao', () => {
 		['ETAPA_NOVA', 'Em andamento'],
 	])('etapa %s', (etapa, esperado) =>
 		expect(textoDoCartao(cartao('PROCESSO', { etapa }), AGORA)).toBe(esperado),
+	)
+})
+
+/** Os códigos vêm do arquivo da API: motivo novo lá sem frase aqui viraria "Em andamento" na tela. */
+describe('todo motivo da API tem frase', () => {
+	const fonte = readFileSync(
+		join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'objects', 'etapaDaEsteira.ts'),
+		'utf-8',
+	)
+	const bloco = (
+		fonte.match(/export const MOTIVOS_DO_CARTAO = \[([^\]]+)\]/) as RegExpMatchArray
+	)[1] as string
+	const motivos = [...bloco.matchAll(/'([A-Z_]+)'/g)].map(m => m[1] as string)
+
+	it('a lista foi lida', () => expect(motivos).toContain('CHEGOU'))
+	// ASSINOU fica fora da lista da API: o contrato não passa pela função da etapa
+	it.each([...motivos, 'ASSINOU'])('%s', motivo => {
+		const dados = { corretor: BRUNO, quando: daqui(DIA), quantidade: 2 }
+		for (const c of [cartao(motivo, dados), vencido(motivo, 12, dados)]) {
+			const texto = textoDoCartao(c, AGORA)
+			expect(texto).not.toBe('Em andamento')
+			expect(texto).not.toMatch(/undefined|null|NaN/)
+		}
+	})
+})
+
+describe('cartaoNaTela', () => {
+	const tom = (c: CartaoLido) => cartaoNaTela(c, AGORA).tom
+
+	it('leva o texto, a origem e o nome do corretor', () =>
+		expect(
+			cartaoNaTela(
+				cartao('FALAR', {
+					corretor: BRUNO,
+					origem: { canal: 'INSTAGRAM', campanha: null, anuncio: '1203 · FGTS na entrada' },
+				}),
+				AGORA,
+			),
+		).toEqual({
+			id: 'c',
+			nome: 'Ana Souza',
+			situacao: 'Falar com a pessoa',
+			tom: undefined,
+			origem: 'FGTS na entrada',
+			tipoDaOrigem: 'ANUNCIO',
+			corretor: 'Bruno',
+		}))
+
+	it('vencido é vermelho, seja qual for o motivo', () => {
+		expect(tom(vencido('CHEGOU', 2))).toBe('danger')
+		expect(tom(vencido('FALTAM_DOCUMENTOS', 12, { quantidade: 2 }))).toBe('danger')
+		expect(tom(vencido('PROCESSO', 12, { etapa: 'CONFORME' }))).toBe('danger')
+	})
+	it('âmbar espera alguém', () => {
+		expect(tom(cartao('ESPERA_ACEITE'))).toBe('warn')
+		expect(tom(cartao('FALTAM_DOCUMENTOS', { quantidade: 2 }))).toBe('warn')
+		for (const etapa of ['SIMULACAO', 'AGUARDANDO_ASSINATURA', 'INCONFORME'])
+			expect(tom(cartao('PROCESSO', { etapa }))).toBe('warn')
+	})
+	it('verde deu certo', () => {
+		expect(tom(cartao('ASSINOU'))).toBe('green')
+		expect(tom(cartao('PROCESSO', { etapa: 'CONFORME' }))).toBe('green')
+	})
+	it('o resto fica sem cor', () => expect(tom(cartao('PROCESSO', { etapa: 'EM_ANALISE' }))).toBeUndefined())
+
+	it.each([
+		[{ canal: 'SITE', campanha: 'Saia do aluguel', anuncio: null }, 'ANUNCIO'],
+		[{ canal: 'INDICACAO', campanha: null, anuncio: '120330001' }, 'INDICACAO'],
+		[{ canal: 'PLANTAO_LOJA', campanha: null, anuncio: null }, 'PLANTAO_LOJA'],
+		[{ canal: 'SITE', campanha: null, anuncio: null }, 'OUTRA'],
+		[{ canal: null, campanha: null, anuncio: null }, 'OUTRA'],
+	] as const)('tipo da origem %#', (origem, esperado) =>
+		expect(cartaoNaTela(cartao('FALAR', { origem }), AGORA).tipoDaOrigem).toBe(esperado),
 	)
 })
 

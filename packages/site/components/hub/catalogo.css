@@ -7158,3 +7158,325 @@ html:has(.dwhub-fundo-escurecido) {
 		transparent
 	);
 }
+
+/*
+ * As telas de leads da Gerente (task 130.1): Esteira e Lista, ao lado do título. O título deixa de ocupar a sobra, e
+ * quem empurra o resto para a direita são as abas.
+ */
+.dwhub-abas-de-leads {
+	display: flex;
+	flex-shrink: 0;
+	gap: 4px;
+	margin-right: auto;
+	padding: 4px;
+	background: var(--navy-soft);
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-abas-de-leads > a {
+	display: flex;
+	align-items: center;
+	height: 40px;
+	padding: 0 var(--espaco-10);
+	border-radius: 10px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.dwhub-abas-de-leads > a:hover {
+	color: var(--text-primary);
+}
+
+.dwhub-abas-de-leads > a[aria-current="page"] {
+	background: var(--surface);
+	box-shadow: 0 1px 3px #12284c26;
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-cabecalho:has(> .dwhub-abas-de-leads) > .dwhub-cabecalho-copy {
+	flex: 0 1 auto;
+	margin-right: var(--espaco-8);
+}
+
+/* A barra de filtros à direita do título: os chips descem sem tirar o título da linha dos botões, e a folha abre para dentro. */
+@media (min-width: 901px) {
+	.dwhub-cabecalho:has(> .dwhub-barra-de-filtros) {
+		align-items: flex-start;
+	}
+
+	.dwhub-cabecalho:has(> .dwhub-barra-de-filtros) > .dwhub-cabecalho-copy {
+		justify-content: center;
+		min-height: 48px;
+	}
+
+	.dwhub-cabecalho > .dwhub-barra-de-filtros > .dwhub-barra-de-filtros-linha {
+		justify-content: flex-end;
+		padding: 0;
+	}
+
+	.dwhub-cabecalho > .dwhub-barra-de-filtros .dwhub-barra-de-filtros-espaco {
+		display: none;
+	}
+
+	.dwhub-cabecalho > .dwhub-barra-de-filtros .dwhub-barra-de-filtros-segunda {
+		justify-content: flex-end;
+	}
+
+	.dwhub-cabecalho > .dwhub-barra-de-filtros .dwhub-folha-de-filtros {
+		right: 0;
+		left: auto;
+	}
+}
+
+/* Esteira de leads (task 130.1; esboço aprovado na task, sem nó no pen) */
+.dwhub-esteira-resumo {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	margin: 0;
+	padding: var(--espaco-5) 0;
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-esteira-resumo > div {
+	padding: 0 var(--espaco-12);
+}
+
+.dwhub-esteira-resumo > div + div {
+	border-left: 1px solid var(--border-soft);
+}
+
+.dwhub-esteira-resumo dt,
+.dwhub-esteira-resumo dd {
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+.dwhub-esteira-resumo strong {
+	margin-right: 4px;
+	color: var(--text-primary);
+	font-size: var(--texto-11);
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.dwhub-esteira-resumo strong[data-urgente] {
+	color: var(--danger);
+}
+
+/* Cinco colunas na largura toda; abaixo de ~1200 px rolam de lado aqui dentro, e a página não. */
+.dwhub-esteira {
+	--esteira-vao: var(--espaco-8);
+
+	display: grid;
+	grid-template-columns: repeat(5, minmax(220px, 1fr));
+	gap: var(--esteira-vao);
+	overflow-x: auto;
+}
+
+/* `relative`: o texto só do leitor de tela é absoluto, e sem isto alargaria a página fora da rolagem */
+.dwhub-esteira-coluna {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+/* A linha verde vai do limão da marca ao $green ao longo das colunas; cada uma desenha o trecho dela e o vão. */
+.dwhub-esteira-trilho {
+	--trilho-de: color-mix(in srgb, #97d700 var(--limao, 100%), var(--green));
+	--trilho-ate: color-mix(in srgb, #97d700 calc(var(--limao, 100%) - 25%), var(--green));
+
+	position: relative;
+	height: 30px;
+	margin-right: calc(var(--esteira-vao) * -1);
+}
+
+.dwhub-esteira-coluna:nth-child(2) > .dwhub-esteira-trilho {
+	--limao: 75%;
+}
+
+.dwhub-esteira-coluna:nth-child(3) > .dwhub-esteira-trilho {
+	--limao: 50%;
+}
+
+.dwhub-esteira-coluna:nth-child(4) > .dwhub-esteira-trilho {
+	--limao: 25%;
+}
+
+.dwhub-esteira-coluna:last-child > .dwhub-esteira-trilho {
+	margin-right: 0;
+}
+
+.dwhub-esteira-trilho::before {
+	position: absolute;
+	/* entra por baixo da bolinha seguinte, que é redonda e deixaria uma fresta */
+	right: -4px;
+	bottom: 0;
+	left: 9px;
+	height: 5px;
+	background: linear-gradient(to right, var(--trilho-de), var(--trilho-ate));
+	content: "";
+}
+
+.dwhub-esteira-coluna:last-child > .dwhub-esteira-trilho::before {
+	right: 0;
+	left: 86px;
+	background: var(--green);
+	border-radius: 0 3px 3px 0;
+}
+
+.dwhub-esteira-ponto {
+	position: absolute;
+	bottom: -7px;
+	left: 0;
+	width: 18px;
+	height: 18px;
+	background: var(--surface);
+	border: 4px solid var(--trilho-de);
+	border-radius: 50%;
+}
+
+.dwhub-esteira-telhado {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	fill: none;
+	stroke: var(--green);
+	stroke-linejoin: round;
+	stroke-width: 5;
+}
+
+.dwhub-esteira-telhado > .dwhub-esteira-janela {
+	fill: var(--navy);
+	stroke: none;
+}
+
+.dwhub-esteira-coluna > h2 {
+	margin-top: var(--espaco-10);
+	padding: 0 4px;
+	color: var(--navy);
+	font-size: var(--texto-5);
+	font-weight: 700;
+}
+
+.dwhub-esteira-coluna > h2 > strong {
+	margin-left: 4px;
+	color: var(--green-dark);
+	font-size: var(--texto-12);
+	font-weight: 800;
+}
+
+.dwhub-esteira-no-mes {
+	padding: 0 4px;
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+.dwhub-esteira-cartoes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-4);
+	margin: var(--espaco-8) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.dwhub-esteira-cartao {
+	display: flex;
+	flex-direction: column;
+	min-height: 128px;
+	padding: var(--espaco-8);
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+	overflow-wrap: anywhere;
+}
+
+.dwhub-esteira-cartao[data-tom="danger"] {
+	box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.dwhub-esteira-cartao > h3 {
+	font-size: var(--texto-3);
+	font-weight: 700;
+}
+
+.dwhub-esteira-cartao > .dwhub-esteira-situacao {
+	margin-top: 3px;
+	font-size: var(--texto-2);
+}
+
+.dwhub-esteira-cartao[data-tom="danger"] > .dwhub-esteira-situacao {
+	color: var(--danger);
+}
+
+.dwhub-esteira-cartao[data-tom="warn"] > .dwhub-esteira-situacao {
+	color: var(--warn-dark);
+}
+
+.dwhub-esteira-cartao[data-tom="green"] > .dwhub-esteira-situacao {
+	color: var(--green-dark);
+}
+
+.dwhub-esteira-rodape {
+	display: flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	/* a altura do círculo mais o respiro: a origem fica na mesma linha com e sem corretor */
+	min-height: 38px;
+	margin-top: auto;
+	padding-top: var(--espaco-2);
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+}
+
+.dwhub-esteira-rodape > svg {
+	flex-shrink: 0;
+}
+
+.dwhub-esteira-origem {
+	flex: 1;
+	min-width: 0;
+}
+
+.dwhub-esteira-coluna > .dwhub-esteira-vazia {
+	margin-top: var(--espaco-8);
+	padding: var(--espaco-12) var(--espaco-8);
+	border: 1px dashed var(--border);
+	border-radius: var(--radius-card);
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+	text-align: center;
+}
+
+.dwhub-esteira-mais {
+	align-self: flex-start;
+	min-height: 40px;
+	padding: 0 4px;
+	background: transparent;
+	border: 0;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: var(--texto-2);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.dwhub-esteira-mais:hover {
+	color: var(--text-primary);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+/* o anel para dentro: a área que rola cortaria o de fora na primeira coluna */
+.dwhub-esteira-mais:focus-visible {
+	outline-offset: -2px;
+}

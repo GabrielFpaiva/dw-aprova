@@ -185,3 +185,45 @@ export function origemDoCartao({ anuncio, campanha, canal }: CartaoLido['origem'
 	const titulo = anuncio?.replace(/^\d+\s*(·\s*|$)/, '')
 	return titulo || campanha || rotuloDaOrigem(canal) || 'Origem não informada'
 }
+
+/** `danger` só do vencido; `warn` espera alguém; `green` deu certo. */
+export type TomDoCartao = 'danger' | 'warn' | 'green'
+
+/** O cartão como a tela o desenha. */
+export interface CartaoNaTela {
+	id: string
+	nome: string
+	situacao: string
+	tom?: TomDoCartao
+	origem: string
+	/** Escolhe o ícone. */
+	tipoDaOrigem: 'ANUNCIO' | 'INDICACAO' | 'PLANTAO_LOJA' | 'OUTRA'
+	/** O nome inteiro; a tela mostra as iniciais. */
+	corretor: string | null
+}
+
+const ETAPAS_QUE_ESPERAM = ['SIMULACAO', 'AGUARDANDO_ASSINATURA', 'INCONFORME']
+
+function tomDoCartao({ parado, motivo, etapa }: CartaoLido): TomDoCartao | undefined {
+	if (parado) return 'danger'
+	if (motivo === 'ASSINOU') return 'green'
+	if (motivo === 'ESPERA_ACEITE' || motivo === 'FALTAM_DOCUMENTOS') return 'warn'
+	if (motivo !== 'PROCESSO' || !etapa) return undefined
+	if (etapa === 'CONFORME') return 'green'
+	return ETAPAS_QUE_ESPERAM.includes(etapa) ? 'warn' : undefined
+}
+
+export function cartaoNaTela(c: CartaoLido, agora: Date): CartaoNaTela {
+	const { canal } = c.origem
+	const origem = origemDoCartao(c.origem)
+	const doCanal = origem === origemDoCartao({ canal, campanha: null, anuncio: null })
+	return {
+		id: c.id,
+		nome: c.nome,
+		situacao: textoDoCartao(c, agora),
+		tom: tomDoCartao(c),
+		origem,
+		tipoDaOrigem: !doCanal ? 'ANUNCIO' : canal === 'INDICACAO' || canal === 'PLANTAO_LOJA' ? canal : 'OUTRA',
+		corretor: c.corretor?.nome ?? null,
+	}
+}

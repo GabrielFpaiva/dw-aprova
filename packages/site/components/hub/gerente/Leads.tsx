@@ -46,6 +46,7 @@ import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
+import { AbasDeLeads } from './AbasDeLeads'
 import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
@@ -388,7 +389,9 @@ function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProp
 		: undefined
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
-			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA} />
+			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA}>
+				<AbasDeLeads ativa="lista" />
+			</Cabecalho>
 			{null}
 			{null}
 			<BarraDeFiltros
@@ -514,6 +517,7 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 			}}
 		>
 			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA}>
+				<AbasDeLeads ativa="lista" />
 				{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
 				<Link className="dwhub-cabecalho-atalho" href="/dwhub/follow-ups">
 					Follow-up mensal
