@@ -118,7 +118,7 @@ describe('AvisoAoResponsavel (D-15)', () => {
 			'pediu_pessoa',
 		)
 		expect(corpo()).toContain('O lead está na fila do Gerente')
-		expect(corpo()).toContain('/dwhub/leads')
+		expect(corpo()).toContain('/dwhub/leads/lista')
 
 		email.enviados.length = 0
 		email.entregues.length = 0
