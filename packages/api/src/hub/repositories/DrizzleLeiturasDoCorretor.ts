@@ -54,6 +54,7 @@ import {
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
 import { lerPagina, ordemPelaEntrada, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
+import { PROXIMO_CONTATO, podeLiberar } from './reguaDoLead'
 
 /**
  * As consultas das telas do corretor (B01–B10), fora de `DrizzleLeiturasDoHub` pela mesma razão
@@ -409,38 +410,6 @@ export async function visaoGeralDoCorretor(
 		},
 		fila: fila.slice(0, LINHAS_DA_FILA),
 	}
-}
-
-/**
- * Para onde "Registrar" move o lead, um passo por vez. `EM_AVALIACAO` e `RECUPERADO` não têm
- * destino: o primeiro só sai por liberação ou encerramento, e o segundo é terminal.
- */
-const PROXIMO_CONTATO: Record<EstadoNaFilaDoCorretor, EstadoNaFilaDoCorretor | null> = {
-	NOVO: 'CONTATO_PENDENTE',
-	CONTATO_PENDENTE: 'CONTATO_REALIZADO',
-	CONTATO_REALIZADO: 'EM_AVALIACAO',
-	EM_AVALIACAO: null,
-	RECUPERADO: null,
-	SEM_POSSIBILIDADE: 'CONTATO_PENDENTE',
-}
-
-/** As jornadas que o `LiberarContinuacao` destrava: a bloqueada pelo bureau e a parada no CPF (task 58). */
-const JORNADA_A_LIBERAR: ReadonlySet<string> = new Set(['BLOQUEADO_CORRETOR', 'CPF_INFORMADO'])
-
-/**
- * Liberar (task 18) só aparece onde há o que liberar: a jornada bloqueada pelo bureau (antes da task 58)
- * ou parada em `CPF_INFORMADO`, que o `LiberarContinuacao` destrava. Desde a task 60 todo cliente nasce
- * com lead e o lead vivo não segura a negociação: sem jornada (o Hub não cria; o app cria na verificação do
- * código desde a task 29, frente 3) liberar não destrava nada, e a rota responde `NADA_A_LIBERAR` (review da
- * #183). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a fila antes.
- */
-function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): boolean {
-	return (
-		estado !== 'SEM_POSSIBILIDADE' &&
-		estado !== 'RECUPERADO' &&
-		jornada !== null &&
-		JORNADA_A_LIBERAR.has(jornada)
-	)
 }
 
 /**
@@ -1144,8 +1113,10 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		registrada_em: string | null
 		tem_pdf: boolean | null
 		data_simulacao: string | null
+		enviado: boolean
 	}>(sql`
 		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente,
+			p.enviado_em is not null as enviado,
 			u.whatsapp as correspondente_whatsapp, s.parcela_estimada, s.entrada,
 			s.id as simulacao_id, s.registrada_em, s.pdf_chave is not null as tem_pdf, s.data_simulacao::text as data_simulacao
 		from processo_caixa p
@@ -1217,6 +1188,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 					correspondente: p.correspondente,
 					correspondenteWhatsapp: p.correspondente_whatsapp,
 					etapa: p.etapa,
+					enviado: p.enviado === true,
 					parcelaEstimada: p.parcela_estimada,
 					entrada: p.entrada,
 					atualizadoEm: data(p.atualizado_em) as Date,

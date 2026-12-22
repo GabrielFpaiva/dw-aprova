@@ -1,5 +1,9 @@
 export type DomainErrors =
 	| 'TRANSICAO_INVALIDA'
+	/** O "Avançar para…" da gerente: o lead está fora do atendimento (recuperado, sem possibilidade). */
+	| 'FORCAR_DE_ETAPA_ENCERRADA'
+	/** O "Avançar para…" da gerente: o destino não é etapa do atendimento, ou é a atual. */
+	| 'ETAPA_DE_DESTINO_INVALIDA'
 	| 'MOTIVO_OBRIGATORIO'
 	| 'LIBERACAO_EXIGE_MOTIVO'
 	/** O lead da captura sem nome ou sem telefone (task 60): sem CPF, o contato é tudo o que ele tem. */

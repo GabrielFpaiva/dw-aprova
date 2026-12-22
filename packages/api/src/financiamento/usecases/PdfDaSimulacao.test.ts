@@ -89,11 +89,15 @@ describe('financiamento · o PDF da simulação', () => {
 			expect(evento).toMatchObject({ entidade: 'processo_caixa', entidadeId: processoId, dados: {} })
 		})
 		/** Task 66 (decisão 8 da reunião de 29/09): o corretor simula na carteira dele. */
-		it('o correspondente e o corretor da negociação; outro de cada um não acha o processo, e o Gerente não simula', async () => {
+		/** A gerente simula no lugar do correspondente desde 21/12; o Financeiro, não. */
+		it('o correspondente e o corretor da negociação; outro de cada um não acha o processo, e o Financeiro não simula', async () => {
 			expect((await iniciar(corretor)).chave).toStartWith(`simulacao/${processoId}/`)
 			expect((await erroDe(iniciar(outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
 			expect((await erroDe(iniciar(outroCorretor))).message).toContain('PROCESSO_NAO_ENCONTRADO')
-			expect((await erroDe(iniciar(gerente))).message).toContain('NAO_AUTORIZADO')
+			expect(
+				(await erroDe(iniciar({ usuario: { ...gerente.usuario, papel: Papel.FINANCEIRO } }))).message,
+			).toContain('NAO_AUTORIZADO')
+			expect((await iniciar(gerente)).chave).toStartWith(`simulacao/${processoId}/`)
 		})
 		it('pelo corretor, o evento guarda o papel dele', async () => {
 			await iniciar(corretor)
@@ -193,7 +197,9 @@ describe('financiamento · o PDF da simulação', () => {
 			expect((await ler(chave, corretor)).campos).toEqual({ valorUnidade: valores.valorUnidade })
 			expect((await erroDe(ler(chave, outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
 			expect((await erroDe(ler(chave, outroCorretor))).message).toContain('PROCESSO_NAO_ENCONTRADO')
-			expect((await erroDe(ler(chave, gerente))).message).toContain('NAO_AUTORIZADO')
+			expect(
+				(await erroDe(ler(chave, { usuario: { ...gerente.usuario, papel: Papel.FINANCEIRO } }))).message,
+			).toContain('NAO_AUTORIZADO')
 			expect(leitor.lidos).toHaveLength(1)
 		})
 	})

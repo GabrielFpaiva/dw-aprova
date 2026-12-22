@@ -56,6 +56,12 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 */
 	'CARTEIRA_RECEBIDA',
 	/**
+	 * A gerente fez algo que era do corretor ou do correspondente do caso (pedido da Jhulyenne, 21/12): uma ação no
+	 * lugar deles, ou o "Avançar para…"/"Voltar para…" de uma etapa. Os dois são avisados sempre (decisão do Cauet).
+	 * Desligável como os outros.
+	 */
+	'ACAO_DA_GERENTE',
+	/**
 	 * A distribuição automática (08/12/2026): o corretor que aceitou o lead e não registrou o primeiro contato no prazo é
 	 * cobrado, e com o prazo maior a gerente é avisada. Sai na hora (`TIPOS_SO_NA_HORA`).
 	 */

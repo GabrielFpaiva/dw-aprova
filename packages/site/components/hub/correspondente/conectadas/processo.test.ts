@@ -77,6 +77,18 @@ describe('hub · C02 complemento das etapas', () => {
 		).toBe('protocolo 2026-0841')
 	})
 
+	/** Revisão da #441: o envio que a gerente registrou por fora vem com a data, sem protocolo e sem banco. */
+	it('documentação enviada por fora, sem protocolo nem banco: diz que falta o protocolo, sem quebrar', () => {
+		const porFora = lido('EM_ANALISE', { desdeEm: null, ultimoRetornoEm: null })
+		porFora.complemento.envio = {
+			protocolo: null,
+			enviadoEm: new Date('2026-09-18T09:00:00-03:00'),
+			banco: null,
+			bancoNome: null,
+		}
+		expect(complementosDasEtapas(porFora, AGORA).DOCUMENTACAO_ENVIADA).toBe('sem protocolo')
+	})
+
 	/** Achado do percurso de 29/09: "sem resposta há 0 dias" no dia em que entrou em análise. */
 	it('em análise desde hoje: "sem resposta desde hoje"', () => {
 		const c = complementosDasEtapas(

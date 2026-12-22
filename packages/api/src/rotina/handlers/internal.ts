@@ -11,7 +11,7 @@ import { exigirTokenDeRotina } from './token'
 /**
  * As chamadas do `pg_cron`: a rotina das 8 h e o reenvio a cada 15 minutos (migration 0017), os
  * avisos de visita a cada 10 (migration 0021), e a reconsulta de crédito a cada 30 (migration
- * 0030), e a distribuição automática dos leads a cada minuto, só ligada (migration 0086). Não há sessão — o que protege é o token. Os usecases declaram `sistema`, então nem uma
+ * 0030), e a distribuição automática dos leads a cada minuto, só ligada (migration 0087). Não há sessão — o que protege é o token. Os usecases declaram `sistema`, então nem uma
  * sessão válida do Hub os executa sem ele.
  */
 export const rotasInternas: RouteRegistrar = rota => {

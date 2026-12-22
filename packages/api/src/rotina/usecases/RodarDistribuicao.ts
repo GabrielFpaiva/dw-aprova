@@ -44,7 +44,7 @@ type Contagem = z.infer<typeof RodarDistribuicaoOutputSchema>
 
 /**
  * A distribuição automática dos leads (desenho aprovado pelo Gabriel em 08/12/2026), a cada minuto (`pg_cron`, migration
- * 0086). O cron só chama a API com a distribuição ligada; desligada, esta rotina não faz nada.
+ * 0087). O cron só chama a API com a distribuição ligada; desligada, esta rotina não faz nada.
  *
  * **Por que a cada minuto.** O prazo de cada corretor é de minutos (5, na proposta). A rotina de 15 em 15 deixaria o
  * lead parado até 15 minutos depois de cada expiração; com 1 minuto, o atraso máximo é de 1 minuto.

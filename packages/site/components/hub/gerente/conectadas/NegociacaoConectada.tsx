@@ -14,10 +14,13 @@ import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
+import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
+import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
 import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeForcarEtapa } from '../../DialogoDeForcarEtapa'
 import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
 import { CancelarNegociacao, ManterVenda } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -74,6 +77,12 @@ interface DetalheLido {
 	} | null
 	/** O aviso de desistência ainda não tratado (task 35); nulo sem ele, e a API de antes não manda o campo. */
 	avisoDeDesistencia?: AvisoPendente | null
+	/** A etapa crua, para o "Avançar para…" (21/12). */
+	etapa?: string
+	/** O processo da Caixa, para o "Ver processo da Caixa" (21/12); nulo sem processo. */
+	financiamento?: { processoId: string } | null
+	/** Os destinos do forçar que a API aceita (21/12); a API de antes não manda. */
+	forcar?: DestinosDoForcar
 }
 
 /** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
@@ -116,6 +125,10 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const registro = useRegistrarFinanceiro(leitura.recarregar)
+	/** O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12). */
+	const forcar = useForcarEtapa('negociacao', id, leitura.recarregarComResultado, texto =>
+		setDepois({ tom: 'ok', texto, chave: Date.now() }),
+	)
 	const { limparAviso } = registro
 	/** O aviso verde é um só na tela (um `role="status"`): o do registro ou o do cancelamento. */
 	const semAvisoNenhum = useCallback(() => {
@@ -139,6 +152,22 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			? proximoPasso(financeiro.etapa)
 			: null
 	const subtitulo = `${n.cliente} · ${n.unidade}`
+	const destinos = leitura.dados.forcar ?? { avancar: [], voltar: [] }
+	/** Um diálogo e um aviso por vez, como no cancelar. */
+	const abrirForcar = (direcao: 'AVANCAR' | 'VOLTAR') => () => {
+		registro.fechar()
+		registro.limparAviso()
+		setCancelando(false)
+		setMantendo(null)
+		setDepois(null)
+		// a etapa que a tela mostra vai no corpo: a API recusa se ela já for outra (revisão da #441)
+		if (leitura.dados.etapa)
+			forcar.abrir(direcao, {
+				de: leitura.dados.etapa,
+				pedemEnvio: destinos.pedemEnvio ?? [],
+				avisados: destinos.avisados ?? [],
+			})
+	}
 
 	/**
 	 * Task 35: mantém a venda depois do aviso; fecha com a A06 relida, já sem o aviso e sem o botão. Leva o
@@ -236,6 +265,13 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				],
 			}}
 			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
+			aoAvancarPara={destinos.avancar.length > 0 ? abrirForcar('AVANCAR') : undefined}
+			aoVoltarPara={destinos.voltar.length > 0 ? abrirForcar('VOLTAR') : undefined}
+			processoHref={
+				leitura.dados.financiamento
+					? `/dwhub/financiamentos/${leitura.dados.financiamento.processoId}`
+					: undefined
+			}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			avisoDeDesistencia={textoDoAvisoPendente(leitura.dados.avisoDeDesistencia)}
 			podeManter={n.situacao === 'CONTRATO_ASSINADO' && Boolean(leitura.dados.avisoDeDesistencia)}
@@ -305,6 +341,25 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						aoMudarMotivo={setMotivo}
 						aoVoltar={() => setCancelando(false)}
 						aoConfirmar={cancelar}
+					/>
+				) : null,
+				forcar.direcao && leitura.dados.etapa ? (
+					<DialogoDeForcarEtapa
+						key="forcar"
+						entidade="negociacao"
+						id={id}
+						subtitulo={subtitulo}
+						direcao={forcar.direcao}
+						de={forcar.contexto?.de ?? leitura.dados.etapa}
+						destinos={forcar.direcao === 'AVANCAR' ? destinos.avancar : destinos.voltar}
+						pedemEnvio={forcar.contexto?.pedemEnvio}
+						avisados={forcar.contexto?.avisados ?? []}
+						digitado={forcar.digitado}
+						salvando={forcar.salvando}
+						erro={forcar.erro}
+						aoMudar={forcar.mudar}
+						aoCancelar={forcar.fechar}
+						aoSalvar={forcar.salvar}
 					/>
 				) : null,
 				// some com a ação: a releitura que tirou o registro (etapa andou, negociação cancelada) o fecha

@@ -1,11 +1,14 @@
 import { avisoPendente } from '@conducao/repositories'
 import { mascararCpf, mesCivil } from '@hub/objects'
-import { type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
+import { destinosDoForcarDoLead, podeEncerrarSemPossibilidade } from '@lead/entities'
+import { type EstadoLead, type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
 import { REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
+import { avisadosPelaGerente } from '@shared/notificacao/regras'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
 import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
 import {
@@ -25,6 +28,7 @@ import {
 	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
 import { lerPagina, ordemPelaEntrada, POR_PAGINA_DE_LEADS_E_CLIENTES } from './paginacao'
+import { PROXIMO_CONTATO, podeLiberar } from './reguaDoLead'
 
 /** Onde a A15 conta "vence em até 3 dias": a visão geral mostra os mesmos pedidos. */
 const URGENTE_EM_DIAS = 3
@@ -191,6 +195,8 @@ export async function leadsDoGerente(
 		delegada_a: string | null
 		sugestao_id: string | null
 		sugestao_nome: string | null
+		jornada: string | null
+		por_fora: boolean | null
 	}
 	const consulta = sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
@@ -202,7 +208,12 @@ export async function leadsDoGerente(
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
 			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
-			sugestao.id as sugestao_id, sugestao.nome as sugestao_nome
+			sugestao.id as sugestao_id, sugestao.nome as sugestao_nome,
+			-- o "Liberar" que a gerente faz no lugar do corretor (21/12): a jornada travada, como na B02
+			(select j.estado::text from jornada j where j.cliente_id = l.cliente_id limit 1) as jornada,
+			-- a etapa de agora veio do "Avançar para…" da gerente, sem outro evento do lead depois (21/12)
+			(select e.acao = 'forcar_etapa' and e.dados ->> 'direcao' = 'AVANCAR' from evento_auditoria e
+				where e.entidade = 'lead' and e.entidade_id = l.id order by e.em desc limit 1) as por_fora
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
@@ -320,6 +331,20 @@ export async function leadsDoGerente(
 		order by u.nome, u.id
 	`)
 
+	/**
+	 * Quem o forçar e o "fazer no lugar" avisam em cada linha, pela conta da derivação (revisão da #441): a página tem
+	 * no máximo 10 leads.
+	 */
+	const avisados = await Promise.all(
+		rows.map(l =>
+			avisadosPelaGerente(
+				{ entidade: 'lead', entidadeId: l.id, clienteId: l.cliente_id },
+				gerenteId,
+				db as unknown as Transaction,
+			),
+		),
+	)
+
 	return {
 		indicadores: {
 			naFila: numero('naFila'),
@@ -339,7 +364,7 @@ export async function leadsDoGerente(
 		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
 		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
 		pagina: lida,
-		leads: rows.map(l => ({
+		leads: rows.map((l, i) => ({
 			id: l.id,
 			clienteId: l.cliente_id,
 			cliente: l.cliente ?? 'Cliente sem nome',
@@ -369,6 +394,15 @@ export async function leadsDoGerente(
 					: null,
 			// o envio da distribuição não barra: a gerente tira o lead dela na hora (decisão de 22/12, review da #439)
 			podeEnviar: l.envio_situacao !== 'AGUARDANDO' || Boolean(l.envio_automatico),
+			proximoContato: PROXIMO_CONTATO[l.estado],
+			podeEncerrar: podeEncerrarSemPossibilidade(l.estado as EstadoLead),
+			podeLiberar: podeLiberar(l.estado, l.jornada),
+			forcar: {
+				...destinosDoForcarDoLead(l.estado as EstadoLead),
+				pedemEnvio: [],
+				avisados: avisados[i] ?? [],
+			},
+			porFora: Boolean(l.por_fora),
 			podeVincular: l.cliente_id === null && l.envio_situacao !== 'AGUARDANDO',
 			mesmoWhatsApp: l.sugestao_id
 				? { clienteId: l.sugestao_id, nome: l.sugestao_nome ?? 'Cliente sem nome' }

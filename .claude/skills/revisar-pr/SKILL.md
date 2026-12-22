@@ -280,6 +280,27 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   pai antes de contar, com a mesma trava de quem grava a filha. E quem esperava essa trava acorda sem o pai: abre outro,
   em vez de falhar. Teste os dois lados da corrida. *D-32 na #419, `ApagarMensagensAntigas` × `ReceberMensagem`.*
 
+- **Direção tirada da linha do banco, e não da tela.** O "Avançar para…" mandava só o destino; a API comparava com a
+  etapa gravada, e a tela velha (C02 aberta em "Análise de crédito", o processo já em "Documentação enviada") pedia um
+  avanço que virava volta e apagava aceite, formulário, assinado, envio e protocolo. Toda ação que muda de estado por
+  "ir para X" manda o estado que a tela mostrava (`de`) e a intenção (`direcao`), e a API confere os dois depois da
+  trava (409 `ETAPA_MUDOU`), em cada entidade irmã (lead, negociação, processo). *Revisão da #441, `ForcarEtapa`.*
+- **Atalho que salta o passo e deixa um dado que nunca se completa.** O avanço forçado pulava o envio ao banco sem
+  nada gravado, e nenhuma tela completava o protocolo depois. Liste o que cada passo pulado grava e decida, com quem
+  decide o produto, o que o atalho grava sozinho e o que fica para depois; o que fica para depois precisa de caminho
+  de escrita (com auditoria) e de ação na tela. Confira os `CHECK`s que o dado incompleto fere, e o caminho indireto
+  (a negociação que avança até o contrato). Na #441 o Gabriel decidiu: a data é a de agora, o protocolo é opcional e
+  se completa por `RegistrarProtocoloDoEnvio`, e banco não se pede nem se inventa. *Revisão da #441.*
+- **Volta que esquece a regra que o desfazer normal dispara.** O "Refazer simulação" obriga simulação nova antes do
+  aceite (#215); a volta forçada à simulação não, e a simulação antiga passava. E sair de "Não está em conformidade"
+  com correção aberta a escondia, e a conformidade seguia recusando. Para cada atalho de volta, procure as regras que
+  olham "a última ação foi X" ou "há Y aberto" e decida se o atalho conta como X ou se recusa com Y aberto.
+  *Revisão da #441, `ultimaAcaoEntre` e `CORRECAO_EM_ABERTO`.*
+- **Marca derivada de evento, sem recorte nem desfazer.** "Feito por fora" vinha do evento de avanço filtrado por
+  cliente: passava a outra negociação dele e ficava depois da volta. A marca que sai da auditoria filtra pela
+  entidade (`entidade_id`), não pelo cliente, e ignora o evento que um evento posterior desfez. *Revisão da #441,
+  jornada da A06.*
+
 ### 2. A mesma regra em dois lugares
 
 - **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
@@ -467,6 +488,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
+- **Usecase aninhado que avisa por conta própria.** O "Avançar para…" da negociação chamava o `AbrirProcessoCaixa.execute`,
+  cujo evento também gerava o aviso da gerente ("abriu o processo"), e o corretor e o correspondente recebiam dois avisos
+  pela mesma ação. Quem chama outro usecase dentro da sua ação confere os avisos que o evento de dentro deriva; o de dentro
+  entra por uma porta interna que marca o evento (`peloForcar`), e a regra o cala. O contrário também: o efeito que o atalho
+  reproduz (abrir o financeiro) leva o aviso do caminho normal ("Venda pronta para o financeiro"). *Revisão antes da PR de
+  `feat/gerente-avanca-etapas`, `ForcarEtapa` × `avisoDaGerente` e `financeiroPeloForcar`.*
 - **Aviso cujo próximo passo é do próprio autor.** O aviso da pré-análise órfã vai aos Gerentes, e só
   um Gerente desativa o correspondente ou troca o papel dele: o filtro do autor no `derivar` apagava o
   único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação
@@ -526,6 +553,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   vencido de um lead que já tinha virado negociação ou sido encerrado: o corretor era pausado por não aceitar o que a API
   recusaria. Toda régua de "não respondeu" separa o que ele podia ter feito; o envio encerrado por outra pessoa (a gerente
   que tirou o lead) também não é falha dele. *Review do Gabriel na #439, item 3, `perdeuSeguidos`.*
+
+- **Aviso genérico que toma a vaga do próprio.** A gerente agindo no lugar de alguém gerava `ACAO_DA_GERENTE`; com a
+  regra de um aviso por pessoa e o genérico na frente, a inconformidade chegava ao corretor como "registrou a
+  conformidade" e a devolução sem documento nem motivo. O aviso próprio da ação vem primeiro e guarda tipo, texto e
+  destino; o genérico só vai a quem a ação não avisa. Teste o conteúdo que chega a cada pessoa, não só quantos.
+  *Revisão da #441, `derivarNotificacoes`.*
+- **Papel novo liberado na escrita e esquecido na leitura e na página.** A gerente podia aprovar documento pela API,
+  mas a C03 só abria para o correspondente e a leitura dela recusava; e atribuir correspondente ao processo sem
+  origem não tinha tela (a redistribuição só era chamada por `origemId`). Quando um papel ganha uma ação, percorra o
+  caminho inteiro pela tela: a página (`ExigePapel`), a leitura que ela chama, o menu e o botão que leva até ali.
+  Faça o percurso completo do papel novo no caso sem o papel antigo (sem correspondente). *Revisão da #441.*
 
 ### 3. Estado assíncrono na tela
 
@@ -940,6 +978,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   rotina que ocupa um recurso precisa de uma saída na hora para quem tem a palavra final, e quem perde o recurso recebe o
   motivo (`ENVIO_RETIRADO`, não "o prazo acabou"). Confira os dois lados da corrida (aceite × envio dela). *Review do
   Gabriel na #439, item 1, `EnviarLead.retirarDaDistribuicao`.*
+
+- **Aviso que diz quem foi avisado sem saber.** "O corretor e o correspondente foram avisados" no processo sem
+  correspondente, e no lead. A tela diz só quem a API de fato avisa: a leitura manda a lista (`avisados`, pela mesma
+  função que a notificação usa, sem o autor e sem inativos), e o texto sai dela; sem ninguém, não promete nada.
+  *Revisão da #441, `DialogoDeForcarEtapa` e os avisos da C02.*
 
 ### 5. CSS e layout
 

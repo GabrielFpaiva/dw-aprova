@@ -593,8 +593,15 @@
     {
       "idx": 86,
       "version": "7",
-      "when": 1797875386690,
-      "tag": "0086_distribuicao_automatica",
+      "when": 1797875639439,
+      "tag": "0086_acao_da_gerente",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797959454478,
+      "tag": "0087_distribuicao_automatica",
       "breakpoints": true
     }
   ]

@@ -142,7 +142,7 @@ describe('rotinas · constraints', () => {
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)
 		expect(jobs.rows).toEqual([
-			// a distribuição automática dos leads (0086): a cada minuto, e só chama a API com a distribuição ligada
+			// a distribuição automática dos leads (0087): a cada minuto, e só chama a API com a distribuição ligada
 			{ jobname: 'dw-distribuicao-de-leads', schedule: '* * * * *' },
 			{ jobname: 'dw-lembretes-de-visita', schedule: '*/10 * * * *' },
 			{ jobname: 'dw-reconsulta-de-credito', schedule: '*/30 * * * *' },
@@ -151,7 +151,7 @@ describe('rotinas · constraints', () => {
 		])
 	})
 
-	/** A distribuição automática (0086) nasce desligada, e o job dela não chama a API enquanto estiver. */
+	/** A distribuição automática (0087) nasce desligada, e o job dela não chama a API enquanto estiver. */
 	cron.it('o job da distribuição só chama a API com a distribuição ligada', async () => {
 		const jobs = await db.execute<{ command: string }>(
 			sql`select command from cron.job where jobname = 'dw-distribuicao-de-leads'`,

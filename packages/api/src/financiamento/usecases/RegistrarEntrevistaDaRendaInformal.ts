@@ -27,7 +27,7 @@ const RENDAS_COM_ENTREVISTA: ReadonlySet<string> = new Set([TipoRenda.INFORMAL, 
 export class RegistrarEntrevistaDaRendaInformal extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_entrevista_da_renda_informal'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

@@ -1,5 +1,5 @@
 {
-  "id": "bd78c246-6c0c-407b-b444-eeb61be30c17",
+  "id": "1a8c7061-a940-432f-b543-5532a5d1c133",
   "prevId": "1de1c7eb-3725-4f45-b0bc-a1a16732f53a",
   "version": "7",
   "dialect": "postgresql",
@@ -1861,7 +1861,7 @@
           "name": "enviado_por",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "enviada_em": {
           "name": "enviada_em",
@@ -2242,269 +2242,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.distribuicao_de_leads": {
-      "name": "distribuicao_de_leads",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "ligada": {
-          "name": "ligada",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "ligada_em": {
-          "name": "ligada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "prazo_do_aceite_minutos": {
-          "name": "prazo_do_aceite_minutos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 5
-        },
-        "tentativas": {
-          "name": "tentativas",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 3
-        },
-        "abre_as": {
-          "name": "abre_as",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 8
-        },
-        "fecha_as": {
-          "name": "fecha_as",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 20
-        },
-        "cobranca_minutos": {
-          "name": "cobranca_minutos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 60
-        },
-        "aviso_a_gerente_minutos": {
-          "name": "aviso_a_gerente_minutos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 180
-        },
-        "perdidos_para_pausar": {
-          "name": "perdidos_para_pausar",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 2
-        },
-        "sem_ninguem_minutos": {
-          "name": "sem_ninguem_minutos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 10
-        },
-        "atualizada_em": {
-          "name": "atualizada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizada_por": {
-          "name": "atualizada_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "distribuicao_de_leads_atualizada_por_usuario_id_fk": {
-          "name": "distribuicao_de_leads_atualizada_por_usuario_id_fk",
-          "tableFrom": "distribuicao_de_leads",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "atualizada_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "distribuicao_de_leads_linha_unica": {
-          "name": "distribuicao_de_leads_linha_unica",
-          "value": "\"distribuicao_de_leads\".\"id\" = 1"
-        },
-        "distribuicao_de_leads_ligada_tem_data": {
-          "name": "distribuicao_de_leads_ligada_tem_data",
-          "value": "not \"distribuicao_de_leads\".\"ligada\" or \"distribuicao_de_leads\".\"ligada_em\" is not null"
-        },
-        "distribuicao_de_leads_numeros": {
-          "name": "distribuicao_de_leads_numeros",
-          "value": "\"distribuicao_de_leads\".\"prazo_do_aceite_minutos\" between 1 and 120 and \"distribuicao_de_leads\".\"tentativas\" between 1 and 20 and \"distribuicao_de_leads\".\"cobranca_minutos\" between 1 and 1440 and \"distribuicao_de_leads\".\"aviso_a_gerente_minutos\" > \"distribuicao_de_leads\".\"cobranca_minutos\" and \"distribuicao_de_leads\".\"aviso_a_gerente_minutos\" <= 2880 and \"distribuicao_de_leads\".\"perdidos_para_pausar\" between 1 and 20 and \"distribuicao_de_leads\".\"sem_ninguem_minutos\" between 1 and 240"
-        },
-        "distribuicao_de_leads_horario": {
-          "name": "distribuicao_de_leads_horario",
-          "value": "\"distribuicao_de_leads\".\"abre_as\" between 0 and 23 and \"distribuicao_de_leads\".\"fecha_as\" between 1 and 24 and \"distribuicao_de_leads\".\"abre_as\" < \"distribuicao_de_leads\".\"fecha_as\""
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.distribuicao_do_lead": {
-      "name": "distribuicao_do_lead",
-      "schema": "",
-      "columns": {
-        "lead_id": {
-          "name": "lead_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entrou_em": {
-          "name": "entrou_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "desfecho": {
-          "name": "desfecho",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "encerrada_em": {
-          "name": "encerrada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "envio_aceito_id": {
-          "name": "envio_aceito_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cobrado_em": {
-          "name": "cobrado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gerente_avisada_em": {
-          "name": "gerente_avisada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cobranca_encerrada_em": {
-          "name": "cobranca_encerrada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "distribuicao_do_lead_aberta_idx": {
-          "name": "distribuicao_do_lead_aberta_idx",
-          "columns": [
-            {
-              "expression": "entrou_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"distribuicao_do_lead\".\"desfecho\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "distribuicao_do_lead_cobranca_idx": {
-          "name": "distribuicao_do_lead_cobranca_idx",
-          "columns": [
-            {
-              "expression": "encerrada_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"distribuicao_do_lead\".\"desfecho\" = 'ACEITO' and \"distribuicao_do_lead\".\"cobranca_encerrada_em\" is null and \"distribuicao_do_lead\".\"gerente_avisada_em\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "distribuicao_do_lead_lead_id_lead_id_fk": {
-          "name": "distribuicao_do_lead_lead_id_lead_id_fk",
-          "tableFrom": "distribuicao_do_lead",
-          "tableTo": "lead",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "distribuicao_do_lead_envio_aceito_id_envio_de_lead_id_fk": {
-          "name": "distribuicao_do_lead_envio_aceito_id_envio_de_lead_id_fk",
-          "tableFrom": "distribuicao_do_lead",
-          "tableTo": "envio_de_lead",
-          "columnsFrom": [
-            "envio_aceito_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "distribuicao_do_lead_desfecho_valido": {
-          "name": "distribuicao_do_lead_desfecho_valido",
-          "value": "\"distribuicao_do_lead\".\"desfecho\" is null or \"distribuicao_do_lead\".\"desfecho\" in ('ACEITO', 'DEVOLVIDO', 'MANUAL', 'FORA_DA_FILA')"
-        },
-        "distribuicao_do_lead_desfecho_tem_data": {
-          "name": "distribuicao_do_lead_desfecho_tem_data",
-          "value": "(\"distribuicao_do_lead\".\"desfecho\" is null) = (\"distribuicao_do_lead\".\"encerrada_em\" is null)"
-        }
-      },
       "isRLSEnabled": true
     },
     "public.empreendimento": {
@@ -3282,17 +3019,9 @@
           "name": "processo_caixa_encerramento_check",
           "value": "(\"processo_caixa\".\"etapa\" in ('DOCUMENTOS_RECEBIDOS', 'ANALISE_CREDITO', 'SIMULACAO', 'AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME')) = (\"processo_caixa\".\"encerrado_em\" is null)"
         },
-        "processo_caixa_envio_check": {
-          "name": "processo_caixa_envio_check",
-          "value": "(\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"protocolo\" is not null) and (\"processo_caixa\".\"protocolo\" is null or length(trim(\"processo_caixa\".\"protocolo\")) > 0)"
-        },
         "processo_caixa_banco_check": {
           "name": "processo_caixa_banco_check",
           "value": "\"processo_caixa\".\"banco\" is null or \"processo_caixa\".\"banco\" in ('CAIXA', 'BANCO_DO_BRASIL', 'BRADESCO', 'ITAU', 'SANTANDER')"
-        },
-        "processo_caixa_banco_no_envio_check": {
-          "name": "processo_caixa_banco_no_envio_check",
-          "value": "\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"banco\" is not null"
         },
         "processo_caixa_credito_check": {
           "name": "processo_caixa_credito_check",
@@ -6761,24 +6490,6 @@
           "notNull": true,
           "default": true
         },
-        "distribuicao_pausada_em": {
-          "name": "distribuicao_pausada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "distribuicao_pausada_ate": {
-          "name": "distribuicao_pausada_ate",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "distribuicao_pausada_por": {
-          "name": "distribuicao_pausada_por",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "creci": {
           "name": "creci",
           "type": "varchar(20)",
@@ -6860,10 +6571,6 @@
         "usuario_cpf_so_digitos": {
           "name": "usuario_cpf_so_digitos",
           "value": "\"usuario\".\"cpf\" ~ '^[0-9]{11}$'"
-        },
-        "usuario_distribuicao_pausada": {
-          "name": "usuario_distribuicao_pausada",
-          "value": "(\"usuario\".\"distribuicao_pausada_ate\" is null) = (\"usuario\".\"distribuicao_pausada_por\" is null) and (\"usuario\".\"distribuicao_pausada_por\" is null or \"usuario\".\"distribuicao_pausada_por\" in ('CORRETOR', 'GERENTE', 'AUTOMATICA'))"
         }
       },
       "isRLSEnabled": true
@@ -7584,9 +7291,7 @@
         "FOLLOW_UP",
         "FORMULARIO_LIBERADO",
         "CARTEIRA_RECEBIDA",
-        "LEAD_SEM_CONTATO",
-        "LEAD_DEVOLVIDO",
-        "DISTRIBUICAO_PAUSADA"
+        "ACAO_DA_GERENTE"
       ]
     },
     "public.estado_solicitacao": {

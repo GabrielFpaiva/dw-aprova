@@ -234,3 +234,35 @@ describe('hub · C02 WhatsApp do cliente e do corretor', () => {
 		expect(renderToStaticMarkup(<Processo {...base} />)).not.toContain('wa.me')
 	})
 })
+
+/** Revisão da #441: o processo sem correspondente fica parado sem tela para a gerente dar um a ele. */
+describe('hub · C02 da gerente no processo sem correspondente', () => {
+	it('com a ação, o cabeçalho oferece "Atribuir correspondente"; sem ela, não', () => {
+		const com = renderToStaticMarkup(
+			<Processo {...(Padrao.args as Props)} daGerente aoAtribuirCorrespondente={() => {}} />,
+		)
+		expect(com).toContain('Atribuir correspondente')
+		expect(renderToStaticMarkup(<Processo {...(Padrao.args as Props)} daGerente />)).not.toContain(
+			'Atribuir correspondente',
+		)
+	})
+})
+
+/** Revisão da #441: o envio feito por fora sem protocolo se completa pela C02. */
+describe('hub · C02 com o envio sem protocolo', () => {
+	it('com a ação, o cabeçalho oferece "Registrar protocolo"; sem ela, não', () => {
+		const com = renderToStaticMarkup(
+			<Processo
+				{...(Padrao.args as Props)}
+				acoes={['REGISTRAR_PROTOCOLO']}
+				aoRegistrarProtocolo={() => {}}
+			/>,
+		)
+		expect(com).toContain('Registrar protocolo')
+		expect(
+			renderToStaticMarkup(
+				<Processo {...(Padrao.args as Props)} acoes={[]} aoRegistrarProtocolo={() => {}} />,
+			),
+		).not.toContain('Registrar protocolo')
+	})
+})

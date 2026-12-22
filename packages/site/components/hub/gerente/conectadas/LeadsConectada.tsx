@@ -1,6 +1,7 @@
 'use client'
 
 import { UserRoundCheck } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
@@ -32,6 +33,7 @@ import {
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
 import { type MudancaDeFiltros, textoDaBusca } from '@/lib/hub/filtrosNaUrl'
+import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
 	ABA_VENCENDO,
@@ -86,6 +88,7 @@ import {
 } from '@/lib/hub/vinculoDoLead'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
+import type { EstadoDoLead } from '../../corretor/Leads'
 import { DialogoDeEscolha } from '../../DialogoDeEscolha'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -93,6 +96,7 @@ import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
 import { type FiltrosDaFila, LeadsParaRecuperar } from '../Leads'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
+import { useLeadNoLugar } from './useLeadNoLugar'
 
 /** O que `GET /hub/gerente/leads` devolve (LeadsDoGerenteOutputSchema, na API). */
 interface LeadsLidos {
@@ -135,6 +139,16 @@ interface LeadsLidos {
 		podeVincular?: boolean
 		/** Task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão. */
 		mesmoWhatsApp?: { clienteId: string; nome: string } | null
+		/**
+		 * 21/12 (pedido da Jhulyenne): o que a gerente faz no lugar do corretor, pela régua da B02, e os destinos do
+		 * "Avançar para…"/"Voltar para…". A API de antes não manda: sem eles, a linha fica sem essas ações.
+		 */
+		proximoContato?: EstadoDoLead | null
+		podeEncerrar?: boolean
+		podeLiberar?: boolean
+		forcar?: DestinosDoForcar
+		/** A etapa de agora veio do "Avançar para…" da gerente: "feito por fora" ao lado do selo. */
+		porFora?: boolean
 	}[]
 	/** Os corretores e as outras gerentes ativos para o "Enviar lead" (task 63 e 118); a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
@@ -474,6 +488,12 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 
 	// Task 62: triar, delegar e retomar.
 	const triar = useDialogoDeTriagem(leitura.recarregar, regiaoDaLista)
+	// 21/12: o contato, o "Liberar", o "Sem possibilidade" e o forçar de etapa, no lugar do corretor
+	const noLugar = useLeadNoLugar({
+		recarregar: leitura.recarregarComResultado,
+		avisar: texto => setAviso({ texto, chave: Date.now() }),
+		focoDeRetorno: regiaoDaLista,
+	})
 	/** Um lead pela coluna TRIAGEM, ou vários pela seleção em lote: o mesmo diálogo, um PUT por lead. */
 	const [delegando, setDelegando] = useState<{ ids: string[]; nome: string } | null>(null)
 	const [correspondente, setCorrespondente] = useState('')
@@ -872,6 +892,9 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 							}
 						: null,
 					delegadaA: l.triagemDelegadaA?.nome ?? null,
+					porFora: l.porFora === true,
+					// a lista velha à vista enquanto a nova lê: as ações esperam, como as da triagem
+					itensDaGerente: trocando ? [] : noLugar.itens(l),
 				}))}
 				aoEnviar={id => {
 					// a lista velha à vista enquanto a nova lê: a ação espera, como as da triagem
@@ -1008,6 +1031,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			/>
 			{triar.dialogo}
 			{novoLead.dialogo}
+			<AnimatePresence>{noLugar.dialogos}</AnimatePresence>
 			{delegando ? (
 				<DialogoDeEscolha
 					icone={UserRoundCheck}
@@ -1027,7 +1051,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				/>
 			) : null}
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
-			<ErroFlutuante texto={triar.erroNaTela ?? retomar.erro ?? erroNaTela} />
+			<ErroFlutuante texto={triar.erroNaTela ?? retomar.erro ?? noLugar.erro ?? erroNaTela} />
 		</EsmaeceAoRecarregar>
 	)
 }

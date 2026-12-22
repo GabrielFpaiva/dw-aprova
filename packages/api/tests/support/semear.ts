@@ -249,7 +249,7 @@ let existeAuthUsers: boolean | undefined
  * `auth.users` — e a migration 0003 só cria a FK quando ela existe. Sem a tabela não há FK para
  * satisfazer, e a conta do outro lado simplesmente não é semeada.
  */
-async function semearContasDeAcesso(...ids: string[]): Promise<void> {
+export async function semearContasDeAcesso(...ids: string[]): Promise<void> {
 	existeAuthUsers ??=
 		(await db.execute(sql`select to_regclass('auth.users') is not null as existe`)).rows[0]?.existe === true
 	if (!existeAuthUsers) return

@@ -37,8 +37,12 @@ function exigirEtapaQueAbreProcesso(estaAtiva: boolean, etapa: EtapaNegociacao):
  * Processo vivo exige quem o trabalhe. Sem correspondente na negociação, só a sinalização
  * "documentação anexada" abre, porque é ela que traz o correspondente escolhido. Cobrada como a
  * etapa: antes do `INSERT` e depois da trava.
+ *
+ * A gerente é a exceção (pedido da Jhulyenne, 21/12): ela controla casos feitos por fora do Hub, às vezes sem
+ * correspondente nenhum, e conduz o processo ela mesma até atribuir um (`RedistribuirProcessos`).
  */
-function exigirCorrespondente(atual: Id | null, escolhido: string | null): void {
+function exigirCorrespondente(atual: Id | null, escolhido: string | null, quemAbre: Papel | undefined): void {
+	if (quemAbre === Papel.GERENTE) return
 	if (!atual && !escolhido) throw new BaseError('NEGOCIACAO_SEM_CORRESPONDENTE')
 }
 
@@ -68,7 +72,7 @@ export interface Aberto {
 export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 	readonly name = 'abrir_processo_caixa'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(
@@ -115,17 +119,30 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		return this.abrir(negociacaoId, ctx, correspondenteId, substitui)
 	}
 
+	/**
+	 * Entrada interna do "Avançar para…" da negociação (`conducao/usecases/ForcarEtapa`): a gerente abre o processo
+	 * como parte do forçar, e o evento leva `peloForcar` para o aviso da gerente sair só do evento do forçar, com o
+	 * motivo (revisão antes da PR: o corretor e o correspondente recebiam "abriu o processo" e "avançou uma etapa"
+	 * pela mesma ação). Não passa pelo `execute`, como a `naSinalizacao`.
+	 */
+	async peloForcar(negociacaoId: string, ctx: ExecutionContext): Promise<Aberto> {
+		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
+		if (ctx.usuario.papel !== Papel.GERENTE) throw new BaseError('NAO_AUTORIZADO')
+		return this.abrir(negociacaoId, ctx, null, null, true)
+	}
+
 	private async abrir(
 		negociacaoId: string,
 		ctx: ExecutionContext,
 		correspondenteEscolhido: string | null,
 		substitui: string | null = null,
+		peloForcar = false,
 	): Promise<Aberto> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
 			const n = await carregarNegociacaoNoAlcance(this.negociacoes, negociacaoId, ctx.usuario!, tx)
 			exigirEtapaQueAbreProcesso(n.estaAtiva, n.etapa)
-			exigirCorrespondente(n.correspondenteId, correspondenteEscolhido)
+			exigirCorrespondente(n.correspondenteId, correspondenteEscolhido, ctx.usuario?.papel)
 			const p = ProcessoCaixa.criar({ negociacaoId: n.id.value, abertoPor: ctx.usuario!.id })
 			await this.processos.salvar(p, tx)
 			/**
@@ -142,7 +159,7 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 			const travada = await this.negociacoes.findByIdTravada(n.id.value, tx)
 			if (!travada) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA')
 			exigirEtapaQueAbreProcesso(travada.estaAtiva, travada.etapa)
-			exigirCorrespondente(travada.correspondenteId, correspondenteEscolhido)
+			exigirCorrespondente(travada.correspondenteId, correspondenteEscolhido, ctx.usuario?.papel)
 			const atual = travada.correspondenteId?.value ?? null
 			if (correspondenteEscolhido && atual !== correspondenteEscolhido && (!atual || atual === substitui)) {
 				travada.atribuirCorrespondente(correspondenteEscolhido)
@@ -180,7 +197,11 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 				entidadeId: p.id.value,
 				clienteId: n.clienteId.value,
 				// quem perdeu o acesso da pré-análise que a abertura encerrou (E-12, LGPD), como na recusa
-				dados: { etapa: p.etapa, preAnalise: trocaNaTrilha(troca) },
+				dados: {
+					etapa: p.etapa,
+					preAnalise: trocaNaTrilha(troca),
+					...(peloForcar ? { peloForcar: true as const } : {}),
+				},
 			})
 			return { id: p.id.value, preAnalise: trocaNaTrilha(troca) }
 		})

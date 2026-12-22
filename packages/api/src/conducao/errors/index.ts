@@ -1,5 +1,18 @@
 export type ApplicationErrors =
 	| 'NEGOCIACAO_ENCERRADA'
+	/** O "Avançar para…" da gerente (21/12): o destino não está na linha da entidade, ou é a etapa atual. */
+	| 'ETAPA_DE_DESTINO_INVALIDA'
+	/** O forçar não sai de estado encerrado (cancelado, entregue, em conformidade, crédito não aprovado). */
+	| 'FORCAR_DE_ETAPA_ENCERRADA'
+	/**
+	 * A etapa gravada não é a que a tela mostrou (revisão da #441): com a tela velha, o "Avançar para…" virava volta e
+	 * apagava o aceite, o formulário e o envio. A conferência é feita depois da trava; `details.atual` diz a de agora.
+	 */
+	| 'ETAPA_MUDOU'
+	/** Voltar do contrato apagaria a venda congelada (VGV, comissão, vendedor): fica de fora. */
+	| 'VOLTA_APAGARIA_VENDA'
+	/** A negociação só volta ao início sem processo vivo na Caixa. */
+	| 'VOLTA_COM_PROCESSO_VIVO'
 	| 'UNIDADE_INDISPONIVEL'
 	| 'TROCA_PELA_MESMA_UNIDADE'
 	/** O corretor cancela em `INICIADA` e `FINANCIAMENTO_EM_ANDAMENTO`; o Gerente, só em `CONTRATO_ASSINADO`. */

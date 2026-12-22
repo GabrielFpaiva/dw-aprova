@@ -9,9 +9,11 @@ import {
 import { Papel } from '@shared/auth/Papel'
 import { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { DestinosDoForcarSchema } from './forcar'
 
 const NegociacaoLidaSchema = z.object({
 	id: z.string(),
@@ -90,6 +92,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem número. */
 			correspondenteWhatsapp: z.string().nullable(),
 			etapa: z.enum(etapaProcesso.enumValues),
+			/** O envio ao banco registrado (a data; o feito por fora pela gerente pode não ter protocolo, revisão da #441). */
+			enviado: z.boolean(),
 			parcelaEstimada: z.string().nullable(),
 			entrada: z.string().nullable(),
 			atualizadoEm: z.date(),
@@ -153,7 +157,39 @@ export const NegociacaoDoGerenteOutputSchema = DetalheDaNegociacaoOutputSchema.e
 	avisoDeDesistencia: z
 		.object({ id: z.string(), motivo: z.string(), corretor: z.string(), avisadoEm: z.date() })
 		.nullable(),
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da negociação (pedido da Jhulyenne, 21/12), pelas regras do `ForcarEtapa`:
+	 * à frente até o contrato; para trás só do financiamento ao início, sem processo vivo. Encerrada ou no contrato,
+	 * nada para trás.
+	 */
+	forcar: DestinosDoForcarSchema,
 })
+
+/** A linha que o forçar da negociação alcança (`ForcarEtapa`): a entrega fica com o "Imóvel entregue". */
+const LINHA_DO_FORCAR = ['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO', 'CONTRATO_ASSINADO'] as const
+/** As etapas do processo que já não vivem: a volta ao início não esbarra nelas. */
+const PROCESSO_ENCERRADO: ReadonlySet<string> = new Set(['CONFORME', 'CANCELADO', 'CREDITO_NAO_APROVADO'])
+
+/**
+ * Os destinos do forçar da negociação, para a A06 mostrar só o que a API aceita. O contrato pede o envio feito por fora
+ * quando o processo que vai à conformidade não tem envio registrado (revisão da #441): o vivo sem envio, ou o que a
+ * gerente vai abrir (sem processo, ou o encerrado sem conformidade).
+ */
+export function destinosDaNegociacao(
+	etapa: string,
+	processo: { etapa: string; enviado: boolean } | null,
+): { avancar: string[]; voltar: string[]; pedemEnvio: string[] } {
+	const i = LINHA_DO_FORCAR.indexOf(etapa as (typeof LINHA_DO_FORCAR)[number])
+	if (i < 0) return { avancar: [], voltar: [], pedemEnvio: [] }
+	const processoVivo = processo !== null && !PROCESSO_ENCERRADO.has(processo.etapa)
+	const avancar = LINHA_DO_FORCAR.slice(i + 1)
+	const contratoSemEnvio = processo?.etapa !== 'CONFORME' && !(processoVivo && processo?.enviado)
+	return {
+		avancar,
+		voltar: etapa === 'FINANCIAMENTO_EM_ANDAMENTO' && !processoVivo ? ['INICIADA'] : [],
+		pedemEnvio: contratoSemEnvio ? avancar.filter(e => e === 'CONTRATO_ASSINADO') : [],
+	}
+}
 
 /**
  * A06 · Negociação, na visão do Gerente (D06), e as abas Negociação e Financiamento do cliente (D05):
@@ -177,9 +213,18 @@ export class DetalheDaNegociacao extends Handler<
 		super()
 	}
 
-	protected async handle(input: this['input']): Promise<this['output']> {
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const detalhe = await this.leituras.detalheDaNegociacao(input.id)
 		if (!detalhe) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA', { id: input.id })
-		return detalhe
+		const avisados = ctx.usuario
+			? await this.leituras.avisadosPelaGerente(
+					{ entidade: 'negociacao', entidadeId: input.id, clienteId: detalhe.negociacao.clienteId },
+					ctx.usuario.id,
+				)
+			: []
+		return {
+			...detalhe,
+			forcar: { ...destinosDaNegociacao(detalhe.etapa, detalhe.financiamento), avisados },
+		}
 	}
 }

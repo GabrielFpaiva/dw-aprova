@@ -325,6 +325,23 @@ export class Negociacao extends AggregateRoot {
 	}
 
 	/**
+	 * O "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): do financiamento de volta ao início, fora da `ORDEM`.
+	 * Quem chama confere que não há processo vivo na Caixa (sem ele a negociação ficaria no início com o processo
+	 * andando) e grava o motivo na auditoria. Do contrato não se volta: a venda congelada sairia
+	 * (`VOLTA_APAGARIA_VENDA`, no usecase).
+	 */
+	voltarAoInicio(): void {
+		this.exigirAtiva(EtapaNegociacao.INICIADA)
+		if (this.etapaAtual !== EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
+			throw new BaseError<DomainErrors>('ETAPA_DE_DESTINO_INVALIDA', {
+				de: this.etapaAtual,
+				para: EtapaNegociacao.INICIADA,
+			})
+		}
+		this.etapaAtual = EtapaNegociacao.INICIADA
+	}
+
+	/**
 	 * Chamado por `CancelarNegociacao` (o corretor até o financiamento; o Gerente depois do contrato) e,
 	 * até a fase 2, por `AprovarSolicitacao` para pedidos antigos. A entidade aceita qualquer etapa
 	 * ativa; quem cancela em qual etapa é regra do usecase.

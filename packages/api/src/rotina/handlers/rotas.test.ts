@@ -66,7 +66,7 @@ describe('rotas das rotinas', () => {
 		expect(await resposta.json()).toEqual({ error: 'ROTINAS_DESLIGADAS' })
 	})
 
-	/** A distribuição automática (0086) nasce desligada: com o token certo, responde sem mexer em nada. */
+	/** A distribuição automática (0087) nasce desligada: com o token certo, responde sem mexer em nada. */
 	it('a distribuição, desligada, responde sem fazer nada', async () => {
 		await truncar(['distribuicao_de_leads'])
 		const distribuicao = await chamar('/rotinas/distribuicao', { 'x-rotinas-token': TOKEN })

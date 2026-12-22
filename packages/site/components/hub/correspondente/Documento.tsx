@@ -9,7 +9,7 @@ import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { ListaDados } from '../ListaDados'
-import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
+import { AREAS_DO_CORRESPONDENTE, AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
 import { type ArquivoNaTela, Visualizador } from '../Visualizador'
@@ -25,6 +25,8 @@ const FINALIDADES: { id: Finalidade; rotulo: string }[] = [
 
 export interface DocumentoProps {
 	iniciais: string
+	/** A gerente revê o documento do processo sem correspondente (revisão da #441): o menu dela, como na C02. */
+	daGerente?: boolean
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
@@ -58,8 +60,8 @@ export function Documento(props: DocumentoProps) {
 	return (
 		<TelaHub
 			navbar={{
-				ativa: 'financiamentos',
-				areas: AREAS_DO_CORRESPONDENTE,
+				ativa: props.daGerente ? 'clientes' : 'financiamentos',
+				areas: props.daGerente ? AREAS_DO_GERENTE : AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,

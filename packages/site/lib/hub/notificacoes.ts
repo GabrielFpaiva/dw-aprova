@@ -167,6 +167,7 @@ export const TIPOS_DA_CENTRAL = [
 	'FOLLOW_UP',
 	'FORMULARIO_LIBERADO',
 	'CARTEIRA_RECEBIDA',
+	'ACAO_DA_GERENTE',
 	'LEAD_SEM_CONTATO',
 	'LEAD_DEVOLVIDO',
 	'DISTRIBUICAO_PAUSADA',
@@ -209,7 +210,7 @@ export const ASSUNTOS_DA_CENTRAL: Record<
 	negociacoes: { rotulo: 'Negociações', tipos: ['DESISTENCIA_AVISADA', 'NEGOCIACAO_CANCELADA'] },
 	equipe: {
 		rotulo: 'Equipe e conformidade',
-		tipos: ['SOLICITACAO_ADMINISTRATIVA', 'CARTEIRA_RECEBIDA', 'AVISO_LGPD'],
+		tipos: ['SOLICITACAO_ADMINISTRATIVA', 'CARTEIRA_RECEBIDA', 'ACAO_DA_GERENTE', 'AVISO_LGPD'],
 	},
 }
 /** De quem é a próxima ação: "o corretor precisa corrigir", "o correspondente precisa verificar o arquivo". */
@@ -252,6 +253,8 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	DESISTENCIA_AVISADA: 'GERENTE',
 	NEGOCIACAO_CANCELADA: 'AVISO',
 	AVISO_LGPD: 'AVISO',
+	// a gerente fez no lugar do corretor ou do correspondente (21/12): só informa
+	ACAO_DA_GERENTE: 'AVISO',
 }
 
 /**

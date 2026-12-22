@@ -19,6 +19,13 @@ import { conferirLevas } from './conferirLevas'
 import { EtapaOutput, IdInput } from './schemas'
 
 const Input = IdInput
+
+/** As voltas da gerente que deixam a simulação de antes para trás: à simulação ou antes dela. */
+const VOLTAS_QUE_PEDEM_SIMULACAO_NOVA = [
+	EtapaProcesso.DOCUMENTOS_RECEBIDOS,
+	EtapaProcesso.ANALISE_CREDITO,
+	EtapaProcesso.SIMULACAO,
+] as const
 const Output = EtapaOutput
 
 /**
@@ -39,7 +46,7 @@ const Output = EtapaOutput
 export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_aceite_da_simulacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 
@@ -62,13 +69,19 @@ export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Out
 				true,
 			)
 			// Com a linha travada pelo `carregarProcessoDoCliente`: a simulação nova não entra no meio.
+			/**
+			 * O "Voltar para…" da gerente até a simulação (ou antes dela) conta como o "Refazer simulação" (revisão da #441):
+			 * a volta desfaz o aceite, e a simulação de antes ficou para os números de antes.
+			 */
 			const ultima = await ultimaAcaoEntre(
 				['refazer_simulacao', 'registrar_simulacao'],
 				'processo_caixa',
 				p.id.value,
 				tx,
+				VOLTAS_QUE_PEDEM_SIMULACAO_NOVA,
 			)
-			if (ultima === 'refazer_simulacao') throw new BaseError<ApplicationErrors>('SIMULACAO_NAO_REFEITA')
+			if (ultima === 'refazer_simulacao' || ultima === 'forcar_etapa')
+				throw new BaseError<ApplicationErrors>('SIMULACAO_NAO_REFEITA')
 			// Fora da simulação quem responde é a entidade, com a transição inválida.
 			// A primeira leva anexada e aprovada (tasks 45 e 105); sem a renda, a mesma recusa da sinalização.
 			if (p.etapa === EtapaProcesso.SIMULACAO)
