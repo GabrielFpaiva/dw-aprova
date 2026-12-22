@@ -78,7 +78,7 @@ type Linha = LinhaDaOrigem & {
 	negociacao_id: string | null
 	negociacao_viva: boolean
 	negociacao_criada_em: Data
-	negociacao_movimento_em: Data
+	negociacao_encerrada_em: Data
 	processo_etapa: NonNullable<FatosDaPessoa['processo']>['etapa'] | null
 	processo_movimento_em: Data
 	follow_up_estado: 'ATIVO' | 'ENCERRADO' | null
@@ -93,7 +93,8 @@ type Linha = LinhaDaOrigem & {
  * Uma linha por pessoa: todo lead, e o cliente sem lead que ainda tem o que acompanhar. `lead.cliente_id` é único e
  * cada fato vem de um lateral de uma linha, então nada se repete.
  *
- * shortcut: carrega todos os ativos, rever com alguns milhares.
+ * shortcut: os laterais da negociação leem a tabela uma vez por pessoa, numa tela que relê a cada 30 s. Quando pesar,
+ * agregar `negociacao` uma vez só.
  */
 async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 	const visitaRecente = new Date(agora.getTime() - VISITA_RECENTE_DIAS * DIA_MS).toISOString()
@@ -113,7 +114,7 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				) as vinculado_em,
 				greatest(
 					l.created_at, c.created_at,
-					${ultimoEvento(sql`e.cliente_id = c.id and e.autor_tipo = 'USUARIO'`)},
+					${ultimoEvento(sql`e.cliente_id = c.id and e.autor_tipo = 'USUARIO' and e.entidade <> 'pedido_titular'`)},
 					-- o evento da captura, antes do vínculo, não tem cliente
 					${ultimoEvento(sql`e.entidade = 'lead' and e.entidade_id = l.id and e.autor_tipo = 'USUARIO'`)}
 				) as registro_em,
@@ -124,7 +125,7 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				vis.estado as visita_estado, vis.created_at as visita_criada_em, vis.inicio_em as visita_inicio_em,
 				vis.fim_em as visita_fim_em,
 				neg.id as negociacao_id, neg.viva as negociacao_viva, neg.created_at as negociacao_criada_em,
-				neg.movimento_em as negociacao_movimento_em,
+				neg.encerrada_em as negociacao_encerrada_em,
 				proc.etapa as processo_etapa, proc.movimento_em as processo_movimento_em,
 				fu.estado as follow_up_estado, fu.encerramento as follow_up_encerramento,
 				fu.criado_em as follow_up_criado_em, fu.encerrado_em as follow_up_encerrado_em,
@@ -145,12 +146,7 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				) vis on true
 				-- a viva (o banco só deixa uma por cliente) ou, sem ela, a última cancelada sem contrato
 				left join lateral (
-					select n.id, n.created_at, ${VIVA} as viva,
-						case when ${VIVA} then greatest(
-							-- sem o updated_at: a transferência de carteira mexe nele
-							n.created_at,
-							${ultimoEvento(sql`e.entidade = 'negociacao' and e.entidade_id = n.id and e.autor_tipo = 'USUARIO'`)}
-						) else n.encerrada_em end as movimento_em
+					select n.id, n.created_at, n.encerrada_em, ${VIVA} as viva
 					from negociacao n
 					where n.cliente_id = c.id
 						and (${VIVA} or (n.etapa = 'CANCELADA' and n.contrato_assinado_em is null))
@@ -236,7 +232,10 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				? {
 						viva: l.negociacao_viva,
 						criadaEm: new Date(l.negociacao_criada_em),
-						movimentoEm: new Date(l.negociacao_movimento_em),
+						// sem o `updated_at`, que a transferência de carteira muda
+						movimentoEm: l.negociacao_viva
+							? new Date(Math.max(+new Date(l.negociacao_criada_em), +new Date(l.registro_em)))
+							: new Date(l.negociacao_encerrada_em),
 					}
 				: null,
 			processo: l.processo_etapa
@@ -338,8 +337,12 @@ export async function esteira(agora: Date, mesLido: string, filtro: FiltroDaEste
 			.filter(c => (c.ativo && c.recebeMeta) || c.vendas > 0)
 			.map(({ id, nome }) => [id, { id, nome }]),
 	)
-	for (const { fatos } of pessoas)
-		if (fatos.responsavel) corretores.set(fatos.responsavel.id, fatos.responsavel)
+	for (const { fatos } of pessoas) {
+		const { responsavel, envio } = fatos
+		if (responsavel) corretores.set(responsavel.id, responsavel)
+		// na espera do aceite, o filtro é por quem recebeu
+		if (envio?.situacao === 'AGUARDANDO') corretores.set(envio.corretor.id, envio.corretor)
+	}
 
 	return {
 		pessoas,

@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraDoCorretor'
 import { type FiltroDaEsteira, montarEsteira } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { db } from '@shared/db/drizzle'
@@ -372,20 +373,45 @@ describe('hub · leitura da esteira', () => {
 			expect((await pessoa(l.id)).fatos.registroEm).toEqual(dias(2))
 		})
 
-		it('transferir a carteira não zera o relógio da negociação sem processo', async () => {
+		it('transferir a carteira de verdade não mexe em nenhum relógio, com ou sem processo', async () => {
+			const { l } = await montar()
 			const c = await novoCliente()
-			// o que a transferência faz: só o `updated_at` anda
-			await negociar(c.id, { createdAt: dias(12), updatedAt: AGORA })
-			expect((await pessoa(c.id)).fatos.negociacao?.movimentoEm).toEqual(dias(12))
+			const semProcesso = await criarLead({ clienteId: c.id, createdAt: dias(50), updatedAt: dias(40) })
+			await negociar(c.id, { createdAt: dias(12) })
+			const relogios = async (id: string) => {
+				const { lead, registroEm, negociacao, processo } = (await pessoa(id)).fatos
+				return [lead?.atualizadoEm, registroEm, negociacao?.movimentoEm, processo?.movimentoEm]
+			}
+			const antes = [await relogios(l.id), await relogios(semProcesso.id)]
+			expect(antes[1]).toEqual([dias(40), dias(50), dias(12), undefined])
+
+			const movidos = await db.transaction(tx =>
+				new DrizzleCarteiraDoCorretor().transferir(CORRETOR_ID, OUTRO_CORRETOR, tx),
+			)
+
+			expect(movidos).toMatchObject({ clientes: 2, negociacoes: 2 })
+			expect((await pessoa(semProcesso.id)).fatos.responsavel).toEqual(OUTRO)
+			expect([await relogios(l.id), await relogios(semProcesso.id)]).toEqual(antes)
 		})
 
-		it('evento da equipe move a negociação e o processo, cada um o seu', async () => {
-			const { l, n, p } = await montar()
-			await evento('anotar_etapa', dias(4), { entidade: 'negociacao', entidadeId: n.id })
+		it('sem processo, qualquer registro da equipe sobre a pessoa move a negociação', async () => {
+			const c = await novoCliente()
+			await negociar(c.id, { createdAt: dias(12) })
+			expect((await pessoa(c.id)).fatos.negociacao?.movimentoEm).toEqual(dias(12))
+			await evento('aprovar_documento', dias(1), { entidade: 'documento', clienteId: c.id })
+			expect((await pessoa(c.id)).fatos.negociacao?.movimentoEm).toEqual(dias(1))
+		})
+
+		it('o andamento do pedido do titular não é registro sobre o atendimento', async () => {
+			const { c, l } = await montar()
+			await evento('iniciar_analise_do_pedido', dias(1), { entidade: 'pedido_titular', clienteId: c.id })
+			expect((await pessoa(l.id)).fatos.registroEm).toEqual(dias(50))
+		})
+
+		it('evento da equipe no processo move o processo', async () => {
+			const { l, p } = await montar()
 			await evento('registrar_retorno', dias(5), { entidade: 'processo_caixa', entidadeId: p.id })
-			const { fatos } = await pessoa(l.id)
-			expect(fatos.negociacao?.movimentoEm).toEqual(dias(4))
-			expect(fatos.processo?.movimentoEm).toEqual(dias(5))
+			expect((await pessoa(l.id)).fatos.processo?.movimentoEm).toEqual(dias(5))
 		})
 	})
 
@@ -523,6 +549,14 @@ describe('hub · leitura da esteira', () => {
 		expect((await ler({}, '2026-08')).corretores).toEqual([CORRETOR, OUTRO])
 		await criarLeadDaCaptura({ responsavelId: ADMIN_ID })
 		expect((await ler({}, '2026-08')).corretores).toEqual([gerente, CORRETOR, OUTRO])
+	})
+
+	it('corretores: também quem recebeu um envio que espera o aceite, e só enquanto espera', async () => {
+		const l = await criarLeadDaCaptura()
+		await enviar(l.id, { corretorId: ADMIN_ID, expiraEm: minutos(1) })
+		expect((await ler()).corretores).toEqual([CORRETOR, OUTRO])
+		await enviar(l.id, { corretorId: ADMIN_ID, expiraEm: minutos(-5) })
+		expect((await ler()).corretores.map(c => c.id)).toEqual([ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR])
 	})
 
 	it('os prazos são os vigentes, e a leitura não leva CPF, telefone nem renda', async () => {
