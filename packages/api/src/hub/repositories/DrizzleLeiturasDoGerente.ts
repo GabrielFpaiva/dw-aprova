@@ -6,6 +6,8 @@ import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
+import { avisadosPelaGerente } from '@shared/notificacao/regras'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
 import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
 import {
@@ -323,6 +325,20 @@ export async function leadsDoGerente(
 		order by u.nome, u.id
 	`)
 
+	/**
+	 * Quem o forçar e o "fazer no lugar" avisam em cada linha, pela conta da derivação (revisão da #441): a página tem
+	 * no máximo 10 leads.
+	 */
+	const avisados = await Promise.all(
+		rows.map(l =>
+			avisadosPelaGerente(
+				{ entidade: 'lead', entidadeId: l.id, clienteId: l.cliente_id },
+				gerenteId,
+				db as unknown as Transaction,
+			),
+		),
+	)
+
 	return {
 		indicadores: {
 			naFila: numero('naFila'),
@@ -342,7 +358,7 @@ export async function leadsDoGerente(
 		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
 		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
 		pagina: lida,
-		leads: rows.map(l => ({
+		leads: rows.map((l, i) => ({
 			id: l.id,
 			clienteId: l.cliente_id,
 			cliente: l.cliente ?? 'Cliente sem nome',
@@ -371,7 +387,11 @@ export async function leadsDoGerente(
 			proximoContato: PROXIMO_CONTATO[l.estado],
 			podeEncerrar: podeEncerrarSemPossibilidade(l.estado as EstadoLead),
 			podeLiberar: podeLiberar(l.estado, l.jornada),
-			forcar: destinosDoForcarDoLead(l.estado as EstadoLead),
+			forcar: {
+				...destinosDoForcarDoLead(l.estado as EstadoLead),
+				pedemEnvio: [],
+				avisados: avisados[i] ?? [],
+			},
 			porFora: Boolean(l.por_fora),
 			podeVincular: l.cliente_id === null && l.envio_situacao !== 'AGUARDANDO',
 			mesmoWhatsApp: l.sugestao_id

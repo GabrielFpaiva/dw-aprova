@@ -32,6 +32,7 @@ import {
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
 import { type MudancaDeFiltros, textoDaBusca } from '@/lib/hub/filtrosNaUrl'
+import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
 	ABA_VENCENDO,
@@ -144,7 +145,7 @@ interface LeadsLidos {
 		proximoContato?: EstadoDoLead | null
 		podeEncerrar?: boolean
 		podeLiberar?: boolean
-		forcar?: { avancar: string[]; voltar: string[] }
+		forcar?: DestinosDoForcar
 		/** A etapa de agora veio do "Avançar para…" da gerente: "feito por fora" ao lado do selo. */
 		porFora?: boolean
 	}[]

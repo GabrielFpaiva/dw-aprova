@@ -7,12 +7,14 @@ import {
 	Download,
 	FileCheck,
 	FileUp,
+	Hash,
 	Landmark,
 	type LucideIcon,
 	MessageSquareText,
 	Send,
 	Signature,
 	TriangleAlert,
+	UserPlus,
 } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
@@ -62,6 +64,8 @@ export type AcaoDoProcesso =
 	| 'REGISTRAR_ACEITE'
 	| 'REGISTRAR_ENTREVISTA'
 	| 'REGISTRAR_CONTRATO'
+	/** O envio feito por fora pela gerente, sem protocolo (revisão da #441): quem tem o processo completa depois. */
+	| 'REGISTRAR_PROTOCOLO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -87,6 +91,13 @@ export interface ProcessoProps {
 	 */
 	aoAvancarPara?: () => void
 	aoVoltarPara?: () => void
+	/**
+	 * O processo sem correspondente (revisão da #441): a gerente atribui um daqui, como na redistribuição da equipe.
+	 * Sem ele, o botão não aparece.
+	 */
+	aoAtribuirCorrespondente?: () => void
+	/** O envio sem protocolo (`REGISTRAR_PROTOCOLO`, revisão da #441): abre o diálogo que o completa. */
+	aoRegistrarProtocolo?: () => void
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
@@ -223,6 +234,16 @@ export function Processo(props: ProcessoProps) {
 						rotulo="WhatsApp do corretor"
 						de={processo.corretor}
 					/>
+				) : null}
+				{props.aoRegistrarProtocolo && pode(props, 'REGISTRAR_PROTOCOLO') ? (
+					<Botao variante="secundario" icone={Hash} aoClicar={props.aoRegistrarProtocolo}>
+						Registrar protocolo
+					</Botao>
+				) : null}
+				{props.aoAtribuirCorrespondente ? (
+					<Botao variante="secundario" icone={UserPlus} aoClicar={props.aoAtribuirCorrespondente}>
+						Atribuir correspondente
+					</Botao>
 				) : null}
 				{props.aoVoltarPara ? (
 					<Botao variante="secundario" icone={CircleArrowLeft} aoClicar={props.aoVoltarPara}>

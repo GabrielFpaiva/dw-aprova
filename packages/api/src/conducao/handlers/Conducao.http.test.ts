@@ -163,7 +163,14 @@ describe('conducao · HTTP', () => {
 	})
 
 	it('o forçar de etapa é só da gerente, pede motivo e traduz os erros (21/12)', async () => {
-		const corpo = { entidade: 'negociacao', id: negociacaoId, para: 'INICIADA', motivo: 'feito por fora' }
+		const corpo = {
+			entidade: 'negociacao',
+			id: negociacaoId,
+			para: 'INICIADA',
+			de: 'INICIADA',
+			direcao: 'VOLTAR',
+			motivo: 'feito por fora',
+		}
 		expect((await chamar('/forcar-etapa', corpo)).status).toBe(403)
 		usuario = { id: crypto.randomUUID(), email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
 		expect((await chamar('/forcar-etapa', corpo)).status).toBe(403)
@@ -176,6 +183,16 @@ describe('conducao · HTTP', () => {
 			status: 422,
 			body: { error: 'ETAPA_DE_DESTINO_INVALIDA' },
 		})
+		// a tela velha (revisão da #441): a etapa que ela mostrou não é a gravada, e nada muda
+		expect(
+			await chamar('/forcar-etapa', {
+				...corpo,
+				de: 'FINANCIAMENTO_EM_ANDAMENTO',
+				para: 'CONTRATO_ASSINADO',
+				direcao: 'AVANCAR',
+			}),
+		).toEqual({ status: 409, body: { error: 'ETAPA_MUDOU' } })
+		expect((await chamar('/forcar-etapa', { ...corpo, de: undefined })).status).toBe(400)
 		expect(await chamar('/forcar-etapa', { ...corpo, id: crypto.randomUUID() })).toEqual({
 			status: 404,
 			body: { error: 'NEGOCIACAO_NAO_ENCONTRADA' },

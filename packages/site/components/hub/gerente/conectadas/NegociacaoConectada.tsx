@@ -14,6 +14,7 @@ import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
+import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
@@ -81,7 +82,7 @@ interface DetalheLido {
 	/** O processo da Caixa, para o "Ver processo da Caixa" (21/12); nulo sem processo. */
 	financiamento?: { processoId: string } | null
 	/** Os destinos do forçar que a API aceita (21/12); a API de antes não manda. */
-	forcar?: { avancar: string[]; voltar: string[] }
+	forcar?: DestinosDoForcar
 }
 
 /** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
@@ -159,7 +160,13 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		setCancelando(false)
 		setMantendo(null)
 		setDepois(null)
-		forcar.abrir(direcao)
+		// a etapa que a tela mostra vai no corpo: a API recusa se ela já for outra (revisão da #441)
+		if (leitura.dados.etapa)
+			forcar.abrir(direcao, {
+				de: leitura.dados.etapa,
+				pedemEnvio: destinos.pedemEnvio ?? [],
+				avisados: destinos.avisados ?? [],
+			})
 	}
 
 	/**
@@ -343,14 +350,16 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						id={id}
 						subtitulo={subtitulo}
 						direcao={forcar.direcao}
-						de={leitura.dados.etapa}
+						de={forcar.contexto?.de ?? leitura.dados.etapa}
 						destinos={forcar.direcao === 'AVANCAR' ? destinos.avancar : destinos.voltar}
+						pedemEnvio={forcar.contexto?.pedemEnvio}
+						avisados={forcar.contexto?.avisados ?? []}
 						digitado={forcar.digitado}
 						salvando={forcar.salvando}
 						erro={forcar.erro}
 						aoMudar={forcar.mudar}
 						aoCancelar={forcar.fechar}
-						aoSalvar={() => forcar.salvar(false)}
+						aoSalvar={forcar.salvar}
 					/>
 				) : null,
 				// some com a ação: a releitura que tirou o registro (etapa andou, negociação cancelada) o fecha

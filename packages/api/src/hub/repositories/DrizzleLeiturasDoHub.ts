@@ -9,6 +9,8 @@ import { preAprovacaoPendenteSql } from '@negociacao/objects/exigirCreditoLibera
 import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
+import { avisadosPelaGerente } from '@shared/notificacao/regras'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import {
@@ -40,6 +42,7 @@ import {
 	type ClienteNaCarteiraLido,
 	type CreditoNaCarteira,
 	type DesempenhoDosCorretoresLido,
+	type DestinosDoForcarLidos,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoPedidoLido,
@@ -558,11 +561,18 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					select dados ->> 'para' as para, min(em) as em from evento_auditoria
 					where cliente_id = ${id} and acao = 'avancar_etapa' group by dados ->> 'para'
 				),
-				-- o "Avançar para…" da gerente (21/12): o destino e as etapas puladas, feitas por fora
+				-- o "Avançar para…" da gerente (21/12): o destino e as etapas puladas, feitas por fora. Só os da negociação
+				-- que conta, e só os de depois da última volta dela, que os desfez (revisão da #441: a marca ficava depois
+				-- da volta, e pelo cliente passava a outra negociação)
 				forcada as (
-					select dados ->> 'para' as para, dados -> 'puladas' as puladas from evento_auditoria
-					where cliente_id = ${id} and acao = 'forcar_etapa' and dados ->> 'entidade' = 'negociacao'
-						and dados ->> 'direcao' = 'AVANCAR'
+					select dados ->> 'para' as para, dados -> 'puladas' as puladas from evento_auditoria f
+					where ${neg ? sql`f.entidade = 'negociacao' and f.entidade_id = ${neg.id}` : sql`false`}
+						and f.acao = 'forcar_etapa' and f.dados ->> 'direcao' = 'AVANCAR'
+						and not exists (
+							select 1 from evento_auditoria v
+							where v.entidade = f.entidade and v.entidade_id = f.entidade_id and v.acao = 'forcar_etapa'
+								and v.dados ->> 'direcao' = 'VOLTAR' and (v.em, v.id) > (f.em, f.id)
+						)
 				)
 				select
 					(select created_at from primeiro_interesse) as interesse_em,
@@ -1458,7 +1468,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorrespondente.processoDoCorrespondente(id, correspondenteId, leitorId)
 	}
 
-	documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null> {
+	avisadosPelaGerente(
+		onde: { entidade: string; entidadeId: string; clienteId: string | null },
+		leitorId: string,
+	): Promise<DestinosDoForcarLidos['avisados']> {
+		// fora de transação: a mesma conta da derivação, lida pela conexão comum (a consulta é a mesma)
+		return avisadosPelaGerente(onde, leitorId, db as unknown as Transaction)
+	}
+
+	documentoEmRevisao(id: string, correspondenteId: string | null): Promise<DocumentoEmRevisaoLido | null> {
 		return doCorrespondente.documentoEmRevisao(id, correspondenteId)
 	}
 

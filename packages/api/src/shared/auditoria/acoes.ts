@@ -303,6 +303,12 @@ export const DADOS_POR_ACAO = {
 		motivo: z.string(),
 		etapa: z.string().optional(),
 		semSegundaLeva: z.literal(true).optional(),
+		/**
+		 * O envio feito por fora que o avanço gravou (revisão da #441): a data é a do evento, e o protocolo, opcional, vai
+		 * quando ela informou.
+		 */
+		envioPorFora: z.literal(true).optional(),
+		protocolo: z.string().optional(),
 		resultadoDoCredito: z.string().optional(),
 		financeiroId: z.string().optional(),
 		processoId: z.string().optional(),
@@ -465,6 +471,8 @@ export const DADOS_POR_ACAO = {
 		protocolo: z.string(),
 		banco: z.string().optional(),
 	}),
+	/** O protocolo que completa o envio feito por fora pela gerente (revisão da #441). */
+	registrar_protocolo_do_envio: z.object({ etapa: z.string(), protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
 	/**

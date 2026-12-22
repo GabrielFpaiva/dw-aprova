@@ -1,8 +1,9 @@
 'use client'
 
-import { BadgeCheck, CircleArrowLeft, CircleArrowRight, ListChecks } from 'lucide-react'
+import { BadgeCheck, CircleArrowLeft, CircleArrowRight, Hash, ListChecks } from 'lucide-react'
 import { caracteresDaCondicao, textoLongo } from '@/lib/hub/analiseDeCredito'
 import {
+	type AvisadoDoForcar,
 	conferirForcar,
 	type DigitadoDoForcar,
 	type DirecaoDoForcar,
@@ -10,12 +11,15 @@ import {
 	MOTIVO_DO_FORCAR,
 	OPCOES_DO_CREDITO_FORCADO,
 	opcoesDoDestino,
+	pedeEnvioForcado,
 	pedeResultadoDoCredito,
 	previaDoForcar,
+	quemEAvisado,
 	type ResultadoDoCreditoForcado,
 	rotuloDaEtapaForcada,
 } from '@/lib/hub/forcarEtapa'
 import { AreaDeTexto } from './AreaDeTexto'
+import { Campo } from './Campo'
 import { CampoDeEscolha } from './CampoDeEscolha'
 import { Dialogo } from './Dialogo'
 
@@ -32,6 +36,13 @@ export interface DialogoDeForcarEtapaProps {
 	destinos: readonly string[]
 	/** A análise de crédito já gravada: sem ela, o destino na análise pede o resultado feito por fora. */
 	temCredito?: boolean
+	/**
+	 * Os destinos que chegam ao envio sem envio registrado (`forcar.pedemEnvio`): o envio fica com a data de agora, e o
+	 * diálogo oferece o protocolo, opcional (revisão da #441).
+	 */
+	pedemEnvio?: readonly string[]
+	/** Quem a API avisa (`forcar.avisados`): o texto diz só esses (revisão da #441). */
+	avisados: readonly AvisadoDoForcar[]
 	digitado: DigitadoDoForcar
 	salvando?: boolean
 	/** A recusa da API, acima do rodapé; o diálogo continua aberto. */
@@ -52,7 +63,11 @@ export function DialogoDeForcarEtapa(props: DialogoDeForcarEtapaProps) {
 	const { digitado, entidade } = props
 	const avancar = props.direcao === 'AVANCAR'
 	const temCredito = props.temCredito ?? false
-	const conferido = conferirForcar(entidade, props.id, digitado, temCredito)
+	const tela = { de: props.de, direcao: props.direcao, temCredito, pedemEnvio: props.pedemEnvio ?? [] }
+	const conferido = conferirForcar(entidade, props.id, digitado, tela)
+	const comEnvio = pedeEnvioForcado(tela, digitado.para)
+	const erroNoEnvio = 'erro' in conferido && conferido.campo ? conferido : null
+	const quem = quemEAvisado(props.avisados)
 	const previa = digitado.para ? previaDoForcar(entidade, props.de, digitado.para) : null
 	const credito = pedeResultadoDoCredito(entidade, digitado.para, temCredito)
 	const tamanho = caracteresDaCondicao(digitado.motivo.trim())
@@ -81,7 +96,7 @@ export function DialogoDeForcarEtapa(props: DialogoDeForcarEtapaProps) {
 					avancar
 						? 'As etapas puladas ficam como feitas por fora, registradas por você.'
 						: 'A volta desfaz o que as etapas seguintes registraram, sem apagar arquivo nem histórico.'
-				} O corretor e o correspondente do caso são avisados, com o motivo.`}
+				}${quem ? ` ${quem} ${props.avisados.length > 1 ? 'são avisados' : 'é avisado'}, com o motivo.` : ''}`}
 			</p>
 			<CampoDeEscolha
 				rotulo="Etapa de destino"
@@ -119,6 +134,24 @@ export function DialogoDeForcarEtapa(props: DialogoDeForcarEtapaProps) {
 					value={digitado.resultadoDoCredito}
 					onChange={e => mudar({ resultadoDoCredito: e.target.value as ResultadoDoCreditoForcado | '' })}
 				/>
+			) : null}
+			{comEnvio ? (
+				<>
+					<p className="dwhub-dialogo-texto">
+						O envio ao banco fica registrado com a data de agora. Se já tiver o protocolo, escreva; senão, ele
+						se completa depois na tela do processo.
+					</p>
+					<Campo
+						rotulo="Protocolo do envio (opcional)"
+						icone={Hash}
+						placeholder="O número que o banco deu ao envio"
+						autoComplete="off"
+						readOnly={props.salvando}
+						erro={erroNoEnvio?.campo === 'protocolo' ? erroNoEnvio.erro : undefined}
+						value={digitado.protocolo}
+						onChange={e => mudar({ protocolo: e.target.value })}
+					/>
+				</>
 			) : null}
 			<AreaDeTexto
 				rotulo="Motivo"

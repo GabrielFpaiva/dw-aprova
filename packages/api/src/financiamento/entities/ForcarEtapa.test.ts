@@ -50,6 +50,7 @@ describe('ProcessoCaixa.forcarEtapa · o "Avançar para…" da gerente (21/12)',
 		const p = processoEm(E.DOCUMENTOS_RECEBIDOS)
 		const r = p.forcarEtapa(E.DOCUMENTACAO_ENVIADA, GERENTE, {
 			resultadoDoCredito: ResultadoAnaliseCredito.APROVADO_25,
+			protocolo: ' CX-77 ',
 		})
 
 		expect(r).toEqual({
@@ -66,7 +67,71 @@ describe('ProcessoCaixa.forcarEtapa · o "Avançar para…" da gerente (21/12)',
 		// o formulário, a entrevista e o assinado pedem arquivo ou renda informal: ficam nulos
 		expect(p.marcos.formulario).toBeNull()
 		expect(p.marcos.assinadoRecebido).toBeNull()
+		// o envio feito por fora (revisão da #441): a data de agora, o protocolo que ela deu, e banco nenhum
+		const props = p.toProps()
+		expect([props.protocolo, props.banco]).toEqual(['CX-77', null])
+		expect(props.enviadoEm).toEqual(props.atualizadoEm)
 		expect(() => relido(p)).not.toThrow()
+	})
+
+	/**
+	 * Revisão da #441, item 5 (decisão do Gabriel, 22/12): o envio forçado ficava sem nada e não havia como completar.
+	 * Chegar ao envio ou além sem envio registrado grava a data de agora sem perguntar nada; o protocolo é opcional e se
+	 * completa depois; banco não se pede nem se inventa.
+	 */
+	it('chegar ao envio ou além sem envio registrado grava a data de agora, sem pedir nada', () => {
+		for (const para of [E.DOCUMENTACAO_ENVIADA, E.EM_ANALISE, E.CONFORME]) {
+			const p = processoEm(E.SIMULACAO)
+			const antes = Date.now()
+			p.forcarEtapa(para, GERENTE)
+			const props = p.toProps()
+			expect(props.enviadoEm?.getTime()).toBeGreaterThanOrEqual(antes)
+			expect([props.protocolo, props.banco]).toEqual([null, null])
+			expect(p.faltaProtocolo).toBe(true)
+			expect(() => relido(p)).not.toThrow()
+		}
+		// o protocolo em branco não passa; antes do envio, nada se grava
+		expect(
+			codigo(() => processoEm(E.SIMULACAO).forcarEtapa(E.EM_ANALISE, GERENTE, { protocolo: '   ' })),
+		).toBe('PROTOCOLO_INVALIDO')
+		const antesDoEnvio = processoEm(E.SIMULACAO)
+		antesDoEnvio.forcarEtapa(E.AGUARDANDO_ASSINATURA, GERENTE, { protocolo: 'CX-1' })
+		expect([antesDoEnvio.toProps().enviadoEm, antesDoEnvio.protocolo]).toEqual([null, null])
+	})
+
+	it('com o envio já registrado, o avanço não reescreve a data nem o protocolo', () => {
+		const p = processoEm(E.DOCUMENTACAO_ENVIADA)
+		const { enviadoEm, protocolo, banco } = p.toProps()
+		p.forcarEtapa(E.EM_ANALISE, GERENTE, { protocolo: 'OUTRO' })
+		expect([p.toProps().enviadoEm, p.protocolo, p.toProps().banco]).toEqual([enviadoEm, protocolo, banco])
+	})
+
+	it('o protocolo que faltou se completa depois, uma vez, e só com envio', () => {
+		const p = processoEm(E.SIMULACAO)
+		p.forcarEtapa(E.EM_ANALISE, GERENTE)
+		p.registrarProtocolo('  CX-2026-9  ')
+		expect(p.protocolo).toBe('CX-2026-9')
+		expect(p.faltaProtocolo).toBe(false)
+		expect(() => relido(p)).not.toThrow()
+		expect(codigo(() => p.registrarProtocolo('CX-OUTRO'))).toBe('MARCO_JA_REGISTRADO')
+		expect(codigo(() => processoEm(E.SIMULACAO).registrarProtocolo('CX-1'))).toBe('PROCESSO_SEM_ENVIO')
+		const vazio = processoEm(E.SIMULACAO)
+		vazio.forcarEtapa(E.EM_ANALISE, GERENTE)
+		expect(codigo(() => vazio.registrarProtocolo('   '))).toBe('PROTOCOLO_INVALIDO')
+	})
+
+	/**
+	 * Revisão da #441, item 4: sair de "Não está em conformidade" com correção aberta a escondia, e a conformidade seguia
+	 * recusada. Com correção aberta, a etapa não muda por aqui, para nenhum lado.
+	 */
+	it('com correção aberta com o corretor, a etapa não muda para nenhum lado', () => {
+		for (const para of [E.EM_ANALISE, E.SIMULACAO, E.CONFORME]) {
+			const p = processoEm(E.INCONFORME)
+			expect(codigo(() => p.forcarEtapa(para, GERENTE, { correcoesAbertas: [id()] }))).toBe(
+				'CORRECAO_EM_ABERTO',
+			)
+			expect(p.etapa).toBe(E.INCONFORME)
+		}
 	})
 
 	it('avança sem o resultado do crédito quando o destino passa da análise: o processo vive sem ela', () => {
@@ -160,10 +225,13 @@ describe('ProcessoCaixa.forcarEtapa · o "Avançar para…" da gerente (21/12)',
 		expect(destinosDoForcar(E.SIMULACAO)).toEqual({
 			avancar: [E.AGUARDANDO_ASSINATURA, E.DOCUMENTACAO_ENVIADA, E.EM_ANALISE, E.CONFORME],
 			voltar: [E.DOCUMENTOS_RECEBIDOS, E.ANALISE_CREDITO],
+			pedemEnvio: [E.DOCUMENTACAO_ENVIADA, E.EM_ANALISE, E.CONFORME],
 		})
+		// com o envio registrado, nenhum destino o pede
+		expect(destinosDoForcar(E.DOCUMENTACAO_ENVIADA, true).pedemEnvio).toEqual([])
 		expect(destinosDoForcar(E.INCONFORME).avancar).toEqual([E.CONFORME])
 		expect(destinosDoForcar(E.INCONFORME).voltar).toContain(E.EM_ANALISE)
-		expect(destinosDoForcar(E.CONFORME)).toEqual({ avancar: [], voltar: [] })
+		expect(destinosDoForcar(E.CONFORME)).toEqual({ avancar: [], voltar: [], pedemEnvio: [] })
 	})
 })
 

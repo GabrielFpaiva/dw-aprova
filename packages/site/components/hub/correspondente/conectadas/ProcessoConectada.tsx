@@ -1,6 +1,6 @@
 'use client'
 
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, UserPlus, UserRound } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useRef, useState } from 'react'
@@ -29,6 +29,7 @@ import {
 	mensagemDoErroDoProcesso,
 } from '@/lib/hub/envioAoBanco'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { quemEAvisado } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { caminhoDoAssinado, liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -39,6 +40,7 @@ import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
+import { DialogoDeEscolha } from '../../DialogoDeEscolha'
 import { DialogoDeForcarEtapa } from '../../DialogoDeForcarEtapa'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
@@ -48,6 +50,7 @@ import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConect
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { NAVBAR_DO_GERENTE } from '../../gerente/navbar'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
+import { DialogoDeProtocolo } from '../DialogoDeProtocolo'
 import { type AbaDoProcesso, type AcaoDireta, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import {
@@ -128,6 +131,10 @@ export function ProcessoCorrespondenteConectada({
 	/** Avançar, reenviar e o envio mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
 	const andamento = useAcao(mensagemDaAcao)
 	const [envio, setEnvio] = useState<EnvioDigitado | null>(null)
+	/** O protocolo do envio feito por fora (revisão da #441); `null` com o diálogo fechado. */
+	const [protocolo, setProtocolo] = useState<{ texto: string; salvando?: boolean; erro?: string } | null>(
+		null,
+	)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
 	/** O "Adicionar etapa" (task 67) escreve na negociação do processo e relê a C02 antes de fechar. */
@@ -170,6 +177,10 @@ export function ProcessoCorrespondenteConectada({
 	} | null>(null)
 	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
 	const cancelamentoEmVoo = useRef(false)
+	/** O correspondente escolhido para o processo sem nenhum (revisão da #441); `null` com o diálogo fechado. */
+	const [atribuindo, setAtribuindo] = useState<{ escolhido: string; indo?: boolean; erro?: string } | null>(
+		null,
+	)
 	/** O "Avançar para…" e o "Voltar para…" da gerente (21/12). */
 	const forcar = useForcarEtapa('processo_caixa', id, leitura.recarregarComResultado, texto =>
 		setAviso({ texto, chave: Date.now() }),
@@ -202,17 +213,16 @@ export function ProcessoCorrespondenteConectada({
 				protocolo: '',
 				data: hojeDigitado(),
 			})
-		// no lugar do corretor (21/12): as rotas dele, que aceitam a gerente
+		// no lugar do corretor (21/12): as rotas dele, que aceitam a gerente. O aviso diz só quem a API avisa (revisão
+		// da #441): sem correspondente no processo, ou com alguém inativo, ele não aparece
+		const avisados = l.forcar?.avisados ?? []
+		const quem = quemEAvisado(avisados)
+		const comAviso = (feito: string) =>
+			quem ? `${feito} ${quem} ${avisados.length > 1 ? 'foram avisados' : 'foi avisado'}.` : feito
 		const daGerenteNoLugar: Partial<Record<AcaoDireta, { caminho: string; aviso: string }>> = {
-			REGISTRAR_ACEITE: { caminho: 'aceite', aviso: 'Aceite registrado. O corretor foi avisado.' },
-			REGISTRAR_ENTREVISTA: {
-				caminho: 'entrevista',
-				aviso: 'Entrevista registrada. O corretor foi avisado.',
-			},
-			REGISTRAR_CONTRATO: {
-				caminho: 'contrato-assinado',
-				aviso: 'Contrato registrado. O corretor e o correspondente foram avisados.',
-			},
+			REGISTRAR_ACEITE: { caminho: 'aceite', aviso: comAviso('Aceite registrado.') },
+			REGISTRAR_ENTREVISTA: { caminho: 'entrevista', aviso: comAviso('Entrevista registrada.') },
+			REGISTRAR_CONTRATO: { caminho: 'contrato-assinado', aviso: comAviso('Contrato registrado.') },
 		}
 		const noLugar = daGerenteNoLugar[qual]
 		if (noLugar) {
@@ -456,7 +466,57 @@ export function ProcessoCorrespondenteConectada({
 	const destinos = l.forcar ?? { avancar: [], voltar: [] }
 	const abrirForcar = (direcao: 'AVANCAR' | 'VOLTAR') => () => {
 		andamento.limparErro()
-		forcar.abrir(direcao)
+		// a etapa que a tela mostra vai no corpo: a API recusa se ela já for outra (revisão da #441)
+		forcar.abrir(direcao, {
+			de: l.processo.etapa,
+			temCredito: credito !== null,
+			pedemEnvio: destinos.pedemEnvio ?? [],
+			avisados: destinos.avisados ?? [],
+		})
+	}
+	/** Revisão da #441: o envio feito por fora sem protocolo se completa aqui, pela rota própria. */
+	async function registrarProtocolo() {
+		if (!protocolo || protocolo.salvando) return
+		setProtocolo({ ...protocolo, salvando: true, erro: undefined })
+		try {
+			await chamarApi(`/processos-caixa/${id}/envio/protocolo`, {
+				metodo: 'POST',
+				corpo: { protocolo: protocolo.texto.trim() },
+			})
+			await leitura.recarregar()
+			setProtocolo(null)
+			setAviso({ texto: `Protocolo ${protocolo.texto.trim()} registrado.`, chave: Date.now() })
+		} catch (e) {
+			void leitura.recarregar()
+			setProtocolo({
+				...protocolo,
+				salvando: false,
+				erro: mensagemDoErroDoProcesso(e, 'Não deu para registrar o protocolo.'),
+			})
+		}
+	}
+	/** Revisão da #441: o processo sem correspondente ganha um pela redistribuição da equipe, pela negociação. */
+	const semCorrespondente = daGerente && l.correspondente === null && l.negociacaoId !== undefined
+	async function atribuirCorrespondente() {
+		if (!atribuindo?.escolhido || atribuindo.indo || !l.negociacaoId) return
+		setAtribuindo({ ...atribuindo, indo: true, erro: undefined })
+		try {
+			await chamarApi('/equipe/redistribuicao', {
+				metodo: 'POST',
+				corpo: { processoIds: [l.negociacaoId], destinoId: atribuindo.escolhido },
+			})
+			await leitura.recarregar()
+			const nome = l.correspondentes?.find(c => c.id === atribuindo.escolhido)?.nome ?? 'O correspondente'
+			setAtribuindo(null)
+			setAviso({ texto: `${nome} agora cuida deste processo.`, chave: Date.now() })
+		} catch (e) {
+			void leitura.recarregar()
+			setAtribuindo({
+				...atribuindo,
+				indo: false,
+				erro: mensagemDoErroDoProcesso(e, 'Não deu para atribuir.'),
+			})
+		}
 	}
 
 	const mudarEnvio = (campo: CampoDoEnvio, valor: string) => {
@@ -475,6 +535,10 @@ export function ProcessoCorrespondenteConectada({
 				}
 				aoVoltarPara={
 					daGerente && destinos.voltar.length > 0 && !andamento.ocupada ? abrirForcar('VOLTAR') : undefined
+				}
+				aoRegistrarProtocolo={!andamento.ocupada ? () => setProtocolo({ texto: '' }) : undefined}
+				aoAtribuirCorrespondente={
+					semCorrespondente && !andamento.ocupada ? () => setAtribuindo({ escolhido: '' }) : undefined
 				}
 				perfilHref={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilHref}
 				perfilRotulo={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
@@ -596,15 +660,49 @@ export function ProcessoCorrespondenteConectada({
 						id={id}
 						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
 						direcao={forcar.direcao}
-						de={l.processo.etapa}
+						de={forcar.contexto?.de ?? l.processo.etapa}
 						destinos={forcar.direcao === 'AVANCAR' ? destinos.avancar : destinos.voltar}
-						temCredito={credito !== null}
+						temCredito={forcar.contexto?.temCredito}
+						pedemEnvio={forcar.contexto?.pedemEnvio}
+						avisados={forcar.contexto?.avisados ?? []}
 						digitado={forcar.digitado}
 						salvando={forcar.salvando}
 						erro={forcar.erro}
 						aoMudar={forcar.mudar}
 						aoCancelar={forcar.fechar}
-						aoSalvar={() => forcar.salvar(credito !== null)}
+						aoSalvar={forcar.salvar}
+					/>
+				) : protocolo && l.acoes.includes('REGISTRAR_PROTOCOLO') ? (
+					<DialogoDeProtocolo
+						key="protocolo"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						protocolo={protocolo.texto}
+						salvando={protocolo.salvando}
+						erro={protocolo.erro}
+						aoMudar={texto => setProtocolo({ ...protocolo, texto, erro: undefined })}
+						aoCancelar={() => {
+							if (!protocolo.salvando) setProtocolo(null)
+						}}
+						aoSalvar={registrarProtocolo}
+					/>
+				) : atribuindo && semCorrespondente ? (
+					<DialogoDeEscolha
+						key="atribuir"
+						icone={UserPlus}
+						titulo="Atribuir correspondente"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						campo={{ rotulo: 'Correspondente', icone: UserRound, vazio: 'Escolha o correspondente' }}
+						opcoes={(l.correspondentes ?? []).map(c => ({ valor: c.id, rotulo: c.nome }))}
+						escolhido={atribuindo.escolhido}
+						semOpcoes="Não há correspondente ativo na equipe. Convide um em Equipe."
+						erro={atribuindo.erro}
+						primario={{ rotulo: 'Atribuir', icone: UserPlus }}
+						indo={atribuindo.indo}
+						aoEscolher={escolhido => setAtribuindo({ ...atribuindo, escolhido, erro: undefined })}
+						aoCancelar={() => {
+							if (!atribuindo.indo) setAtribuindo(null)
+						}}
+						aoConfirmar={atribuirCorrespondente}
 					/>
 				) : analise.aberto && podeAnalisar ? (
 					<DialogoDeAnaliseDeCredito

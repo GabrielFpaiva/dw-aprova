@@ -18,6 +18,17 @@ import type {
 } from '@titular/enums'
 import type { PaginaLida } from './paginacao'
 
+/**
+ * O "Avançar para…" e o "Voltar para…" nas telas da gerente (21/12): os destinos de cada direção, os que pedem o envio
+ * feito por fora e quem o forçar avisa de fato (revisão da #441). O schema é o `DestinosDoForcarSchema`.
+ */
+export interface DestinosDoForcarLidos {
+	avancar: string[]
+	voltar: string[]
+	pedemEnvio: string[]
+	avisados: ('CORRETOR' | 'CORRESPONDENTE')[]
+}
+
 /** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
 export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
 
@@ -839,6 +850,8 @@ export interface FinanciamentoDaNegociacaoLido {
 	/** Com DDD, só dígitos, para o WhatsApp entre corretor e correspondente (task 92); nulo sem número. */
 	correspondenteWhatsapp: string | null
 	etapa: EtapaDoProcessoAtual
+	/** O envio ao banco registrado (a data; o feito por fora pode não ter protocolo): o contrato forçado não grava outro. */
+	enviado: boolean
 	/** Decimais da simulação vigente; null quando ainda não houve uma. */
 	parcelaEstimada: string | null
 	entrada: string | null
@@ -1096,6 +1109,11 @@ export const ACOES_DO_PROCESSO = [
 	'REGISTRAR_ACEITE',
 	'REGISTRAR_ENTREVISTA',
 	'REGISTRAR_CONTRATO',
+	/**
+	 * O envio feito por fora pela gerente, sem protocolo (revisão da #441): quem tem o processo completa depois. Só no
+	 * processo vivo, com envio e sem protocolo.
+	 */
+	'REGISTRAR_PROTOCOLO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 
@@ -1196,9 +1214,12 @@ export interface ProcessoDoCorrespondenteLido {
 	financeiro: FinanceiroLido | null
 	/**
 	 * Só na leitura da gerente: para onde o "Avançar para…" e o "Voltar para…" levam o processo agora
-	 * (`destinosDoForcar`). Ausente para o correspondente.
+	 * (`destinosDoForcar`), os que pedem o envio e quem é avisado. Ausente para o correspondente.
 	 */
-	forcar?: { avancar: string[]; voltar: string[] }
+	forcar?: DestinosDoForcarLidos
+	/** Só para a gerente: o correspondente da negociação, nulo sem um, e a quem ela pode atribuir o processo. */
+	correspondente?: { id: string; nome: string } | null
+	correspondentes?: { id: string; nome: string }[]
 }
 
 /**
@@ -1561,8 +1582,8 @@ export interface LeadsDoGerenteLidos {
 		proximoContato: EstadoNaFilaDoCorretor | null
 		podeEncerrar: boolean
 		podeLiberar: boolean
-		/** Os destinos do "Avançar para…" e do "Voltar para…" (`destinosDoForcarDoLead`). */
-		forcar: { avancar: string[]; voltar: string[] }
+		/** Os destinos do "Avançar para…" e do "Voltar para…" (`destinosDoForcarDoLead`) e quem é avisado. */
+		forcar: DestinosDoForcarLidos
 		/** A etapa de agora veio do "Avançar para…" da gerente, sem contato registrado depois: feita por fora. */
 		porFora: boolean
 		/**
@@ -1773,8 +1794,22 @@ export abstract class LeiturasDoHub {
 		correspondenteId: string | null,
 		leitorId?: string,
 	): Promise<ProcessoDoCorrespondenteLido | null>
-	/** null quando o documento não existe ou é de cliente sem negociação com ele. */
-	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
+	/**
+	 * null quando o documento não existe ou é de cliente sem negociação com ele. `correspondenteId` nulo: a gerente,
+	 * que revê qualquer documento (revisão da #441: o processo sem correspondente ficava sem quem o revisse).
+	 */
+	abstract documentoEmRevisao(
+		id: string,
+		correspondenteId: string | null,
+	): Promise<DocumentoEmRevisaoLido | null>
+	/**
+	 * Quem o "Avançar para…" e o "fazer no lugar" da gerente avisam de fato no caso (`avisadosPelaGerente`, a conta da
+	 * derivação das notificações): a tela diz só esses (revisão da #441).
+	 */
+	abstract avisadosPelaGerente(
+		onde: { entidade: string; entidadeId: string; clienteId: string | null },
+		leitorId: string,
+	): Promise<DestinosDoForcarLidos['avisados']>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
 	/** `comLeads`: o site que já sabe mostrar o lead da captura (task 75) o pede; o de antes não. */

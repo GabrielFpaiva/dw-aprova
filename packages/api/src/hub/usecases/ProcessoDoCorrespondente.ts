@@ -8,6 +8,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { AnotacaoLidaSchema, AssinaturaLidaSchema, CreditoLidoSchema } from './DetalheDaNegociacao'
+import { DestinosDoForcarSchema } from './forcar'
 import { correspondenteDe } from './recorte'
 
 const SITUACAO_DE_DOCUMENTO = z.enum(['AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO'])
@@ -55,7 +56,13 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 	}),
 	acoes: z.array(z.enum(ACOES_DO_PROCESSO)),
 	/** Só na leitura da gerente (21/12): os destinos do "Avançar para…" e do "Voltar para…". */
-	forcar: z.object({ avancar: z.array(z.string()), voltar: z.array(z.string()) }).optional(),
+	forcar: DestinosDoForcarSchema.optional(),
+	/**
+	 * Só para a gerente: o correspondente da negociação (nulo no processo que ela abriu sem um) e os ativos a quem ela
+	 * pode atribuir o processo (revisão da #441: o processo sem correspondente não tinha tela para ganhar um).
+	 */
+	correspondente: z.object({ id: z.string(), nome: z.string() }).nullable().optional(),
+	correspondentes: z.array(z.object({ id: z.string(), nome: z.string() })).optional(),
 	limiteDeArquivoMb: z.number(),
 	simulacoes: z.array(
 		z.object({

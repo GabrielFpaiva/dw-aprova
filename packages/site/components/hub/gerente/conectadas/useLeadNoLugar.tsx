@@ -8,6 +8,7 @@ import {
 	mensagemDoContato,
 	mensagemDoEncerramentoDoLead,
 } from '@/lib/hub/errosDoLead'
+import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
 import { confirmarLiberacao, rotuloDoContato } from '../../corretor/conectadas/LeadsConectada'
@@ -28,7 +29,7 @@ export interface LeadNoLugarDaGerente {
 	proximoContato?: EstadoDoLead | null
 	podeEncerrar?: boolean
 	podeLiberar?: boolean
-	forcar?: { avancar: string[]; voltar: string[] }
+	forcar?: DestinosDoForcar
 }
 
 export interface AcoesNoLugarDaGerente {
@@ -106,11 +107,11 @@ export function useLeadNoLugar(opcoes: {
 		},
 		avancar: lead => {
 			setDoForcar(lead)
-			forcar.abrir('AVANCAR', lead.id)
+			forcar.abrir('AVANCAR', { id: lead.id, de: lead.estado, avisados: lead.forcar?.avisados ?? [] })
 		},
 		voltar: lead => {
 			setDoForcar(lead)
-			forcar.abrir('VOLTAR', lead.id)
+			forcar.abrir('VOLTAR', { id: lead.id, de: lead.estado, avisados: lead.forcar?.avisados ?? [] })
 		},
 		encerrar: lead => {
 			setErroNaTela(undefined)
@@ -168,16 +169,17 @@ export function useLeadNoLugar(opcoes: {
 				id={doForcar.id}
 				subtitulo={`${doForcar.cliente} · no lugar do corretor`}
 				direcao={forcar.direcao}
-				de={doForcar.estado}
+				de={forcar.contexto?.de ?? doForcar.estado}
 				destinos={
 					forcar.direcao === 'AVANCAR' ? (doForcar.forcar?.avancar ?? []) : (doForcar.forcar?.voltar ?? [])
 				}
+				avisados={forcar.contexto?.avisados ?? []}
 				digitado={forcar.digitado}
 				salvando={forcar.salvando}
 				erro={forcar.erro}
 				aoMudar={forcar.mudar}
 				aoCancelar={forcar.fechar}
-				aoSalvar={() => forcar.salvar(false)}
+				aoSalvar={forcar.salvar}
 			/>
 		) : null,
 		liberando ? (

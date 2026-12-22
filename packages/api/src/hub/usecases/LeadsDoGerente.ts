@@ -19,6 +19,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { DestinosDoForcarSchema } from './forcar'
 import { PaginaInput, PaginaOutput } from './pagina'
 
 export const LeadsDoGerenteInputSchema = z.object({
@@ -104,7 +105,7 @@ export const LeadsDoGerenteOutputSchema = z.object({
 			podeEncerrar: z.boolean(),
 			podeLiberar: z.boolean(),
 			/** Os destinos do "Avançar para…" e do "Voltar para…" do lead (21/12). */
-			forcar: z.object({ avancar: z.array(z.string()), voltar: z.array(z.string()) }),
+			forcar: DestinosDoForcarSchema,
 			/** A etapa de agora veio do "Avançar para…" da gerente: feita por fora, registrada por ela. */
 			porFora: z.boolean(),
 			/** O lead da captura sem envio aguardando: o "Vincular ao cliente" (task 75). */

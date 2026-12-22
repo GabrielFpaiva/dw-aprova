@@ -3019,17 +3019,9 @@
           "name": "processo_caixa_encerramento_check",
           "value": "(\"processo_caixa\".\"etapa\" in ('DOCUMENTOS_RECEBIDOS', 'ANALISE_CREDITO', 'SIMULACAO', 'AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME')) = (\"processo_caixa\".\"encerrado_em\" is null)"
         },
-        "processo_caixa_envio_check": {
-          "name": "processo_caixa_envio_check",
-          "value": "(\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"protocolo\" is not null) and (\"processo_caixa\".\"protocolo\" is null or length(trim(\"processo_caixa\".\"protocolo\")) > 0)"
-        },
         "processo_caixa_banco_check": {
           "name": "processo_caixa_banco_check",
           "value": "\"processo_caixa\".\"banco\" is null or \"processo_caixa\".\"banco\" in ('CAIXA', 'BANCO_DO_BRASIL', 'BRADESCO', 'ITAU', 'SANTANDER')"
-        },
-        "processo_caixa_banco_no_envio_check": {
-          "name": "processo_caixa_banco_no_envio_check",
-          "value": "\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"banco\" is not null"
         },
         "processo_caixa_credito_check": {
           "name": "processo_caixa_credito_check",

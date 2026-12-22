@@ -1,12 +1,19 @@
 import { TipoRenda } from '@cliente/enums'
 import { exigencias } from '@documento/objects'
 import { destinosDoForcar } from '@financiamento/entities'
-import { type Banco, type EtapaProcesso, NOME_DO_BANCO } from '@financiamento/enums'
+import {
+	type Banco,
+	ETAPAS_ENCERRADAS_PROCESSO,
+	type EtapaProcesso,
+	NOME_DO_BANCO,
+} from '@financiamento/enums'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { avisadosPelaGerente } from '@shared/notificacao/regras'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import { financeiroDaNegociacao } from './DrizzleLeiturasDoFinanceiro'
@@ -539,19 +546,22 @@ export async function processoDoCorrespondente(
 			negociacao_id: string
 			negociacao_ativa: boolean
 			negociacao_etapa: string
+			correspondente_id: string | null
+			correspondente_nome: string | null
 		}>(sql`
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
 				c.telefone as cliente_whatsapp, cor.whatsapp as corretor_whatsapp,
 				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa, n.etapa::text as negociacao_etapa,
 				p.enviado_em, p.banco, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
 				${alvoDescrito('e', 'u', 'n')} as unidade,
-				cor.nome as corretor
+				cor.nome as corretor, n.correspondente_id, resp.nome as correspondente_nome
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
 			left join unidade u on u.id = n.unidade_id
 			join empreendimento e on e.id = n.empreendimento_id
 			join usuario cor on cor.id = n.corretor_id
+			left join usuario resp on resp.id = n.correspondente_id
 			where p.id = ${id}${daGerente ? sql`` : sql` and n.correspondente_id = ${correspondenteId}`}
 		`)
 	).rows
@@ -737,14 +747,16 @@ export async function processoDoCorrespondente(
 			...(daGerente && p.negociacao_ativa
 				? acoesDaGerente(p.etapa, p.negociacao_etapa, assinatura, simulacoes.length > 0)
 				: []),
+			// o envio feito por fora sem protocolo (revisão da #441): o correspondente ou a gerente completa, também na
+			// conformidade aonde o contrato forçado leva (o mesmo de `ProcessoCaixa.faltaProtocolo`)
+			...(p.negociacao_ativa &&
+			(!ETAPAS_ENCERRADAS_PROCESSO.has(p.etapa as EtapaProcesso) || p.etapa === 'CONFORME') &&
+			p.enviado_em !== null &&
+			p.protocolo === null
+				? (['REGISTRAR_PROTOCOLO'] as const)
+				: []),
 		],
-		...(daGerente
-			? {
-					forcar: p.negociacao_ativa
-						? destinosDoForcar(p.etapa as EtapaProcesso)
-						: { avancar: [], voltar: [] },
-				}
-			: {}),
+		...(daGerente ? await daLeituraDaGerente(p, leitorId) : {}),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,
 		retornos,
@@ -759,6 +771,48 @@ export async function processoDoCorrespondente(
 	}
 }
 
+/**
+ * O que só a gerente lê na C02 (21/12; revisão da #441): os destinos do forçar, os que pedem o envio feito por fora,
+ * quem o forçar avisa de fato, o correspondente da negociação (nulo sem um) e a quem ela pode atribuir o processo.
+ */
+async function daLeituraDaGerente(
+	p: {
+		id: string
+		cliente_id: string
+		etapa: string
+		protocolo: string | null
+		enviado_em: string | Date | null
+		negociacao_ativa: boolean
+		correspondente_id: string | null
+		correspondente_nome: string | null
+	},
+	leitorId: string | undefined,
+) {
+	const destinos = p.negociacao_ativa
+		? destinosDoForcar(p.etapa as EtapaProcesso, p.enviado_em !== null)
+		: { avancar: [], voltar: [], pedemEnvio: [] }
+	const avisados = leitorId
+		? await avisadosPelaGerente(
+				{ entidade: 'processo_caixa', entidadeId: p.id, clienteId: p.cliente_id },
+				leitorId,
+				db as unknown as Transaction,
+			)
+		: []
+	const { rows: correspondentes } = await db.execute<{ id: string; nome: string }>(sql`
+		select u.id, u.nome from usuario u
+		where u.papel = 'CORRESPONDENTE' and u.ativo
+		order by u.nome, u.id
+	`)
+	return {
+		forcar: { ...destinos, avisados },
+		correspondente:
+			p.correspondente_id && p.correspondente_nome
+				? { id: p.correspondente_id, nome: p.correspondente_nome }
+				: null,
+		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
+	}
+}
+
 /** O financeiro da negociação, se foi este processo que o abriu na conformidade (task 68). */
 async function financeiroDoProcesso(negociacaoId: string, processoId: string) {
 	const lido = await financeiroDaNegociacao(negociacaoId)
@@ -767,8 +821,15 @@ async function financeiroDoProcesso(negociacaoId: string, processoId: string) {
 
 export async function documentoEmRevisao(
 	id: string,
-	correspondenteId: string,
+	correspondenteId: string | null,
 ): Promise<DocumentoEmRevisaoLido | null> {
+	/**
+	 * A gerente (`correspondenteId` nulo) revê qualquer documento (revisão da #441): o processo que ela abriu sem
+	 * correspondente não tinha quem o revisse, e a análise de crédito recusava com `DOCUMENTOS_NAO_APROVADOS`. O processo
+	 * para onde a C03 volta é o da negociação ativa do documento, de qualquer correspondente.
+	 */
+	const doCorrespondente = (coluna: SQL) =>
+		correspondenteId === null ? sql`true` : sql`${coluna} = ${correspondenteId}`
 	const [d] = (
 		await db.execute<{
 			id: string
@@ -806,7 +867,7 @@ export async function documentoEmRevisao(
 				-- documento, ou, no onboarding, a do cliente). Pela pré-análise, nenhum (task 106.5); e o processo de
 				-- uma negociação dele já encerrada não é para onde voltar.
 				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
-					where n.correspondente_id = ${correspondenteId} and n.etapa not in (${ENCERRADAS})
+					where ${doCorrespondente(sql`n.correspondente_id`)} and n.etapa not in (${ENCERRADAS})
 						and (n.id = d.negociacao_id or (d.negociacao_id is null and n.cliente_id = d.cliente_id))
 					order by p.criado_em desc limit 1) as processo_id
 			from documento d
@@ -818,19 +879,19 @@ export async function documentoEmRevisao(
 			-- sem processo: processo_id sai nulo). O teste de DocumentoEmRevisao compara com a regra em TS.
 			and (
 				exists (
-					select 1 from negociacao n where n.id = d.negociacao_id and n.correspondente_id = ${correspondenteId}
+					select 1 from negociacao n where n.id = d.negociacao_id and ${doCorrespondente(sql`n.correspondente_id`)}
 				)
 				or (
 					d.negociacao_id is null and exists (
 						select 1 from negociacao n
-						where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+						where n.cliente_id = d.cliente_id and ${doCorrespondente(sql`n.correspondente_id`)}
 							and n.etapa not in (${ENCERRADAS})
 					)
 				)
 				or (
 					d.negociacao_id is null and exists (
 						select 1 from pre_analise pa
-						where pa.cliente_id = d.cliente_id and pa.correspondente_id = ${correspondenteId}
+						where pa.cliente_id = d.cliente_id and ${doCorrespondente(sql`pa.correspondente_id`)}
 							and pa.encerrada_em is null
 					)
 				)

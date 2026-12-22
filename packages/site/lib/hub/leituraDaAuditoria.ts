@@ -53,6 +53,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	recolher_anexo_abandonado: { titulo: 'Envio abandonado recolhido', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	registrar_retorno: { titulo: 'Conformidade registrada', tipo: 'RETORNO_CAIXA' },
 	registrar_envio_a_caixa: { titulo: 'Documentação enviada ao banco', tipo: 'RETORNO_CAIXA' },
+	// o protocolo do envio que a gerente registrou por fora, completado depois (revisão da #441)
+	registrar_protocolo_do_envio: { titulo: 'Protocolo do envio registrado', tipo: 'RETORNO_CAIXA' },
 	abrir_processo_caixa: { titulo: 'Processo de financiamento aberto', tipo: 'RETORNO_CAIXA' },
 	avancar_etapa_bancaria: { titulo: 'Etapa do financiamento avançada', tipo: 'RETORNO_CAIXA' },
 	registrar_simulacao: { titulo: 'Simulação cadastrada', tipo: 'RETORNO_CAIXA' },

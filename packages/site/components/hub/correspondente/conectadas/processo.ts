@@ -4,6 +4,7 @@ import { type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import type { AnotacaoLida } from '@/lib/hub/anotacao'
 import { useLeitura } from '@/lib/hub/api'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
+import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { diaMes, diasNaEtapa, dinheiro } from '@/lib/hub/formatar'
 import { type AssinaturaLida, complementoDaAssinatura } from '@/lib/hub/formulario'
 import type { EtapaBancaria } from '../../etapas'
@@ -57,7 +58,13 @@ export interface ProcessoLido {
 	}
 	acoes: AcaoDoProcesso[]
 	/** Só na leitura da gerente (21/12): os destinos do "Avançar para…" e do "Voltar para…". */
-	forcar?: { avancar: string[]; voltar: string[] }
+	forcar?: DestinosDoForcar
+	/**
+	 * Só na leitura da gerente (revisão da #441): o correspondente do processo, nulo quando não há, e os ativos para
+	 * ela atribuir um. A API de antes não manda.
+	 */
+	correspondente?: { id: string; nome: string } | null
+	correspondentes?: { id: string; nome: string }[]
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
 	limiteDeArquivoMb: number
 	simulacoes: {
@@ -178,9 +185,12 @@ export function complementosDasEtapas(
 		SIMULACAO: simulacao ? `parcela estimada de ${dinheiro(simulacao.parcelaEstimada)}` : undefined,
 		AGUARDANDO_ASSINATURA: complementoDaAssinatura(assinatura),
 		// "Banco do Brasil · protocolo CX-123" (task 33); nada de "Caixa" fixo
+		// o envio feito por fora pela gerente pode vir sem protocolo nem banco (revisão da #441)
 		DOCUMENTACAO_ENVIADA: envio.protocolo
 			? [envio.bancoNome, `protocolo ${envio.protocolo}`].filter(Boolean).join(' · ')
-			: undefined,
+			: envio.enviadoEm
+				? [envio.bancoNome, 'sem protocolo'].filter(Boolean).join(' · ')
+				: undefined,
 		EM_ANALISE: analise.desdeEm
 			? [
 					`desde ${diaMes(analise.desdeEm)}`,

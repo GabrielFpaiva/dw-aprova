@@ -111,6 +111,12 @@ export type ApplicationErrors =
 	/** Chegar à análise de crédito sem análise gravada pede o resultado (o `CHECK` da etapa). */
 	| 'CREDITO_OBRIGATORIO'
 	/**
+	 * O protocolo do envio feito por fora, que se completa depois (revisão da #441): vazio ou acima de 200 caracteres.
+	 */
+	| 'PROTOCOLO_INVALIDO'
+	/** Completar o protocolo pede o envio registrado: sem ele, o caminho é o "Registrar envio". */
+	| 'PROCESSO_SEM_ENVIO'
+	/**
 	 * O corretor abre o processo só pela sinalização "documentação anexada", que confere a leva,
 	 * atribui o correspondente e o avisa. A abertura direta pularia os três (review interna de
 	 * 24/09); ela fica para o correspondente.

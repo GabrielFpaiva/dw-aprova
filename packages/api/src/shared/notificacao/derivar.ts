@@ -31,8 +31,12 @@ export async function derivarNotificacoes(
 
 	const resultado = regra ? await regra(evento, autor, tx) : null
 	const daRegra: readonly Aviso[] = resultado === null ? [] : 'tipo' in resultado ? [resultado] : resultado
-	// o da gerente primeiro: quem aparece nos dois recebe o que diz que foi ela quem fez (pedido de 21/12)
-	const avisos: readonly Aviso[] = daGerente ? [daGerente, ...daRegra] : daRegra
+	/**
+	 * O da gerente por último (revisão da #441): quem a ação já avisa fica com o aviso próprio, com o tipo, o texto e o
+	 * destino dele (a inconformidade, o documento devolvido com o motivo); o da gerente vai só a quem sobra. Um aviso por
+	 * pessoa por evento, como sempre.
+	 */
+	const avisos: readonly Aviso[] = daGerente ? [...daRegra, daGerente] : daRegra
 
 	const vistos = new Set<string>()
 	const porAviso = avisos.map(aviso => {

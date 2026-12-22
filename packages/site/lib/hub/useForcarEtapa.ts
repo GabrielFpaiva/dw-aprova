@@ -3,17 +3,27 @@
 import { useRef, useState } from 'react'
 import { ErroDaApi } from './api'
 import {
+	type AvisadoDoForcar,
 	avisoDoForcar,
 	conferirForcar,
 	type DigitadoDoForcar,
 	type DirecaoDoForcar,
+	digitadoVazio,
 	type EntidadeDoForcar,
 	FORCAR_COM_TELA_VELHA,
 	forcarEtapa,
 	mensagemDoErroDoForcar,
 } from './forcarEtapa'
 
-const VAZIO: DigitadoDoForcar = { para: '', motivo: '', resultadoDoCredito: '' }
+/** O que a tela mostrava ao abrir o diálogo (revisão da #441): a etapa vai no corpo, e a API recusa se ela mudou. */
+export interface AberturaDoForcar {
+	de: string
+	/** O id da linha (os leads da A02); sem ele, o fixo da tela. */
+	id?: string
+	temCredito?: boolean
+	pedemEnvio?: readonly string[]
+	avisados: readonly AvisadoDoForcar[]
+}
 
 /**
  * O estado do "Avançar para…" e do "Voltar para…" da gerente (21/12): a direção aberta, o digitado, o envio e a
@@ -30,15 +40,17 @@ export function useForcarEtapa(
 	const [direcao, setDirecao] = useState<DirecaoDoForcar | null>(null)
 	/** O id da entidade com o diálogo aberto: o fixo da tela, ou o da linha escolhida. */
 	const [alvo, setAlvo] = useState<string | null>(id)
-	const [digitado, setDigitado] = useState<DigitadoDoForcar>(VAZIO)
+	const [digitado, setDigitado] = useState<DigitadoDoForcar>(digitadoVazio)
+	const [tela, setTela] = useState<AberturaDoForcar | null>(null)
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 	/** O `salvando` só chega na próxima renderização: o segundo clique no mesmo instante passaria. */
 	const emVoo = useRef(false)
 
-	const abrir = (qual: DirecaoDoForcar, daLinha?: string) => {
-		setAlvo(daLinha ?? id)
-		setDigitado(VAZIO)
+	const abrir = (qual: DirecaoDoForcar, aberta: AberturaDoForcar) => {
+		setAlvo(aberta.id ?? id)
+		setTela(aberta)
+		setDigitado(digitadoVazio())
 		setErro(undefined)
 		setDirecao(qual)
 	}
@@ -50,9 +62,21 @@ export function useForcarEtapa(
 		setDigitado(novo)
 	}
 
-	async function salvar(temCredito: boolean) {
-		if (!direcao || !alvo || emVoo.current) return
-		const conferido = conferirForcar(entidade, alvo, digitado, temCredito)
+	/** O contexto da conferência, igual ao que o diálogo mostra: a etapa e a direção de quando abriu. */
+	const contexto =
+		direcao && tela
+			? {
+					de: tela.de,
+					direcao,
+					temCredito: tela.temCredito ?? false,
+					pedemEnvio: tela.pedemEnvio ?? [],
+					avisados: tela.avisados,
+				}
+			: null
+
+	async function salvar() {
+		if (!direcao || !alvo || !contexto || emVoo.current) return
+		const conferido = conferirForcar(entidade, alvo, digitado, contexto)
 		if ('erro' in conferido) return setErro(conferido.erro)
 		emVoo.current = true
 		setSalvando(true)
@@ -61,7 +85,7 @@ export function useForcarEtapa(
 			const r = await forcarEtapa(conferido.corpo)
 			await recarregar()
 			setDirecao(null)
-			avisar(avisoDoForcar(r.direcao, entidade, r.para))
+			avisar(avisoDoForcar(r.direcao, entidade, r.para, contexto.avisados))
 		} catch (e) {
 			const telaVelha = e instanceof ErroDaApi && e.codigo !== null && FORCAR_COM_TELA_VELHA.has(e.codigo)
 			const relida = telaVelha ? await recarregar().catch(() => false) : true
@@ -72,5 +96,5 @@ export function useForcarEtapa(
 		}
 	}
 
-	return { direcao, alvo, digitado, salvando, erro, abrir, fechar, mudar, salvar }
+	return { direcao, alvo, contexto, digitado, salvando, erro, abrir, fechar, mudar, salvar }
 }

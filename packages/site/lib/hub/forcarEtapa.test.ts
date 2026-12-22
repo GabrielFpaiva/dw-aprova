@@ -3,8 +3,11 @@ import { ErroDaApi } from './api'
 import {
 	avisoDoForcar,
 	conferirForcar,
+	digitadoVazio,
+	FORCAR_COM_TELA_VELHA,
 	mensagemDoErroDoForcar,
 	opcoesDoDestino,
+	pedeEnvioForcado,
 	pedeResultadoDoCredito,
 	previaDoForcar,
 } from './forcarEtapa'
@@ -45,30 +48,39 @@ describe('hub · o forçar de etapa da gerente (21/12)', () => {
 		expect(pedeResultadoDoCredito('negociacao', 'CONTRATO_ASSINADO', false)).toBeNull()
 	})
 
-	it('confere destino, motivo aparado de 1 a 500 e o crédito obrigatório', () => {
-		const vazio = { para: '', motivo: '', resultadoDoCredito: '' as const }
-		expect(conferirForcar('lead', ID, vazio, false)).toEqual({ erro: 'Escolha a etapa de destino.' })
-		expect(conferirForcar('lead', ID, { ...vazio, para: 'EM_AVALIACAO', motivo: '   ' }, false)).toEqual({
+	it('confere destino, motivo aparado de 1 a 500 e o crédito obrigatório, e manda a etapa e a direção da tela', () => {
+		const vazio = { ...digitadoVazio(), para: '', motivo: '' }
+		const lead = { de: 'NOVO', direcao: 'AVANCAR' as const, temCredito: false, pedemEnvio: [] }
+		const processo = { ...lead, de: 'DOCUMENTOS_RECEBIDOS' }
+		expect(conferirForcar('lead', ID, vazio, lead)).toEqual({ erro: 'Escolha a etapa de destino.' })
+		expect(conferirForcar('lead', ID, { ...vazio, para: 'EM_AVALIACAO', motivo: '   ' }, lead)).toEqual({
 			erro: 'Escreva o motivo.',
 		})
 		expect(
-			'erro' in
-				conferirForcar('lead', ID, { ...vazio, para: 'EM_AVALIACAO', motivo: 'x'.repeat(501) }, false),
+			'erro' in conferirForcar('lead', ID, { ...vazio, para: 'EM_AVALIACAO', motivo: 'x'.repeat(501) }, lead),
 		).toBe(true)
 		expect(
-			conferirForcar('processo_caixa', ID, { ...vazio, para: 'ANALISE_CREDITO', motivo: 'por fora' }, false),
+			conferirForcar(
+				'processo_caixa',
+				ID,
+				{ ...vazio, para: 'ANALISE_CREDITO', motivo: 'por fora' },
+				processo,
+			),
 		).toEqual({ erro: 'Escolha o resultado da análise de crédito feita por fora.' })
 		expect(
 			conferirForcar(
 				'processo_caixa',
 				ID,
-				{ para: 'ANALISE_CREDITO', motivo: '  por fora  ', resultadoDoCredito: 'APROVADO_30' },
-				false,
+				{ ...vazio, para: 'ANALISE_CREDITO', motivo: '  por fora  ', resultadoDoCredito: 'APROVADO_30' },
+				processo,
 			),
 		).toEqual({
 			corpo: {
 				entidade: 'processo_caixa',
 				id: ID,
+				// revisão da #441: a etapa que a tela mostrava e a direção pedida, para a API recusar a tela velha
+				de: 'DOCUMENTOS_RECEBIDOS',
+				direcao: 'AVANCAR',
 				para: 'ANALISE_CREDITO',
 				motivo: 'por fora',
 				resultadoDoCredito: 'APROVADO_30',
@@ -76,14 +88,52 @@ describe('hub · o forçar de etapa da gerente (21/12)', () => {
 		})
 	})
 
+	it('o avanço que passa pelo envio sem envio registrado não pede nada; o protocolo é opcional (revisão da #441)', () => {
+		const tela = {
+			de: 'SIMULACAO',
+			direcao: 'AVANCAR' as const,
+			temCredito: true,
+			pedemEnvio: ['DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'CONFORME'],
+		}
+		const digitado = { ...digitadoVazio(), para: 'EM_ANALISE', motivo: 'por fora' }
+		// sem protocolo, passa e o corpo vai sem ele: a API grava a data de agora
+		const semNada = conferirForcar('processo_caixa', ID, digitado, tela)
+		expect('corpo' in semNada && semNada.corpo).not.toHaveProperty('protocolo')
+		expect('corpo' in semNada).toBe(true)
+		const com = conferirForcar('processo_caixa', ID, { ...digitado, protocolo: ' CX-1 ' }, tela)
+		expect('corpo' in com && com.corpo.protocolo).toBe('CX-1')
+		expect(
+			conferirForcar('processo_caixa', ID, { ...digitado, protocolo: 'x'.repeat(201) }, tela),
+		).toMatchObject({
+			campo: 'protocolo',
+		})
+		// antes do envio, o protocolo digitado não vai
+		const antes = conferirForcar(
+			'processo_caixa',
+			ID,
+			{ ...digitado, para: 'AGUARDANDO_ASSINATURA', protocolo: 'CX-1' },
+			tela,
+		)
+		expect('corpo' in antes && antes.corpo.protocolo).toBeUndefined()
+		expect(pedeEnvioForcado({ direcao: 'AVANCAR', pedemEnvio: [] }, 'EM_ANALISE')).toBe(false)
+		expect(pedeEnvioForcado({ direcao: 'VOLTAR', pedemEnvio: ['EM_ANALISE'] }, 'EM_ANALISE')).toBe(false)
+	})
+
 	it('rótulos, recusas e o aviso verde', () => {
 		expect(opcoesDoDestino('negociacao', ['CONTRATO_ASSINADO'])).toEqual([
 			{ valor: 'CONTRATO_ASSINADO', rotulo: 'Contrato assinado' },
 		])
 		expect(mensagemDoErroDoForcar(new ErroDaApi(409, 'VOLTA_APAGARIA_VENDA'))).toContain('venda gravada')
-		expect(avisoDoForcar('VOLTAR', 'processo_caixa', 'SIMULACAO')).toBe(
+		expect(avisoDoForcar('VOLTAR', 'processo_caixa', 'SIMULACAO', ['CORRETOR', 'CORRESPONDENTE'])).toBe(
 			'Voltado para Simulação. O corretor e o correspondente do caso foram avisados.',
 		)
+		// revisão da #441: só quem a API avisa; sem correspondente, ele não aparece
+		expect(avisoDoForcar('AVANCAR', 'processo_caixa', 'SIMULACAO', ['CORRETOR'])).toBe(
+			'Avançado para Simulação. O corretor do caso foi avisado.',
+		)
+		expect(avisoDoForcar('AVANCAR', 'lead', 'EM_AVALIACAO', [])).toBe('Avançado para Em avaliação.')
+		expect(mensagemDoErroDoForcar(new ErroDaApi(409, 'ETAPA_MUDOU'))).toContain('A etapa mudou')
+		expect(FORCAR_COM_TELA_VELHA.has('ETAPA_MUDOU')).toBe(true)
 	})
 	it('a recusa de tela velha só diz que a tela foi atualizada quando a releitura deu certo', () => {
 		const velha = new ErroDaApi(422, 'ETAPA_DE_DESTINO_INVALIDA')

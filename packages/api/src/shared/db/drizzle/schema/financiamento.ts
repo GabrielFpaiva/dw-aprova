@@ -130,13 +130,11 @@ export const processoCaixa = pgTable(
 			.where(sql`${t.etapa} in (${vivas})`),
 		uniqueIndex('processo_caixa_protocolo_unico').on(t.protocolo).where(sql`${t.protocolo} is not null`),
 		check('processo_caixa_encerramento_check', sql`(${t.etapa} in (${vivas})) = (${t.encerradoEm} is null)`),
-		check(
-			'processo_caixa_envio_check',
-			sql`(${t.enviadoEm} is null or ${t.protocolo} is not null) and (${t.protocolo} is null or length(trim(${t.protocolo})) > 0)`,
-		),
-		/** Task 33: um banco da lista, e todo processo enviado tem o seu. */
+		/**
+		 * Task 33: um banco da lista. O envio feito por fora pela gerente (revisão da #441, 0086) tem a data e pode não ter
+		 * protocolo nem banco: os `CHECK`s que os exigiam no envio saíram, e o protocolo aparado é conferido no domínio.
+		 */
 		check('processo_caixa_banco_check', sql`${t.banco} is null or ${t.banco} in (${bancos})`),
-		check('processo_caixa_banco_no_envio_check', sql`${t.enviadoEm} is null or ${t.banco} is not null`),
 		check(
 			'processo_caixa_credito_check',
 			sql`(${t.creditoResultado} is null) = (${t.creditoEm} is null) and (${t.creditoResultado} is null) = (${t.creditoPor} is null) and (${t.creditoCondicao} is not null) = coalesce(${t.creditoResultado} = 'CONDICIONADO', false) and (${t.creditoCondicao} is null or (${t.creditoCondicao} = trim(${t.creditoCondicao}) and char_length(${t.creditoCondicao}) between 2 and 500))`,

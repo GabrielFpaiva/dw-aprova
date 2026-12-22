@@ -22,6 +22,7 @@ import {
 	RegistrarContratoAssinado,
 	RegistrarEntrevistaDaRendaInformal,
 	RegistrarEnvioACaixa,
+	RegistrarProtocoloDoEnvio,
 	RegistrarRetorno,
 	RegistrarSimulacao,
 	ResolverPendencia,
@@ -71,6 +72,9 @@ export const ERROS_FINANCIAMENTO = {
 	FORMULARIO_NAO_LIBERADO: 409,
 	FORMULARIO_NAO_ENVIADO: 409,
 	MARCO_JA_REGISTRADO: 409,
+	/** O protocolo do envio feito por fora (revisão da #441): completar pede o envio, e o protocolo vai de 1 a 200. */
+	PROCESSO_SEM_ENVIO: 409,
+	PROTOCOLO_INVALIDO: 422,
 	FORMULARIO_INVALIDO: 422,
 	ENTREVISTA_SO_RENDA_INFORMAL: 422,
 	FORMULARIO_INEXISTENTE: 404,
@@ -106,6 +110,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/processos-caixa/:id/simulacoes/pdf/leitura', LerPdfDaSimulacao, opcoes)
 	rota.post('/processos-caixa/:id/simulacoes', RegistrarSimulacao, { ...opcoes, status: 201 })
 	rota.post('/processos-caixa/:id/envio', RegistrarEnvioACaixa, opcoes)
+	/** O protocolo do envio que a gerente registrou por fora, sem ele (revisão da #441). */
+	rota.post('/processos-caixa/:id/envio/protocolo', RegistrarProtocoloDoEnvio, opcoes)
 	rota.patch('/processos-caixa/:id/etapa', AvancarEtapaBancaria, opcoes)
 	rota.post('/processos-caixa/:id/retornos', RegistrarRetorno, { ...opcoes, status: 201 })
 	rota.patch('/processos-caixa/:id/retornos/:retornoId/resolucao', ResolverPendencia, opcoes)

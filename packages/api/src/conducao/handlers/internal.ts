@@ -89,7 +89,11 @@ export const rotasInternas: RouteRegistrar = rota => {
 			PROCESSO_NAO_ENCONTRADO: 404,
 			NEGOCIACAO_ENCERRADA: 409,
 			FORCAR_DE_ETAPA_ENCERRADA: 409,
+			ETAPA_MUDOU: 409,
 			ETAPA_DE_DESTINO_INVALIDA: 422,
+			// o protocolo opcional do envio feito por fora (revisão da #441): o mesmo índice único do envio de sempre
+			PROTOCOLO_JA_USADO: 409,
+			PROTOCOLO_INVALIDO: 422,
 			CREDITO_OBRIGATORIO: 422,
 			ANALISE_DE_CREDITO_INVALIDA: 422,
 			VOLTA_APAGARIA_VENDA: 409,

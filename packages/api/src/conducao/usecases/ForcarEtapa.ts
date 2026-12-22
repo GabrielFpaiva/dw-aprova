@@ -8,7 +8,7 @@ import { DocumentoRepository } from '@documento/repositories'
 import { Financeiro } from '@financeiro/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { FinanceiroRepository } from '@financeiro/repositories'
-import type { ProcessoCaixa } from '@financiamento/entities'
+import { PROTOCOLO_MAXIMO, type ProcessoCaixa } from '@financiamento/entities'
 import { EtapaProcesso, ResultadoAnaliseCredito } from '@financiamento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository, RetornoCaixaRepository } from '@financiamento/repositories'
@@ -44,6 +44,12 @@ export const ForcarEtapaInputSchema = z.object({
 	entidade: z.enum(ENTIDADES_DO_FORCAR),
 	id: z.uuid(),
 	para: z.string().trim().min(1).max(40),
+	/**
+	 * A etapa e a direção que a tela mostrou (revisão da #441): conferidas depois da trava. Com a etapa mudada no meio,
+	 * a resposta é 409 `ETAPA_MUDOU`, e não um "Avançar para…" que vira volta e apaga o que as etapas registraram.
+	 */
+	de: z.string().trim().min(1).max(40),
+	direcao: z.enum(['AVANCAR', 'VOLTAR']),
 	motivo: z.string().trim().min(MOTIVO_DO_FORCAR.minimo).max(MOTIVO_DO_FORCAR.maximo),
 	/**
 	 * O resultado da análise de crédito feita por fora: só quando o destino do processo é a própria análise e ela não
@@ -52,6 +58,12 @@ export const ForcarEtapaInputSchema = z.object({
 	resultadoDoCredito: z
 		.enum([ResultadoAnaliseCredito.APROVADO_30, ResultadoAnaliseCredito.APROVADO_25])
 		.optional(),
+	/**
+	 * O protocolo do envio feito por fora, opcional (revisão da #441, decisão do Gabriel em 22/12): o avanço que chega ao
+	 * envio ou além sem envio registrado, inclusive o contrato forçado da negociação, grava a data de agora sozinho e
+	 * não pergunta mais nada. Sem protocolo, ele se completa depois (`RegistrarProtocoloDoEnvio`).
+	 */
+	protocolo: z.string().trim().min(1).max(PROTOCOLO_MAXIMO).optional(),
 })
 
 export const ForcarEtapaOutputSchema = z.object({
@@ -82,6 +94,17 @@ const DO_ENVIO_EM_DIANTE: ReadonlySet<EtapaProcesso> = new Set([
 ])
 
 type Saida = z.infer<typeof ForcarEtapaOutputSchema>
+
+/** A etapa gravada, já travada, é a que a tela mostrou; senão, 409 com a de agora. */
+function conferirATela(atual: string, mostrada: string): void {
+	if (atual !== mostrada) throw new BaseError<ApplicationErrors>('ETAPA_MUDOU', { atual, mostrada })
+}
+
+/** A direção que o forçar tomaria é a que a tela pediu: com a mesma etapa, outra direção é destino que não é dela. */
+function conferirADirecao(direcao: string, pedida: string, para: string): void {
+	if (direcao !== pedida)
+		throw new BaseError<ApplicationErrors>('ETAPA_DE_DESTINO_INVALIDA', { para, direcao })
+}
 
 /**
  * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12; seção 4 do plano, itens 16 a 18):
@@ -140,6 +163,7 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 						{ ...ctx, tx },
 						true,
 					)
+					conferirATela(processo.etapa, input.de)
 					return this.forcarProcesso(processo, clienteId, input, ctx, tx)
 				}
 				case 'negociacao':
@@ -153,7 +177,10 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		if (!lead) throw new BaseError('LEAD_NAO_ENCONTRADO')
 		if (!ESTADOS_DO_LEAD.has(input.para))
 			throw new BaseError<ApplicationErrors>('ETAPA_DE_DESTINO_INVALIDA', { para: input.para })
+		// o `findById` com transação trava a linha: a conferência vale até o commit
+		conferirATela(lead.estado, input.de)
 		const r = lead.forcarEtapa(input.para as EstadoLead)
+		conferirADirecao(r.direcao, input.direcao, input.para)
 		await this.leads.save(lead, tx)
 		await this.auditar(tx, ctx, {
 			entidade: 'lead',
@@ -171,7 +198,9 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 	private async forcarProcesso(
 		p: ProcessoCaixa,
 		clienteId: string,
-		input: Pick<this['input'], 'para' | 'motivo' | 'resultadoDoCredito'>,
+		input: Pick<this['input'], 'para' | 'motivo' | 'resultadoDoCredito' | 'protocolo'> & {
+			direcao?: 'AVANCAR' | 'VOLTAR'
+		},
 		ctx: ExecutionContext,
 		tx: Transaction,
 		pelaNegociacao = false,
@@ -179,12 +208,10 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		if (!ETAPAS_DO_PROCESSO.has(input.para))
 			throw new BaseError<ApplicationErrors>('ETAPA_DE_DESTINO_INVALIDA', { para: input.para })
 		const para = input.para as EtapaProcesso
-		const correcoesAbertas =
-			para === EtapaProcesso.CONFORME
-				? (await this.retornos.listarDoProcesso(p.id.value, tx))
-						.filter(r => r.abrePendencia && !r.resolvidoEm)
-						.map(r => r.id.value)
-				: []
+		// com correção aberta, a etapa não muda por aqui, para nenhum lado (`ProcessoCaixa.forcarEtapa`, revisão da #441)
+		const correcoesAbertas = (await this.retornos.listarDoProcesso(p.id.value, tx))
+			.filter(r => r.abrePendencia && !r.resolvidoEm)
+			.map(r => r.id.value)
 		/**
 		 * A segunda leva que o envio cobra (`RegistrarEnvioACaixa`, task 105): a gerente passa sem ela (decisão do
 		 * Cauet, 21/12), e o evento marca que os documentos foram conferidos por fora. Só lê: a recusa é do domínio
@@ -204,10 +231,13 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 				semSegundaLeva = true
 			}
 		}
+		const tinhaEnvio = p.temEnvio
 		const r = p.forcarEtapa(para, (ctx.usuario as AuthenticatedUser).id, {
 			resultadoDoCredito: input.resultadoDoCredito ?? null,
 			correcoesAbertas,
+			protocolo: input.protocolo ?? null,
 		})
+		if (input.direcao) conferirADirecao(r.direcao, input.direcao, para)
 		await this.processos.salvar(p, tx)
 		const financeiro = await this.abrirFinanceiro(p, tx)
 		await this.auditar(tx, ctx, {
@@ -221,6 +251,10 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 				// a trilha do processo (C02, B08) lê a etapa de cada evento
 				etapa: p.etapa,
 				...(semSegundaLeva ? { semSegundaLeva: true as const } : {}),
+				// o envio feito por fora que o avanço gravou (revisão da #441): a data é a do evento, e o protocolo, se veio
+				...(!tinhaEnvio && p.temEnvio
+					? { envioPorFora: true as const, ...(p.protocolo ? { protocolo: p.protocolo } : {}) }
+					: {}),
 				...(input.resultadoDoCredito && p.credito?.resultado === input.resultadoDoCredito
 					? { resultadoDoCredito: input.resultadoDoCredito }
 					: {}),
@@ -250,6 +284,7 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		/** Alcance primeiro, sem trava, como o cancelamento: a ordem das travas é processo, depois negociação. */
 		const lida = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, tx)
 		const de = lida.etapa
+		conferirATela(de, input.de)
 		if (!lida.estaAtiva) throw new BaseError<ApplicationErrors>('FORCAR_DE_ETAPA_ENCERRADA', { de })
 		const para = input.para as EtapaNegociacao
 		if (!LINHA_DA_NEGOCIACAO.includes(para) || para === de)
@@ -257,6 +292,7 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		const daqui = LINHA_DA_NEGOCIACAO.indexOf(de)
 		const ali = LINHA_DA_NEGOCIACAO.indexOf(para)
 		const direcao = ali > daqui ? 'AVANCAR' : 'VOLTAR'
+		conferirADirecao(direcao, input.direcao, para)
 		const puladas = LINHA_DA_NEGOCIACAO.slice(Math.min(daqui, ali) + 1, Math.max(daqui, ali))
 		let processoId: string | null = null
 
@@ -264,8 +300,7 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 			if (de === EtapaNegociacao.CONTRATO_ASSINADO)
 				throw new BaseError<ApplicationErrors>('VOLTA_APAGARIA_VENDA', { de, para })
 			const travada = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, tx, true)
-			if (travada.etapa !== de)
-				throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA', { de: travada.etapa, para })
+			conferirATela(travada.etapa, de)
 			/**
 			 * O processo vivo conferido depois da trava da negociação (revisão antes da PR): o `AbrirProcessoCaixa` grava o
 			 * processo e só então trava a negociação, e segura a trava até o commit. Lido antes, a abertura em voo não
@@ -291,21 +326,37 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 				await this.clientes.findByIdCompartilhado(lida.clienteId.value, tx)
 			const ultimo = await this.processos.findAtivoDoCliente(lida.clienteId.value, tx)
 			let processo = ultimo && ultimo.negociacaoId.value === lida.id.value ? ultimo : null
+			let abriu = false
 			if (!processo || (!processo.estaVivo && processo.etapa !== EtapaProcesso.CONFORME)) {
 				const aberto = await this.abrirProcesso.peloForcar(lida.id.value, contexto)
 				processo = await this.processos.findById(aberto.id, tx)
+				abriu = true
 			} else if (processo.estaVivo) {
 				// a trava do processo antes da negociação, a ordem do financiamento
 				processo = await this.processos.findById(processo.id.value, tx)
 			}
 			if (!processo) throw new BaseError('PROCESSO_NAO_ENCONTRADO')
 			processoId = processo.id.value
+			/**
+			 * A negociação conferida depois da trava (revisão da #441), na ordem processo → negociação: a etapa é a que a tela
+			 * mostrou, ou, com o processo aberto agora, o financiamento a que a abertura a levou.
+			 */
+			const conferida = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, tx, true)
+			if (
+				conferida.etapa !== de &&
+				!(
+					abriu &&
+					de === EtapaNegociacao.INICIADA &&
+					conferida.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO
+				)
+			)
+				conferirATela(conferida.etapa, de)
 
 			if (para === EtapaNegociacao.CONTRATO_ASSINADO && processo.etapa !== EtapaProcesso.CONFORME) {
 				await this.forcarProcesso(
 					processo,
 					lida.clienteId.value,
-					{ para: EtapaProcesso.CONFORME, motivo: input.motivo },
+					{ para: EtapaProcesso.CONFORME, motivo: input.motivo, protocolo: input.protocolo },
 					ctx,
 					tx,
 					true,

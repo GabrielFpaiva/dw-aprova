@@ -1,5 +1,6 @@
 import { caracteresDaCondicao, textoLongo } from './analiseDeCredito'
 import { chamarApi, ErroDaApi } from './api'
+import { PROTOCOLO_MAXIMO } from './envioAoBanco'
 import { mensagemDoErro } from './errosDaNegociacao'
 import { textoSemReleitura } from './negociacaoDoCliente'
 
@@ -145,45 +146,95 @@ export interface DigitadoDoForcar {
 	para: string
 	motivo: string
 	resultadoDoCredito: ResultadoDoCreditoForcado | ''
+	/**
+	 * O protocolo do envio feito por fora, opcional (decisão do Gabriel na revisão da #441, 22/12): o avanço que passa pelo
+	 * envio grava a data de agora sozinho; o protocolo vai se ela tiver, e senão se completa depois na C02.
+	 */
+	protocolo: string
 }
 
-/** Confere o diálogo antes de chamar a API: destino, motivo de 1 a 500 caracteres e o crédito quando obrigatório. */
+export function digitadoVazio(): DigitadoDoForcar {
+	return { para: '', motivo: '', resultadoDoCredito: '', protocolo: '' }
+}
+
+/** Quem o forçar avisa, como a API calcula (`avisados` nas leituras da C02, da A06 e da A02). */
+export type AvisadoDoForcar = 'CORRETOR' | 'CORRESPONDENTE'
+
+/**
+ * O `forcar` das leituras da gerente. `pedemEnvio` e `avisados` são da revisão da #441: a API de antes não manda, e
+ * sem eles o diálogo não pede o envio nem diz quem é avisado (não afirma aviso que não sabe).
+ */
+export interface DestinosDoForcar {
+	avancar: string[]
+	voltar: string[]
+	pedemEnvio?: string[]
+	avisados?: AvisadoDoForcar[]
+}
+
+/**
+ * O que a tela mostrava quando o diálogo abriu (revisão da #441): a etapa e a direção vão no corpo, e a API recusa
+ * com `ETAPA_MUDOU` se a etapa gravada já for outra, em vez de transformar o avanço numa volta.
+ */
+export interface TelaDoForcar {
+	de: string
+	direcao: DirecaoDoForcar
+	/** A análise de crédito já gravada: sem ela, o destino na análise pede o resultado feito por fora. */
+	temCredito: boolean
+	/** Os destinos que chegam ao envio sem envio registrado: gravam a data de agora e aceitam o protocolo (opcional). */
+	pedemEnvio: readonly string[]
+}
+
+export function pedeEnvioForcado(tela: Pick<TelaDoForcar, 'direcao' | 'pedemEnvio'>, para: string): boolean {
+	return tela.direcao === 'AVANCAR' && para !== '' && tela.pedemEnvio.includes(para)
+}
+
+export interface CorpoDoForcar {
+	entidade: EntidadeDoForcar
+	id: string
+	de: string
+	direcao: DirecaoDoForcar
+	para: string
+	motivo: string
+	resultadoDoCredito?: ResultadoDoCreditoForcado
+	protocolo?: string
+}
+
+/**
+ * Confere o diálogo antes de chamar a API: destino, motivo de 1 a 500 caracteres, o crédito quando obrigatório e, no
+ * avanço que passa pelo envio sem envio registrado, o protocolo, se ela escreveu (até 200 caracteres, como o envio).
+ */
 export function conferirForcar(
 	entidade: EntidadeDoForcar,
 	id: string,
 	digitado: DigitadoDoForcar,
-	temCredito: boolean,
-):
-	| { erro: string }
-	| {
-			corpo: {
-				entidade: EntidadeDoForcar
-				id: string
-				para: string
-				motivo: string
-				resultadoDoCredito?: ResultadoDoCreditoForcado
-			}
-	  } {
+	tela: TelaDoForcar,
+): { erro: string; campo?: 'protocolo' } | { corpo: CorpoDoForcar } {
 	if (!digitado.para) return { erro: 'Escolha a etapa de destino.' }
+	const credito = pedeResultadoDoCredito(entidade, digitado.para, tela.temCredito)
+	if (credito === 'obrigatorio' && !digitado.resultadoDoCredito)
+		return { erro: 'Escolha o resultado da análise de crédito feita por fora.' }
+	const protocolo = pedeEnvioForcado(tela, digitado.para) ? digitado.protocolo.trim() : ''
+	if (protocolo.length > PROTOCOLO_MAXIMO)
+		return { erro: `O protocolo tem no máximo ${PROTOCOLO_MAXIMO} caracteres.`, campo: 'protocolo' }
 	const motivo = digitado.motivo.trim()
 	if (caracteresDaCondicao(motivo) < MOTIVO_DO_FORCAR.minimo) return { erro: 'Escreva o motivo.' }
 	const longo = textoLongo(motivo, MOTIVO_DO_FORCAR.maximo, ' no motivo')
 	if (longo) return { erro: longo }
-	const credito = pedeResultadoDoCredito(entidade, digitado.para, temCredito)
-	if (credito === 'obrigatorio' && !digitado.resultadoDoCredito)
-		return { erro: 'Escolha o resultado da análise de crédito feita por fora.' }
 	return {
 		corpo: {
 			entidade,
 			id,
+			de: tela.de,
+			direcao: tela.direcao,
 			para: digitado.para,
 			motivo,
 			...(credito && digitado.resultadoDoCredito ? { resultadoDoCredito: digitado.resultadoDoCredito } : {}),
+			...(protocolo ? { protocolo } : {}),
 		},
 	}
 }
 
-export function forcarEtapa(corpo: Extract<ReturnType<typeof conferirForcar>, { corpo: unknown }>['corpo']) {
+export function forcarEtapa(corpo: CorpoDoForcar) {
 	return chamarApi<{
 		de: string
 		para: string
@@ -194,6 +245,11 @@ export function forcarEtapa(corpo: Extract<ReturnType<typeof conferirForcar>, { 
 }
 
 const MENSAGEM: Record<string, string> = {
+	ETAPA_MUDOU:
+		'A etapa mudou enquanto a tela estava aberta. A tela já foi atualizada: confira antes de tentar de novo.',
+	PROTOCOLO_INVALIDO: 'Confira o protocolo: de 1 a 200 caracteres.',
+	PROTOCOLO_JA_USADO:
+		'Esse protocolo já está registrado em outro processo. Confira o número que o banco deu.',
 	ETAPA_DE_DESTINO_INVALIDA: 'Essa etapa não é destino daqui. A tela já foi atualizada.',
 	FORCAR_DE_ETAPA_ENCERRADA: 'Esta etapa já está encerrada e não muda por aqui. A tela já foi atualizada.',
 	VOLTA_APAGARIA_ANALISE_DE_CREDITO:
@@ -202,12 +258,14 @@ const MENSAGEM: Record<string, string> = {
 	VOLTA_COM_PROCESSO_VIVO: 'Com o processo de financiamento em andamento, a negociação não volta ao início.',
 	CREDITO_OBRIGATORIO: 'Escolha o resultado da análise de crédito feita por fora.',
 	ANALISE_DE_CREDITO_INVALIDA: 'Só o crédito aprovado leva o processo adiante por aqui.',
-	CORRECAO_EM_ABERTO: 'Há correção aberta com o corretor. Marque-a como feita antes da conformidade.',
+	CORRECAO_EM_ABERTO:
+		'Há correção aberta com o corretor. Marque-a como feita antes de mudar a etapa: senão ela some da tela e continua valendo.',
 	PROCESSO_JA_ABERTO: 'Outro processo de financiamento foi aberto agora. A tela já foi atualizada.',
 }
 
 /** Os erros que dizem que a tela está velha: ela relê. */
 export const FORCAR_COM_TELA_VELHA = new Set([
+	'ETAPA_MUDOU',
 	'ETAPA_DE_DESTINO_INVALIDA',
 	'FORCAR_DE_ETAPA_ENCERRADA',
 	'PROCESSO_JA_ABERTO',
@@ -230,8 +288,28 @@ export function mensagemDoErroDoForcar(erro: unknown, relida = true): string {
 	return textoSemReleitura(texto.replace(' A tela já foi atualizada.', ''), false)
 }
 
-/** O aviso verde depois do forçar: o corretor e o correspondente do caso foram avisados. */
-export function avisoDoForcar(direcao: DirecaoDoForcar, entidade: EntidadeDoForcar, para: string): string {
+/**
+ * Quem é avisado, por extenso, ou `null` quando ninguém é (revisão da #441): a tela diz só quem a API de fato avisa,
+ * sem o correspondente que o processo não tem nem quem está inativo.
+ */
+export function quemEAvisado(avisados: readonly AvisadoDoForcar[]): string | null {
+	const corretor = avisados.includes('CORRETOR')
+	const correspondente = avisados.includes('CORRESPONDENTE')
+	if (corretor && correspondente) return 'O corretor e o correspondente do caso'
+	if (corretor) return 'O corretor do caso'
+	if (correspondente) return 'O correspondente do caso'
+	return null
+}
+
+/** O aviso verde depois do forçar, dizendo só quem foi avisado. */
+export function avisoDoForcar(
+	direcao: DirecaoDoForcar,
+	entidade: EntidadeDoForcar,
+	para: string,
+	avisados: readonly AvisadoDoForcar[],
+): string {
 	const rotulo = rotuloDaEtapaForcada(entidade, para)
-	return `${direcao === 'AVANCAR' ? 'Avançado' : 'Voltado'} para ${rotulo}. O corretor e o correspondente do caso foram avisados.`
+	const quem = quemEAvisado(avisados)
+	const feito = `${direcao === 'AVANCAR' ? 'Avançado' : 'Voltado'} para ${rotulo}.`
+	return quem ? `${feito} ${quem} ${avisados.length > 1 ? 'foram avisados' : 'foi avisado'}.` : feito
 }

@@ -43,3 +43,12 @@ describe('hub · C03 documento em revisão', () => {
 		expect(html({ ...Padrao.args, aoAprovar: () => {} })).not.toContain('Este documento já foi revisado')
 	})
 })
+
+/** Revisão da #441: a gerente revê o documento do processo sem correspondente, com o menu dela. */
+describe('hub · C03 aberta pela gerente', () => {
+	it('mostra o menu da gerente, e não o do correspondente', () => {
+		const daGerente = html({ ...Padrao.args, daGerente: true })
+		expect(daGerente).toContain('/dwhub/equipe')
+		expect(html(Padrao.args)).not.toContain('/dwhub/equipe')
+	})
+})
