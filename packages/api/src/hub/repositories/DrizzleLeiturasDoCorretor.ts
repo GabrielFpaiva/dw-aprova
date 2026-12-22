@@ -456,7 +456,7 @@ export async function leadsDoCorretor(
 	agora: Date,
 	corretorId: string,
 	estado?: EstadoNaFilaDoCorretor,
-	{ busca, pagina = 1, ordem }: ListaDeLeadsDoCorretor = {},
+	{ busca, lead, pagina = 1, ordem }: ListaDeLeadsDoCorretor = {},
 ): Promise<LeadsDoCorretorLidos> {
 	/**
 	 * A carteira do lead: a do cliente e, no lead da captura (sem cliente), a do responsável que aceitou o
@@ -488,6 +488,7 @@ export async function leadsDoCorretor(
 			left join cliente c on c.id = l.cliente_id
 			left join jornada j on j.cliente_id = l.cliente_id
 		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``} ${filtroDaBuscaDeLeads(busca)}
+			${lead ? sql`and l.id = ${lead}` : sql``}
 	`
 	// sem ordem, o mais parado primeiro; o desempate por id: sem ele, dois leads no mesmo instante trocam de
 	// lugar entre duas páginas. Com ordem (o botão da B02), pela entrada do lead.

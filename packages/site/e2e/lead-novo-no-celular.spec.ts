@@ -49,7 +49,7 @@ const naFila = (id: string, cliente: string) => ({
 	observacao: null,
 })
 
-/** A leitura da B02 (com a aba e a busca, como a API); os envios e os leads são os da vez, para o teste mudá-los no meio. */
+/** A leitura da B02 (com a aba e o `lead`, como a API); os envios e os leads são os da vez, para o teste mudá-los no meio. */
 async function abrirAB02(
 	page: Page,
 	lida: { enviados: object[]; leads?: ReturnType<typeof naFila>[] },
@@ -62,7 +62,7 @@ async function abrirAB02(
 	await page.route(/\/hub\/corretor\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
 	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route => {
 		const pedido = new URL(route.request().url()).searchParams
-		const [estado, busca] = [pedido.get('estado'), pedido.get('busca')]
+		const [estado, lead] = [pedido.get('estado'), pedido.get('lead')]
 		return json(route, {
 			agora: new Date().toISOString(),
 			contagem: {
@@ -74,9 +74,7 @@ async function abrirAB02(
 				RECUPERADO: 0,
 				SEM_POSSIBILIDADE: 0,
 			},
-			leads: (lida.leads ?? []).filter(
-				l => (!estado || l.estado === estado) && (!busca || l.cliente.includes(busca)),
-			),
+			leads: (lida.leads ?? []).filter(l => (!estado || l.estado === estado) && (!lead || l.id === lead)),
 			enviados: lida.enviados,
 		})
 	})
@@ -114,6 +112,7 @@ test('o lead que chega sobe na folha; dois toques no Aceitar valem um, e ele ent
 	await expect(folha(page).getByRole('timer')).toHaveText(/^[23]:[0-5]\d para aceitar$/)
 
 	const aceitar = folha(page).getByRole('button', { name: 'Aceitar' })
+	await expect(aceitar).toBeEnabled()
 	// no mesmo tick, antes de a tela redesenhar
 	await aceitar.evaluate((botao: HTMLButtonElement) => {
 		botao.click()
@@ -174,8 +173,9 @@ test('dois envios: primeiro o que expira antes; o toque fora fecha sem recusar, 
 	await abrirAB02(page, { enviados: [daCarla(240_000), daJuliana(120_000)] })
 
 	await expect(folha(page)).toContainText('Juliana Prado')
-	// a splash da abertura ainda pode estar por cima, e o toque seria dela
+	// a splash da abertura ainda pode estar por cima, e no primeiro segundo a folha não responde ao toque
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+	await expect(folha(page).getByRole('button', { name: 'Aceitar' })).toBeEnabled()
 	await page.mouse.click(195, 60)
 	await expect(folha(page)).toContainText('Carla da Captura')
 	await page.keyboard.press('Escape')
@@ -266,3 +266,42 @@ test('a folha fechada não sobe de novo ao sair da tela e voltar', async ({ page
 	await page.waitForTimeout(1_500)
 	await expect(folha(page)).toHaveCount(0)
 })
+
+/** Review da #442: a folha do segundo sobe com os botões no mesmo ponto, e o segundo toque era dele. */
+for (const [rotulo, acao] of [
+	['Aceitar', 'aceite'],
+	['Recusar', 'recusa'],
+] as const)
+	for (const entreToques of [500, 700])
+		test(`dois envios: o segundo toque em ${rotulo}, ${entreToques} ms depois, não responde pelo outro lead`, async ({
+			page,
+		}) => {
+			const lida = { enviados: [daJuliana(120_000), daCarla(240_000)] }
+			await abrirAB02(page, lida)
+			const respondidos: string[] = []
+			await page.route(/\/leads\/envios\/e\d\/(aceite|recusa)$/, async route => {
+				respondidos.push(new URL(route.request().url()).pathname)
+				await new Promise(pronto => setTimeout(pronto, 150))
+				lida.enviados = [daCarla(200_000)]
+				await json(route, { leadId: JULIANA, clienteId: null })
+			})
+			await expect(folha(page)).toContainText('Juliana Prado')
+			await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+			const botao = folha(page).getByRole('button', { name: rotulo })
+			await expect(botao).toBeEnabled()
+			const caixa = await botao.boundingBox()
+			if (!caixa) throw new Error('o botão não está na tela')
+			const [x, y] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]
+			await page.mouse.click(x, y)
+			await page.waitForTimeout(entreToques)
+			await page.mouse.click(x, y)
+
+			await expect(folha(page)).toContainText('Carla da Captura')
+			await page.waitForTimeout(600)
+			expect(respondidos).toHaveLength(1)
+			expect(respondidos[0]).toContain(`/e1/${acao}`)
+			// passado o instante, ela responde
+			await expect(folha(page).getByRole('button', { name: rotulo })).toBeEnabled()
+			await folha(page).getByRole('button', { name: rotulo }).click()
+			await expect.poll(() => respondidos.length).toBe(2)
+		})

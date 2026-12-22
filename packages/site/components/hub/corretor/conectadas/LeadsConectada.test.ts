@@ -133,15 +133,15 @@ describe('corretor/conectadas/LeadsConectada · a busca da barra (125-A, C-8)', 
 })
 
 describe('como o envio acabou, sem resposta desta tela (task 130.7)', () => {
-	const envio = { leadId: 'l1', cliente: 'Juliana Prado' }
+	const envio = { leadId: 'l1' }
 
 	it('o lead já é dele: não diz que voltou ao Gerente, nem com o prazo vencido', async () => {
-		const ler = async () => ({ leads: [{ id: 'l0' }, { id: 'l1' }] })
+		const ler = async () => ({ leads: [{ id: 'l1' }] })
 		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(JA_NA_SUA_FILA)
 		expect(await comoOEnvioAcabou(envio, 'saiu', ler)).toBe(JA_NA_SUA_FILA)
 	})
 
-	it('pergunta pelo nome e sem o recorte da tela', async () => {
+	it('pergunta por aquele lead, sem o recorte da tela', async () => {
 		const pedidos: string[] = []
 		await comoOEnvioAcabou(envio, 'saiu', async caminho => {
 			pedidos.push(caminho)
@@ -149,13 +149,18 @@ describe('como o envio acabou, sem resposta desta tela (task 130.7)', () => {
 		})
 		expect(pedidos).toHaveLength(1)
 		const url = new URL(pedidos[0] as string, 'http://x')
-		expect([...url.searchParams]).toEqual([['busca', 'Juliana Prado']])
+		expect([...url.searchParams]).toEqual([['lead', 'l1']])
 	})
 
 	it('o lead não é dele: cada fim com o seu texto', async () => {
 		const ler = async () => ({ leads: [] })
 		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toContain('voltou ao Gerente')
 		expect(await comoOEnvioAcabou(envio, 'saiu', ler)).toBe('Este envio não está mais com você.')
+	})
+
+	it('a API de antes ignora o `lead` e manda a primeira página: não afirma para onde ele foi', async () => {
+		const ler = async () => ({ leads: [{ id: 'l0' }] })
+		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(AVISO_VELHO)
 	})
 
 	it('a conferência falhou: não afirma para onde o lead foi', async () => {

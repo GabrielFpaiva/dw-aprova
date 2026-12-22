@@ -20,7 +20,7 @@ import {
 	mensagemDoEncerramentoDoLead,
 } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro, lerId, textoDaBusca } from '@/lib/hub/filtrosNaUrl'
+import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro, lerId } from '@/lib/hub/filtrosNaUrl'
 import { contagemDoPrazo } from '@/lib/hub/folhaDoEnvio'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { lerOrdemDosLeads, ordemNaUrl } from '@/lib/hub/ordemDosLeads'
@@ -149,18 +149,18 @@ export const AVISO_VELHO = 'Este envio não está mais aberto. Se você já acei
 /**
  * O que dizer do envio que acabou sem resposta desta tela (task 130.7). O lead pode já ser dele: aceito em outro
  * aparelho, ou aqui com a resposta perdida na rede. A lista à vista não serve (tem aba, busca e página), então pergunta
- * à API pelo nome, sem recorte. Sem resposta dela, não afirma que o lead voltou ao Gerente.
+ * à API por aquele lead. Sem resposta dela, ou com a de uma API que ainda não conhece o `lead` e manda a fila toda,
+ * não afirma que ele voltou ao Gerente.
  */
 export async function comoOEnvioAcabou(
-	envio: { leadId: string; cliente: string },
+	envio: { leadId: string },
 	porque: 'expirou' | 'saiu',
 	ler: (caminho: string) => Promise<{ leads: { id: string }[] }> = chamarApi,
 ): Promise<string> {
 	try {
-		const { leads } = await ler(
-			caminhoComFiltros('/hub/corretor/leads', { busca: textoDaBusca(envio.cliente) }),
-		)
+		const { leads } = await ler(caminhoComFiltros('/hub/corretor/leads', { lead: envio.leadId }))
 		if (leads.some(l => l.id === envio.leadId)) return JA_NA_SUA_FILA
+		if (leads.length) return AVISO_VELHO
 	} catch {
 		return AVISO_VELHO
 	}

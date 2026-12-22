@@ -87,6 +87,17 @@ describe('hub · B02 leads do corretor', () => {
 		expect(leads[0]?.cpf).toBe('•••.318.•••-••')
 	})
 
+	it('"lead": só aquele, mesmo fora da primeira página; o de outro corretor não vem (task 130.7)', async () => {
+		for (let i = 0; i < 10; i++) await lead(`Mariana ${i}`, 'NOVO', 20 - i)
+		const recente = await lead('Ana', 'NOVO')
+		const doOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Ana' })
+		const alheio = await criarLead({ clienteId: doOutro.id, estado: 'NOVO' })
+
+		expect((await ler({ busca: 'Ana' })).leads.map(l => l.id)).not.toContain(recente.id)
+		expect((await ler({ lead: recente.id })).leads.map(l => l.id)).toEqual([recente.id])
+		expect((await ler({ lead: alheio.id })).leads).toEqual([])
+	})
+
 	it('conta por estado, incluindo o "sem possibilidade" que a aba do corretor mostra', async () => {
 		await lead('Novo 1', 'NOVO')
 		await lead('Novo 2', 'NOVO')

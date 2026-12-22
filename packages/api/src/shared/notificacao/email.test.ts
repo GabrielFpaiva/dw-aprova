@@ -48,10 +48,11 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub(alvo('lead'), Papel.CORRETOR)).toBe('/dwhub/leads')
 		expect(caminhoNoHub(alvo('lead'), Papel.GERENTE)).toBe('/dwhub/leads')
 		expect(caminhoNoHub(alvo('lead'), Papel.CORRESPONDENTE)).toBe('/dwhub')
-		// task 130.7: o aviso do envio abre a folha daquele lead na B02; a A02 da Gerente não tem folha
+		// task 130.7: o aviso do envio abre a folha daquele lead na B02, também para a Gerente no modo corretor
 		const enviado = { ...alvo('lead'), tipo: 'LEAD_ENVIADO' }
 		expect(caminhoNoHub(enviado, Papel.CORRETOR)).toBe(`/dwhub/leads?lead=${ID}`)
-		expect(caminhoNoHub(enviado, Papel.GERENTE)).toBe('/dwhub/leads')
+		expect(caminhoNoHub(enviado, Papel.GERENTE)).toBe(`/dwhub/leads?lead=${ID}`)
+		expect(caminhoNoHub(enviado, Papel.CORRESPONDENTE)).toBe('/dwhub')
 		// Task 69: a venda pronta para o financeiro leva à fila de quem registra.
 		expect(caminhoNoHub(alvo('financeiro'), Papel.FINANCEIRO)).toBe('/dwhub/financeiro')
 		expect(caminhoNoHub(alvo('financeiro'), Papel.GERENTE)).toBe('/dwhub/financeiro')

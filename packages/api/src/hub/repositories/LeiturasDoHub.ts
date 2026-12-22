@@ -618,6 +618,8 @@ export interface LeadDoCorretorLido {
 export interface ListaDeLeadsDoCorretor {
 	/** Trecho do nome ou dígitos do CPF, como na A02. */
 	busca?: string
+	/** Só este lead (task 130.7). */
+	lead?: string
 	/** 10 por página, a partir de 1; sem ela, a primeira. */
 	pagina?: number
 	/** Só ordena a lista, pela entrada do lead; sem ela, o mais parado primeiro. */

@@ -31,10 +31,10 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 		case 'cliente':
 			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
 		// o envio do lead (task 63): o corretor aceita na B02, e o Gerente acompanha na A02 — as duas em /leads
-		// o aviso do envio abre a folha daquele lead no celular (task 130.7); a A02 não tem folha
+		// o aviso do envio abre a folha daquele lead no celular (task 130.7). Vai também à Gerente: ela recebe no modo
+		// corretor, e o papel gravado não diz o modo; a A02 ignora o `lead`
 		case 'lead':
-			if (alvo.tipo === 'LEAD_ENVIADO' && papel === Papel.CORRETOR)
-				return `/dwhub/leads?lead=${alvo.entidadeId}`
+			if (alvo.tipo === 'LEAD_ENVIADO' && gerenteOuCorretor) return `/dwhub/leads?lead=${alvo.entidadeId}`
 			return gerenteOuCorretor ? '/dwhub/leads' : '/dwhub'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
