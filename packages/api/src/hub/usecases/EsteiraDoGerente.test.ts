@@ -1,9 +1,12 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { metaDeVenda } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -12,7 +15,9 @@ import {
 	criarInteresse,
 	criarLead,
 	criarLeadDaCaptura,
+	criarNegociacao,
 	criarUnidade,
+	criarVisita,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
@@ -57,6 +62,25 @@ describe('hub · esteira do gerente', () => {
 		for (let i = 0; i < 5; i++) await atender()
 		await criarLeadDaCaptura({ createdAt: dias(3) })
 		await criarLeadDaCaptura({ createdAt: dias(0) })
+	}
+
+	/** Um cliente do corretor com visita marcada, negociação aberta ou contrato assinado no mês. */
+	const semear = async (empreendimentoId: string, tipo: 'visita' | 'credito' | 'contrato') => {
+		const c = await criarCliente({ corretorId: CORRETOR_ID, createdAt: dias(60) })
+		const unidadeId = (await criarUnidade(empreendimentoId)).id
+		const dados = { clienteId: c.id, unidadeId, corretorId: CORRETOR_ID, createdAt: dias(5) }
+		if (tipo === 'visita') {
+			const interesse = await criarInteresse({ clienteId: c.id, unidadeId })
+			await criarVisita({ ...dados, interesseId: interesse.id, inicioEm: dias(-1) })
+		} else if (tipo === 'credito') await criarNegociacao(dados)
+		else
+			await criarNegociacao({
+				...dados,
+				etapa: 'IMOVEL_ENTREGUE',
+				contratoAssinadoEm: dias(1),
+				vgv: '180000.00',
+				encerradaEm: dias(1),
+			})
 	}
 
 	beforeAll(async () => {
@@ -146,6 +170,32 @@ describe('hub · esteira do gerente', () => {
 		const [cartao] = (await ler()).colunas.TRIAGEM.cartoes
 
 		expect(cartao?.origem).toEqual({ canal: 'INSTAGRAM', campanha: 'Porto', anuncio: '12 · Vale' })
+	})
+
+	it('a venda do mês conta nos contratos e a meta vem junto', async () => {
+		await semear((await criarEmpreendimento()).id, 'contrato')
+		await db.insert(metaDeVenda).values({
+			id: randomUUID(),
+			corretorId: CORRETOR_ID,
+			mes: '2026-09',
+			quantidade: 4,
+			definidaPor: ADMIN_ID,
+		})
+
+		const saida = await ler()
+
+		expect([saida.contratosNoMes, saida.colunas.CONTRATO.agora, saida.meta]).toEqual([1, 1, 4])
+	})
+
+	it('visita, credito e contrato cortam cada um a sua coluna', async () => {
+		const { id } = await criarEmpreendimento()
+		for (const tipo of ['visita', 'credito', 'contrato'] as const)
+			for (let i = 0; i < 7; i++) await semear(id, tipo)
+
+		const { colunas } = await ler({ visita: '4', credito: '5', contrato: '6' })
+
+		expect([colunas.VISITA, colunas.CREDITO, colunas.CONTRATO].map(c => c.cartoes.length)).toEqual([4, 5, 6])
+		expect([colunas.VISITA.agora, colunas.CREDITO.agora, colunas.CONTRATO.agora]).toEqual([7, 7, 7])
 	})
 
 	it('os filtros valem; canal desconhecido é ignorado e corretor que não é uuid é recusado', async () => {

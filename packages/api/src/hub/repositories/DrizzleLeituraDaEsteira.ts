@@ -93,8 +93,8 @@ type Linha = LinhaDaOrigem & {
  * Uma linha por pessoa: todo lead, e o cliente sem lead que ainda tem o que acompanhar. `lead.cliente_id` é único e
  * cada fato vem de um lateral de uma linha, então nada se repete.
  *
- * shortcut: os laterais da negociação leem a tabela uma vez por pessoa, numa tela que relê a cada 30 s. Quando pesar,
- * agregar `negociacao` uma vez só.
+ * shortcut: carrega todas as pessoas ativas, rever com alguns milhares. Os laterais da negociação leem a tabela uma
+ * vez por pessoa, numa tela que relê a cada 30 s: quando pesar, agregar `negociacao` uma vez só.
  */
 async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 	const visitaRecente = new Date(agora.getTime() - VISITA_RECENTE_DIAS * DIA_MS).toISOString()
