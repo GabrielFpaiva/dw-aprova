@@ -372,6 +372,13 @@ describe('hub · leitura da esteira', () => {
 			expect((await pessoa(l.id)).fatos.registroEm).toEqual(dias(2))
 		})
 
+		it('transferir a carteira não zera o relógio da negociação sem processo', async () => {
+			const c = await novoCliente()
+			// o que a transferência faz: só o `updated_at` anda
+			await negociar(c.id, { createdAt: dias(12), updatedAt: AGORA })
+			expect((await pessoa(c.id)).fatos.negociacao?.movimentoEm).toEqual(dias(12))
+		})
+
 		it('evento da equipe move a negociação e o processo, cada um o seu', async () => {
 			const { l, n, p } = await montar()
 			await evento('anotar_etapa', dias(4), { entidade: 'negociacao', entidadeId: n.id })

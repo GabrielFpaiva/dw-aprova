@@ -147,7 +147,8 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				left join lateral (
 					select n.id, n.created_at, ${VIVA} as viva,
 						case when ${VIVA} then greatest(
-							n.created_at, n.updated_at,
+							-- sem o updated_at: a transferência de carteira mexe nele
+							n.created_at,
 							${ultimoEvento(sql`e.entidade = 'negociacao' and e.entidade_id = n.id and e.autor_tipo = 'USUARIO'`)}
 						) else n.encerrada_em end as movimento_em
 					from negociacao n
