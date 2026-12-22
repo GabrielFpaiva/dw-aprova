@@ -549,6 +549,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   com 1 h e a gerente avisada com 3 h. Passe por `DADOS_POR_ACAO` e pergunte, ação por ação, "isto quer dizer que alguém
   falou com a pessoa?"; olhe também as que gravam no cliente, e não no lead. *Review do Gabriel na #439, item 2,
   `ACOES_DE_CONTATO_NO_LEAD` e `ACOES_DE_CONTATO_NO_CLIENTE`.*
+- **Marca derivada do "último evento" que conta os eventos do sistema.** O "por fora" da A02 era "o último evento do lead
+  é o avanço da gerente": o envio, a devolução e a cobrança da distribuição automática, que entraram na outra branch,
+  apagavam a marca sem ninguém mexer no lead. Quando uma leitura pergunta "o que veio depois", diga quais eventos contam
+  (`ACOES_DA_DISTRIBUICAO_NO_LEAD` ficam de fora) e teste com um evento de rotina gravado depois. *Junção da #439 com a
+  #441, `por_fora` em `DrizzleLeiturasDoGerente`.*
 - **Contagem de falhas que conta o que não dava para fazer.** A pausa automática ("perdeu 2 seguidos") contava o envio
   vencido de um lead que já tinha virado negociação ou sido encerrado: o corretor era pausado por não aceitar o que a API
   recusaria. Toda régua de "não respondeu" separa o que ele podia ter feito; o envio encerrado por outra pessoa (a gerente
@@ -1428,6 +1433,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   sair ≠ 0 depois de gravar parte do lote; lançar pelo código antes de ler cada item perdia os prontos e o relatório
   por item. O resultado sai por item (a linha do item e o arquivo novo), o código só decide quando nenhum item deu
   certo, e o motivo de cada item não cita a falha de outro. *#347, `exportarPelaCli`.*
+- **Migration renumerada só pelo nome.** Duas branches com a 0086: a que entra depois vira 0087, mas o `drizzle-kit
+  migrate` aplica só o que tem `when` maior que o da última aplicada, e pula em silêncio a de `when` menor. Refaça o
+  `when` (maior que o da anterior), o snapshot sobre o da anterior (`prevId` = `id` dela) e confira que o `generate`
+  não gera diferença; prove num Postgres do zero e num banco que já tem só a outra. `journal.test.ts` guarda a ordem.
+  *Junção da #439 com a #441, `0087_distribuicao_automatica`.*
 
 ## Responder na PR
 

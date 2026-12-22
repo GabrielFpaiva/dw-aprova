@@ -185,3 +185,15 @@ export function situacaoNaDistribuicao(
 	}
 	return dentroDoHorario(agora, horario) ? 'RECEBENDO' : 'FORA_DO_HORARIO'
 }
+
+/**
+ * As ações que a distribuição automática grava no lead (a pausa grava no usuário): são do sistema, e não mudam a etapa.
+ * A marca "por fora" da A02 (o "Avançar para…" da gerente sem evento do lead depois, #441) passa por elas: o envio, a
+ * devolução e a cobrança não apagam o que a gerente fez.
+ */
+export const ACOES_DA_DISTRIBUICAO_NO_LEAD = [
+	'enviar_lead_pela_distribuicao',
+	'devolver_lead_a_gerente',
+	'cobrar_primeiro_contato',
+	'avisar_gerente_sem_contato',
+] as const

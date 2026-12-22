@@ -2,7 +2,7 @@ import { avisoPendente } from '@conducao/repositories'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { destinosDoForcarDoLead, podeEncerrarSemPossibilidade } from '@lead/entities'
 import { type EstadoLead, type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
-import { REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
+import { ACOES_DA_DISTRIBUICAO_NO_LEAD, REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
@@ -211,9 +211,15 @@ export async function leadsDoGerente(
 			sugestao.id as sugestao_id, sugestao.nome as sugestao_nome,
 			-- o "Liberar" que a gerente faz no lugar do corretor (21/12): a jornada travada, como na B02
 			(select j.estado::text from jornada j where j.cliente_id = l.cliente_id limit 1) as jornada,
-			-- a etapa de agora veio do "Avançar para…" da gerente, sem outro evento do lead depois (21/12)
+			-- a etapa de agora veio do "Avançar para…" da gerente, sem outro evento do lead depois (21/12); os da
+			-- distribuição automática (envio, devolução, cobrança) não contam: são do sistema e não mudam a etapa (#439)
 			(select e.acao = 'forcar_etapa' and e.dados ->> 'direcao' = 'AVANCAR' from evento_auditoria e
-				where e.entidade = 'lead' and e.entidade_id = l.id order by e.em desc limit 1) as por_fora
+				where e.entidade = 'lead' and e.entidade_id = l.id
+					and e.acao not in (${sql.join(
+						ACOES_DA_DISTRIBUICAO_NO_LEAD.map(a => sql`${a}`),
+						sql`, `,
+					)})
+				order by e.em desc limit 1) as por_fora
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id

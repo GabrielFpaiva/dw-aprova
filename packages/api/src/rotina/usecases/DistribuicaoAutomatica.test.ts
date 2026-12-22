@@ -1137,9 +1137,8 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 				expect((await passagemDo(lead.id))?.cobrancaEncerradaEm).toBeNull()
 			})
 
-			it('as ações que contam existem no catálogo da auditoria (o forcar_etapa chega com a #441)', () => {
+			it('as ações que contam existem no catálogo da auditoria', () => {
 				const nomes = new Set([...ACOES_DE_CONTATO_NO_LEAD, ...ACOES_DE_CONTATO_NO_CLIENTE])
-				nomes.delete('forcar_etapa')
 				expect([...nomes].filter(acao => !ehAcaoAuditada(acao))).toEqual([])
 			})
 		})

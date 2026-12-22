@@ -81,6 +81,10 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 			select exists (
 				select 1 from envio_de_lead e join envio_de_lead m on m.lead_id = e.lead_id and m.ordem > e.ordem
 				where e.id = ${envio.id.value} and m.enviado_por is not null and m.enviada_em <= e.expira_em
+			) or exists (
+				select 1 from evento_auditoria a
+				where a.entidade = 'lead' and a.entidade_id = ${envio.leadId.value}
+					and a.dados -> 'retirado' ->> 'envioId' = ${envio.id.value}
 			) as retirado
 		`)
 		return rows[0]?.retirado === true

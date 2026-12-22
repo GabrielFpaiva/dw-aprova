@@ -27,9 +27,10 @@ export abstract class EnvioDoLeadRepository {
 	abstract ultimoDoLead(leadId: string, tx?: Transaction): Promise<EnvioDoLead | null>
 	/**
 	 * O envio da distribuição que a gerente tirou do corretor (decisão de 22/12, review da #439): ela mandou o lead à
-	 * mão enquanto ele esperava o aceite. O `EnviarLead` encerra o prazo na hora do envio dela (`encerrarAntes`), então
-	 * o retirado é o automático sem resposta com um envio da gerente depois dele, nascido até o fim do prazo. Não conta
-	 * como perdido na pausa automática, e o aceite atrasado diz o motivo (`ENVIO_RETIRADO`).
+	 * mão, ou moveu o lead pelo "Avançar para…" (`ForcarEtapa`), enquanto ele esperava o aceite. O prazo acaba na hora
+	 * (`encerrarAntes`), e o evento dela guarda o envio em `dados.retirado`; o envio à mão depois dele, nascido até o fim
+	 * do prazo, também o diz. Não conta como perdido na pausa automática, e o aceite atrasado diz o motivo
+	 * (`ENVIO_RETIRADO`).
 	 */
 	abstract retiradoPelaGerente(envio: EnvioDoLead, tx?: Transaction): Promise<boolean>
 }

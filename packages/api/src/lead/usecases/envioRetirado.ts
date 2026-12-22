@@ -22,3 +22,26 @@ export async function garantirQueNaoFoiRetirado(
 	if (situacao !== SituacaoDoEnvio.EXPIRADO && situacao !== SituacaoDoEnvio.AGUARDANDO) return
 	if (await envios.retiradoPelaGerente(envio, tx)) throw new BaseError<ApplicationErrors>('ENVIO_RETIRADO')
 }
+
+/**
+ * Tira o lead da distribuição na hora, pela gerente (decisão de 22/12, review da #439): o envio automático que espera o
+ * aceite acaba agora (`encerrarAntes`), e para o corretor o lead some da lista, o aceite atrasado recebe
+ * `ENVIO_RETIRADO` e a pausa automática não o conta como perdido. Quem chama grava o `{ envioId, corretorId }` devolvido
+ * em `dados.retirado` do próprio evento (`enviar_lead`, `forcar_etapa`): é por ele que o retirado se reconhece.
+ *
+ * Com o lead travado: o aceite não passa no meio (ele trava o lead antes do envio); a recusa trava o envio, e a
+ * releitura travada vê a resposta dela. Já respondido ou vencido, não há o que tirar.
+ */
+export async function retirarEnvioDaDistribuicao(
+	ultimo: EnvioDoLead,
+	agora: Date,
+	envios: EnvioDoLeadRepository,
+	tx: Transaction,
+): Promise<{ envioId: string; corretorId: string } | null> {
+	if (!ultimo.automatico) return null
+	const envio = await envios.findByIdTravado(ultimo.id.value, tx)
+	if (!envio?.aguardando(agora)) return null
+	envio.encerrarAntes(agora)
+	await envios.save(envio, tx)
+	return { envioId: envio.id.value, corretorId: envio.corretorId.value }
+}

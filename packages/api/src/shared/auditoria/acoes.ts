@@ -323,6 +323,11 @@ export const DADOS_POR_ACAO = {
 		financeiroId: z.string().optional(),
 		processoId: z.string().optional(),
 		pelaNegociacao: z.literal(true).optional(),
+		/**
+		 * O lead movido pela gerente sai da distribuição automática (junção com a #439): o envio que esperava o aceite, que
+		 * ela tirou do corretor.
+		 */
+		retirado: z.object({ envioId: z.string(), corretorId: z.string() }).optional(),
 	}),
 	cancelar_negociacao: z.object({
 		de: z.string(),

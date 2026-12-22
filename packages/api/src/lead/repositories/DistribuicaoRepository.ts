@@ -74,8 +74,9 @@ const semPausa = (agora: Date) =>
 	sql`(u.distribuicao_pausada_ate is null or u.distribuicao_pausada_ate <= ${agora.toISOString()}::timestamptz)`
 
 /**
- * O envio que não dava para aceitar não é perdido (review da #439): a gerente o tirou ao mandar o lead à mão enquanto
- * ele esperava (`retiradoPelaGerente`, com o envio dela nascido até o fim do prazo), ou o lead saiu da fila ou ganhou
+ * O envio que não dava para aceitar não é perdido (review da #439): a gerente o tirou ao mandar o lead à mão ou ao
+ * movê-lo enquanto ele esperava (`retiradoPelaGerente`: o envio dela nascido até o fim do prazo, ou o evento dela com o
+ * envio em `dados.retirado`), ou o lead saiu da fila ou ganhou
  * corretor por outro caminho com ele ainda como a última tentativa (negociação aberta, encerrado, vínculo a cliente com
  * corretor). Se o lead tivesse continuado aceitável depois do prazo, a passada seguinte o teria mandado a outro, e este
  * não seria o último. O lead que saiu da fila depois de outro aceitar não salva quem perdeu antes: há envio depois.
@@ -84,6 +85,10 @@ const naoDavaParaAceitar = sql`(
 	exists (
 		select 1 from envio_de_lead m
 		where m.lead_id = e.lead_id and m.ordem > e.ordem and m.enviado_por is not null and m.enviada_em <= e.expira_em
+	)
+	or exists (
+		select 1 from evento_auditoria a
+		where a.entidade = 'lead' and a.entidade_id = e.lead_id and a.dados -> 'retirado' ->> 'envioId' = e.id::text
 	)
 	or (
 		not exists (select 1 from envio_de_lead d where d.lead_id = e.lead_id and d.ordem > e.ordem)
@@ -143,8 +148,8 @@ export interface CobrancaTravada {
  * (a gerente no lugar do corretor); no cliente do lead, abrir negociação ou agendar e registrar visita. Tudo isso quer
  * dizer que alguém falou com a pessoa.
  *
- * `forcar_etapa` é da #441 (as etapas da gerente), que ainda não está nesta branch: o nome entra já, para a junção não
- * precisar lembrar dele. Os outros são conferidos contra o catálogo da auditoria no teste.
+ * `forcar_etapa` é o "Avançar para…"/"Voltar para…" da #441: no lead e na negociação. Todos são conferidos contra o
+ * catálogo da auditoria no teste.
  */
 export const ACOES_DE_CONTATO_NO_LEAD = [
 	'registrar_contato',
@@ -317,7 +322,8 @@ export class DistribuicaoRepository {
 
 	/**
 	 * Põe na distribuição os leads novos: nascidos depois de ela ser ligada, na fila da gerente, sem corretor e sem nenhum
-	 * envio (o que a gerente mandou à mão é dela). `on conflict do nothing`: duas passadas ao mesmo tempo matriculam uma
+	 * envio (o que a gerente mandou à mão é dela) e sem o "Avançar para…"/"Voltar para…" dela (`forcar_etapa`, junção com a
+	 * #441: o lead que ela já moveu é dela). `on conflict do nothing`: duas passadas ao mesmo tempo matriculam uma
 	 * vez. Roda também fora do horário: o lead da noite entra e espera a abertura.
 	 */
 	async matricular(ligadaEm: Date, agora: Date): Promise<number> {
@@ -330,6 +336,10 @@ export class DistribuicaoRepository {
 				and ${LEAD_NA_FILA_DO_GERENTE}
 				and l.responsavel_id is null and c.corretor_id is null
 				and not exists (select 1 from envio_de_lead e where e.lead_id = l.id)
+				and not exists (
+					select 1 from evento_auditoria a
+					where a.entidade = 'lead' and a.entidade_id = l.id and a.acao = 'forcar_etapa'
+				)
 			on conflict (lead_id) do nothing
 			returning lead_id
 		`)

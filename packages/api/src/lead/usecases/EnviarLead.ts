@@ -12,10 +12,10 @@ import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { assumirOLead } from './assumirOLead'
+import { retirarEnvioDaDistribuicao } from './envioRetirado'
 import { garantirNaFilaDoGerente } from './filaDoGerente'
 
 export const EnviarLeadInputSchema = z.object({
@@ -46,7 +46,7 @@ export const EnviarLeadOutputSchema = z.object({
  * lead com `FOR UPDATE`, que serializa dois Gerentes enviando o mesmo lead: o segundo vê o envio do
  * primeiro e recebe `ENVIO_EM_ANDAMENTO`. "Um envio vivo por lead" depende do relógio e não cabe num
  * índice; é esta trava que garante. O envio vivo da distribuição automática não barra: ela tira o lead da
- * distribuição na hora (decisão de 22/12, review da #439, `retirarDaDistribuicao`).
+ * distribuição na hora (decisão de 22/12, review da #439, `retirarEnvioDaDistribuicao`).
  *
  * A gerente que vende (task 118, D-2) envia o lead a si mesma: o envio nasce aceito e os efeitos do aceite
  * (`assumirOLead`) acontecem nesta transação, com as travas do `AceitarLead` (o cliente com `travarSemChave`
@@ -120,7 +120,15 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 			 */
 			const agora = new Date()
 			const ultimo = await this.envios.ultimoDoLead(lead.id.value, tx)
-			const retirado = ultimo?.aguardando(agora) ? await this.retirarDaDistribuicao(ultimo, agora, tx) : null
+			/**
+			 * O envio vivo: o da gerente barra (`ENVIO_EM_ANDAMENTO`, a regra de sempre); o da distribuição, ela tira na
+			 * hora (decisão de 22/12, review da #439).
+			 */
+			if (ultimo?.aguardando(agora) && !ultimo.automatico)
+				throw new BaseError<ApplicationErrors>('ENVIO_EM_ANDAMENTO')
+			const retirado = ultimo?.aguardando(agora)
+				? await retirarEnvioDaDistribuicao(ultimo, agora, this.envios, tx)
+				: null
 
 			const envio = paraSiMesma
 				? EnvioDoLead.assumir({ leadId: lead.id.value, gerenteId: input.corretorId, agora })
@@ -156,26 +164,5 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 
 			return { envioId: envio.id.value, expiraEm: envio.expiraEm }
 		})
-	}
-
-	/**
-	 * O envio vivo do lead: o da gerente barra (`ENVIO_EM_ANDAMENTO`, a regra de sempre); o da distribuição, ela tira na
-	 * hora (decisão de 22/12, review da #439). O prazo dele acaba agora (`encerrarAntes`): para o corretor o lead some
-	 * da lista, o aceite atrasado recebe `ENVIO_RETIRADO`, e a pausa automática não o conta como perdido.
-	 *
-	 * Com o lead travado o aceite não passa no meio (ele trava o lead antes do envio); a recusa trava o envio, e a
-	 * releitura travada vê a resposta dela. Já respondido, não há o que tirar, e o envio segue como o de sempre.
-	 */
-	private async retirarDaDistribuicao(
-		ultimo: EnvioDoLead,
-		agora: Date,
-		tx: Transaction,
-	): Promise<{ envioId: string; corretorId: string } | null> {
-		if (!ultimo.automatico) throw new BaseError<ApplicationErrors>('ENVIO_EM_ANDAMENTO')
-		const envio = await this.envios.findByIdTravado(ultimo.id.value, tx)
-		if (!envio?.aguardando(agora)) return null
-		envio.encerrarAntes(agora)
-		await this.envios.save(envio, tx)
-		return { envioId: envio.id.value, corretorId: envio.corretorId.value }
 	}
 }
