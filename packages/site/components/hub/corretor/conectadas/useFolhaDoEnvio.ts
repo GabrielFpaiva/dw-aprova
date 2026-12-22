@@ -13,26 +13,41 @@ export interface OpcoesDaFolha<E> {
 	tirarOAvisoDaUrl: () => void
 	/** Uma resposta (aceite ou recusa) em voo. */
 	respondendo: boolean
+	/** Outro diálogo desta tela aberto. O menu, a busca e o ⋯ o hook vê sozinho (`haCamadaAberta`). */
 	outroDialogo: boolean
 	recarregarComResultado: () => Promise<boolean>
 	/** Quantas leituras voltaram: depois de uma conferência que falhou, a próxima é nova chance. */
 	leituras: number
-	/** O tempo acabou com a folha aberta. */
-	aoExpirar: () => void
-	/** O envio não está mais com o corretor, e não foi esta tela que respondeu. */
-	aoSair: (leadId: string) => void
+	/**
+	 * O envio da folha aberta acabou sem resposta conhecida: o prazo passou, ou a leitura não o traz mais. Quem chama
+	 * confere se o lead já é do corretor antes de dizer que ele voltou ao Gerente.
+	 */
+	aoAcabar: (envio: E, porque: 'expirou' | 'saiu') => void
+	/** O aviso tocado é de um envio que não está mais aberto. */
+	aoAvisoVelho: () => void
 }
+
+/**
+ * Os envios fechados sem resposta e os que acabaram. No módulo, e não no componente: ir ao "Follow-up mensal" e voltar
+ * remontava a tela, e a folha fechada subia de novo. Some ao recarregar a página, como o cache das leituras.
+ */
+const fechados = new Set<string>()
+const encerrados = new Set<string>()
+
+/**
+ * O menu ☰, a busca, o menu do avatar ou o ⋯ aberto. A folha que sobe sozinha espera: com a gaveta aberta o corpo da
+ * tela está `inert`, e ela apareceria por cima sem responder ao toque. Todos eles dizem `aria-expanded`.
+ */
+const haCamadaAberta = () => document.querySelector('[aria-expanded="true"]') !== null
 
 /**
  * O estado da folha "Lead novo para você" (task 130.7), sobre as decisões de `lib/hub/folhaDoEnvio`. O envio aberto é
  * uma cópia: a releitura pode tirá-lo da lista com a resposta em voo, e a folha continua com o que mostrar.
  */
 export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>) {
-	const { vivos, agora, leadDoAviso, respondendo, outroDialogo, leituras } = opcoes
+	const { vivos, agora, leadDoAviso, respondendo, leituras } = opcoes
 	const celular = useNoCelular()
 	const [aberta, setAberta] = useState<E | null>(null)
-	const fechados = useRef(new Set<string>())
-	const encerrados = useRef(new Set<string>())
 	/** A releitura pedida pelo toque no aviso. Uma por toque; a que falhou espera a próxima leitura (`leituras`). */
 	const [conferencia, setConferencia] = useState<{
 		leadId: string
@@ -45,13 +60,14 @@ export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>
 	// de layout, e sem dependências: a decisão é barata, muda com o relógio e tem de valer antes da pintura
 	useLayoutEffect(() => {
 		if (!vivos) return
+		const outroDialogo = opcoes.outroDialogo || haCamadaAberta()
 		if (!leadDoAviso) atendido.current = null
 		const pendente = leadDoAviso !== atendido.current ? leadDoAviso : null
 		const daVez = conferencia?.leadId === pendente ? conferencia : null
 
 		const aviso = passoDoAviso({
 			leadId: pendente,
-			vivos: vivos.filter(e => !encerrados.current.has(e.envioId)),
+			vivos: vivos.filter(e => !encerrados.has(e.envioId)),
 			conferido: daVez?.estado === 'feita',
 			ocupado: respondendo || outroDialogo,
 		})
@@ -59,7 +75,7 @@ export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>
 			atendido.current = pendente
 			setConferencia(null)
 			opcoes.tirarOAvisoDaUrl()
-			if (aviso.passo === 'acabou') return opcoes.aoSair(pendente as string)
+			if (aviso.passo === 'acabou') return opcoes.aoAvisoVelho()
 			// no desktop, o painel "Enviados pelo Gerente" já está à vista
 			if (celular) setAberta(aviso.envio)
 			return
@@ -79,8 +95,8 @@ export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>
 		const folha = passoDaFolha({
 			aberta,
 			vivos,
-			fechados: fechados.current,
-			encerrados: encerrados.current,
+			fechados,
+			encerrados,
 			celular,
 			respondendo,
 			outroDialogo,
@@ -90,8 +106,11 @@ export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>
 		if (folha.passo === 'abrir') setAberta(folha.envio)
 		if (folha.passo === 'fechar') {
 			setAberta(null)
-			if (folha.porque === 'expirou') opcoes.aoExpirar()
-			if (folha.porque === 'saiu' && aberta) opcoes.aoSair(aberta.leadId)
+			if (aberta && (folha.porque === 'expirou' || folha.porque === 'saiu')) {
+				// uma leitura pedida antes do fim e entregue depois atrasa o relógio, e a folha subiria de novo por um instante
+				encerrados.add(aberta.envioId)
+				opcoes.aoAcabar(aberta, folha.porque)
+			}
 		}
 	})
 
@@ -99,12 +118,12 @@ export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>
 		aberta,
 		/** Fecha sem responder: o envio segue no painel, e o aviso ainda o reabre. */
 		fechar: () => {
-			if (aberta) fechados.current.add(aberta.envioId)
+			if (aberta) fechados.add(aberta.envioId)
 			setAberta(null)
 		},
 		/** A API respondeu de vez por este envio: a folha dele fecha quando a resposta sair do ar, sem outro texto. */
 		encerrar: (envioId: string) => {
-			encerrados.current.add(envioId)
+			encerrados.add(envioId)
 		},
 	}
 }

@@ -603,6 +603,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   fechamento no 500 pós-commit chegou ao encerrar lead, não à liberação (B03). Quem despacha a
   correção escreve a lista dos diálogos da tela, e quem corrige devolve a tabela diálogo × correção.
   *#280.*
+- **Diálogo que abre sozinho sobre outra camada.** O que sobe por leitura, e não por clique, encontra a tela como ela
+  estiver: com o menu ☰ aberto o corpo está `inert`, e a folha aparecia por cima sem responder ao toque, enquanto um
+  Esc fechava os dois. Ele espera toda camada aberta (`[aria-expanded="true"]`, outro diálogo), e a condição olha o
+  diálogo que está à vista, não o estado que o abriu. *Task 130.7, `useFolhaDoEnvio`.*
+- **Desfecho afirmado sem conferir.** "O prazo acabou, e o lead voltou ao Gerente" saía do relógio da tela com o lead já
+  na fila do corretor (aceito em outro aparelho, ou com a resposta perdida na rede). Antes de dizer como acabou, pergunte
+  à API sem o recorte da tela; sem resposta, use um texto que não afirme. *Task 130.7, `comoOEnvioAcabou`.*
 - **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
   a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
   "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`

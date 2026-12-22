@@ -49,10 +49,10 @@ const naFila = (id: string, cliente: string) => ({
 	observacao: null,
 })
 
-/** A leitura da B02; os envios e os leads são os da vez, para o teste mudá-los no meio. */
+/** A leitura da B02 (com a aba e a busca, como a API); os envios e os leads são os da vez, para o teste mudá-los no meio. */
 async function abrirAB02(
 	page: Page,
-	lida: { enviados: object[]; leads?: object[] },
+	lida: { enviados: object[]; leads?: ReturnType<typeof naFila>[] },
 	caminho = '/dwhub/leads',
 ) {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
@@ -60,8 +60,10 @@ async function abrirAB02(
 		json(route, { id: 'e2e', nome: 'Marina Souza', papel: 'CORRETOR' }),
 	)
 	await page.route(/\/hub\/corretor\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
-	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route =>
-		json(route, {
+	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route => {
+		const pedido = new URL(route.request().url()).searchParams
+		const [estado, busca] = [pedido.get('estado'), pedido.get('busca')]
+		return json(route, {
 			agora: new Date().toISOString(),
 			contagem: {
 				TODOS: lida.leads?.length ?? 0,
@@ -72,10 +74,12 @@ async function abrirAB02(
 				RECUPERADO: 0,
 				SEM_POSSIBILIDADE: 0,
 			},
-			leads: lida.leads ?? [],
+			leads: (lida.leads ?? []).filter(
+				l => (!estado || l.estado === estado) && (!busca || l.cliente.includes(busca)),
+			),
 			enviados: lida.enviados,
-		}),
-	)
+		})
+	})
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('marina@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')
@@ -90,7 +94,10 @@ const painel = (page: Page) => page.getByRole('region', { name: 'Enviados pelo G
 test('o lead que chega sobe na folha; dois toques no Aceitar valem um, e ele entra na fila', async ({
 	page,
 }) => {
-	const lida: { enviados: object[]; leads: object[] } = { enviados: [daJuliana(192_000)], leads: [] }
+	const lida: { enviados: object[]; leads: ReturnType<typeof naFila>[] } = {
+		enviados: [daJuliana(192_000)],
+		leads: [],
+	}
 	await abrirAB02(page, lida)
 	let aceites = 0
 	await page.route(`${API}/leads/envios/e1/aceite`, async route => {
@@ -152,7 +159,7 @@ test('o toque no aviso abre o lead dele, mesmo com outro que expira antes; depoi
 test('o aviso de um envio que acabou diz isso, sem abrir folha', async ({ page }) => {
 	await abrirAB02(page, { enviados: [] }, `/dwhub/leads?lead=${CARLA}`)
 
-	await expect(page.getByText('Este envio não está mais com você.')).toBeVisible()
+	await expect(page.getByText('Este envio não está mais aberto.')).toBeVisible()
 	await expect(folha(page)).toHaveCount(0)
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)
 })
@@ -167,6 +174,8 @@ test('dois envios: primeiro o que expira antes; o toque fora fecha sem recusar, 
 	await abrirAB02(page, { enviados: [daCarla(240_000), daJuliana(120_000)] })
 
 	await expect(folha(page)).toContainText('Juliana Prado')
+	// a splash da abertura ainda pode estar por cima, e o toque seria dela
+	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
 	await page.mouse.click(195, 60)
 	await expect(folha(page)).toContainText('Carla da Captura')
 	await page.keyboard.press('Escape')
@@ -183,7 +192,10 @@ test('dois envios: primeiro o que expira antes; o toque fora fecha sem recusar, 
 test('a resposta que não chega à API deixa a folha aberta com o erro, e tentar de novo vale', async ({
 	page,
 }) => {
-	const lida: { enviados: object[]; leads: object[] } = { enviados: [daJuliana(200_000)], leads: [] }
+	const lida: { enviados: object[]; leads: ReturnType<typeof naFila>[] } = {
+		enviados: [daJuliana(200_000)],
+		leads: [],
+	}
 	await abrirAB02(page, lida)
 	let vez = 0
 	await page.route(`${API}/leads/envios/e1/recusa`, route => {
@@ -208,5 +220,49 @@ test('no desktop a folha não sobe: o painel de sempre', async ({ page }) => {
 
 	await expect(painel(page)).toContainText('Juliana Prado')
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(folha(page)).toHaveCount(0)
+})
+
+/** A resposta perdida: a API gravou o aceite, e a tela não soube. A aba à vista não mostra o lead novo. */
+test('o tempo acaba, mas o lead já é dele: diz que está na fila, e não que voltou ao Gerente', async ({
+	page,
+}) => {
+	const lida: { enviados: object[]; leads: ReturnType<typeof naFila>[] } = { enviados: [], leads: [] }
+	await abrirAB02(page, lida, '/dwhub/leads?estado=CONTATO_PENDENTE')
+	await expect(page.getByText('Nenhum lead em "Contato pendente".')).toBeVisible()
+	lida.enviados = [daJuliana(12_000)]
+	await expect(folha(page)).toBeVisible({ timeout: 10_000 })
+	lida.leads = [naFila(JULIANA, 'Juliana Prado')]
+
+	await expect(page.getByRole('status').filter({ hasText: 'Este lead já está na sua fila.' })).toBeVisible({
+		timeout: 12_000,
+	})
+	await expect(page.getByText('voltou ao Gerente.')).toHaveCount(0)
+	await expect(folha(page)).toHaveCount(0)
+})
+
+test('com o menu aberto a folha espera, e sobe quando ele fecha', async ({ page }) => {
+	const lida = { enviados: [] as object[] }
+	await abrirAB02(page, lida)
+	await expect(page.getByText('Nenhum lead na sua fila.')).toBeVisible()
+	await page.locator('.dwhub-navbar-gaveta').click()
+	await expect(page.locator('.dwhub-navbar[data-gaveta-aberta]')).toBeVisible()
+	lida.enviados = [daJuliana(120_000)]
+	await expect(page.getByText('Enviado por Gabriel Paiva')).toBeAttached({ timeout: 10_000 })
+	await expect(folha(page)).toHaveCount(0)
+
+	await page.keyboard.press('Escape')
+	await expect(folha(page)).toBeVisible()
+	await expect(folha(page)).toBeFocused()
+})
+
+test('a folha fechada não sobe de novo ao sair da tela e voltar', async ({ page }) => {
+	await abrirAB02(page, { enviados: [daJuliana(200_000)] })
+	await folha(page).getByRole('button', { name: 'Fechar sem responder' }).click()
+	await page.getByText('Follow-up mensal').click()
+	await expect(page).toHaveURL(/follow-ups/)
+	await page.goBack()
+	await expect(painel(page)).toContainText('Juliana Prado')
+	await page.waitForTimeout(1_500)
 	await expect(folha(page)).toHaveCount(0)
 })

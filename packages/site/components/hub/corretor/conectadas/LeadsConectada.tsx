@@ -20,7 +20,7 @@ import {
 	mensagemDoEncerramentoDoLead,
 } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro, lerId } from '@/lib/hub/filtrosNaUrl'
+import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro, lerId, textoDaBusca } from '@/lib/hub/filtrosNaUrl'
 import { contagemDoPrazo } from '@/lib/hub/folhaDoEnvio'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { lerOrdemDosLeads, ordemNaUrl } from '@/lib/hub/ordemDosLeads'
@@ -142,6 +142,31 @@ export async function confirmarLiberacao(passos: {
 	passos.fechar()
 }
 
+export const JA_NA_SUA_FILA = 'Este lead já está na sua fila.'
+/** Sem saber se foi ele quem aceitou (o aviso não traz o nome, e a conferência pode falhar), não diz para onde o lead foi. */
+export const AVISO_VELHO = 'Este envio não está mais aberto. Se você já aceitou, o lead está na sua fila.'
+
+/**
+ * O que dizer do envio que acabou sem resposta desta tela (task 130.7). O lead pode já ser dele: aceito em outro
+ * aparelho, ou aqui com a resposta perdida na rede. A lista à vista não serve (tem aba, busca e página), então pergunta
+ * à API pelo nome, sem recorte. Sem resposta dela, não afirma que o lead voltou ao Gerente.
+ */
+export async function comoOEnvioAcabou(
+	envio: { leadId: string; cliente: string },
+	porque: 'expirou' | 'saiu',
+	ler: (caminho: string) => Promise<{ leads: { id: string }[] }> = chamarApi,
+): Promise<string> {
+	try {
+		const { leads } = await ler(
+			caminhoComFiltros('/hub/corretor/leads', { busca: textoDaBusca(envio.cliente) }),
+		)
+		if (leads.some(l => l.id === envio.leadId)) return JA_NA_SUA_FILA
+	} catch {
+		return AVISO_VELHO
+	}
+	return textoDoEnvioEncerrado(porque === 'expirou' ? 'ENVIO_EXPIRADO' : 'ENVIO_NAO_ENCONTRADO')
+}
+
 /**
  * A aba da B02 pela URL: `?estado=RECUPERADO` abre a aba "Recuperado" (125-A, D-6; antes só o seletor "Todos os
  * status" a dava). Estado que a fila não conhece cai em "Todos".
@@ -233,17 +258,23 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		leadDoAviso: lerId(consulta, 'lead'),
 		tirarOAvisoDaUrl: () => trocar({ lead: null }),
 		respondendo: resposta.ocupada !== null,
-		outroDialogo: !!(liberando || encerrando || informando || novoLead.aberto),
+		// o "Liberar" some com a linha dele, e o `liberando` fica: conta o que está à vista
+		outroDialogo: !!(
+			dados?.leads.some(l => l.id === liberando) ||
+			encerrando ||
+			informando ||
+			novoLead.aberto
+		),
 		recarregarComResultado: leitura.recarregarComResultado,
 		leituras: leitura.leiturasBemSucedidas,
-		aoExpirar: () => dizerQueAcabou(textoDoEnvioEncerrado('ENVIO_EXPIRADO')),
-		// aceito em outro aparelho, ou aqui com a resposta perdida na rede: o lead está na fila dele
-		aoSair: leadId => {
-			if (!dados?.leads.some(l => l.id === leadId))
-				return dizerQueAcabou(textoDoEnvioEncerrado('ENVIO_NAO_ENCONTRADO'))
+		aoAcabar: async (envio, porque) => {
 			resposta.limparErro()
-			setAviso({ texto: 'Este lead já está na sua fila.', chave: Date.now() })
+			const texto = await comoOEnvioAcabou(envio, porque)
+			if (texto !== JA_NA_SUA_FILA) return dizerQueAcabou(texto)
+			setAviso({ texto, chave: Date.now() })
+			await leitura.recarregar()
 		},
+		aoAvisoVelho: () => dizerQueAcabou(AVISO_VELHO),
 	})
 	const linhas: LeadDoCorretor[] =
 		dados?.leads.map(l => ({
