@@ -38,6 +38,12 @@ export interface LeadNaDistribuicao {
 export interface CandidatoNaDistribuicao {
 	id: string
 	ocupado: boolean
+	/**
+	 * A linha dele está travada por outra transação (a desativação, a pausa da gerente, a pausa automática de outra
+	 * passada; review da #439): ele conta como quem falta tentar, mas não recebe agora. O lead espera a próxima passada,
+	 * em vez de ler "acabaram os corretores" e voltar à gerente antes das tentativas.
+	 */
+	travado?: boolean
 }
 
 export type PassoDaDistribuicao =
@@ -69,7 +75,7 @@ export type PassoDaDistribuicao =
  * - Fora do horário: espera a abertura (o lead da noite sai às 8 h).
  * - O corretor do link recebe primeiro, se está recebendo e livre; depois o rodízio, sem repetir quem já recebeu este
  *   lead e **pulando quem tem envio esperando aceite** (21/12). A carteira não pesa.
- * - Quem falta tentar está todo ocupado: o lead espera a vez (`NA_FILA`). É o que faz os leads da noite saírem às 8 h
+ * - Quem falta tentar está todo ocupado (ou com a linha travada agora): o lead espera a vez (`NA_FILA`). É o que faz os leads da noite saírem às 8 h
  *   um por corretor: cada um só recebe outro depois de responder ou de o prazo vencer.
  * - Ninguém recebendo: sem nenhuma tentativa, espera `semNinguemMinutos` do horário desde que entrou e então devolve à
  *   gerente (21/12; antes esperava sem prazo); com tentativa, devolve na hora.
@@ -106,7 +112,7 @@ export function proximoPassoDaDistribuicao(
 
 	const jaRecebeu = new Set(lead.envios.map(e => e.corretorId))
 	const aindaNao = candidatos.filter(c => !jaRecebeu.has(c.id))
-	const livres = aindaNao.filter(c => !c.ocupado)
+	const livres = aindaNao.filter(c => !c.ocupado && !c.travado)
 	const doLink =
 		tentadas === 0 && lead.corretorDoLinkId && livres.some(c => c.id === lead.corretorDoLinkId)
 			? lead.corretorDoLinkId

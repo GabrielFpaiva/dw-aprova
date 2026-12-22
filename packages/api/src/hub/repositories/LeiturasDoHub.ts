@@ -1535,7 +1535,10 @@ export interface LeadsDoGerenteLidos {
 		 * (review da #189, `ENVIO_NA_LINHA`).
 		 */
 		envio: EnvioNaFilaDoGerente | null
-		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
+		/**
+		 * Sem envio da gerente aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). O da
+		 * distribuição não barra: enviar tira o lead dela na hora (decisão de 22/12).
+		 */
 		podeEnviar: boolean
 		/**
 		 * O lead da captura sem envio aguardando: o "Vincular ao cliente" da A02 (task 75), a mesma régua do

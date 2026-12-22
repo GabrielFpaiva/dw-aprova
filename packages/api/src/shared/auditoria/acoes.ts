@@ -213,6 +213,11 @@ export const DADOS_POR_ACAO = {
 		aceitoNaHora: z.literal(true).optional(),
 		/** Só com `aceitoNaHora`: o responsável de antes, nulo quando não havia. */
 		deId: z.string().nullable().optional(),
+		/**
+		 * O envio da distribuição que esperava o aceite e que a gerente tirou ao mandar à mão (decisão de 22/12): de quem
+		 * era, para a trilha dizer de quem o lead saiu.
+		 */
+		retirado: z.object({ envioId: z.string(), corretorId: z.string() }).optional(),
 	}),
 	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
 	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
@@ -240,6 +245,11 @@ export const DADOS_POR_ACAO = {
 		pedidosDoTitular: z.number(),
 		/** Os envios ao corretor do lead da captura que passaram ao lead do cliente, na fusão. */
 		envios: z.number(),
+		/**
+		 * A fusão no meio da distribuição automática (review da #439): a passagem do lead da captura passou ao lead que
+		 * ficou, e a distribuição segue com ele.
+		 */
+		distribuicao: z.literal(true).optional(),
 	}),
 	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
 	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),

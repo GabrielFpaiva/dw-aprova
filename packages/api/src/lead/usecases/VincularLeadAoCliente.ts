@@ -7,7 +7,7 @@ import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { Lead } from '@lead/entities'
 import type { ApplicationErrors, DomainErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EnvioDoLeadRepository, LeadRepository } from '@lead/repositories'
+import { DistribuicaoRepository, EnvioDoLeadRepository, LeadRepository } from '@lead/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
@@ -107,6 +107,7 @@ export class VincularLeadAoCliente extends Handler<
 		private readonly carteira: CarteiraDoCorretor,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly pedidos: PedidoDoTitularRepository,
+		private readonly distribuicao: DistribuicaoRepository,
 	) {
 		super()
 	}
@@ -180,6 +181,7 @@ export class VincularLeadAoCliente extends Handler<
 
 			let ficou: Lead
 			let envios = 0
+			let naDistribuicao = false
 			if (doCliente) {
 				/**
 				 * A origem do mais antigo, salvo com o cliente que já tem corretor: ele segue com esse corretor, e o
@@ -191,6 +193,8 @@ export class VincularLeadAoCliente extends Handler<
 					corretorDoClienteId === null && (await this.maisAntigo(daCaptura, doCliente, tx))
 				const fusao = Lead.fundir(doCliente, daCaptura, { origemDaCaptura, corretorDoClienteId })
 				envios = await this.envios.passarAoLead(daCaptura.id.value, doCliente.id.value, tx)
+				/** Antes de o lead da captura sumir (a passagem dele iria junto, em cascata, sem envio nem aviso). */
+				naDistribuicao = await this.distribuicao.passarAoLead(daCaptura.id.value, doCliente.id.value, tx)
 				await this.leads.fundir(
 					fusao.lead,
 					daCaptura.id.value,
@@ -217,6 +221,7 @@ export class VincularLeadAoCliente extends Handler<
 					corretorDoClienteId,
 					pedidosDoTitular: pedidosDoTitular.length,
 					envios,
+					...(naDistribuicao ? { distribuicao: true as const } : {}),
 				},
 			})
 

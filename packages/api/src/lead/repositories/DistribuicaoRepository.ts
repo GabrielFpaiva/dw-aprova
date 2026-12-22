@@ -74,10 +74,33 @@ const semPausa = (agora: Date) =>
 	sql`(u.distribuicao_pausada_ate is null or u.distribuicao_pausada_ate <= ${agora.toISOString()}::timestamptz)`
 
 /**
+ * O envio que não dava para aceitar não é perdido (review da #439): a gerente o tirou ao mandar o lead à mão enquanto
+ * ele esperava (`retiradoPelaGerente`, com o envio dela nascido até o fim do prazo), ou o lead saiu da fila ou ganhou
+ * corretor por outro caminho com ele ainda como a última tentativa (negociação aberta, encerrado, vínculo a cliente com
+ * corretor). Se o lead tivesse continuado aceitável depois do prazo, a passada seguinte o teria mandado a outro, e este
+ * não seria o último. O lead que saiu da fila depois de outro aceitar não salva quem perdeu antes: há envio depois.
+ */
+const naoDavaParaAceitar = sql`(
+	exists (
+		select 1 from envio_de_lead m
+		where m.lead_id = e.lead_id and m.ordem > e.ordem and m.enviado_por is not null and m.enviada_em <= e.expira_em
+	)
+	or (
+		not exists (select 1 from envio_de_lead d where d.lead_id = e.lead_id and d.ordem > e.ordem)
+		and exists (
+			select 1 from lead l left join cliente c on c.id = l.cliente_id
+			where l.id = e.lead_id
+				and (not ${LEAD_NA_FILA_DO_GERENTE} or l.responsavel_id is not null or c.corretor_id is not null)
+		)
+	)
+)`
+
+/**
  * Perdeu os últimos `perdidos` envios da distribuição sem responder, no relógio de `agora`: o prazo venceu (a recusa e o
- * aceite são resposta). Só contam os envios depois da última pausa: quem volta não sai de novo pelos mesmos. É a régua
- * da pausa automática (`quemPerdeuEnvios`) e a que tira o corretor dos candidatos (`candidatos`): o envio que vence no
- * meio da passada, depois de a pausa ser conferida, não deixa o corretor receber outro lead antes de sair.
+ * aceite são resposta). Só contam os envios depois da última pausa: quem volta não sai de novo pelos mesmos. Nem o que
+ * não dava para aceitar (`naoDavaParaAceitar`). É a régua da pausa automática (`quemPerdeuEnvios`) e a que tira o
+ * corretor dos candidatos (`candidatos`): o envio que vence no meio da passada, depois de a pausa ser conferida, não
+ * deixa o corretor receber outro lead antes de sair.
  */
 const perdeuSeguidos = (agora: Date, perdidos: number) => sql`${perdidos} = (
 	select count(*) filter (where r.aceita_em is null and r.recusada_em is null)
@@ -87,6 +110,7 @@ const perdeuSeguidos = (agora: Date, perdidos: number) => sql`${perdidos} = (
 			and (e.aceita_em is not null or e.recusada_em is not null
 				or e.expira_em <= ${agora.toISOString()}::timestamptz)
 			and (u.distribuicao_pausada_em is null or e.enviada_em > u.distribuicao_pausada_em)
+			and not ${naoDavaParaAceitar}
 		order by e.enviada_em desc
 		limit ${perdidos}
 	) r
@@ -114,10 +138,29 @@ export interface CobrancaTravada {
 }
 
 /**
- * As ações do corretor no lead que contam como o primeiro contato da cobrança: registrar o contato (B02) ou encerrar o
- * lead sem possibilidade, que também quer dizer que falou com a pessoa.
+ * O que conta como o primeiro contato da cobrança, feito por qualquer pessoa da equipe depois do aceite (review da
+ * #439): no próprio lead, registrar o contato (B02), liberar a continuação, encerrar sem possibilidade ou forçar a etapa
+ * (a gerente no lugar do corretor); no cliente do lead, abrir negociação ou agendar e registrar visita. Tudo isso quer
+ * dizer que alguém falou com a pessoa.
+ *
+ * `forcar_etapa` é da #441 (as etapas da gerente), que ainda não está nesta branch: o nome entra já, para a junção não
+ * precisar lembrar dele. Os outros são conferidos contra o catálogo da auditoria no teste.
  */
-export const ACOES_DE_CONTATO = ['registrar_contato', 'encerrar_sem_possibilidade'] as const
+export const ACOES_DE_CONTATO_NO_LEAD = [
+	'registrar_contato',
+	'liberar_continuacao',
+	'encerrar_sem_possibilidade',
+	'forcar_etapa',
+] as const
+
+export const ACOES_DE_CONTATO_NO_CLIENTE = [
+	'iniciar_negociacao',
+	'abrir_negociacao_direta',
+	'agendar_visita',
+	'reagendar_visita',
+	'registrar_desfecho_da_visita',
+	'forcar_etapa',
+] as const
 
 const listaSql = (valores: readonly string[]) =>
 	sql.join(
@@ -320,7 +363,11 @@ export class DistribuicaoRepository {
 		return r ? { entrouEm: new Date(r.entrou_em), desfecho: r.desfecho } : null
 	}
 
-	/** O lead como a distribuição o vê, com os envios na ordem de nascimento e a situação pelo relógio de `agora`. */
+	/**
+	 * O lead como a distribuição o vê, com os envios desde que ele entrou nela, na ordem de nascimento, e a situação pelo
+	 * relógio de `agora`. Só os de desde a entrada: o lead que ficou numa fusão (`passarAoLead`) traz os envios de antes
+	 * dele, que não são tentativas desta passagem.
+	 */
 	async leadNaDistribuicao(leadId: string, agora: Date, tx: Transaction): Promise<LeadNaDistribuicao | null> {
 		const { rows } = await tx.execute<{
 			cliente_id: string | null
@@ -349,7 +396,7 @@ export class DistribuicaoRepository {
 			select e.id, e.corretor_id, e.enviado_por is null as automatico, ${situacaoDoEnvio(agora)} as situacao,
 				u.ativo
 			from envio_de_lead e join usuario u on u.id = e.corretor_id
-			where e.lead_id = ${leadId}
+			where e.lead_id = ${leadId} and e.enviada_em >= ${new Date(lead.entrou_em).toISOString()}::timestamptz
 			order by e.ordem
 		`)
 		return {
@@ -370,9 +417,14 @@ export class DistribuicaoRepository {
 
 	/**
 	 * Quem está recebendo agora, na ordem do rodízio: corretores ativos sem pausa em vigor, quem recebeu da distribuição
-	 * há mais tempo (ou nunca) primeiro, e o nome para desempatar. `ocupado`: tem envio esperando o aceite. Travados para
-	 * leitura até o fim da passada, pulando quem está sendo desativado. Quem já perdeu `perdidos` envios seguidos fica de
-	 * fora, mesmo antes de a pausa automática ser gravada (a próxima passada a grava).
+	 * há mais tempo (ou nunca) primeiro, e o nome para desempatar. `ocupado`: tem envio esperando o aceite. Quem já perdeu
+	 * `perdidos` envios seguidos fica de fora, mesmo antes de a pausa automática ser gravada (a próxima passada a grava).
+	 *
+	 * Os livres são travados para leitura até o fim da passada (`FOR SHARE SKIP LOCKED`), sem espera e sem o risco de
+	 * deadlock de travar o usuário depois do lead. O corretor de linha travada por outra transação (a desativação, a
+	 * pausa da gerente, a pausa automática de outra passada) continua na lista, como `travado` (review da #439): ele
+	 * existe, só não dá para mandar a ele agora. Sumir com ele fazia a passada ler "acabaram os corretores" e devolver o
+	 * lead antes das tentativas; travado, o lead espera a vez dele, e a próxima passada decide.
 	 */
 	async candidatos(agora: Date, perdidos: number, tx: Transaction): Promise<CandidatoNaDistribuicao[]> {
 		const { rows } = await tx.execute<{ id: string; ocupado: boolean }>(sql`
@@ -386,9 +438,17 @@ export class DistribuicaoRepository {
 			where u.ativo and u.papel = ${PAPEL_DA_DISTRIBUICAO} and ${semPausa(agora)}
 				and not ${perdeuSeguidos(agora, perdidos)}
 			order by r.ultimo asc nulls first, u.nome, u.id
+		`)
+		if (rows.length === 0) return []
+		const livres = await tx.execute<{ id: string }>(sql`
+			select u.id from usuario u
+			where u.id in (${listaSql(rows.map(r => r.id))})
+				and u.ativo and u.papel = ${PAPEL_DA_DISTRIBUICAO} and ${semPausa(agora)}
 			for share of u skip locked
 		`)
-		return rows.map(r => ({ id: r.id, ocupado: r.ocupado }))
+		/** Relido com a trava: quem foi pausado ou desativado entre as duas leituras fica como travado, e espera. */
+		const naMao = new Set(livres.rows.map(r => r.id))
+		return rows.map(r => ({ id: r.id, ocupado: r.ocupado, travado: !naMao.has(r.id) }))
 	}
 
 	/**
@@ -428,6 +488,53 @@ export class DistribuicaoRepository {
 		`)
 	}
 
+	/**
+	 * A fusão do lead da captura no lead do cliente (`VincularLeadAoCliente`, task 75) no meio das tentativas (review da
+	 * #439): a passagem aberta do lead da captura passa ao lead que fica, para a distribuição seguir com ele (os envios
+	 * já passaram, e contam como as tentativas feitas). Se o lead que fica já está na distribuição, vale a entrada mais
+	 * antiga; se a passagem dele já tinha acabado, a da captura toma o lugar, menos a aceita (a cobrança do primeiro
+	 * contato mora nela, e o lead já tem corretor): ali a da captura acaba com o lead dela. Sem passagem aberta na
+	 * captura, nada muda.
+	 * Os dois leads chegam travados (`FOR UPDATE`, na ordem do vínculo), como a passada da rotina os trava. Devolve se
+	 * passou.
+	 */
+	async passarAoLead(deLeadId: string, paraLeadId: string, tx: Transaction): Promise<boolean> {
+		const de = await tx.execute<{ entrou_em: string | Date }>(sql`
+			select entrou_em from distribuicao_do_lead where lead_id = ${deLeadId} and desfecho is null for update
+		`)
+		const daCaptura = de.rows[0]
+		if (!daCaptura) return false
+		const entrouEm = new Date(daCaptura.entrou_em).toISOString()
+		const para = await tx.execute<{ aberta: boolean; aceita: boolean }>(sql`
+			select desfecho is null as aberta, desfecho = 'ACEITO' as aceita
+			from distribuicao_do_lead where lead_id = ${paraLeadId} for update
+		`)
+		const doCliente = para.rows[0]
+		if (!doCliente) {
+			await tx.execute(
+				sql`update distribuicao_do_lead set lead_id = ${paraLeadId} where lead_id = ${deLeadId}`,
+			)
+			return true
+		}
+		/** A passagem aceita guarda a cobrança do primeiro contato: não se reabre (o lead já tem corretor). */
+		if (doCliente.aceita) return false
+		await tx.execute(
+			doCliente.aberta
+				? sql`
+					update distribuicao_do_lead set entrou_em = least(entrou_em, ${entrouEm}::timestamptz)
+					where lead_id = ${paraLeadId}
+				`
+				: sql`
+					update distribuicao_do_lead
+					set entrou_em = ${entrouEm}::timestamptz, desfecho = null, encerrada_em = null, envio_aceito_id = null,
+						cobrado_em = null, gerente_avisada_em = null, cobranca_encerrada_em = null
+					where lead_id = ${paraLeadId}
+				`,
+		)
+		await tx.execute(sql`delete from distribuicao_do_lead where lead_id = ${deLeadId}`)
+		return true
+	}
+
 	/** Os leads aceitos pela distribuição com a cobrança aberta: sem contato, sem o aviso à gerente. */
 	async cobrancasAbertas(): Promise<string[]> {
 		const { rows } = await db.execute<{ lead_id: string }>(sql`
@@ -453,10 +560,18 @@ export class DistribuicaoRepository {
 		}>(sql`
 			select e.id as envio_id, e.corretor_id, u.nome as corretor_nome, l.cliente_id, e.aceita_em,
 				p.cobrado_em is not null as cobrado, p.gerente_avisada_em is not null as gerente_avisada,
-				exists (
-					select 1 from evento_auditoria a
-					where a.entidade = 'lead' and a.entidade_id = l.id and a.acao in (${listaSql(ACOES_DE_CONTATO)})
-						and a.autor_tipo = 'USUARIO' and a.em >= e.aceita_em
+				(
+					exists (
+						select 1 from evento_auditoria a
+						where a.entidade = 'lead' and a.entidade_id = l.id
+							and a.acao in (${listaSql(ACOES_DE_CONTATO_NO_LEAD)})
+							and a.autor_tipo = 'USUARIO' and a.em >= e.aceita_em
+					)
+					or (l.cliente_id is not null and exists (
+						select 1 from evento_auditoria a
+						where a.cliente_id = l.cliente_id and a.acao in (${listaSql(ACOES_DE_CONTATO_NO_CLIENTE)})
+							and a.autor_tipo = 'USUARIO' and a.em >= e.aceita_em
+					))
 				) as contato,
 				coalesce(c.corretor_id, l.responsavel_id) as responsavel
 			from distribuicao_do_lead p

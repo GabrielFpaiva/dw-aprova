@@ -204,6 +204,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   toa. A régua que tira alguém da escolha vale também onde se escolhe, no relógio de cada passo (`perdeuSeguidos` nos
   `candidatos`). Prove com um `Relogio` que anda entre as leituras da mesma passada. *Revisão antes de abrir a PR da
   esteira automática, `RodarDistribuicao`.*
+- **`SKIP LOCKED` lido como "não existe".** A passada travava os corretores com `FOR SHARE SKIP LOCKED` e contava quem
+  voltava: o corretor de linha travada por outra transação (a pausa da gerente, a desativação) sumia da lista, e a passada
+  lia "acabaram os corretores" e devolvia o lead à gerente com 1 de 3 tentativas. O que o `SKIP LOCKED` pula é "agora não",
+  nunca "ninguém": leia a lista sem trava, trave depois, e marque quem ficou de fora como travado (espera a próxima
+  passada). Prove com uma transação de fora segurando a linha (`FOR NO KEY UPDATE`). *Review do Gabriel na #439, item 6,
+  `DistribuicaoRepository.candidatos`.*
+- **Fusão que apaga um lado leva o estado dele em cascata.** O vínculo com fusão passava os envios do lead da captura ao
+  lead do cliente e apagava o da captura; a passagem dele na distribuição ia junto pelo `ON DELETE CASCADE`, e o lead
+  saía da distribuição sem envio, sem devolução e sem aviso. Antes de apagar o lado que some, liste toda tabela com FK em
+  cascata para ele e decida o que passa ao lado que fica. *Review do Gabriel na #439, item 5,
+  `VincularLeadAoCliente` → `DistribuicaoRepository.passarAoLead`.*
 - **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*
@@ -506,6 +517,15 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   equipe respondendo pelo Direct (autor `EQUIPE`) não segurava o lead: o lead que a equipe atendia sairia. Quando a regra
   diz "contato" ou "ação de alguém", liste cada autor que a tabela guarda e decida um por um (aqui, a Duda é o sistema e não
   conta). *Revisão antes de abrir a #421, `ultimoContatoDoLead`.*
+  O mesmo vale para a lista de ações: a cobrança do primeiro contato só contava `registrar_contato` e
+  `encerrar_sem_possibilidade`, e o corretor que liberou a continuação, abriu negociação ou agendou visita era cobrado
+  com 1 h e a gerente avisada com 3 h. Passe por `DADOS_POR_ACAO` e pergunte, ação por ação, "isto quer dizer que alguém
+  falou com a pessoa?"; olhe também as que gravam no cliente, e não no lead. *Review do Gabriel na #439, item 2,
+  `ACOES_DE_CONTATO_NO_LEAD` e `ACOES_DE_CONTATO_NO_CLIENTE`.*
+- **Contagem de falhas que conta o que não dava para fazer.** A pausa automática ("perdeu 2 seguidos") contava o envio
+  vencido de um lead que já tinha virado negociação ou sido encerrado: o corretor era pausado por não aceitar o que a API
+  recusaria. Toda régua de "não respondeu" separa o que ele podia ter feito; o envio encerrado por outra pessoa (a gerente
+  que tirou o lead) também não é falha dele. *Review do Gabriel na #439, item 3, `perdeuSeguidos`.*
 
 ### 3. Estado assíncrono na tela
 
@@ -915,6 +935,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   cliente que nasce no app só tem e-mail: o corretor não teria para onde mandar. Antes de prometer um canal num
   texto (WhatsApp, ligação, SMS), confira que o cadastro de quem lê tem o dado. *Review da #273, 17 · Confirmar
   interesse.*
+- **Automação que trava a mão de quem manda.** A distribuição automática segurava o lead 5 minutos a cada tentativa, e o
+  "Enviar" da gerente recusava com `ENVIO_EM_ANDAMENTO` (45 recusas em 15 minutos): ela não tinha como agir no lead. Toda
+  rotina que ocupa um recurso precisa de uma saída na hora para quem tem a palavra final, e quem perde o recurso recebe o
+  motivo (`ENVIO_RETIRADO`, não "o prazo acabou"). Confira os dois lados da corrida (aceite × envio dela). *Review do
+  Gabriel na #439, item 1, `EnviarLead.retirarDaDistribuicao`.*
 
 ### 5. CSS e layout
 
@@ -1253,6 +1278,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
   `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
   exato de cada lado. *#349 (task 118), corridas da gerente.*
+- **`toHaveCount(0)` com um nome que não existe mais.** A B02 trocou "Enviados pelo Gerente" por "Enviados para você", e
+  os e2e que afirmavam "a região sumiu" continuaram verdes com o nome velho, enquanto os que procuravam a região caíam no
+  CI. Ao mudar um texto, `grep` o texto velho em `e2e/` e nos testes, e prefira afirmar a presença antes da ausência.
+  *Review do Gabriel na #439, `envio-do-lead.spec.ts`.*
 
 ### 11. Script local, banco e segredo
 

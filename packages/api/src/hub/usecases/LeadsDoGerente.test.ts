@@ -623,6 +623,26 @@ describe('hub · A02 leads do Gerente', () => {
 			])
 		})
 
+		it('o envio da distribuição esperando o aceite não barra o "Enviar": a gerente tira o lead na hora (review da #439)', async () => {
+			const l = await lead('Com a distribuição', 'NOVO', 2, { corretorId: null })
+			const enviadaEm = new Date(AGORA.getTime() - MIN)
+			await db.insert(envioDeLead).values({
+				id: randomUUID(),
+				leadId: l.id,
+				corretorId: OUTRO_CORRETOR,
+				enviadoPor: null,
+				enviadaEm,
+				expiraEm: new Date(enviadaEm.getTime() + 5 * MIN),
+			})
+
+			const [linha] = (await ler()).leads
+			expect([linha?.envio?.situacao, linha?.envio?.distribuicao?.tentativa, linha?.podeEnviar]).toEqual([
+				'AGUARDANDO',
+				1,
+				true,
+			])
+		})
+
 		it('a leitura traz o seu agora, para a tela contar o prazo pelo relógio do servidor', async () => {
 			expect((await ler()).agora).toEqual(AGORA)
 		})

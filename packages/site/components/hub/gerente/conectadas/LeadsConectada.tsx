@@ -8,6 +8,7 @@ import { comecarAtividade } from '@/lib/hub/atividade'
 import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import {
+	avisoDaDistribuicao,
 	avisoDoEnvio,
 	avisoDoEnvioASi,
 	avisoDoLote,
@@ -964,6 +965,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 										: 'Ninguém mais na equipe pode receber o lead.',
 									enviando,
 									erro: envio.erro,
+									aviso: avisoDaDistribuicao(doEnvio.envio, agora),
 									aoBuscar: busca =>
 										setEnvio(atual =>
 											atual ? { ...atual, busca, escolhido: null, erro: undefined } : atual,

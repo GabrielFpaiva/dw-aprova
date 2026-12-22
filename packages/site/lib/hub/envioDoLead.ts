@@ -86,7 +86,19 @@ export function seloDoEnvio(
 	}
 }
 
-/** O "Enviar" da A02: sem envio aguardando, pela API ou porque o prazo já passou na tela. */
+/**
+ * O aviso do "Enviar lead" quando o lead está com um corretor pela distribuição automática (decisão de 22/12, review
+ * da #439): enviar tira o lead dele na hora. Nulo no envio da gerente e no que o prazo já encerrou na tela.
+ */
+export function avisoDaDistribuicao(envio: EnvioNaLinha | null | undefined, agora: Date): string | null {
+	if (!envio?.distribuicao || situacaoNaTela(envio, agora) !== 'AGUARDANDO') return null
+	return `Este lead está com ${envio.corretor} pela distribuição automática. Enviar agora tira o lead dele e encerra a distribuição deste lead.`
+}
+
+/**
+ * O "Enviar" da A02: sem envio da gerente aguardando, pela API ou porque o prazo já passou na tela. O envio da
+ * distribuição não barra (a API manda `podeEnviar`): a gerente tira o lead dela na hora (22/12).
+ */
 export function podeEnviarAgora(
 	linha: { podeEnviar: boolean; envio: EnvioNaLinha | null },
 	agora: Date,
@@ -186,6 +198,8 @@ const DO_ENVIO: Record<string, string> = {
 
 const DA_RESPOSTA: Record<string, string> = {
 	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.',
+	ENVIO_RETIRADO:
+		'A gerente tirou este lead da distribuição e o enviou a outra pessoa. Ele saiu da sua lista.',
 	ENVIO_JA_RESPONDIDO: 'Este envio já foi respondido.',
 	ENVIO_NAO_ENCONTRADO: 'Este envio não está mais com você.',
 	LEAD_FORA_DA_FILA: 'Este lead saiu da fila do Gerente: abriu negociação ou foi encerrado.',

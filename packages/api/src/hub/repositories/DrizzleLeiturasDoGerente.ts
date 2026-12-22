@@ -367,7 +367,8 @@ export async function leadsDoGerente(
 								: null,
 						}
 					: null,
-			podeEnviar: l.envio_situacao !== 'AGUARDANDO',
+			// o envio da distribuição não barra: a gerente tira o lead dela na hora (decisão de 22/12, review da #439)
+			podeEnviar: l.envio_situacao !== 'AGUARDANDO' || Boolean(l.envio_automatico),
 			podeVincular: l.cliente_id === null && l.envio_situacao !== 'AGUARDANDO',
 			mesmoWhatsApp: l.sugestao_id
 				? { clienteId: l.sugestao_id, nome: l.sugestao_nome ?? 'Cliente sem nome' }

@@ -9,7 +9,11 @@ import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { rotasInternas } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
-import { DistribuicaoRepository } from '@lead/repositories'
+import {
+	ACOES_DE_CONTATO_NO_CLIENTE,
+	ACOES_DE_CONTATO_NO_LEAD,
+	DistribuicaoRepository,
+} from '@lead/repositories'
 import {
 	AceitarLead,
 	AvisarGerenteSemContato,
@@ -22,9 +26,11 @@ import {
 	RecusarLead,
 	RegistrarContato,
 	VerDistribuicao,
+	VincularLeadAoCliente,
 } from '@lead/usecases'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
+import { ehAcaoAuditada } from '@shared/auditoria'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
@@ -32,8 +38,10 @@ import {
 	distribuicaoDeLeads,
 	distribuicaoDoLead,
 	envioDeLead,
+	eventoAuditoria,
 	notificacao,
 	preferenciaNotificacao,
+	lead as tabelaLead,
 	usuario,
 } from '@shared/db/drizzle/schema'
 import { MockEmailProvider } from '@shared/email'
@@ -46,8 +54,11 @@ import {
 	CORRETOR_ID,
 	criarCliente,
 	criarCorrespondente,
+	criarEmpreendimento,
 	criarLead,
 	criarLeadDaCaptura,
+	criarNegociacao,
+	criarUnidade,
 	eventosDe,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
@@ -55,6 +66,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { RodarDistribuicao } from './RodarDistribuicao'
@@ -111,6 +123,7 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 				INTERESSE_REGISTRY,
 				ESTOQUE_REGISTRY,
 				VISITA_REGISTRY,
+				TITULAR_REGISTRY,
 			],
 			tables: TABELAS,
 		})
@@ -157,6 +170,13 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 		criarLeadDaCaptura({ createdAt: new Date(), ...dados })
 	const aceitar = (envioId: string, corretorId: string) =>
 		testBed.resolve<AceitarLead>(AceitarLead).execute({ id: envioId }, como(corretor(corretorId)))
+	const recusar = (envioId: string, corretorId: string) =>
+		testBed.resolve<RecusarLead>(RecusarLead).execute({ id: envioId }, como(corretor(corretorId)))
+	/** O "Enviar lead" da A02, que manda o responsável que a tela mostra (`null`: sem corretor). */
+	const enviarAMao = (leadId: string, corretorId: string) =>
+		testBed
+			.resolve<EnviarLead>(EnviarLead)
+			.execute({ id: leadId, corretorId, responsavelEsperadoId: null }, como(gerente))
 
 	it('nasce desligada: a rotina não matricula nem envia', async () => {
 		const lead = await leadNovo()
@@ -356,16 +376,13 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 			expect(await enviosDo(lead.id)).toHaveLength(2)
 		})
 
-		it('o envio da distribuição em andamento barra o envio à mão, como o da gerente', async () => {
+		it('o envio da distribuição em andamento não barra o envio à mão: a gerente tira o lead na hora (22/12)', async () => {
 			const lead = await leadNovo()
 			await passar()
 
-			const erro = await erroDe(
-				testBed
-					.resolve<EnviarLead>(EnviarLead)
-					.execute({ id: lead.id, corretorId: OUTRO_CORRETOR }, como(gerente)),
-			)
-			expect(erro.code).toBe('ENVIO_EM_ANDAMENTO')
+			await enviarAMao(lead.id, OUTRO_CORRETOR)
+
+			expect(await enviosDo(lead.id)).toHaveLength(2)
 		})
 
 		it('desligada pela equipe técnica: nada sai até ligar de novo', async () => {
@@ -903,6 +920,440 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 			const visto = await ver(corretor(CORRETOR_ID))
 			expect(visto.eu).toEqual({ situacao: 'RECEBENDO', pausadaAte: null })
 			expect(visto.equipe).toEqual([])
+		})
+	})
+
+	describe('review da #439', () => {
+		beforeEach(async () => {
+			await ligar()
+			aos('2026-12-10T10:00:00')
+		})
+
+		/** Uma transação segura a linha (o que a outra ponta faz ao mesmo tempo); devolve o que a solta. */
+		const segurar = async (comando: ReturnType<typeof sql>) => {
+			let soltar: () => void = () => {}
+			let travou: () => void = () => {}
+			const travada = new Promise<void>(resolve => {
+				travou = resolve
+			})
+			const segurando = db.transaction(async tx => {
+				await tx.execute(comando)
+				travou()
+				await new Promise<void>(resolve => {
+					soltar = resolve
+				})
+			})
+			await travada
+			return async () => {
+				soltar()
+				await segurando
+			}
+		}
+
+		describe('1 · a gerente tira o lead da distribuição na hora (decisão a)', () => {
+			beforeEach(async () => {
+				await soRecebem(CORRETOR_ID, OUTRO_CORRETOR)
+			})
+
+			it('o envio dela sai, o da distribuição acaba agora, a passagem fecha e a trilha diz de quem saiu', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [daDistribuicao] = await enviosDo(lead.id)
+				const doCorretor = daDistribuicao!.corretorId
+				const outro = doCorretor === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+				aos('2026-12-10T10:02:00')
+
+				await enviarAMao(lead.id, outro)
+
+				const [retirado, daGerente] = await enviosDo(lead.id)
+				expect(retirado?.expiraEm.getTime()).toBe(em('2026-12-10T10:02:00').getTime())
+				expect(daGerente).toMatchObject({ corretorId: outro, enviadoPor: ADMIN_ID })
+				expect((await passagemDo(lead.id))?.desfecho).toBe('MANUAL')
+				expect((await eventosDe('enviar_lead'))[0]?.dados).toMatchObject({
+					retirado: { envioId: retirado!.id, corretorId: doCorretor },
+				})
+				aos('2026-12-10T10:03:00')
+				expect(await passar()).toMatchObject({ enviados: 0, devolvidos: 0 })
+				expect(await enviosDo(lead.id)).toHaveLength(2)
+			})
+
+			it('o corretor que perdeu o envio recebe o motivo no aceite e na recusa', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [envio] = await enviosDo(lead.id)
+				const outro = envio!.corretorId === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+				await enviarAMao(lead.id, outro)
+
+				expect((await erroDe(aceitar(envio!.id, envio!.corretorId))).code).toBe('ENVIO_RETIRADO')
+				expect((await erroDe(recusar(envio!.id, envio!.corretorId))).code).toBe('ENVIO_RETIRADO')
+			})
+
+			it('o envio que venceu sozinho segue com o "prazo acabou"', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [envio] = await enviosDo(lead.id)
+				aos('2026-12-10T10:06:00')
+				const outro = envio!.corretorId === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+				await enviarAMao(lead.id, outro)
+
+				expect((await erroDe(aceitar(envio!.id, envio!.corretorId))).code).toBe('ENVIO_EXPIRADO')
+			})
+
+			it('o envio à mão dela ainda pendente continua barrando outro, como sempre', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [envio] = await enviosDo(lead.id)
+				const outro = envio!.corretorId === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+				await enviarAMao(lead.id, outro)
+
+				const erro = await erroDe(
+					testBed
+						.resolve<EnviarLead>(EnviarLead)
+						.execute({ id: lead.id, corretorId: terceiro }, como(gerente)),
+				)
+				expect(erro.code).toBe('ENVIO_EM_ANDAMENTO')
+			})
+
+			it('o corretor aceitou antes: a tela dela estava velha, e o envio é recusado sem tirar o lead dele', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [envio] = await enviosDo(lead.id)
+				await aceitar(envio!.id, envio!.corretorId)
+				const outro = envio!.corretorId === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+
+				expect((await erroDe(enviarAMao(lead.id, outro))).code).toBe('RESPONSAVEL_MUDOU')
+				expect(await enviosDo(lead.id)).toHaveLength(1)
+			})
+
+			it('a corrida com o aceite no mesmo instante: só um dos dois vale, e o lead fica coerente', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [envio] = await enviosDo(lead.id)
+				const doCorretor = envio!.corretorId
+				const outro = doCorretor === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+
+				const soltar = await segurar(sql`select id from lead where id = ${lead.id} for update`)
+				const corrida = Promise.allSettled([aceitar(envio!.id, doCorretor), enviarAMao(lead.id, outro)])
+				await new Promise(resolve => setTimeout(resolve, 200))
+				await soltar()
+				const [aceite, daGerente] = await corrida
+
+				expect([aceite.status, daGerente.status].filter(s => s === 'fulfilled')).toHaveLength(1)
+				await passar()
+				const envios = await enviosDo(lead.id)
+				if (aceite.status === 'fulfilled') {
+					expect(daGerente.status === 'rejected' && (daGerente.reason as { code: string }).code).toBe(
+						'RESPONSAVEL_MUDOU',
+					)
+					expect(envios).toHaveLength(1)
+					expect((await passagemDo(lead.id))?.desfecho).toBe('ACEITO')
+				} else {
+					expect(aceite.status === 'rejected' && (aceite.reason as { code: string }).code).toBe(
+						'ENVIO_RETIRADO',
+					)
+					expect(envios.map(e => e.corretorId)).toEqual([doCorretor, outro])
+					expect(envios[0]?.aceitaEm).toBeNull()
+					expect((await passagemDo(lead.id))?.desfecho).toBe('MANUAL')
+				}
+			})
+
+			it('o envio que ela tirou não conta como perdido na pausa automática', async () => {
+				await soRecebem(CORRETOR_ID)
+				const primeiro = await leadNovo()
+				await passar()
+				aos('2026-12-10T10:05:00')
+				await passar()
+				expect((await passagemDo(primeiro.id))?.desfecho).toBe('DEVOLVIDO')
+				aos('2026-12-10T10:06:00')
+				const segundo = await leadNovo()
+				await passar()
+				await enviarAMao(segundo.id, OUTRO_CORRETOR)
+
+				aos('2026-12-10T10:12:00')
+				expect(await passar()).toMatchObject({ pausados: 0 })
+				expect((await pausaDe(CORRETOR_ID))?.por).toBeNull()
+			})
+		})
+
+		describe('2 · o que conta como primeiro contato', () => {
+			beforeEach(async () => {
+				await soRecebem(CORRETOR_ID)
+			})
+
+			/** O lead com cliente, aceito pelo corretor às 10h. */
+			const aceitoComCliente = async () => {
+				const cliente = await criarCliente({ cpf: '52998224725' })
+				const lead = await criarLead({ clienteId: cliente.id, createdAt: new Date() })
+				await passar()
+				const [envio] = await enviosDo(lead.id)
+				await aceitar(envio!.id, CORRETOR_ID)
+				await passar()
+				return { lead, clienteId: cliente.id }
+			}
+			/** O que a ação gravou na trilha, feita pelo corretor às 10h30. */
+			const feitoAs1030 = (acao: string, entidade: string, entidadeId: string, clienteId: string | null) =>
+				db.insert(eventoAuditoria).values({
+					id: crypto.randomUUID(),
+					acao,
+					autorTipo: 'USUARIO',
+					autorId: CORRETOR_ID,
+					entidade,
+					entidadeId,
+					clienteId,
+					dados: {},
+					em: em('2026-12-10T10:30:00'),
+				})
+
+			for (const [acao, noCliente] of [
+				['liberar_continuacao', false],
+				['forcar_etapa', false],
+				['iniciar_negociacao', true],
+				['abrir_negociacao_direta', true],
+				['agendar_visita', true],
+				['forcar_etapa', true],
+			] as const) {
+				it(`${acao}${noCliente ? ' no cliente' : ' no lead'} encerra a cobrança: nem o corretor nem a gerente são avisados`, async () => {
+					const { lead, clienteId } = await aceitoComCliente()
+					await feitoAs1030(
+						acao,
+						noCliente ? 'negociacao' : 'lead',
+						noCliente ? crypto.randomUUID() : lead.id,
+						clienteId,
+					)
+
+					aos('2026-12-10T14:00:00')
+					expect(await passar()).toMatchObject({ cobrados: 0, gerenteAvisada: 0 })
+					expect((await passagemDo(lead.id))?.cobrancaEncerradaEm).not.toBeNull()
+				})
+			}
+
+			it('a ação em outro cliente não conta', async () => {
+				const { lead } = await aceitoComCliente()
+				const outroCliente = await criarCliente({ cpf: '11144477735' })
+				await feitoAs1030('iniciar_negociacao', 'negociacao', crypto.randomUUID(), outroCliente.id)
+
+				aos('2026-12-10T11:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 1 })
+				expect((await passagemDo(lead.id))?.cobrancaEncerradaEm).toBeNull()
+			})
+
+			it('as ações que contam existem no catálogo da auditoria (o forcar_etapa chega com a #441)', () => {
+				const nomes = new Set([...ACOES_DE_CONTATO_NO_LEAD, ...ACOES_DE_CONTATO_NO_CLIENTE])
+				nomes.delete('forcar_etapa')
+				expect([...nomes].filter(acao => !ehAcaoAuditada(acao))).toEqual([])
+			})
+		})
+
+		describe('3 · o envio que não dava para aceitar não tira o corretor', () => {
+			beforeEach(async () => {
+				await soRecebem(CORRETOR_ID)
+			})
+
+			/** O lead com cliente que vira negociação enquanto o envio ao corretor espera o aceite. */
+			const viraNegociacao = async () => {
+				const cliente = await criarCliente()
+				const lead = await criarLead({ clienteId: cliente.id, createdAt: new Date() })
+				await passar()
+				const emp = await criarEmpreendimento()
+				const unidade = await criarUnidade(emp.id)
+				await criarNegociacao({ clienteId: cliente.id, unidadeId: unidade.id, corretorId: OUTRO_CORRETOR })
+				return lead
+			}
+
+			it('dois leads que viraram negociação com o envio esperando: ele segue recebendo', async () => {
+				await viraNegociacao()
+				aos('2026-12-10T10:05:00')
+				await passar()
+				aos('2026-12-10T10:06:00')
+				await viraNegociacao()
+				aos('2026-12-10T10:11:00')
+
+				expect(await passar()).toMatchObject({ pausados: 0 })
+				expect((await pausaDe(CORRETOR_ID))?.por).toBeNull()
+				aos('2026-12-10T10:12:00')
+				const lead = await leadNovo()
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect((await enviosDo(lead.id))[0]?.corretorId).toBe(CORRETOR_ID)
+			})
+
+			it('o lead encerrado com o envio esperando também não conta', async () => {
+				const primeiro = await leadNovo()
+				await passar()
+				await db.update(tabelaLead).set({ estado: 'SEM_POSSIBILIDADE' }).where(eq(tabelaLead.id, primeiro.id))
+				aos('2026-12-10T10:05:00')
+				await passar()
+				aos('2026-12-10T10:06:00')
+				const segundo = await leadNovo()
+				await passar()
+				await db.update(tabelaLead).set({ estado: 'SEM_POSSIBILIDADE' }).where(eq(tabelaLead.id, segundo.id))
+				aos('2026-12-10T10:11:00')
+
+				expect(await passar()).toMatchObject({ pausados: 0 })
+			})
+
+			it('perdeu de verdade, e o lead saiu da fila depois que outro aceitou: conta', async () => {
+				await pausa().execute({ ids: [OUTRO_CORRETOR], opcao: 'VOLTAR' }, como(gerente))
+				const primeiro = await leadNovo()
+				await passar()
+				const [doPrimeiro] = await enviosDo(primeiro.id)
+				expect(doPrimeiro?.corretorId).toBe(CORRETOR_ID)
+				aos('2026-12-10T10:05:00')
+				await passar()
+				const [, doOutro] = await enviosDo(primeiro.id)
+				await aceitar(doOutro!.id, OUTRO_CORRETOR)
+				await db.update(tabelaLead).set({ estado: 'SEM_POSSIBILIDADE' }).where(eq(tabelaLead.id, primeiro.id))
+				aos('2026-12-10T10:06:00')
+				await pausa().execute({ ids: [OUTRO_CORRETOR], opcao: 'ATE_AMANHA' }, como(gerente))
+				await leadNovo()
+				await passar()
+				aos('2026-12-10T10:11:00')
+
+				expect(await passar()).toMatchObject({ pausados: 1 })
+			})
+		})
+
+		describe('5 · vínculo com fusão no meio das tentativas', () => {
+			beforeEach(async () => {
+				await soRecebem(CORRETOR_ID, OUTRO_CORRETOR)
+			})
+
+			it('a distribuição segue com o lead que ficou: as tentativas feitas contam, e a próxima sai', async () => {
+				const cliente = await criarCliente({ cpf: '52998224725' })
+				// o lead do cliente é de antes de ligar (às 9 h): não entra sozinho na distribuição
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: em('2026-12-10T08:00:00') })
+				const daCaptura = await leadNovo()
+				await passar()
+				const [primeiro] = await enviosDo(daCaptura.id)
+				aos('2026-12-10T10:05:30')
+				await testBed
+					.resolve<VincularLeadAoCliente>(VincularLeadAoCliente)
+					.execute({ id: daCaptura.id, clienteId: cliente.id }, como(gerente))
+				expect((await eventosDe('vincular_lead'))[0]?.dados).toMatchObject({
+					fundido: true,
+					distribuicao: true,
+				})
+
+				expect(await passar()).toMatchObject({ enviados: 1 })
+
+				const envios = await enviosDo(doCliente.id)
+				expect(envios).toHaveLength(2)
+				expect(envios[1]?.corretorId).not.toBe(primeiro!.corretorId)
+				expect((await eventosDe('enviar_lead_pela_distribuicao')).map(e => e.dados.tentativa).sort()).toEqual(
+					[1, 2],
+				)
+				expect((await passagemDo(doCliente.id))?.desfecho).toBeNull()
+			})
+
+			it('os dois leads na distribuição: fica uma passagem, com as tentativas dos dois', async () => {
+				// a Ana volta (o `beforeEach` a pausou): três corretores para as três tentativas
+				await pausa().execute({ ids: [terceiro], opcao: 'VOLTAR' }, como(gerente))
+				const cliente = await criarCliente({ cpf: '52998224725' })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: new Date() })
+				const daCaptura = await leadNovo()
+				expect(await passar()).toMatchObject({ enviados: 2 })
+				const jaTentados = [...(await enviosDo(doCliente.id)), ...(await enviosDo(daCaptura.id))].map(
+					e => e.corretorId,
+				)
+				aos('2026-12-10T10:05:30')
+				await testBed
+					.resolve<VincularLeadAoCliente>(VincularLeadAoCliente)
+					.execute({ id: daCaptura.id, clienteId: cliente.id }, como(gerente))
+
+				expect(await db.select().from(distribuicaoDoLead)).toHaveLength(1)
+				expect(await passar()).toMatchObject({ enviados: 1, devolvidos: 0 })
+				const envios = await enviosDo(doCliente.id)
+				expect(envios).toHaveLength(3)
+				expect(jaTentados).not.toContain(envios[2]?.corretorId)
+			})
+
+			it('esgotadas as tentativas, o lead que ficou volta à gerente com o aviso', async () => {
+				await soRecebem(CORRETOR_ID)
+				await db.update(distribuicaoDeLeads).set({ tentativas: 1 })
+				const cliente = await criarCliente({ cpf: '52998224725' })
+				// o lead do cliente é de antes de ligar (às 9 h): não entra sozinho na distribuição
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: em('2026-12-10T08:00:00') })
+				const daCaptura = await leadNovo()
+				await passar()
+				aos('2026-12-10T10:05:30')
+				await testBed
+					.resolve<VincularLeadAoCliente>(VincularLeadAoCliente)
+					.execute({ id: daCaptura.id, clienteId: cliente.id }, como(gerente))
+
+				expect(await passar()).toMatchObject({ devolvidos: 1 })
+				expect((await passagemDo(doCliente.id))?.desfecho).toBe('DEVOLVIDO')
+				expect(await avisos(ADMIN_ID, 'LEAD_DEVOLVIDO')).toHaveLength(1)
+			})
+		})
+
+		describe('6 · o corretor de linha travada é "tente na próxima passada"', () => {
+			beforeEach(async () => {
+				await soRecebem(CORRETOR_ID, OUTRO_CORRETOR)
+			})
+
+			it('o lead não volta à gerente com 1 de 3 tentativas: espera, e sai quando a linha solta', async () => {
+				const lead = await leadNovo()
+				await passar()
+				const [primeiro] = await enviosDo(lead.id)
+				const outro = primeiro!.corretorId === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+				aos('2026-12-10T10:05:00')
+
+				const soltar = await segurar(sql`select id from usuario where id = ${outro} for no key update`)
+				const travada = await passar()
+				await soltar()
+
+				expect(travada).toMatchObject({ devolvidos: 0, enviados: 0, esperando: 1 })
+				expect((await passagemDo(lead.id))?.desfecho).toBeNull()
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect((await enviosDo(lead.id))[1]?.corretorId).toBe(outro)
+			})
+		})
+
+		describe('decisões de 22/12', () => {
+			it('(b) o do link ocupado: o lead vai a outro na hora, sem esperar por ele', async () => {
+				await soRecebem(CORRETOR_ID, OUTRO_CORRETOR)
+				const ocupa = await leadNovo()
+				await passar()
+				const ocupado = (await enviosDo(ocupa.id))[0]!.corretorId
+				const livre = ocupado === CORRETOR_ID ? OUTRO_CORRETOR : CORRETOR_ID
+				aos('2026-12-10T10:01:00')
+				const doLink = await leadNovo({ corretorOrigemId: ocupado })
+
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect((await enviosDo(doLink.id))[0]?.corretorId).toBe(livre)
+				const eventos = await eventosDe('enviar_lead_pela_distribuicao')
+				expect(eventos.find(e => e.entidadeId === doLink.id)?.dados).toMatchObject({
+					doLink: false,
+					tentativa: 1,
+				})
+			})
+
+			it('(c) o corretor desfaz a pausa que a gerente deu e volta a receber', async () => {
+				await soRecebem(CORRETOR_ID)
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+				expect((await ver(corretor(CORRETOR_ID))).eu?.situacao).toBe('PAUSADO_PELA_GERENTE')
+
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'VOLTAR' }, como(corretor(CORRETOR_ID)))
+
+				expect((await ver(corretor(CORRETOR_ID))).eu?.situacao).toBe('RECEBENDO')
+				const lead = await leadNovo()
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect((await enviosDo(lead.id))[0]?.corretorId).toBe(CORRETOR_ID)
+			})
+
+			it('(d) ao religar, os leads que estavam na distribuição saem sozinhos', async () => {
+				await soRecebem(CORRETOR_ID, OUTRO_CORRETOR)
+				const lead = await leadNovo()
+				await passar()
+				await ligar(false)
+				aos('2026-12-10T11:00:00')
+				expect(await passar()).toMatchObject({ ligada: false })
+				expect(await enviosDo(lead.id)).toHaveLength(1)
+
+				await ligar()
+				aos('2026-12-10T11:01:00')
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect(await enviosDo(lead.id)).toHaveLength(2)
+			})
 		})
 	})
 })

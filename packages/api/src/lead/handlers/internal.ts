@@ -81,7 +81,12 @@ export const rotasInternas: RouteRegistrar = rota => {
 			RESPONSAVEL_MUDOU: 409,
 		},
 	})
-	const RESPOSTA_AO_ENVIO = { ENVIO_NAO_ENCONTRADO: 404, ENVIO_EXPIRADO: 409, ENVIO_JA_RESPONDIDO: 409 }
+	const RESPOSTA_AO_ENVIO = {
+		ENVIO_NAO_ENCONTRADO: 404,
+		ENVIO_EXPIRADO: 409,
+		ENVIO_JA_RESPONDIDO: 409,
+		ENVIO_RETIRADO: 409,
+	}
 	rota.post('/leads/envios/:id/aceite', AceitarLead, {
 		erros: { ...RESPOSTA_AO_ENVIO, LEAD_FORA_DA_FILA: 409 },
 	})

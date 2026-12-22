@@ -265,14 +265,14 @@ test('o corretor aceita o envio: o lead entra na fila dele', async ({ page }) =>
 	})
 
 	await page.goto('/dwhub/leads')
-	const painel = page.getByRole('region', { name: 'Enviados pelo Gerente' })
+	const painel = page.getByRole('region', { name: 'Enviados para você' })
 	await expect(painel).toContainText('Carla da Captura')
 	await expect(painel).toContainText('Enviado por Gabriel Paiva')
 	await expect(painel).toContainText(/expira em [45] min/)
 	await painel.getByRole('button', { name: 'Aceitar' }).click()
 
 	await expect(page.getByRole('status').filter({ hasText: 'Lead aceito' })).toBeVisible()
-	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toHaveCount(0)
+	await expect(page.getByRole('region', { name: 'Enviados para você' })).toHaveCount(0)
 	await expect(linhas(page).first()).toContainText('WhatsApp (83) 9 9999-8888')
 })
 
@@ -283,11 +283,11 @@ test('o envio sai da B02 quando o prazo passa, sem esperar a API', async ({ page
 	)
 
 	await page.goto('/dwhub/leads')
-	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toBeVisible()
-	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toHaveCount(0, { timeout: 6_000 })
+	await expect(page.getByRole('region', { name: 'Enviados para você' })).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Enviados para você' })).toHaveCount(0, { timeout: 6_000 })
 })
 
-test('o aceite que chega depois do prazo relê a B02 e diz que o lead voltou ao Gerente', async ({ page }) => {
+test('o aceite que chega depois do prazo relê a B02 e diz que o lead saiu da lista', async ({ page }) => {
 	await entrar(page, 'CORRETOR')
 	let expirou = false
 	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route =>
@@ -300,12 +300,12 @@ test('o aceite que chega depois do prazo relê a B02 e diz que o lead voltou ao 
 
 	await page.goto('/dwhub/leads')
 	await page
-		.getByRole('region', { name: 'Enviados pelo Gerente' })
+		.getByRole('region', { name: 'Enviados para você' })
 		.getByRole('button', { name: 'Aceitar' })
 		.click()
 
 	await expect(
-		page.getByText('O prazo de 5 minutos deste envio acabou, e o lead voltou ao Gerente.'),
+		page.getByText('O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.'),
 	).toBeVisible()
-	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toHaveCount(0)
+	await expect(page.getByRole('region', { name: 'Enviados para você' })).toHaveCount(0)
 })
