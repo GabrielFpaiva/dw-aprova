@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'bun:test'
+import {
+	type CartaoLido,
+	caminhoDaEsteira,
+	ehLinkAntigoDaLista,
+	lerFiltrosDaEsteira,
+	origemDoCartao,
+	textoDoCartao,
+} from './esteira'
+
+/** Quinta, 17/12/2026, 12h em Fortaleza. */
+const AGORA = new Date('2026-12-17T12:00:00-03:00')
+const MIN = 60_000
+const HORA = 60 * MIN
+const DIA = 24 * HORA
+const ha = (ms: number) => new Date(AGORA.getTime() - ms).toISOString()
+const daqui = (ms: number) => new Date(AGORA.getTime() + ms).toISOString()
+const BRUNO = { id: 'b', nome: 'Bruno' }
+
+const cartao = (motivo: string, mudancas: Partial<CartaoLido> = {}): CartaoLido => ({
+	id: 'c',
+	nome: 'Ana Souza',
+	motivo,
+	desde: ha(HORA),
+	parado: false,
+	quando: null,
+	quantidade: null,
+	etapa: null,
+	corretor: null,
+	origem: { canal: null, campanha: null, anuncio: null },
+	...mudancas,
+})
+const vencido = (motivo: string, dias: number, mudancas: Partial<CartaoLido> = {}) =>
+	cartao(motivo, { desde: ha(dias * DIA), parado: true, ...mudancas })
+
+describe('textoDoCartao', () => {
+	const casos: [string, CartaoLido, string][] = [
+		['chegou há minutos', cartao('CHEGOU', { desde: ha(12 * MIN) }), 'Chegou há 12 min'],
+		['chegou há horas', cartao('CHEGOU', { desde: ha(3 * HORA) }), 'Chegou há 3 h'],
+		['triagem vencida', vencido('CHEGOU', 2), 'Espera há 2 dias'],
+		['um dia no singular', vencido('CHEGOU', 1), 'Espera há 1 dia'],
+		['envio recusado', cartao('ENVIO_RECUSADO', { corretor: BRUNO }), 'Bruno recusou'],
+		['envio expirado', cartao('ENVIO_EXPIRADO', { corretor: BRUNO }), 'Bruno não respondeu'],
+		[
+			'envio recusado vencido diz o atraso',
+			vencido('ENVIO_RECUSADO', 2, { corretor: BRUNO }),
+			'Espera há 2 dias',
+		],
+		['esperando o aceite', cartao('ESPERA_ACEITE', { quando: daqui(3 * MIN) }), 'Espera o aceite, 3 min'],
+		['aceite expirado', cartao('ESPERA_ACEITE', { quando: ha(MIN) }), 'Espera o aceite'],
+		['falar', cartao('FALAR'), 'Falar com a pessoa'],
+		['sem contato', vencido('FALAR', 3), 'Sem contato há 3 dias'],
+		['combinar', cartao('COMBINAR_VISITA'), 'Combinar a visita'],
+		['remarcar', cartao('REMARCAR_VISITA'), 'Remarcar a visita'],
+		['cancelada', cartao('NEGOCIACAO_CANCELADA'), 'Negociação cancelada'],
+		['combinar vencido', vencido('COMBINAR_VISITA', 8), 'Sem novidade há 8 dias'],
+		['remarcar vencido', vencido('REMARCAR_VISITA', 8), 'Sem novidade há 8 dias'],
+		['cancelada vencida', vencido('NEGOCIACAO_CANCELADA', 8), 'Sem novidade há 8 dias'],
+		[
+			'visita na sexta',
+			cartao('VISITA_MARCADA', { quando: '2026-12-18T13:00:00.000Z' }),
+			'Sexta, 18/12, às 10h',
+		],
+		[
+			// 00h30 de sábado em UTC ainda é sexta à noite em Fortaleza
+			'visita à noite, no dia de Fortaleza',
+			cartao('VISITA_MARCADA', { quando: '2026-12-19T00:30:00.000Z' }),
+			'Sexta, 18/12, às 21h30',
+		],
+		[
+			'visita no sábado',
+			cartao('VISITA_MARCADA', { quando: '2026-12-19T12:30:00.000Z' }),
+			'Sábado, 19/12, às 9h30',
+		],
+		['sem resultado', cartao('VISITA_SEM_RESULTADO'), 'Falta o resultado da visita'],
+		['sem retorno', vencido('VISITA_SEM_RESULTADO', 2), 'Sem retorno há 2 dias'],
+		['visitou', cartao('VISITOU'), 'Visitou, falta negociar'],
+		['visitou vencido', vencido('VISITOU', 8), 'Sem novidade há 8 dias'],
+		['um documento', cartao('FALTAM_DOCUMENTOS', { quantidade: 1 }), 'Falta 1 documento'],
+		['dois documentos', cartao('FALTAM_DOCUMENTOS', { quantidade: 2 }), 'Faltam 2 documentos'],
+		[
+			'documentos vencidos',
+			vencido('FALTAM_DOCUMENTOS', 12, { quantidade: 2 }),
+			'Faltam 2 documentos, parado há 12 dias',
+		],
+		[
+			'etapa parada',
+			vencido('PROCESSO', 12, { etapa: 'EM_ANALISE' }),
+			'Em análise no banco, parado há 12 dias',
+		],
+		['retomou', cartao('RETOMOU'), 'Retomou, falta nova análise'],
+		['retomou parado', vencido('RETOMOU', 12), 'Retomou, falta nova análise, parado há 12 dias'],
+		['assinou', cartao('ASSINOU', { desde: '2026-12-15T01:00:00.000Z' }), 'Assinou em 14/12'],
+		['motivo desconhecido', cartao('NOVIDADE_DA_API'), 'Em andamento'],
+	]
+	it.each(casos)('%s', (_, c, esperado) => expect(textoDoCartao(c, AGORA)).toBe(esperado))
+
+	it.each([
+		['DOCUMENTOS_RECEBIDOS', 'Documentos recebidos'],
+		['ANALISE_CREDITO', 'Crédito aprovado, falta simular'],
+		['SIMULACAO', 'Falta o aceite da simulação'],
+		['AGUARDANDO_ASSINATURA', 'Falta assinar o formulário'],
+		['DOCUMENTACAO_ENVIADA', 'Enviado ao banco'],
+		['EM_ANALISE', 'Em análise no banco'],
+		['INCONFORME', 'Não conforme, falta corrigir'],
+		['CONFORME', 'Conforme, falta assinar'],
+		['CREDITO_NAO_APROVADO', 'Crédito não aprovado'],
+		[null, 'Falta abrir o processo'],
+		['ETAPA_NOVA', 'Em andamento'],
+	])('etapa %s', (etapa, esperado) =>
+		expect(textoDoCartao(cartao('PROCESSO', { etapa }), AGORA)).toBe(esperado),
+	)
+})
+
+describe('origemDoCartao', () => {
+	const origem = (
+		anuncio: string | null,
+		campanha: string | null = null,
+		canal: string | null = 'INSTAGRAM',
+	) => origemDoCartao({ anuncio, campanha, canal })
+
+	it('o anúncio, sem o id', () => expect(origem('1203 · FGTS na entrada', 'Saia')).toBe('FGTS na entrada'))
+	it('anúncio só número: a campanha', () =>
+		expect(origem('120330001', 'Saia do aluguel')).toBe('Saia do aluguel'))
+	it('só número e sem campanha: o canal', () => expect(origem('120330001')).toBe('Instagram'))
+	it('sem nada', () => expect(origem(null, null, null)).toBe('Origem não informada'))
+})
+
+const consulta = (texto: string) => new URLSearchParams(texto)
+
+describe('lerFiltrosDaEsteira', () => {
+	const ler = (texto: string) => lerFiltrosDaEsteira(consulta(texto), AGORA)
+
+	it('sem nada, o padrão', () =>
+		expect(ler('')).toEqual({
+			mes: null,
+			corretor: null,
+			canal: null,
+			quantos: { TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 },
+		}))
+	it('lê mês, corretor, canal e as quantidades', () => {
+		const id = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+		expect(
+			ler(`mes=2026-11&corretor=${id}&canal=SEM_ORIGEM&corretores=23&visita=43&credito=4&contrato=5`),
+		).toEqual({
+			mes: '2026-11',
+			corretor: id,
+			canal: 'SEM_ORIGEM',
+			quantos: { TRIAGEM: 3, CORRETOR: 23, VISITA: 43, CREDITO: 4, CONTRATO: 5 },
+		})
+	})
+	it('a quantidade fica entre 3 e 1000', () => {
+		expect(ler('triagem=abc').quantos.TRIAGEM).toBe(3)
+		expect(ler('triagem=2').quantos.TRIAGEM).toBe(3)
+		expect(ler('triagem=999999').quantos.TRIAGEM).toBe(1000)
+	})
+	it.each(['2027-01', '2026-13', 'dezembro'])('mês %s não vale', mes =>
+		expect(ler(`mes=${mes}`).mes).toBeNull(),
+	)
+	it('canal e corretor que não existem não valem', () =>
+		expect(ler('canal=ORKUT&corretor=abc')).toMatchObject({ canal: null, corretor: null }))
+})
+
+describe('caminhoDaEsteira', () => {
+	const caminho = (texto: string) => caminhoDaEsteira(lerFiltrosDaEsteira(consulta(texto), AGORA))
+
+	it('sem filtro, o caminho puro', () => expect(caminho('')).toBe('/hub/gerente/esteira'))
+	it('leva o que foi escolhido, com o nome que a API espera', () =>
+		expect(caminho('mes=2026-11&canal=SITE&corretores=23')).toBe(
+			'/hub/gerente/esteira?mes=2026-11&canal=SITE&corretores=23',
+		))
+})
+
+describe('ehLinkAntigoDaLista', () => {
+	it.each([
+		'estado=NOVO',
+		'busca=Ana',
+		'atribuicao=SEM_CORRETOR',
+		'origem=SITE',
+		'ordem=ANTIGOS',
+		'pagina=2',
+		'triagem=NAO_TRIADO',
+		'credito=RECUSADO',
+	])('%s é da Lista', texto => expect(ehLinkAntigoDaLista(consulta(texto))).toBe(true))
+	it.each(['', 'mes=2026-11', 'canal=SITE', 'corretor=x', 'triagem=23', 'credito=23'])(
+		'"%s" é da esteira',
+		texto => expect(ehLinkAntigoDaLista(consulta(texto))).toBe(false),
+	)
+})
