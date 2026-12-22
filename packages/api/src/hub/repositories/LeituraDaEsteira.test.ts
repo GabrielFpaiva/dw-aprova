@@ -323,6 +323,49 @@ describe('hub · leitura da esteira', () => {
 		expect(fatos.documentosFaltando).toBe(0)
 	})
 
+	describe('entre as visitas agendadas', () => {
+		const inicioDaVisita = async (id: string) => (await pessoa(id)).fatos.visita?.inicioEm
+
+		it('vale a mais próxima, e não a marcada por último', async () => {
+			const c = await novoCliente()
+			await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(9) })
+			await visitar(c.id, { inicioEm: dias(-6), createdAt: dias(2) })
+			expect(await inicioDaVisita(c.id)).toEqual(dias(-1))
+		})
+
+		it('a que passou sem resultado vem antes da futura', async () => {
+			const c = await novoCliente()
+			await visitar(c.id, { inicioEm: dias(4), createdAt: dias(9) })
+			await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(2) })
+			expect(await inicioDaVisita(c.id)).toEqual(dias(4))
+		})
+
+		it('a esquecida de antes do contrato não esconde a marcada depois dele', async () => {
+			const c = await novoCliente()
+			await vender(c.id, dias(10))
+			await visitar(c.id, { inicioEm: dias(20), createdAt: dias(30) })
+			await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(2) })
+			expect(await inicioDaVisita(c.id)).toEqual(dias(-1))
+		})
+
+		it('a esquecida de antes do follow-up não esconde a marcada depois dele', async () => {
+			const c = await novoCliente()
+			const n = await negociar(c.id, { ...cancelada(dias(12)), createdAt: dias(20) })
+			await db.insert(followUp).values({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				proximoContatoEm: '2026-10-21',
+				estado: 'ATIVO',
+				criadoEm: dias(12),
+			})
+			await visitar(c.id, { inicioEm: dias(20), createdAt: dias(30) })
+			await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(2) })
+			expect(await inicioDaVisita(c.id)).toEqual(dias(-1))
+		})
+	})
+
 	it('o follow-up é o último, com o retomado', async () => {
 		const c = await novoCliente()
 		const l = await criarLead({ clienteId: c.id })

@@ -129,19 +129,32 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				fu.estado as follow_up_estado, fu.encerramento as follow_up_encerramento,
 				fu.criado_em as follow_up_criado_em, fu.encerrado_em as follow_up_encerrado_em,
 				fu.retomado as follow_up_retomado,
-				(
-					-- sem a data (contrato de antes da 0057), o mais perto dela
-					select max(coalesce(n.contrato_assinado_em, n.encerrada_em, n.updated_at)) from negociacao n
-					where n.cliente_id = c.id and n.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE')
-				) as contrato_em
+				con.em as contrato_em
 			from lead l
 				full join cliente c on c.id = l.cliente_id
 				left join usuario r on r.id = coalesce(c.corretor_id, l.responsavel_id)
 				${ULTIMO_ENVIO_DO_LEAD(agora)}
 				left join lateral (
+					-- sem a data (contrato de antes da 0057), o mais perto dela
+					select max(coalesce(n.contrato_assinado_em, n.encerrada_em, n.updated_at)) as em from negociacao n
+					where n.cliente_id = c.id and n.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE')
+				) con on true
+				left join lateral (
+					select f.estado, f.encerramento, f.criado_em, f.encerrado_em, ${RETOMADO} as retomado
+					from follow_up f
+					where f.cliente_id = c.id
+					order by f.criado_em desc, f.id
+					limit 1
+				) fu on true
+				-- entre as agendadas, a de início mais antigo: a que passou sem resultado, depois a mais próxima. A marcada
+				-- depois do contrato ou do follow-up vem antes: a esquecida de antes deles não conta na regra
+				left join lateral (
 					select v.estado, v.created_at, v.inicio_em, v.fim_em from visita v
 					where v.cliente_id = c.id
-					order by v.estado = 'AGENDADA' desc, v.created_at desc, v.id
+					order by v.estado = 'AGENDADA' desc,
+						v.created_at > greatest(con.em, fu.criado_em, fu.encerrado_em) desc,
+						case when v.estado = 'AGENDADA' then v.inicio_em end,
+						v.created_at desc, v.id
 					limit 1
 				) vis on true
 				-- a viva (o banco só deixa uma por cliente) ou, sem ela, a última cancelada, assinada ou não
@@ -163,13 +176,6 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 					order by p.criado_em desc, p.id
 					limit 1
 				) proc on true
-				left join lateral (
-					select f.estado, f.encerramento, f.criado_em, f.encerrado_em, ${RETOMADO} as retomado
-					from follow_up f
-					where f.cliente_id = c.id
-					order by f.criado_em desc, f.id
-					limit 1
-				) fu on true
 			where l.id is not null
 				or neg.viva
 				or exists (

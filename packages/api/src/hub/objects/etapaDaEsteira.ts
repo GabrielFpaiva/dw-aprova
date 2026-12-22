@@ -33,7 +33,7 @@ export interface FatosDaPessoa {
 		expiraEm: Date
 		fim: Date
 	} | null
-	/** A agendada; sem ela, a de `criadaEm` mais recente. */
+	/** A agendada de início mais antigo; sem agendada, a de `criadaEm` mais recente. */
 	visita: {
 		estado: 'AGENDADA' | 'REALIZADA' | 'NAO_COMPARECEU' | 'CANCELADA'
 		criadaEm: Date

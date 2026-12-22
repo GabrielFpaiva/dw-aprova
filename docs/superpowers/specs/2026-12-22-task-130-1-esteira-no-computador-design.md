@@ -76,7 +76,9 @@ A função testa nesta ordem e para no primeiro caso que servir:
 - **Visita desmarcada ou não comparecida:** cai em Corretor, com "Remarcar a visita". Vale a visita mais recente.
 - **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada". Se houve visita realizada,
   vale o que aconteceu por último: o cancelamento ou o início da visita, e não o dia em que ela foi marcada.
-- **Várias visitas:** a agendada vence; sem agendada, a mais recente.
+- **Várias visitas:** a agendada vence; sem agendada, a mais recente. Entre as agendadas, primeiro a que já passou e está
+  sem resultado, que é a ação pendente; depois, a mais próxima. Se a pessoa voltou depois do contrato ou do follow-up,
+  as visitas marcadas depois dele vêm antes.
 
 ## Prazo
 
