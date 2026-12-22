@@ -182,6 +182,21 @@ test('o corretor, e a Gerente no modo corretor, seguem na B02', async ({ browser
 	}
 })
 
+for (const [quem, modoCorretor] of [
+	['o corretor', false],
+	['a Gerente no modo corretor', true],
+] as const) {
+	test(`na Lista, ${quem} vai para a B02, sem ler a fila da Gerente`, async ({ page }) => {
+		const { lista } = await entrar(page, 'CORRETOR', { modoCorretor })
+		await page.goto('/dwhub/leads/lista?estado=NOVO&triagem=NAO_TRIADO')
+		await expect(page.getByRole('heading', { level: 1, name: 'Meus leads' })).toBeVisible()
+		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		expect(lista).toHaveLength(0)
+		await page.goBack()
+		await expect(page).toHaveURL(/\/dwhub$/)
+	})
+}
+
 test('o erro mostra as abas e tenta de novo', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	await page.route(/\/hub\/gerente\/esteira(\?.*)?$/, route => route.fulfill({ status: 500, body: '' }))
