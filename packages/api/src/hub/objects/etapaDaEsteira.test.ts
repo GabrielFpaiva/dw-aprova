@@ -346,13 +346,22 @@ describe('classificar: a visita nova depois do crédito recusado', () => {
 		expect(ler({})).toBeNull()
 	})
 
-	it('sem follow-up, a visita de antes da recusa ou a que não aconteceu não tira de Crédito', () => {
-		for (const v of [
-			nova({ criadaEm: dias(41) }),
-			nova({ estado: 'CANCELADA' }),
-			nova({ estado: 'NAO_COMPARECEU' }),
+	it.each(['CANCELADA', 'NAO_COMPARECEU'] as const)('%s: remarcar a visita, no prazo de sempre', estado => {
+		const comRegistro = (registroEm: Date) => ler({ visita: nova({ estado }), registroEm })
+		expect(comRegistro(dias(7))).toEqual(['CORRETOR', 'REMARCAR_VISITA', false])
+		expect(comRegistro(dias(8))).toEqual(['CORRETOR', 'REMARCAR_VISITA', true])
+		expect(ler({ visita: nova({ estado }), followUp: null })?.slice(0, 2)).toEqual([
+			'CORRETOR',
+			'REMARCAR_VISITA',
 		])
-			expect(ler({ visita: v, followUp: null })?.slice(0, 2)).toEqual(['CREDITO', 'PROCESSO'])
+	})
+
+	it('sem follow-up, a visita de antes da recusa não tira de Crédito', () => {
+		for (const estado of ['AGENDADA', 'CANCELADA'] as const)
+			expect(ler({ visita: nova({ estado, criadaEm: dias(41) }), followUp: null })?.slice(0, 2)).toEqual([
+				'CREDITO',
+				'PROCESSO',
+			])
 	})
 
 	it('processo novo: volta a Crédito', () => {

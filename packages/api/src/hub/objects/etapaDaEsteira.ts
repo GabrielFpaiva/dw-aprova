@@ -131,9 +131,7 @@ function saiuPeloFollowUp({ followUp, visita, envio, vinculadoEm }: FatosDaPesso
 /** O crédito foi recusado e a pessoa marcou outra visita depois: quem decide é a visita (Gabriel, 22/12). */
 function visitaDepoisDaRecusa({ processo, visita }: FatosDaPessoa): boolean {
 	if (processo?.etapa !== 'CREDITO_NAO_APROVADO' || !processo.encerradoEm || !visita) return false
-	return (
-		(visita.estado === 'AGENDADA' || visita.estado === 'REALIZADA') && visita.criadaEm > processo.encerradoEm
-	)
+	return visita.criadaEm > processo.encerradoEm
 }
 
 export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora: Date): Posicao | null {
