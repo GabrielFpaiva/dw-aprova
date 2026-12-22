@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	avisoDoForcar,
+	BLOQUEIO_DO_FORCAR,
 	conferirForcar,
 	digitadoVazio,
 	FORCAR_COM_TELA_VELHA,
@@ -145,5 +146,18 @@ describe('hub · o forçar de etapa da gerente (21/12)', () => {
 		expect(mensagemDoErroDoForcar(new ErroDaApi(409, 'VOLTA_APAGARIA_VENDA'), false)).not.toContain(
 			'Atualize',
 		)
+	})
+})
+
+/** Segunda revisão da #441: a correção aberta tira os destinos, e o texto manda ao "Corrigido" que a tela agora tem. */
+describe('hub · forçar com a correção aberta', () => {
+	it('o porquê e a recusa apontam o "Corrigido", e a recusa conta como tela velha', () => {
+		expect(BLOQUEIO_DO_FORCAR.CORRECAO_EM_ABERTO).toContain('Corrigido')
+		const recusa = mensagemDoErroDoForcar(new ErroDaApi(409, 'CORRECAO_EM_ABERTO'))
+		expect(recusa).toContain('"Corrigido"')
+		expect(recusa).not.toContain('Marque-a como feita')
+		expect(FORCAR_COM_TELA_VELHA.has('CORRECAO_EM_ABERTO')).toBe(true)
+		// o texto da tela não diz o nome do banco (o glossário do site)
+		expect(BLOQUEIO_DO_FORCAR.CORRECAO_EM_ABERTO).not.toMatch(/caixa/i)
 	})
 })

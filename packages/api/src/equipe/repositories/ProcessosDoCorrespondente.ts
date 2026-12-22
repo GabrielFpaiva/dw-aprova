@@ -37,11 +37,15 @@ export abstract class ProcessosDoCorrespondente {
 	 *
 	 * Falha com `PROCESSO_NAO_ENCONTRADO` se algum id não existe ou já está encerrado. Lote
 	 * parcial deixaria a carga inconsistente sem como reconstruir quem estava com o quê.
+	 *
+	 * `esperadoId` (revisão da #441): o correspondente que a tela via em todos, `null` para "sem correspondente". As
+	 * linhas são lidas `for update`; se alguma já é de outro, falha com `CORRESPONDENTE_MUDOU` sem mover nada.
 	 */
 	abstract transferir(
 		processoIds: string[],
 		destinoId: string,
 		tx?: Transaction,
+		esperadoId?: string | null,
 	): Promise<MovimentoDeProcesso[]>
 
 	/**

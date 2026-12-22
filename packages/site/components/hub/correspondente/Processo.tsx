@@ -15,6 +15,7 @@ import {
 	Signature,
 	TriangleAlert,
 	UserPlus,
+	Wrench,
 } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
@@ -66,6 +67,8 @@ export type AcaoDoProcesso =
 	| 'REGISTRAR_CONTRATO'
 	/** O envio feito por fora pela gerente, sem protocolo (revisão da #441): quem tem o processo completa depois. */
 	| 'REGISTRAR_PROTOCOLO'
+	/** O "Corrigido" da gerente no lugar do corretor (segunda revisão da #441), com a correção dele aberta. */
+	| 'MARCAR_CORRIGIDO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -91,6 +94,11 @@ export interface ProcessoProps {
 	 */
 	aoAvancarPara?: () => void
 	aoVoltarPara?: () => void
+	/**
+	 * Por que a gerente não tem "Avançar para…" nem "Voltar para…" agora (segunda revisão da #441): a correção aberta
+	 * com o corretor. Fica no "O que fazer agora", junto do "Corrigido" que a desfaz.
+	 */
+	bloqueioDoForcar?: string
 	/**
 	 * O processo sem correspondente (revisão da #441): a gerente atribui um daqui, como na redistribuição da equipe.
 	 * Sem ele, o botão não aparece.
@@ -186,9 +194,11 @@ export type AcaoDireta =
 	| 'REGISTRAR_ACEITE'
 	| 'REGISTRAR_ENTREVISTA'
 	| 'REGISTRAR_CONTRATO'
+	| 'MARCAR_CORRIGIDO'
 
 /** As ações da gerente no lugar do corretor (21/12): o rótulo e o ícone do botão. */
 const NO_LUGAR_DO_CORRETOR: { acao: AcaoDireta & AcaoDoProcesso; rotulo: string; icone: LucideIcon }[] = [
+	{ acao: 'MARCAR_CORRIGIDO', rotulo: 'Corrigido', icone: Wrench },
 	{ acao: 'REGISTRAR_ACEITE', rotulo: 'Registrar aceite da simulação', icone: Check },
 	{ acao: 'REGISTRAR_ENTREVISTA', rotulo: 'Registrar entrevista da renda', icone: MessageSquareText },
 	{ acao: 'REGISTRAR_CONTRATO', rotulo: 'Registrar contrato assinado', icone: Signature },
@@ -349,6 +359,7 @@ export function Processo(props: ProcessoProps) {
 								{correcaoComOCorretor(props.acoes) ? (
 									<p className="dwhub-vazio">{CONFORMIDADE_ESPERA_O_CORRETOR}</p>
 								) : null}
+								{props.bloqueioDoForcar ? <p className="dwhub-vazio">{props.bloqueioDoForcar}</p> : null}
 								{pode(props, 'REENVIAR') ? (
 									<Botao
 										variante="secundario"

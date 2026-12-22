@@ -122,6 +122,43 @@ describe('RedistribuirProcessos', () => {
 		expect(await auditoria.listarPorProcesso('11111111-1111-4111-8111-000000000001')).toEqual([])
 	})
 
+	/**
+	 * Segunda revisão da #441: a C02 da gerente atribui o processo "sem correspondente" mandando quem via (`null`). Se
+	 * outra pessoa já atribuiu, é a tela velha: recusa com `CORRESPONDENTE_MUDOU`, sem mover nem auditar.
+	 */
+	it('com o correspondente esperado diferente do de agora, recusa sem mover nada', async () => {
+		const ja = await criar(Papel.CORRESPONDENTE, 'ja')
+		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
+		processos.semear('11111111-1111-4111-8111-000000000001', ja.id.value)
+
+		const { error } = await tryCatchAsync(() =>
+			redistribuir.execute(
+				{
+					processoIds: ['11111111-1111-4111-8111-000000000001'],
+					destinoId: destino.id.value,
+					correspondenteEsperadoId: null,
+				},
+				como(Papel.GERENTE),
+			),
+		)
+
+		expect((error as BaseError).code).toBe('CORRESPONDENTE_MUDOU')
+		const carga = await processos.contarAbertosPorCorrespondente([ja.id.value, destino.id.value])
+		expect([carga.get(ja.id.value), carga.get(destino.id.value)]).toEqual([1, 0])
+		expect(await auditoria.listarPorProcesso('11111111-1111-4111-8111-000000000001')).toEqual([])
+
+		// o esperado igual ao de agora passa; sem o campo, a redistribuição da equipe segue como era
+		const { movidos } = await redistribuir.execute(
+			{
+				processoIds: ['11111111-1111-4111-8111-000000000001'],
+				destinoId: destino.id.value,
+				correspondenteEsperadoId: ja.id.value,
+			},
+			como(Papel.GERENTE),
+		)
+		expect(movidos).toBe(1)
+	})
+
 	it('a carga listada bate com a contagem real depois de redistribuir', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')

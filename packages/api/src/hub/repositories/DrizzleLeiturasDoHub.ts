@@ -932,9 +932,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select count(*) from retorno_caixa r join processo_caixa q on q.id = r.processo_id
 						where r.abre_pendencia and r.resolvido_em is null and q.encerrado_em is null
 						and ${dele(sql`q.negociacao_id`)})::int as "pendenciasAbertas",
-					(select count(distinct entidade_id) from evento_auditoria
-						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONFORME'
-						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "conformesNoMes",
+					-- a primeira chegada à conformidade: o contrato e outros eventos depois dela repetem a etapa na trilha
+					-- (segunda revisão da #441), e contariam o processo de novo no mês em que acontecem
+					(select count(*) from (
+						select min(em) as em from evento_auditoria
+						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONFORME' ${eventoDele}
+						group by entidade_id
+					) primeira where primeira.em >= ${mes.inicio} and primeira.em < ${mes.fim})::int as "conformesNoMes",
 					(select count(distinct entidade_id) from evento_auditoria
 						where entidade = 'processo_caixa' and acao = 'registrar_contrato_assinado'
 						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "contratosNoMes"

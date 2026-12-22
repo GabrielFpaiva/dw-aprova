@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
 	acoesNaTela,
 	complementosDasEtapas,
+	corpoDaAtribuicao,
 	dadosDoProcesso,
 	detalheDaEtapa,
 	type ProcessoLido,
@@ -128,5 +129,16 @@ describe('hub · C02 ações na tela', () => {
 			'REGISTRAR_ENVIO',
 			'BAIXAR_ASSINADO',
 		])
+	})
+})
+
+/** Segunda revisão da #441: a atribuição de uma tela velha trocava o correspondente que outra pessoa já tinha dado. */
+describe('hub · C02 atribuir correspondente', () => {
+	it('manda o correspondente que a tela via: nenhum', () => {
+		expect(corpoDaAtribuicao('n1', 'c1')).toEqual({
+			processoIds: ['n1'],
+			destinoId: 'c1',
+			correspondenteEsperadoId: null,
+		})
 	})
 })

@@ -471,8 +471,11 @@ export const DADOS_POR_ACAO = {
 		protocolo: z.string(),
 		banco: z.string().optional(),
 	}),
-	/** O protocolo que completa o envio feito por fora pela gerente (revisão da #441). */
-	registrar_protocolo_do_envio: z.object({ etapa: z.string(), protocolo: z.string() }),
+	/**
+	 * O protocolo que completa o envio feito por fora pela gerente (revisão da #441). Sem `etapa`: não é chegada a uma
+	 * etapa, e as contagens pela trilha a leriam como uma (segunda revisão da #441).
+	 */
+	registrar_protocolo_do_envio: z.object({ protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
 	/**

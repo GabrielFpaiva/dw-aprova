@@ -14,7 +14,7 @@ import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
-import type { DestinosDoForcar } from '@/lib/hub/forcarEtapa'
+import { BLOQUEIO_DO_FORCAR, type DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
@@ -79,8 +79,11 @@ interface DetalheLido {
 	avisoDeDesistencia?: AvisoPendente | null
 	/** A etapa crua, para o "Avançar para…" (21/12). */
 	etapa?: string
-	/** O processo da Caixa, para o "Ver processo da Caixa" (21/12); nulo sem processo. */
-	financiamento?: { processoId: string } | null
+	/**
+	 * O processo da Caixa, para o "Ver processo da Caixa" (21/12); nulo sem processo. A `inconformidade` é a correção
+	 * aberta com o corretor, que a gerente marca "Corrigido" daqui (segunda revisão da #441).
+	 */
+	financiamento?: { processoId: string; inconformidade?: { retornoId: string } | null } | null
 	/** Os destinos do forçar que a API aceita (21/12); a API de antes não manda. */
 	forcar?: DestinosDoForcar
 }
@@ -115,6 +118,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	 */
 	const [mantendo, setMantendo] = useState<AvisoPendente | null>(null)
 	const [combinado, setCombinado] = useState('')
+	/** O "Corrigido" da gerente no lugar do corretor (segunda revisão da #441), com o anel enquanto a API trabalha. */
+	const [corrigindo, setCorrigindo] = useState(false)
 	/** O `enviando` só chega na próxima renderização: o segundo clique no mesmo instante passava (review da #250). */
 	const mantendoEmVoo = useRef(false)
 	const [motivo, setMotivo] = useState('')
@@ -199,6 +204,35 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		}
 	}
 
+	/**
+	 * O "Corrigido" no lugar do corretor (segunda revisão da #441): a rota dele, que aceita a gerente. Com a correção
+	 * fechada, o contrato volta ao "Avançar para…" na releitura. A recusa fica fora de diálogo, no erro da tela.
+	 */
+	async function marcarCorrigido(processoId: string, retornoId: string) {
+		if (corrigindo) return
+		registro.fechar()
+		registro.limparAviso()
+		setDepois(null)
+		setCorrigindo(true)
+		try {
+			await chamarApi<unknown>(`/processos-caixa/${processoId}/retornos/${retornoId}/resolucao`, {
+				metodo: 'PATCH',
+				corpo: {},
+			})
+			await leitura.recarregar()
+			setDepois({
+				tom: 'ok',
+				texto: 'Correção marcada como feita: a etapa já pode mudar.',
+				chave: Date.now(),
+			})
+		} catch (e) {
+			void leitura.recarregar()
+			setDepois({ tom: 'falha', texto: mensagemDoErro(e), chave: Date.now() })
+		} finally {
+			setCorrigindo(false)
+		}
+	}
+
 	async function cancelar() {
 		setEnviando(true)
 		setErroDoDialogo(undefined)
@@ -265,6 +299,16 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				],
 			}}
 			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
+			correcaoAberta={(() => {
+				const fin = leitura.dados.financiamento
+				const correcao = fin?.inconformidade
+				if (!fin || !correcao || destinos.bloqueio !== 'CORRECAO_EM_ABERTO') return undefined
+				return {
+					texto: BLOQUEIO_DO_FORCAR.CORRECAO_EM_ABERTO,
+					aoMarcarCorrigido: () => void marcarCorrigido(fin.processoId, correcao.retornoId),
+					marcando: corrigindo,
+				}
+			})()}
 			aoAvancarPara={destinos.avancar.length > 0 ? abrirForcar('AVANCAR') : undefined}
 			aoVoltarPara={destinos.voltar.length > 0 ? abrirForcar('VOLTAR') : undefined}
 			processoHref={
@@ -392,6 +436,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					/>
 					<ErroFlutuante texto={registro.erroForaDoDialogo} />
 					<ErroFlutuante texto={depois?.tom === 'falha' ? depois.texto : null} />
+					<ErroFlutuante texto={forcar.erroForaDoDialogo} />
 				</>
 			}
 		/>

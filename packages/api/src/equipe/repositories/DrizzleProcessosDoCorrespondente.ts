@@ -84,20 +84,31 @@ export class DrizzleProcessosDoCorrespondente extends ProcessosDoCorrespondente 
 		processoIds: string[],
 		destinoId: string,
 		tx?: Transaction,
+		esperadoId?: string | null,
 	): Promise<MovimentoDeProcesso[]> {
 		if (processoIds.length === 0) return []
 
 		const conn = tx ?? db
-		const encontradas = await conn
+		const consulta = conn
 			.select({ id: negociacao.id, correspondenteId: negociacao.correspondenteId })
 			.from(negociacao)
 			.where(and(inArray(negociacao.id, processoIds), notInArray(negociacao.etapa, TERMINAIS)))
+			.orderBy(negociacao.id)
+		// com o esperado, as linhas travam na ordem do id antes da conferência (revisão da #441)
+		const encontradas = esperadoId !== undefined ? await consulta.for('update') : await consulta
 
 		if (encontradas.length !== processoIds.length) {
 			const achados = new Set(encontradas.map(linha => linha.id))
 			const faltando = processoIds.find(id => !achados.has(id))
 			throw new BaseError<ApplicationErrors>('PROCESSO_NAO_ENCONTRADO', { processoId: faltando })
 		}
+		const mudou =
+			esperadoId !== undefined ? encontradas.find(l => l.correspondenteId !== esperadoId) : undefined
+		if (mudou)
+			throw new BaseError<ApplicationErrors>('CORRESPONDENTE_MUDOU', {
+				processoId: mudou.id,
+				atual: mudou.correspondenteId,
+			})
 
 		await conn
 			.update(negociacao)

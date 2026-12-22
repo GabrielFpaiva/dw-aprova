@@ -376,12 +376,14 @@ export class ProcessoCaixa extends AggregateRoot {
 			!Object.values(E).includes(props.etapa) ||
 			ETAPAS_ENCERRADAS_PROCESSO.has(props.etapa) !== (props.encerradoEm !== null) ||
 			/**
-			 * O envio feito por fora, que a gerente registra ao avançar (revisão da #441), tem a data e pode não ter protocolo
-			 * nem banco: o protocolo se completa depois (`registrarProtocolo`), e o banco ninguém informou. O protocolo
-			 * gravado não é vazio, e o banco é um da lista (task 33).
+			 * O envio feito por fora, que a gerente registra ao avançar (revisão da #441), tem a data e o banco e pode não ter
+			 * protocolo, que se completa depois (`registrarProtocolo`). O protocolo gravado não é vazio, e o banco é um da
+			 * lista (task 33). O envio sem banco é o processo de antes da task 33, que o `CHECK` do banco não deixa existir
+			 * (`processo_caixa_banco_no_envio_check`) e que aqui lê como corrompido.
 			 */
 			(props.protocolo !== null && !props.protocolo.trim()) ||
 			(props.banco != null && !BANCOS.has(props.banco)) ||
+			(props.enviadoEm != null && props.banco == null) ||
 			!creditoCabeNaEtapa(props.etapa, props.credito ?? null, props.id)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
@@ -633,8 +635,9 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * crédito, quando o destino é a própria análise (o resultado vem de `resultadoDoCredito`, só os que aprovam), e o
 	 * aceite, ao passar pela assinatura. O formulário, a entrevista e o assinado ficam nulos: pedem arquivo ou só
 	 * cabem em renda informal, e o processo de antes da task 03 já vive sem eles. Chegar ao envio ou além sem envio
-	 * registrado grava o envio feito por fora com a data de agora, sem perguntar nada à gerente, e o `protocolo` se ela
-	 * informar; o banco fica nulo, porque ninguém o informou (decisão do Gabriel na revisão da #441, 22/12).
+	 * registrado grava o envio feito por fora com a data de agora e o banco `CAIXA`, sem perguntar nada à gerente, e o
+	 * `protocolo` se ela informar (decisões do Gabriel nas revisões da #441, 22/12). O banco vai sempre: a resposta de
+	 * "com quem compartilhamos" da LGPD (`bancosDoTitular`) lê os bancos dos envios, e um envio sem banco sumia dela.
 	 *
 	 * Ao voltar, deixa de valer o que é das etapas desfeitas, como no `refazerSimulacao`: antes da assinatura, os
 	 * quatro marcos; antes do envio, o protocolo, a data e o banco (o evento do envio continua na auditoria, e o
@@ -704,7 +707,7 @@ export class ProcessoCaixa extends AggregateRoot {
 			if (gravaEnvio) {
 				this.props.enviadoEm = agora
 				this.props.protocolo = protocolo
-				this.props.banco = null
+				this.props.banco = Banco.CAIXA
 			}
 		} else {
 			if (indice(para) < indice(E.AGUARDANDO_ASSINATURA)) {

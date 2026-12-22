@@ -173,21 +173,26 @@ const PROCESSO_ENCERRADO: ReadonlySet<string> = new Set(['CONFORME', 'CANCELADO'
 /**
  * Os destinos do forçar da negociação, para a A06 mostrar só o que a API aceita. O contrato pede o envio feito por fora
  * quando o processo que vai à conformidade não tem envio registrado (revisão da #441): o vivo sem envio, ou o que a
- * gerente vai abrir (sem processo, ou o encerrado sem conformidade).
+ * gerente vai abrir (sem processo, ou o encerrado sem conformidade). Com a correção do corretor aberta no processo
+ * vivo, o contrato sai dos destinos e o `bloqueio` diz por quê (segunda revisão da #441): levar o processo à
+ * conformidade é recusado com `CORRECAO_EM_ABERTO` até ela marcar "Corrigido".
  */
 export function destinosDaNegociacao(
 	etapa: string,
-	processo: { etapa: string; enviado: boolean } | null,
-): { avancar: string[]; voltar: string[]; pedemEnvio: string[] } {
+	processo: { etapa: string; enviado: boolean; inconformidade?: unknown } | null,
+): { avancar: string[]; voltar: string[]; pedemEnvio: string[]; bloqueio?: 'CORRECAO_EM_ABERTO' } {
 	const i = LINHA_DO_FORCAR.indexOf(etapa as (typeof LINHA_DO_FORCAR)[number])
 	if (i < 0) return { avancar: [], voltar: [], pedemEnvio: [] }
 	const processoVivo = processo !== null && !PROCESSO_ENCERRADO.has(processo.etapa)
-	const avancar = LINHA_DO_FORCAR.slice(i + 1)
+	// a `inconformidade` da leitura é a correção aberta do processo vivo (`detalheDaNegociacao`, só no INCONFORME)
+	const correcaoAberta = processoVivo && processo?.inconformidade != null
+	const avancar = LINHA_DO_FORCAR.slice(i + 1).filter(e => !(correcaoAberta && e === 'CONTRATO_ASSINADO'))
 	const contratoSemEnvio = processo?.etapa !== 'CONFORME' && !(processoVivo && processo?.enviado)
 	return {
 		avancar,
 		voltar: etapa === 'FINANCIAMENTO_EM_ANDAMENTO' && !processoVivo ? ['INICIADA'] : [],
 		pedemEnvio: contratoSemEnvio ? avancar.filter(e => e === 'CONTRATO_ASSINADO') : [],
+		...(correcaoAberta ? { bloqueio: 'CORRECAO_EM_ABERTO' as const } : {}),
 	}
 }
 

@@ -273,7 +273,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   decide o produto, o que o atalho grava sozinho e o que fica para depois; o que fica para depois precisa de caminho
   de escrita (com auditoria) e de ação na tela. Confira os `CHECK`s que o dado incompleto fere, e o caminho indireto
   (a negociação que avança até o contrato). Na #441 o Gabriel decidiu: a data é a de agora, o protocolo é opcional e
-  se completa por `RegistrarProtocoloDoEnvio`, e banco não se pede nem se inventa. *Revisão da #441.*
+  se completa por `RegistrarProtocoloDoEnvio`, e o banco não se pede: é a Caixa (segunda revisão). *Revisão da #441.*
+- **Campo deixado nulo que outra leitura usa.** O envio forçado ficava sem banco, e a resposta de "com quem
+  compartilhamos" da LGPD (`bancosDoTitular`) lê os bancos dos envios: com outro processo enviado, ela citava só o
+  banco dele e dizia "não compartilhamos com mais ninguém". Antes de deixar um campo nulo num atalho, procure quem o
+  lê (grep da coluna) e teste a leitura com dois registros, um com o campo e outro sem. Se o atalho sempre grava o
+  campo, o `CHECK` que o exige fica. *Segunda revisão da #441, `ProcessoCaixa.forcarEtapa`.*
+- **Atribuição de tela velha que troca o que outra pessoa fez.** Duas atribuições seguidas da mesma C02 "sem
+  correspondente" davam 200, e a segunda trocava a primeira. A escrita que parte do que a tela viu manda o valor
+  esperado (`correspondenteEsperadoId: null`), e a API o confere depois da trava (`for update`), com 409 próprio
+  (`CORRESPONDENTE_MUDOU`), como o "Enviar lead" (#192, `responsavelEsperadoId`). *Segunda revisão da #441,
+  `RedistribuirProcessos`.*
 - **Volta que esquece a regra que o desfazer normal dispara.** O "Refazer simulação" obriga simulação nova antes do
   aceite (#215); a volta forçada à simulação não, e a simulação antiga passava. E sair de "Não está em conformidade"
   com correção aberta a escondia, e a conformidade seguia recusando. Para cada atalho de volta, procure as regras que
@@ -538,6 +548,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   origem não tinha tela (a redistribuição só era chamada por `origemId`). Quando um papel ganha uma ação, percorra o
   caminho inteiro pela tela: a página (`ExigePapel`), a leitura que ela chama, o menu e o botão que leva até ali.
   Faça o percurso completo do papel novo no caso sem o papel antigo (sem correspondente). *Revisão da #441.*
+- **Leitura que oferece o que o usecase recusa.** A C02 da gerente oferecia sete destinos com a correção aberta e o
+  "Registrar aceite" depois da volta à simulação; os dois davam 409. A leitura que monta botões usa a mesma função
+  que o usecase confere (`simulacaoPedeNova`, a lista de correções abertas), e quando tira o botão diz por quê
+  (`bloqueio`). Procure as recusas do usecase (`throw new BaseError`) e confira que cada uma tem o espelho na leitura,
+  nas telas irmãs (C02, A06). *Segunda revisão da #441.*
 
 ### 3. Estado assíncrono na tela
 
@@ -790,6 +805,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Escolha não conferida contra as opções depois de uma releitura.** No diálogo de envio, um 500 pós-commit com
   a própria gerente escolhida relia, tirava-a das opções, e o `escolhido` continuava armado no primário; o mesmo
   com `CORRETOR_INVALIDO`. O primário desliga quando `escolhido ∉ opcoes`. *#349 (task 118), diálogo "Enviar lead".*
+- **Diálogo que não se recupera da recusa de tela velha.** O "Avançar para…" relia a tela no `ETAPA_MUDOU` e deixava o
+  diálogo aberto com o `de` velho: o segundo clique dava 409 de novo. A recusa que diz "a tela mudou" fecha o diálogo
+  e mostra o texto fora dele (`erroForaDoDialogo` no `ErroFlutuante`); só a recusa que o diálogo ainda resolve fica
+  nele. *Segunda revisão da #441, `useForcarEtapa`.*
 - **Controle que mostra a resposta velha enquanto a nova chega.** O filtro trocado muda a URL, mas o painel, os chips
   e o "Filtrar (n)" liam o `recorte` da resposta anterior: até a releitura chegar, a tela desmarcava o que a pessoa
   acabou de marcar. Enquanto o dado na tela é de outro caminho (`useLeitura` diz), o controle mostra o que está na URL;
@@ -952,6 +971,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   correspondente, e no lead. A tela diz só quem a API de fato avisa: a leitura manda a lista (`avisados`, pela mesma
   função que a notificação usa, sem o autor e sem inativos), e o texto sai dela; sem ninguém, não promete nada.
   *Revisão da #441, `DialogoDeForcarEtapa` e os avisos da C02.*
+- **Recusa que manda fazer o que a tela não oferece.** "Há correção aberta: marque-a como feita", mas a C02 da gerente
+  não tinha o "Corrigido" e a A06 era só leitura. Todo texto de erro que pede uma ação aponta um botão que existe na
+  tela de quem lê, com o nome do botão; se não existe, o botão entra junto com o texto. *Segunda revisão da #441.*
 
 ### 5. CSS e layout
 
@@ -1084,6 +1106,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   *Task 106.5, C01 "Pré-análises".*
 
 ### 7. Auditoria e documento
+
+- **Evento que repete a etapa e é contado como chegada.** "Conformes no mês" (A07) e "concluídos no mês" (C06) contam
+  eventos com `dados.etapa = CONFORME`; completar o protocolo (e registrar o contrato) gravava a etapa de novo, e o
+  processo conforme há 40 dias contava outra vez. Evento que não muda a etapa não grava `etapa`; e a contagem de
+  chegada usa a primeira vez (`min(em)` por `entidade_id`). Ao gravar `etapa` num evento novo, procure os leitores
+  (`dados ->> 'etapa'`, o "desde quando" da C02, o tempo de análise). *Segunda revisão da #441.*
 
 - **Entidade nova fora da categoria da auditoria.** Gravar uma ação de documento com entidade
   `documento_personalizado` não a põe no filtro DOCUMENTOS da A12: a categoria precisa incluir essa

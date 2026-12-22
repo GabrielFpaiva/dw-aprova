@@ -95,6 +95,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			DESTINO_INVALIDO: 422,
 			ORIGEM_INVALIDA: 422,
 			SEM_PROCESSOS_ABERTOS: 409,
+			CORRESPONDENTE_MUDOU: 409,
 		},
 	})
 	rota.post('/equipe/:id/carteira', TransferirCarteira, {
