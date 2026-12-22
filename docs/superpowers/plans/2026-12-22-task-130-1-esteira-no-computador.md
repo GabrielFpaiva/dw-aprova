@@ -214,7 +214,7 @@ export interface EsteiraLida {
   - `meta é nula com filtro de canal`.
   - `documentosFaltando` é igual ao tamanho de `documentacaoQueFalta` para a mesma negociação.
 - [ ] **Step 3:** `bun test src/hub/repositories/LeituraDaEsteira.test.ts`. Esperado: FAIL.
-- [ ] **Step 4: implementar.** `left join lateral ... limit 1` para envio, visita, negociação, processo e follow-up, reusando `ULTIMO_ENVIO_DO_LEAD`, `situacaoDoEnvio`, `RETOMADO` e `prazosVigentes`. Leituras fora do registro: `const ACOES_DE_LEITURA = ['ler_lead_aberto', 'obter_documento', 'baixar_documento', 'baixar_print_da_analise', 'baixar_pdf_da_simulacao', 'baixar_formulario', 'baixar_assinado'] as const`. `registroEm` é o maior entre a criação e o último evento `USUARIO` do cliente ou do lead. `voltouEm` e `vinculadoEm` vêm da auditoria (`vincular_lead` e a ação que chama `Lead.voltarPelaDuda`). Documentos: uma consulta para todas as negociações vivas, agrupada em memória. Comentário no método: `shortcut: carrega todos os ativos, rever com alguns milhares`.
+- [ ] **Step 4: implementar.** `left join lateral ... limit 1` para envio, visita, negociação, processo e follow-up, reusando `ULTIMO_ENVIO_DO_LEAD`, `situacaoDoEnvio`, `RETOMADO` e `prazosVigentes`. Leituras fora do registro: `const ACOES_DE_LEITURA = ['ler_lead_aberto', 'obter_documento', 'baixar_documento', 'baixar_print_da_analise', 'baixar_pdf_da_simulacao', 'baixar_formulario', 'baixar_assinado'] as const`. `registroEm` é o maior entre a criação e o último evento `USUARIO` do cliente ou do lead. `voltouEm` e `vinculadoEm` vêm da auditoria (`vincular_lead`, e `entregar_lead` da conversa ligada ao lead, que é quem chama `Lead.voltarPelaDuda`). Documentos: uma consulta para todas as negociações vivas, agrupada em memória. Comentário no método: `shortcut: carrega todos os ativos, rever com alguns milhares`.
 - [ ] **Step 5:** rodar de novo. Esperado: PASS.
 - [ ] **Step 6:** `git commit -m "feat(hub): read the facts of the leads board"`
 
@@ -244,7 +244,7 @@ export interface EsteiraLida {
 
 **Files:** Create `packages/site/lib/hub/esteira.ts` e `esteira.test.ts`; Modify `lib/hub/leadsDoGerente.ts` (`rotaDosLeads`), `lib/hub/notificacoes.ts`, e os testes dos dois.
 
-**Interfaces.** Produces:
+**Interfaces.** Consumes `iniciais` de `lib/hub/formatar.ts` e `mesDoInstante` de `lib/hub/desempenho.ts`. Produces:
 
 ```ts
 export interface EsteiraLida { /* a saída da Task 4, com datas em string ISO */ }
@@ -255,7 +255,6 @@ export function caminhoDaEsteira(f: FiltrosDaEsteira): string
 export function ehLinkAntigoDaLista(consulta: { get(chave: string): string | null }): boolean
 export function textoDoCartao(c: CartaoLido, agora: Date): string
 export function origemDoCartao(o: CartaoLido['origem']): string
-export function iniciaisDe(nome: string): string // só se não houver uma no site: procurar antes
 ```
 
 - [ ] **Step 1: testes de `textoDoCartao`**, um por linha, com `AGORA` fixo e o texto exato: "Chegou há 12 min", "Chegou há 3 h", "Espera há 2 dias", "Bruno recusou", "Bruno não respondeu", "Espera o aceite, 3 min", "Espera o aceite" (já expirado), "Falar com a pessoa", "Sem contato há 3 dias", "Combinar a visita", "Remarcar a visita", "Negociação cancelada", "Sem novidade há 8 dias", "Sexta, 18/12, às 10h", "Sábado, 19/12, às 9h30", "Falta o resultado da visita", "Sem retorno há 2 dias", "Visitou, falta negociar", "Falta 1 documento", "Faltam 2 documentos", "Em análise na Caixa", "Conforme, falta assinar", "Em análise na Caixa, parado há 12 dias", "Retomou, falta nova análise", "Assinou em 14/12". Datas em Fortaleza. Motivo desconhecido devolve "Em andamento". No plural, 1 dia é "há 1 dia".
