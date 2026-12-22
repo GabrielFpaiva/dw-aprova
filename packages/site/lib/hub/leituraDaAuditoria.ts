@@ -30,6 +30,8 @@ const inicialMinuscula = (texto: string) =>
 const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditoria }> = {
 	baixar_documento: { titulo: 'Documento baixado', tipo: 'DOCUMENTO_BAIXADO' },
 	obter_documento: { titulo: 'Documento aberto', tipo: 'DOCUMENTO_BAIXADO' },
+	// a folha do lead aberto (130.3): a renda, o FGTS e a conversa, lidos pela gerente ou pelo corretor
+	ler_lead_aberto: { titulo: 'Folha do lead aberta', tipo: 'DOCUMENTO_BAIXADO' },
 	abrir_arquivo_do_documento: { titulo: 'Documento aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	iniciar_anexo: { titulo: 'Envio de documento iniciado', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_anexo: { titulo: 'Documento anexado', tipo: 'DOCUMENTO_ANEXADO' },

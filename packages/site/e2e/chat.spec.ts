@@ -44,6 +44,10 @@ test.describe('chat da Duda', () => {
 		await campo.press('Enter')
 		await expect(janela.getByText('Pode, em muitos casos.')).toBeVisible()
 		await expect(janela.getByRole('link', { name: 'Continuar no WhatsApp' })).toHaveCount(0)
+		// sem o link fixo do pé (Gabriel, 21/12): o WhatsApp só vem embaixo da fala em que a Duda chama
+		await expect(janela.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0)
+		// a foto marca as falas dela: a saudação e a resposta, cada uma depois de uma fala da pessoa
+		await expect(janela.locator('img.chat-foto')).toHaveCount(2)
 
 		await page.reload()
 		await page.getByRole('button', { name: 'Tirar dúvida' }).click()
