@@ -26,6 +26,7 @@ import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DialogoDeEncerrarLead, type DialogoDeEncerrarLeadProps } from './DialogoDeEncerrarLead'
+import { FolhaDoEnvio, type FolhaDoEnvioProps } from './FolhaDoEnvio'
 
 /** Os estados que a fila do corretor mostra — a A02 troca `SEM_POSSIBILIDADE` por `RECUPERADO`. */
 export type EstadoDoLead =
@@ -136,6 +137,8 @@ export interface LeadsDoCorretorProps {
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
 	registrandoContato?: string | null
+	/** Aberta, a folha "Lead novo para você" (task 130.7), só no celular; o `id` é o do envio. */
+	folha?: FolhaDoEnvioProps & { id: string }
 	/** Os envios do Gerente no prazo (task 63); sem nenhum, o painel não aparece e a tela fica como no pen. */
 	enviados?: EnviadoAoCorretor[]
 	aoAceitar?: (envioId: string) => void
@@ -493,6 +496,11 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			<AnimatePresence>
 				{props.vinculo ? (
 					<DialogoDeVinculo {...props.vinculo} doCorretor focoDeRetorno={focoDeRetorno} />
+				) : null}
+			</AnimatePresence>
+			<AnimatePresence>
+				{props.folha ? (
+					<FolhaDoEnvio key={props.folha.id} {...props.folha} focoDeRetorno={focoDeRetorno} />
 				) : null}
 			</AnimatePresence>
 		</TelaHub>

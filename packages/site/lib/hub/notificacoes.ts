@@ -69,7 +69,9 @@ export function destinoDaNotificacao(alvo: Alvo, papel: Papel): string | null {
 			// a Gerente dona da carteira (task 118): a lista de documentos é só do corretor; a ficha abre para ela
 			return papel === 'GERENTE' && clienteId ? `/dwhub/clientes/${clienteId}` : null
 		// o envio do Gerente (task 63): o "Aceitar" é o primeiro bloco da B02
+		// no celular, o aviso do envio abre a folha daquele lead (task 130.7); a A02 não tem folha
 		case 'lead':
+			if (alvo.tipo === 'LEAD_ENVIADO' && papel === 'CORRETOR') return `/dwhub/leads?lead=${entidadeId}`
 			return corretorOuGerente(papel) ? '/dwhub/leads' : null
 		case 'follow_up':
 			return corretorOuGerente(papel) ? '/dwhub/follow-ups' : null
