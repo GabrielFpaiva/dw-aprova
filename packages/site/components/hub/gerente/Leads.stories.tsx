@@ -8,7 +8,12 @@ import {
 	TRIAGENS_DA_FILA,
 } from '@/lib/hub/leadsDoGerente'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { type FiltrosDaFila, LeadsParaRecuperar, type LeadsParaRecuperarProps } from './Leads'
+import {
+	CabecalhoDaFila,
+	type FiltrosDaFila,
+	LeadsParaRecuperar,
+	type LeadsParaRecuperarProps,
+} from './Leads'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
 /**
@@ -347,6 +352,7 @@ export const Carregando = {
 	render: () => (
 		<EstadoDaTela
 			forma={ESQUELETO_DA_TELA.A02}
+			cabecalho={<CabecalhoDaFila />}
 			navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }}
 		/>
 	),
@@ -357,6 +363,7 @@ export const Erro = {
 	render: () => (
 		<EstadoDaTela
 			forma={ESQUELETO_DA_TELA.A02}
+			cabecalho={<CabecalhoDaFila />}
 			navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }}
 			erro={new Error('Falha de rede')}
 		/>

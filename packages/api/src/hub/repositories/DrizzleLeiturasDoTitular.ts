@@ -313,13 +313,21 @@ type Leitor = Pick<typeof db, 'execute'>
  * Os bancos que já receberam documentos do titular (task 33): o de cada processo enviado, de qualquer
  * negociação, viva ou encerrada — os dados já foram compartilhados, e a LGPD pergunta o que aconteceu. Na
  * ordem do primeiro envio, sem repetir.
+ *
+ * Também os bancos dos envios registrados na trilha: a volta de etapa da gerente apaga o banco do processo, e o
+ * avanço seguinte grava a Caixa por cima (terceira revisão da #441). O envio que já saiu não se desfaz.
  */
 async function bancosDoTitular(leitor: Leitor, clienteId: string): Promise<Banco[]> {
 	const { rows } = await leitor.execute<{ banco: Banco }>(sql`
-		select p.banco from processo_caixa p join negociacao n on n.id = p.negociacao_id
-		where n.cliente_id = ${clienteId} and p.enviado_em is not null and p.banco is not null
-		group by p.banco
-		order by min(p.enviado_em), p.banco
+		select banco from (
+			select p.banco, p.enviado_em as em from processo_caixa p join negociacao n on n.id = p.negociacao_id
+			where n.cliente_id = ${clienteId} and p.enviado_em is not null and p.banco is not null
+			union all
+			select dados ->> 'banco', em from evento_auditoria
+			where cliente_id = ${clienteId} and acao = 'registrar_envio_a_caixa' and dados ->> 'banco' is not null
+		) envios
+		group by banco
+		order by min(em), banco
 	`)
 	return rows.map(r => r.banco)
 }

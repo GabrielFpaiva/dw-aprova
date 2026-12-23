@@ -107,11 +107,11 @@ test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarr
 }) => {
 	await entrarComoGerente(page)
 	const pedidos = await fila(page, true)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(2)
 
 	await escolherNoPainel(page, 'Não triado')
-	await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?triagem=NAO_TRIADO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?triagem=NAO_TRIADO&ordem=RECENTES&pagina=1')
 	await expect(linhas(page)).toHaveCount(1)
 	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')
@@ -119,7 +119,7 @@ test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarr
 	await expect(page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })).toBeVisible()
 
 	await escolherNoPainel(page, 'Aguardando aceite')
-	await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE$/)
 	await expect
 		.poll(() => pedidos.at(-1))
 		.toBe('/hub/dono/leads?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE&ordem=RECENTES&pagina=1')
@@ -133,7 +133,7 @@ test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarr
 
 	// o ✕ do chip tira o filtro da URL e da API
 	await page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' }).click()
-	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=AGUARDANDO_ACEITE$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?atribuicao=AGUARDANDO_ACEITE$/)
 	await expect(filtrar(page)).toContainText('Filtrar (1)')
 })
 
@@ -153,7 +153,7 @@ test('duas trocas antes de a primeira chegar à URL: valem as duas', async ({ pa
 			recorte: { triagem: null, atribuicao: null, origem: null, credito: null, ordem },
 		})
 	})
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(page.locator('[data-slot="ordem-da-lista"] button')).toBeVisible()
 
 	await page.evaluate(() => {
@@ -188,7 +188,7 @@ test('a A02 abre pelos mais recentes, o botão inverte, na URL e na API, e o rec
 		})
 	})
 	const botao = page.locator('[data-slot="ordem-da-lista"] button')
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?ordem=RECENTES&pagina=1')
 	await expect(linhas(page).first()).toContainText('Ana Não Triada')
 	await expect(botao).toHaveText('Mais recentes')
@@ -196,7 +196,7 @@ test('a A02 abre pelos mais recentes, o botão inverte, na URL e na API, e o rec
 	await expect(page.getByRole('button', { name: 'Ordenar a fila' })).toHaveCount(0)
 
 	await botao.click()
-	await expect(page).toHaveURL(/\/dwhub\/leads\?ordem=ANTIGOS$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?ordem=ANTIGOS$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?ordem=ANTIGOS&pagina=1')
 	await expect(linhas(page).first()).toContainText('Bruno Triado')
 	await expect(botao).toHaveText('Mais antigos')
@@ -206,7 +206,7 @@ test('a A02 abre pelos mais recentes, o botão inverte, na URL e na API, e o rec
 	await expect(botao).toHaveText('Mais antigos')
 
 	await botao.click()
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 	await expect(botao).toHaveText('Mais recentes')
 })
 
@@ -214,7 +214,7 @@ test('a A02 abre pelos mais recentes, o botão inverte, na URL e na API, e o rec
 test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', async ({ page }) => {
 	await entrarComoGerente(page)
 	await fila(page, false)
-	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await page.goto('/dwhub/leads/lista?triagem=NAO_TRIADO')
 	await expect(linhas(page)).toHaveCount(1)
 
 	await expect(filtrar(page)).toHaveCount(0)
@@ -255,7 +255,7 @@ test('o lead triado por outro Gerente sai da lista filtrada, e o "Enviar lead" a
 		return json(route, { envioId: 'e1', expiraEm: new Date(Date.now() + 5 * 60_000).toISOString() }, 201)
 	})
 
-	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await page.goto('/dwhub/leads/lista?triagem=NAO_TRIADO')
 	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
 	await expect(dialogo).toBeVisible()
@@ -325,7 +325,7 @@ test('o lead que ganhou corretor com o "Enviar lead" aberto: a API recusa e o di
 		return json(route, { envioId: 'e1', expiraEm: new Date(Date.now() + 5 * 60_000).toISOString() }, 201)
 	})
 
-	await page.goto('/dwhub/leads?atribuicao=SEM_CORRETOR')
+	await page.goto('/dwhub/leads/lista?atribuicao=SEM_CORRETOR')
 	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
 	await expect(dialogo).toContainText('Ana Sem Corretor · sem corretor')
@@ -355,7 +355,7 @@ test('o lead que ganhou corretor com o "Enviar lead" aberto: a API recusa e o di
 test('a leitura que falha mantém a barra e o chip para desfazer o filtro', async ({ page }) => {
 	await entrarComoGerente(page)
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => route.fulfill({ status: 502, body: 'Bad Gateway' }))
-	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await page.goto('/dwhub/leads/lista?triagem=NAO_TRIADO')
 
 	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
 	await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
@@ -370,7 +370,7 @@ test('a leitura que falha mantém a barra e o chip para desfazer o filtro', asyn
 
 	// desfazer o filtro pelo chip: a URL volta à fila inteira, mesmo com a leitura ainda falhando
 	await page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' }).click()
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 	await expect(page.getByRole('button', { name: /^Tirar o filtro/ })).toHaveCount(0)
 })
 
@@ -391,7 +391,7 @@ test('a leitura que falha com o painel aberto mantém o painel e diz Não foi po
 }) => {
 	await entrarComoGerente(page)
 	await filaQueFalhaComATriagem(page)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(2)
 
 	await filtrar(page).click()
@@ -426,7 +426,7 @@ test('a leitura que falha com o painel aberto mantém o painel e diz Não foi po
 test('o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page }) => {
 	await entrarComoGerente(page)
 	await filaQueFalhaComATriagem(page)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(2)
 
 	await escolherNoPainel(page, 'Não triado')
@@ -436,7 +436,7 @@ test('o ✕ do chip na tela de erro deixa o foco no Filtrar', async ({ page }) =
 
 	// o ✕ do único chip leva o foco ao "Filtrar", e a fila que volta (a leitura sem filtro está no cache) não o tira de lá
 	await chip.click()
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 	await expect(linhas(page)).toHaveCount(2)
 	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
 	await expect(filtrar(page)).toBeFocused()
@@ -456,7 +456,7 @@ test('A02 o ✕ do chip quando a primeira leitura falha deixa o foco no Filtrar'
 		await new Promise(resolve => setTimeout(resolve, 600))
 		return json(route, { ...FILA, recorte: { triagem: null, atribuicao: null } })
 	})
-	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await page.goto('/dwhub/leads/lista?triagem=NAO_TRIADO')
 	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
 	const chip = page.getByRole('button', { name: 'Tirar o filtro Triagem: Não triado' })
 	await expect(chip).toBeVisible()
@@ -466,7 +466,7 @@ test('A02 o ✕ do chip quando a primeira leitura falha deixa o foco no Filtrar'
 	})
 
 	await chip.click()
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 	await expect(filtrar(page)).toBeFocused()
 	await expect(linhas(page)).toHaveCount(2)
 	await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
@@ -480,7 +480,7 @@ test('a triagem da URL que a leitura não aplicou não aparece escolhida', async
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
 		json(route, { ...FILA, recorte: { triagem: null, atribuicao: null } }),
 	)
-	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await page.goto('/dwhub/leads/lista?triagem=NAO_TRIADO')
 	await expect(linhas(page)).toHaveCount(2)
 	await expect(filtrar(page)).toContainText('Filtrar')
 	await expect(filtrar(page)).not.toContainText('(')
@@ -522,13 +522,13 @@ test('A02 durante a releitura o painel e o chip mostram o filtro escolhido', asy
 	await entrarComoGerente(page)
 	const resposta = await filaComARespostaSegura(page, triagem => ({ triagem, atribuicao: null }))
 	try {
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads/lista')
 		await expect(linhas(page)).toHaveCount(2)
 
 		await filtrar(page).click()
 		const painel = page.getByRole('dialog', { name: 'Filtros' })
 		await painel.getByText('Não triado', { exact: true }).click()
-		await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO$/)
+		await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?triagem=NAO_TRIADO$/)
 		// a resposta do pedido novo está em voo, e a lista de antes segue à vista
 		await expect.poll(resposta.seguraram).toBe(1)
 		await expect(linhas(page)).toHaveCount(2)
@@ -565,7 +565,7 @@ test('A02 a resposta que não aplicou o filtro pedido o desfaz quando chega', as
 	await entrarComoGerente(page)
 	const resposta = await filaComARespostaSegura(page, () => ({ triagem: null, atribuicao: null }))
 	try {
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads/lista')
 		await expect(linhas(page)).toHaveCount(2)
 		await escolherNoPainel(page, 'Não triado')
 		await expect.poll(resposta.seguraram).toBe(1)

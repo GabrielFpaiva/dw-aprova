@@ -3,7 +3,7 @@ import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 
 /** `('A', 'B')` com os valores como parâmetros. */
-const umaLista = (valores: readonly string[]) =>
+export const umaLista = (valores: readonly string[]) =>
 	sql`(${sql.join(
 		valores.map(v => sql`${v}`),
 		sql`, `,
@@ -47,7 +47,7 @@ export const ENVIO_RESPONDIDO_NA_LINHA_HORAS = 24
  * hora com o uuid de desempate (review do Codex na #189). `fim` é o da resposta: a recusa ou o prazo.
  */
 export const ULTIMO_ENVIO_DO_LEAD = (agora: Date): SQL => sql`left join lateral (
-	select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
+	select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.enviada_em, e.expira_em, e.aceita_em, e.corretor_id,
 		coalesce(e.recusada_em, e.expira_em) as fim,
 		-- a distribuição automática (21/12): o envio dela e qual tentativa ele é, para a A02 dizer "2 de 3"
 		e.enviado_por is null as automatico,

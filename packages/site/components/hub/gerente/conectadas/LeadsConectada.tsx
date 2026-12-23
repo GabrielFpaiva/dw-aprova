@@ -94,7 +94,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
-import { type FiltrosDaFila, LeadsParaRecuperar } from '../Leads'
+import { CabecalhoDaFila, type FiltrosDaFila, LeadsParaRecuperar } from '../Leads'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
 import { useLeadNoLugar } from './useLeadNoLugar'
 
@@ -607,7 +607,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	if (leitura.estado !== 'pronta')
 		return (
 			<>
-				<EstadoDaTela forma={ESQUELETO_DA_TELA.A02} navbar={navbar} />
+				<EstadoDaTela forma={ESQUELETO_DA_TELA.A02} navbar={navbar} cabecalho={<CabecalhoDaFila />} />
 				{novoLead.dialogo}
 			</>
 		)

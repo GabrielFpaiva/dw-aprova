@@ -156,8 +156,8 @@ describe('a fila das pré-aprovações (task 29, frente 4, UDoEj)', () => {
 	 * Gerente (que a ficha também chama de "sem corretor") tem responsável e ficaria de fora, em lista vazia.
 	 */
 	it('o "Atribuir corretor" leva aos leads pelo nome do cliente, sem o recorte "sem corretor"', () => {
-		expect(destinoDeAtribuirCorretor('Ana Paula')).toBe('/dwhub/leads?busca=Ana+Paula')
-		expect(destinoDeAtribuirCorretor(null)).toBe('/dwhub/leads')
+		expect(destinoDeAtribuirCorretor('Ana Paula')).toBe('/dwhub/leads/lista?busca=Ana+Paula')
+		expect(destinoDeAtribuirCorretor(null)).toBe('/dwhub/leads/lista')
 		expect(destinoDeAtribuirCorretor('Ana Paula')).not.toContain('SEM_CORRETOR')
 	})
 })

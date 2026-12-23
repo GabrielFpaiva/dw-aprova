@@ -3,7 +3,8 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
  * Task 53 · A aba "Leads" do Gerente: a fila de leads da imobiliária inteira, só leitura, com os vencendo
- * o prazo de contato no topo. `/dwhub/leads` responde por papel: o corretor continua na B02.
+ * o prazo de contato no topo. Desde a task 130.1 ela mora em `/dwhub/leads/lista`, a aba ao lado da esteira; em
+ * `/dwhub/leads`, o corretor continua na B02.
  *
  * `packages/api` não roda aqui: a API é falsa (`page.route`).
  */
@@ -114,8 +115,11 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 
 	await page.getByRole('navigation').getByRole('link', { name: 'Leads' }).click()
 
+	// a navbar leva à esteira (task 130.1), e a aba "Lista", à fila
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)
-	await expect(page.getByRole('heading', { name: 'Leads para recuperar' })).toBeVisible()
+	await page.getByRole('navigation', { name: 'Telas de leads' }).getByRole('link', { name: 'Lista' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
+	await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
 	await expect(linhas(page)).toHaveCount(3)
 	const primeira = linhas(page).first()
 	await expect(primeira).toContainText('Ana Paula Moreira')
@@ -164,11 +168,11 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 test('a aba e a busca vão à URL e à API', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const pedidos = await fila(page)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(3)
 
 	await page.getByRole('tab', { name: /Novo/ }).click()
-	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?estado=NOVO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES&pagina=1')
 
 	await page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' }).fill('Roberto')
@@ -193,13 +197,13 @@ test('a API de antes, com o recorte de 5 chaves, não mostra a aba Vencendo o pr
 	const pedidos = await fila(page, () => ({ ...FILA, recorte: RECORTE_DE_ANTES, pagina: PAGINA(3) }))
 
 	// o recorte existe, mas sem a chave `prazo`: a API não sabe recortar por prazo
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(3)
 	await expect(page.getByRole('tab', { name: /^Todos/ })).toBeVisible()
 	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveCount(0)
 
 	// a URL com a aba cai em "Todos": a API devolveu a fila inteira, e a aba mostraria 3 leads como se vencessem
-	await page.goto('/dwhub/leads?estado=VENCENDO')
+	await page.goto('/dwhub/leads/lista?estado=VENCENDO')
 	await expect(linhas(page)).toHaveCount(3)
 	await expect(page.getByRole('tab', { name: /^Todos/ })).toHaveAttribute('aria-selected', 'true')
 	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveCount(0)
@@ -220,7 +224,7 @@ test('a aba Vencendo o prazo chama a API com prazo=VENCENDO e sem estado', async
 				}
 			: { ...FILA, recorte: { ...RECORTE_DE_ANTES, prazo: null }, pagina: PAGINA(3) },
 	)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(3)
 
 	// a aba é a 2ª, logo depois de "Todos", com a contagem dos indicadores (1 vencendo)
@@ -229,7 +233,7 @@ test('a aba Vencendo o prazo chama a API com prazo=VENCENDO e sem estado', async
 
 	await page.getByRole('tab', { name: /Vencendo o prazo/ }).click()
 
-	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=VENCENDO$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?estado=VENCENDO$/)
 	// o prazo vai à API, e o `estado` não vai (D-3): filtrar no navegador cortaria só a página de 10
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?prazo=VENCENDO&ordem=RECENTES&pagina=1')
 	expect(pedidos.at(-1)).not.toContain('estado=')
@@ -257,7 +261,7 @@ test('a aba Vencendo o prazo vazia diz Nenhum lead vencendo o prazo.', async ({ 
 		pagina: PAGINA(0),
 	}))
 
-	await page.goto('/dwhub/leads?estado=VENCENDO')
+	await page.goto('/dwhub/leads/lista?estado=VENCENDO')
 
 	await expect(page.getByRole('tab', { name: /Vencendo o prazo/ })).toHaveAttribute('aria-selected', 'true')
 	await expect(page.getByText('Nenhum lead vencendo o prazo.')).toBeVisible()
@@ -268,7 +272,7 @@ test('a aba Vencendo o prazo vazia diz Nenhum lead vencendo o prazo.', async ({ 
 test('o corretor de um link antigo não filtra a fila', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const pedidos = await fila(page)
-	await page.goto(`/dwhub/leads?estado=NOVO&corretor=${DIEGO}`)
+	await page.goto(`/dwhub/leads/lista?estado=NOVO&corretor=${DIEGO}`)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES&pagina=1')
 	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toHaveCount(0)
 })
@@ -279,7 +283,7 @@ test('trocar a aba enquanto a busca espera mantém as duas, e o espaço digitado
 }) => {
 	await entrar(page, 'GERENTE')
 	const pedidos = await fila(page)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(3)
 	const campo = page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })
 
@@ -290,7 +294,7 @@ test('trocar a aba enquanto a busca espera mantém as duas, e o espaço digitado
 		.poll(() => pedidos.at(-1))
 		.toBe('/hub/dono/leads?estado=NOVO&busca=Ana&ordem=RECENTES&pagina=1')
 	// a que chega primeiro à URL depende da máquina: valem as duas ordens
-	await expect(page).toHaveURL(/\/dwhub\/leads\?(estado=NOVO&busca=Ana|busca=Ana&estado=NOVO)$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?(estado=NOVO&busca=Ana|busca=Ana&estado=NOVO)$/)
 	await expect(campo).toHaveValue('Ana ')
 })
 
@@ -300,7 +304,7 @@ test('a linha abre o cliente (A04)', async ({ page }) => {
 	await page.route(/\/hub\/admin\/clientes\/[0-9a-f-]+(\/.*)?(\?.*)?$/, route =>
 		route.fulfill({ status: 500 }),
 	)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	// um ponto da linha fora do link do nome; o CPF, que era o alvo, saiu da A02 (alterações de 01/10)
 	await linhas(page).first().getByText('Camila Rocha').click()
@@ -327,7 +331,7 @@ test('o lead da captura, sem cliente, sai com o nome sem link e "—" no correto
 		origem: 'INSTAGRAM',
 	}
 	await fila(page, () => ({ ...FILA, leads: [...FILA.leads, daCaptura] }))
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(4)
 
 	const linha = linhas(page).filter({ hasText: 'Carla da Captura' })
@@ -336,14 +340,14 @@ test('o lead da captura, sem cliente, sai com o nome sem link e "—" no correto
 	await expect(linhas(page).filter({ hasText: 'Ana Paula Moreira' }).getByRole('link')).toHaveCount(1)
 
 	await linha.getByText('Carla da Captura').click()
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 })
 
 test('a fila vazia diz que não há lead', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	await fila(page, () => VAZIA)
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(page.getByText('Nenhum lead na fila.')).toBeVisible()
 })
 
@@ -351,7 +355,7 @@ test('a leitura que falha mostra o erro com "Tentar de novo"', async ({ page }) 
 	await entrar(page, 'GERENTE')
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => route.fulfill({ status: 502, body: 'Bad Gateway' }))
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
 	await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()

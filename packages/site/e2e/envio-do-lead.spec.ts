@@ -97,7 +97,7 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 		await json(route, { envioId: 'e1', expiraEm: daquiA(5 * 60_000) }, 201)
 	})
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
 
 	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
@@ -144,7 +144,7 @@ test('a gerente se escolhe em "Você (Nome)", o lead passa a ser dela na hora, s
 		await json(route, { envioId: 'e2', expiraEm: daquiA(5 * 60_000) }, 201)
 	})
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
 
 	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
@@ -175,7 +175,7 @@ test('o envio que outro Gerente já fez fecha o diálogo, relê a fila e deixa o
 	})
 	await page.route(`${API}/leads/l1/envios`, route => json(route, { error: 'ENVIO_EM_ANDAMENTO' }, 409))
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
 	await dialogo.getByText('Rafael Lima · rafael@dwimoveisjp.com.br').click()
@@ -195,7 +195,7 @@ test('o lead com responsável é redistribuído, e o responsável não está ent
 		json(route, fila({ ...LEAD, corretor: 'Rafael Lima', corretorId: RAFAEL })),
 	)
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	// "Redistribuir" nunca é a ação cheia da linha (task 125-B3): mora no ⋯
 	await linhas(page).first().getByRole('button', { name: 'Mais ações para Ana Paula Moreira' }).click()
 	await page.getByRole('menuitem', { name: 'Redistribuir' }).click()

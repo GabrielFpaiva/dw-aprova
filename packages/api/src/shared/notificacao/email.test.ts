@@ -48,9 +48,10 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub(pausa, Papel.CORRETOR)).toBe('/dwhub/leads')
 		expect(caminhoNoHub({ ...pausa, tipo: 'CARTEIRA_RECEBIDA' }, Papel.CORRETOR)).toBe('/dwhub/clientes')
 		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRESPONDENTE)).toBe('/dwhub')
-		// task 63: o envio do lead leva o corretor à B02 e o Gerente à A02, as duas em /dwhub/leads
+		// task 63: o envio do lead leva o corretor à B02 e o Gerente à Lista (task 130.1: /dwhub/leads dele é a esteira)
 		expect(caminhoNoHub(alvo('lead'), Papel.CORRETOR)).toBe('/dwhub/leads')
-		expect(caminhoNoHub(alvo('lead'), Papel.GERENTE)).toBe('/dwhub/leads')
+		expect(caminhoNoHub(alvo('lead'), Papel.GERENTE)).toBe('/dwhub/leads/lista')
+		expect(caminhoNoHub(alvo('lead'), 'DONO')).toBe('/dwhub/leads/lista')
 		expect(caminhoNoHub(alvo('lead'), Papel.CORRESPONDENTE)).toBe('/dwhub')
 		// Task 69: a venda pronta para o financeiro leva à fila de quem registra.
 		expect(caminhoNoHub(alvo('financeiro'), Papel.FINANCEIRO)).toBe('/dwhub/financeiro')

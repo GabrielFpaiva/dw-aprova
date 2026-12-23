@@ -2,6 +2,8 @@ import { texto } from '@/lib/hub/escala'
 
 /** C · Avatar (F5Pu5), nos tamanhos em que o pen o instancia. */
 const TAMANHO = {
+	// o cartão da esteira (130.1), fora do pen
+	30: { raio: 15, fonte: 12 },
 	34: { raio: 17, fonte: 13 },
 	36: { raio: 18, fonte: 13 },
 	48: { raio: 21, fonte: 15 },

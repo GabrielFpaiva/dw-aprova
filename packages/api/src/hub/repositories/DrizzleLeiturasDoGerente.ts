@@ -84,7 +84,7 @@ function filtroDaAtribuicao(atribuicao: FiltroDeAtribuicao | undefined, responsa
 }
 
 /** O recorte pela origem do lead (task 76): uma das origens do "Novo lead", ou o lead sem origem. */
-function filtroDaOrigem(origem: FiltroDeOrigem | undefined): SQL {
+export function filtroDaOrigem(origem: FiltroDeOrigem | undefined): SQL {
 	if (!origem) return sql``
 	if (origem === 'SEM_ORIGEM') return sql`and l.origem is null`
 	return sql`and l.origem = ${origem}`

@@ -49,7 +49,7 @@ if (grupos.includes('volume')) sementes.push('bun scripts/auditoria/seed-volume.
  * `zz-` da lapada, `api-real/` viria antes dos percursos em ordem alfabética, e os dois leem a venda que eles
  * deixam (a Ana Paula Percurso entregue, o Bruno Correção em conformidade). E os desvios mexem nas contas que o
  * isolamento usa (o 4 desativa o Bruno, o 5 troca o papel da Carla): vêm por último. Pedir um deles em `TESTES`
- * roda os percursos antes. O volume é avulso.
+ * roda os percursos antes. O volume e a esteira são avulsos.
  */
 const use = DISPOSITIVOS[dispositivo]
 const nome = (grupo: string) => `${dispositivo} · ${grupo}`
@@ -78,6 +78,9 @@ const projetos = [
 		: []),
 	...(grupos.includes('volume')
 		? [{ name: nome('volume'), testMatch: ['api-real/volume.spec.ts'], use }]
+		: []),
+	...(grupos.includes('esteira')
+		? [{ name: nome('esteira'), testMatch: ['api-real/esteira.spec.ts'], use }]
 		: []),
 ]
 

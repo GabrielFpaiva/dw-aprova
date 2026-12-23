@@ -50,6 +50,10 @@ describe('destinoDaNotificacao · cada aviso leva à tela de onde veio', () => {
 		expect(destinoDaNotificacao(item('lead', { tipo: 'LEAD_ENVIADO' }), 'CORRETOR')).toBe('/dwhub/leads')
 	})
 
+	it('o aviso de lead leva a gerente à Lista', () => {
+		expect(destinoDaNotificacao(item('lead'), 'GERENTE')).toBe('/dwhub/leads/lista')
+	})
+
 	it('a pendência do correspondente leva o corretor aos documentos do cliente', () => {
 		expect(
 			destinoDaNotificacao(
