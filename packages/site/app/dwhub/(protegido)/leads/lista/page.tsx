@@ -24,12 +24,16 @@ export default function ListaDeLeadsPage() {
 }
 
 /**
- * O aviso de lead aberto no modo corretor chega aqui, e o aceite dele mora na B02. A query vai junto: o `?lead=` do
- * aviso do envio abre a folha daquele lead (task 130.7), e sem ele subiria o envio que vence antes.
+ * O aviso de lead aberto no modo corretor chega aqui, e o aceite dele mora na B02. Só o `?lead=` vai junto: o do aviso
+ * do envio abre a folha daquele lead (task 130.7), e sem ele subiria o envio que vence antes. Os filtros da Lista da
+ * Gerente (estado, triagem) não valem na B02 e ficam.
  */
 function ParaOsLeadsDoCorretor() {
 	const router = useRouter()
-	const query = useSearchParams().toString()
-	useEffect(() => router.replace(query ? `/dwhub/leads?${query}` : '/dwhub/leads'), [router, query])
+	const lead = useSearchParams().get('lead')
+	useEffect(
+		() => router.replace(lead ? `/dwhub/leads?lead=${encodeURIComponent(lead)}` : '/dwhub/leads'),
+		[router, lead],
+	)
 	return null
 }

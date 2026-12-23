@@ -218,6 +218,15 @@ for (const [quem, modoCorretor] of [
 	})
 }
 
+test('o aviso do envio aberto pela Lista no modo corretor leva só o lead à B02 (task 130.7)', async ({
+	page,
+}) => {
+	const lead = '22222222-2222-4222-8222-222222222222'
+	await entrar(page, 'CORRETOR', { modoCorretor: true })
+	await page.goto(`/dwhub/leads/lista?lead=${lead}&triagem=NAO_TRIADO`)
+	await expect(page).toHaveURL(new RegExp(`/dwhub/leads\\?lead=${lead}$`))
+})
+
 /** Segura a resposta da rota até soltar. */
 async function segurar(page: Page, rota: RegExp, corpo: (url: URL) => unknown) {
 	let soltar = () => {}
