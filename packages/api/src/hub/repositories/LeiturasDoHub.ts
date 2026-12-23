@@ -647,6 +647,8 @@ export interface LeadDoCorretorLido {
 export interface ListaDeLeadsDoCorretor {
 	/** Trecho do nome ou dígitos do CPF, como na A02. */
 	busca?: string
+	/** Só este lead (task 130.7). */
+	lead?: string
 	/** 10 por página, a partir de 1; sem ela, a primeira. */
 	pagina?: number
 	/** Só ordena a lista, pela entrada do lead; sem ela, o mais parado primeiro. */
@@ -1660,6 +1662,10 @@ export interface EnvioParaOCorretor {
 	/** O Gerente que enviou. */
 	enviadoPor: string
 	expiraEm: Date
+	/** O que a pessoa disse à Duda que procura (task 130.7). Sem renda nem restrição: ele ainda não aceitou. */
+	procura: string | null
+	/** O título do anúncio de onde ela veio (`anuncioDoEnvio`). */
+	anuncio: string | null
 }
 
 /** Um lead delegado ao correspondente para triar (task 62), no painel da C01. */

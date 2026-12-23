@@ -118,5 +118,5 @@ export function useNovoLead(
 			) : null}
 		</AnimatePresence>
 	)
-	return { abrir, dialogo }
+	return { abrir, dialogo, aberto }
 }

@@ -229,6 +229,14 @@ export const mensagemDaResposta = pelo(
 	'Não foi possível responder ao envio agora. Tente de novo.',
 )
 
+/** O texto de uma recusa do aceite, para a tela dizer o mesmo quando vê o fim do prazo antes da API (task 130.7). */
+export const textoDoEnvioEncerrado = (codigo: 'ENVIO_EXPIRADO' | 'ENVIO_NAO_ENCONTRADO') =>
+	DA_RESPOSTA[codigo] ?? ''
+
+/** A recusa em que o envio acabou para o corretor; o resto (rede, 500) deixa tentar de novo. */
+export const respostaEncerraOEnvio = (erro: unknown): boolean =>
+	erro instanceof ErroDaApi && !!erro.codigo && erro.codigo in DA_RESPOSTA
+
 export const avisoDoEnvio = (corretor: string) =>
 	`Lead enviado a ${corretor}. Ele tem 5 minutos para aceitar.`
 

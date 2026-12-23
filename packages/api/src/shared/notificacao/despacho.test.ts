@@ -407,6 +407,31 @@ describe('notificação · push para o aparelho da equipe', () => {
 		expect(push.enviados[0]?.corpo).not.toContain('Thiago')
 	})
 
+	it('o toque no aviso do lead enviado abre a folha daquele lead (task 130.7)', async () => {
+		await aparelho(CORRETOR_ID, 'do-corretor')
+		await new Abrir().execute({}, corretor)
+		const [deOutra] = await notificacoes()
+		const leadId = randomUUID()
+		const [linha] = await db
+			.insert(notificacao)
+			.values({
+				id: randomUUID(),
+				destinatarioId: CORRETOR_ID,
+				tipo: 'LEAD_ENVIADO',
+				titulo: 'Lead novo para você',
+				descricao: 'd',
+				entidade: 'lead',
+				entidadeId: leadId,
+				eventoAuditoriaId: deOutra?.eventoAuditoriaId as string,
+				email: 'PENDENTE',
+			})
+			.returning()
+
+		await new DespachoDeNotificacoes(email, push).despachar([linha?.id as string])
+
+		expect(push.enviados.map(e => e.dados?.caminho)).toEqual([`/dwhub/leads?lead=${leadId}`])
+	})
+
 	it('o aparelho de outro usuário não recebe', async () => {
 		await aparelho(CORRETOR_ID, 'do-corretor')
 

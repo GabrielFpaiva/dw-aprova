@@ -13,6 +13,8 @@ export const LeadsDoCorretorInputSchema = z.object({
 	estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).optional(),
 	/** Task 121: trecho do nome ou dígitos do CPF. Recorta só a lista, como a aba. */
 	busca: z.string().trim().max(100).optional(),
+	/** Task 130.7: só este lead, se está na fila dele. A folha do celular confere por aqui como o envio acabou. */
+	lead: z.uuid().optional().catch(undefined),
 	/** Task 121: 10 por página; sem ela, a primeira. */
 	pagina: PaginaInput,
 	/**
@@ -67,6 +69,9 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			origem: z.string().nullable(),
 			enviadoPor: z.string(),
 			expiraEm: z.date(),
+			/** O que a pessoa procura e o anúncio (task 130.7): a folha do celular mostra antes do aceite. */
+			procura: z.string().nullable(),
+			anuncio: z.string().nullable(),
 		}),
 	),
 })
@@ -99,6 +104,7 @@ export class LeadsDoCorretor extends Handler<
 		return {
 			...(await this.leituras.leadsDoCorretor(agora, ctx.usuario!.id, input.estado, {
 				busca: input.busca,
+				lead: input.lead,
 				pagina: input.pagina,
 				ordem: input.ordem,
 			})),

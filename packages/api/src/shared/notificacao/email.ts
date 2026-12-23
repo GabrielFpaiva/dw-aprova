@@ -11,7 +11,7 @@ export interface AlvoDaNotificacao {
 	entidade: string
 	entidadeId: string
 	clienteId: string | null
-	/** O tipo, para o alvo que leva a telas diferentes conforme o aviso (a pausa da distribuição, na `usuario`). */
+	/** O tipo, para o alvo que leva a telas diferentes conforme o aviso (o envio do lead, na `lead`; a pausa da distribuição, na `usuario`). */
 	tipo?: string
 }
 
@@ -30,10 +30,16 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			return gerenteOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
 		case 'cliente':
 			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
-		// o envio do lead (task 63): o corretor aceita na B02, e a Gerente acompanha na Lista (`/leads` dela é a esteira)
+		// o envio do lead (task 63): o corretor aceita na B02, e a Gerente acompanha na Lista (`/leads` dela é a esteira).
+		// O aviso do envio abre a folha daquele lead no celular (task 130.7). Vai também à Gerente: ela recebe no modo
+		// corretor, e o papel gravado não diz o modo; a Lista leva o `lead` ao modo corretor, e fora dele o ignora
 		case 'lead':
-			if (papel === Papel.GERENTE) return '/dwhub/leads/lista'
-			return papel === Papel.CORRETOR ? '/dwhub/leads' : '/dwhub'
+			if (papel === Papel.GERENTE)
+				return alvo.tipo === 'LEAD_ENVIADO'
+					? `/dwhub/leads/lista?lead=${alvo.entidadeId}`
+					: '/dwhub/leads/lista'
+			if (papel !== Papel.CORRETOR) return '/dwhub'
+			return alvo.tipo === 'LEAD_ENVIADO' ? `/dwhub/leads?lead=${alvo.entidadeId}` : '/dwhub/leads'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
 		case 'follow_up':

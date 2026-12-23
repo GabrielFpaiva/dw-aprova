@@ -19,6 +19,7 @@ import {
 	notaDoEnvio,
 	podeEnviarAgora,
 	prazoRestante,
+	respostaEncerraOEnvio,
 	rotuloDoEnvio,
 	seloDoEnvio,
 	semResultadoDaBusca,
@@ -261,6 +262,13 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(prazoRestante(depois(60_000), AGORA)).toBe('expira em 1 min')
 			expect(prazoRestante(depois(35_000), AGORA)).toBe('expira em 35 s')
 			expect(prazoRestante(depois(-1), AGORA)).toBe('expirou')
+		})
+
+		it('a recusa do envio que acabou não deixa tentar de novo; a falha da rede e o 500 deixam (task 130.7)', () => {
+			expect(respostaEncerraOEnvio(erro('ENVIO_EXPIRADO'))).toBe(true)
+			expect(respostaEncerraOEnvio(erro('ENVIO_JA_RESPONDIDO'))).toBe(true)
+			expect(respostaEncerraOEnvio(erro('ERRO_INTERNO'))).toBe(false)
+			expect(respostaEncerraOEnvio(new TypeError('Failed to fetch'))).toBe(false)
 		})
 
 		it('as recusas do aceite e da recusa têm texto próprio', () => {

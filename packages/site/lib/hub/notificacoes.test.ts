@@ -47,7 +47,12 @@ describe('destinoDaNotificacao · cada aviso leva à tela de onde veio', () => {
 	})
 
 	it('o lead enviado leva o corretor à B02, onde está o "Aceitar"', () => {
-		expect(destinoDaNotificacao(item('lead', { tipo: 'LEAD_ENVIADO' }), 'CORRETOR')).toBe('/dwhub/leads')
+		// com o lead do aviso: no celular, a folha dele sobe (task 130.7)
+		expect(destinoDaNotificacao(item('lead', { tipo: 'LEAD_ENVIADO' }), 'CORRETOR')).toBe(
+			`/dwhub/leads?lead=${ID}`,
+		)
+		expect(destinoDaNotificacao(item('lead', { tipo: 'LEAD_ENVIADO' }), 'GERENTE')).toBe('/dwhub/leads/lista')
+		expect(destinoDaNotificacao(item('lead'), 'CORRETOR')).toBe('/dwhub/leads')
 	})
 
 	it('o aviso de lead leva a gerente à Lista', () => {

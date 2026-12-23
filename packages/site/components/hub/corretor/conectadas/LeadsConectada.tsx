@@ -5,7 +5,13 @@ import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
-import { enviadosNoPrazo, mensagemDaResposta, prazoRestante } from '@/lib/hub/envioDoLead'
+import {
+	enviadosNoPrazo,
+	mensagemDaResposta,
+	prazoRestante,
+	respostaEncerraOEnvio,
+	textoDoEnvioEncerrado,
+} from '@/lib/hub/envioDoLead'
 import {
 	encerramentoFechaODialogo,
 	liberacaoComLinhaVelha,
@@ -14,7 +20,8 @@ import {
 	mensagemDoEncerramentoDoLead,
 } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { type ConsultaDaUrl, caminhoComFiltros, lerFiltro, lerId } from '@/lib/hub/filtrosNaUrl'
+import { contagemDoPrazo } from '@/lib/hub/folhaDoEnvio'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { lerOrdemDosLeads, ordemNaUrl } from '@/lib/hub/ordemDosLeads'
 import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
@@ -36,6 +43,7 @@ import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
 import { LeadsDoCorretor } from '../Leads'
 import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './navbar'
+import { useFolhaDoEnvio } from './useFolhaDoEnvio'
 import { useNovoLead } from './useNovoLead'
 
 /** O que `GET /hub/corretor/leads` devolve (LeadsDoCorretorOutputSchema, na API). */
@@ -74,6 +82,9 @@ interface LeadsLidos {
 		origem: string | null
 		enviadoPor: string
 		expiraEm: string | Date
+		/** O que a pessoa procura e o anúncio (task 130.7); a API de antes não manda. */
+		procura?: string | null
+		anuncio?: string | null
 	}[]
 }
 
@@ -129,6 +140,31 @@ export async function confirmarLiberacao(passos: {
 	}
 	await passos.reler()
 	passos.fechar()
+}
+
+export const JA_NA_SUA_FILA = 'Este lead já está na sua fila.'
+/** Sem saber se foi ele quem aceitou (o aviso não traz o nome, e a conferência pode falhar), não diz para onde o lead foi. */
+export const AVISO_VELHO = 'Este envio não está mais aberto. Se você já aceitou, o lead está na sua fila.'
+
+/**
+ * O que dizer do envio que acabou sem resposta desta tela (task 130.7). O lead pode já ser dele: aceito em outro
+ * aparelho, ou aqui com a resposta perdida na rede. A lista à vista não serve (tem aba, busca e página), então pergunta
+ * à API por aquele lead. Sem resposta dela, ou com a de uma API que ainda não conhece o `lead` e manda a fila toda,
+ * não afirma que ele saiu da lista dele.
+ */
+export async function comoOEnvioAcabou(
+	envio: { leadId: string },
+	porque: 'expirou' | 'saiu',
+	ler: (caminho: string) => Promise<{ leads: { id: string }[] }> = chamarApi,
+): Promise<string> {
+	try {
+		const { leads } = await ler(caminhoComFiltros('/hub/corretor/leads', { lead: envio.leadId }))
+		if (leads.some(l => l.id === envio.leadId)) return JA_NA_SUA_FILA
+		if (leads.length) return AVISO_VELHO
+	} catch {
+		return AVISO_VELHO
+	}
+	return textoDoEnvioEncerrado(porque === 'expirou' ? 'ENVIO_EXPIRADO' : 'ENVIO_NAO_ENCONTRADO')
 }
 
 /**
@@ -207,6 +243,39 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
 	const paginas = usePaginaNaUrl(consulta, trocar, dados?.pagina, dados?.leads.length ?? 0, leitura.relendo)
+	const vivos = dados ? enviadosNoPrazo(dados.enviados ?? [], agora) : null
+	/** O envio da última resposta e qual foi: a folha gira o botão certo e mostra só o erro dela (task 130.7). */
+	const [respondido, setRespondido] = useState<{ envioId: string; acao: 'aceite' | 'recusa' } | null>(null)
+	/** O texto do envio que acabou sem resposta desta tela, no lugar do erro de antes. */
+	const dizerQueAcabou = (texto: string) => {
+		contato.limparErro()
+		resposta.limparErro()
+		setErroDaLiberacao(texto)
+	}
+	const folha = useFolhaDoEnvio({
+		vivos,
+		agora,
+		leadDoAviso: lerId(consulta, 'lead'),
+		tirarOAvisoDaUrl: () => trocar({ lead: null }),
+		respondendo: resposta.ocupada !== null,
+		// o "Liberar" some com a linha dele, e o `liberando` fica: conta o que está à vista
+		outroDialogo: !!(
+			dados?.leads.some(l => l.id === liberando) ||
+			encerrando ||
+			informando ||
+			novoLead.aberto
+		),
+		recarregarComResultado: leitura.recarregarComResultado,
+		leituras: leitura.leiturasBemSucedidas,
+		aoAcabar: async (envio, porque) => {
+			resposta.limparErro()
+			const texto = await comoOEnvioAcabou(envio, porque)
+			if (texto !== JA_NA_SUA_FILA) return dizerQueAcabou(texto)
+			setAviso({ texto, chave: Date.now() })
+			await leitura.recarregar()
+		},
+		aoAvisoVelho: () => dizerQueAcabou(AVISO_VELHO),
+	})
 	const linhas: LeadDoCorretor[] =
 		dados?.leads.map(l => ({
 			id: l.id,
@@ -340,8 +409,13 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		contato.limparErro()
 		setErroDaLiberacao(undefined)
 		const ok = await resposta.executar(envioId, async () => {
+			setRespondido({ envioId, acao })
 			try {
 				await chamarApi(`/leads/envios/${envioId}/${acao}`, { metodo: 'POST' })
+				folha.encerrar(envioId)
+			} catch (falha) {
+				if (respostaEncerraOEnvio(falha)) folha.encerrar(envioId)
+				throw falha
 			} finally {
 				await leitura.recarregar()
 			}
@@ -353,6 +427,10 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				chave: Date.now(),
 			})
 	}
+
+	const aberta = folha.aberta
+	/** O erro da resposta dada na folha aparece nela; os outros, no aviso flutuante. */
+	const erroNaFolha = aberta && respondido?.envioId === aberta.envioId ? resposta.erro : undefined
 
 	const abrirInformarCpf = (id: string) => {
 		const lead = dados.leads.find(l => l.id === id)
@@ -476,7 +554,26 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}
-				enviados={enviadosNoPrazo(dados.enviados ?? [], agora).map(e => ({
+				folha={
+					aberta
+						? {
+								id: aberta.envioId,
+								nome: aberta.cliente,
+								procura: aberta.procura,
+								anuncio: aberta.anuncio,
+								tempo: contagemDoPrazo(aberta.expiraEm, agora),
+								respondendo: resposta.ocupada === aberta.envioId ? (respondido?.acao ?? null) : null,
+								erro: erroNaFolha,
+								aoAceitar: () => responder(aberta.envioId, 'aceite'),
+								aoRecusar: () => responder(aberta.envioId, 'recusa'),
+								aoFechar: () => {
+									resposta.limparErro()
+									folha.fechar()
+								},
+							}
+						: undefined
+				}
+				enviados={(vivos ?? []).map(e => ({
 					id: e.envioId,
 					nome: e.cliente,
 					origem: rotuloDaOrigem(e.origem),
@@ -505,7 +602,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 					}
 				}
 			/>
-			<ErroFlutuante texto={contato.erro ?? resposta.erro ?? erroDaLiberacao} />
+			<ErroFlutuante texto={contato.erro ?? (erroNaFolha ? undefined : resposta.erro) ?? erroDaLiberacao} />
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
 			{novoLead.dialogo}
 		</EsmaeceAoRecarregar>

@@ -1,13 +1,20 @@
 import { describe, expect, it, mock } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { ErroDaApi } from '@/lib/hub/api'
+import { textoDoEnvioEncerrado } from '@/lib/hub/envioDoLead'
 import { useBuscaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { clicar, esperar, montarSemDom, porSlot, propsDoTipo } from '@/lib/testes/semDom'
 import { BarraDeFiltros } from '../../BarraDeFiltros'
 import { Busca } from '../../Busca'
 import { LeadsDoCorretor } from '../Leads'
 import { Padrao } from '../Leads.stories'
-import { confirmarLiberacao, rotuloDoContato } from './LeadsConectada'
+import {
+	AVISO_VELHO,
+	comoOEnvioAcabou,
+	confirmarLiberacao,
+	JA_NA_SUA_FILA,
+	rotuloDoContato,
+} from './LeadsConectada'
 
 /** Os passos da B03, gravando a ordem em que a tela os chama. */
 function tela(liberar: () => Promise<unknown>) {
@@ -123,5 +130,44 @@ describe('corretor/conectadas/LeadsConectada · a busca da barra (125-A, C-8)', 
 		expect(campo()?.valor).toBe('')
 		expect(trocar.mock.calls.filter(([mudancas]) => mudancas.busca)).toEqual([])
 		tela.desmontar()
+	})
+})
+
+describe('como o envio acabou, sem resposta desta tela (task 130.7)', () => {
+	const envio = { leadId: 'l1' }
+
+	it('o lead já é dele: não diz que voltou ao Gerente, nem com o prazo vencido', async () => {
+		const ler = async () => ({ leads: [{ id: 'l1' }] })
+		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(JA_NA_SUA_FILA)
+		expect(await comoOEnvioAcabou(envio, 'saiu', ler)).toBe(JA_NA_SUA_FILA)
+	})
+
+	it('pergunta por aquele lead, sem o recorte da tela', async () => {
+		const pedidos: string[] = []
+		await comoOEnvioAcabou(envio, 'saiu', async caminho => {
+			pedidos.push(caminho)
+			return { leads: [] }
+		})
+		expect(pedidos).toHaveLength(1)
+		const url = new URL(pedidos[0] as string, 'http://x')
+		expect([...url.searchParams]).toEqual([['lead', 'l1']])
+	})
+
+	it('o lead não é dele: cada fim com o seu texto', async () => {
+		const ler = async () => ({ leads: [] })
+		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(textoDoEnvioEncerrado('ENVIO_EXPIRADO'))
+		expect(await comoOEnvioAcabou(envio, 'saiu', ler)).toBe('Este envio não está mais com você.')
+	})
+
+	it('a API de antes ignora o `lead` e manda a primeira página: não afirma para onde ele foi', async () => {
+		const ler = async () => ({ leads: [{ id: 'l0' }] })
+		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(AVISO_VELHO)
+	})
+
+	it('a conferência falhou: não afirma para onde o lead foi', async () => {
+		const ler = async () => {
+			throw new Error('sem rede')
+		}
+		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(AVISO_VELHO)
 	})
 })
