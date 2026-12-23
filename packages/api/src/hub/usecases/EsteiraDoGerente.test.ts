@@ -212,6 +212,16 @@ describe('hub · esteira do gerente', () => {
 		expect(await erroDe(ler({ corretor: 'abc' }))).toBeInstanceOf(ZodError)
 	})
 
+	it('diz quem pode ser enviado, a quem, e quem é a gerente que pede', async () => {
+		await criarLeadDaCaptura({})
+
+		const saida = await ler()
+
+		expect(saida.colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(true)
+		expect(saida.paraEnviar.map(u => u.id).sort()).toEqual([CORRETOR_ID, OUTRO_CORRETOR].sort())
+		expect(saida.voce?.id).toBe(ADMIN_ID)
+	})
+
 	it('corretor recebe NAO_AUTORIZADO', async () => {
 		expect((await erroDe(ler({}, corretor))).code).toBe('NAO_AUTORIZADO')
 	})

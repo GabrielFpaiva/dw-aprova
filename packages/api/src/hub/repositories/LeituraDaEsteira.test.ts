@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraDoCorretor'
 import { classificar, type FiltroDaEsteira, montarEsteira } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { conversa, envioDeLead, followUp, metaDeVenda } from '@shared/db/drizzle/schema'
+import { conversa, envioDeLead, followUp, metaDeVenda, usuario } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -23,6 +24,7 @@ import {
 	criarVisita,
 	diasAtras,
 	OUTRO_CORRETOR,
+	semearContasDeAcesso,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
@@ -45,7 +47,7 @@ describe('hub · leitura da esteira', () => {
 	const ler = (filtro: FiltroDaEsteira = {}, mes = MES) =>
 		bed
 			.resolve<LeiturasDoHub>(LeiturasDoHub as unknown as InjectionToken<LeiturasDoHub>)
-			.esteira(AGORA, mes, filtro)
+			.esteira(AGORA, mes, filtro, ADMIN_ID)
 	const pessoa = async (id: string) => {
 		const achadas = (await ler()).pessoas.filter(p => p.id === id)
 		expect(achadas).toHaveLength(1)
@@ -111,6 +113,23 @@ describe('hub · leitura da esteira', () => {
 		empreendimentoId = (await criarEmpreendimento()).id
 	})
 	afterAll(() => bed.destroy())
+
+	it('envia para o corretor ativo e a outra gerente, a mesma resposta da Lista', async () => {
+		const [inativo, outra] = [randomUUID(), randomUUID()]
+		await semearContasDeAcesso(inativo, outra)
+		await db.insert(usuario).values([
+			{ id: inativo, nome: 'Saiu', email: 'saiu@dw.com', papel: Papel.CORRETOR, ativo: false },
+			{ id: outra, nome: 'Outra Gerente', email: 'outra@dw.com', papel: Papel.GERENTE },
+		])
+		const leituras = bed.resolve<LeiturasDoHub>(LeiturasDoHub as unknown as InjectionToken<LeiturasDoHub>)
+
+		const { paraEnviar, voce } = await ler()
+		const lista = await leituras.leadsDoGerente(AGORA, {}, ADMIN_ID)
+
+		expect(paraEnviar.map(u => u.id).sort()).toEqual([CORRETOR_ID, OUTRO_CORRETOR, outra].sort())
+		expect(voce?.id).toBe(ADMIN_ID)
+		expect({ paraEnviar, voce }).toEqual({ paraEnviar: lista.paraEnviar, voce: lista.voce })
+	})
 
 	it('uma pessoa com 2 envios, 2 visitas e 2 negociações vem uma vez', async () => {
 		const c = await novoCliente({ nome: 'Maria' })

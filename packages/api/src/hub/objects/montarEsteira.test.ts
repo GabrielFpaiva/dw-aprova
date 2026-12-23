@@ -228,6 +228,7 @@ describe('montarEsteira', () => {
 				etapa: null,
 				corretor: null,
 				origem: META,
+				podeEnviar: true,
 			},
 		])
 		expect(colunas.CONTRATO.cartoes).toEqual([
@@ -242,8 +243,45 @@ describe('montarEsteira', () => {
 				etapa: null,
 				corretor: A,
 				origem: SEM_ORIGEM,
+				podeEnviar: false,
 			},
 		])
+	})
+
+	const pode = (p: PessoaLida) => {
+		const { colunas } = montar({ pessoas: [p] })
+		return Object.values(colunas).flatMap(c => c.cartoes)[0]?.podeEnviar
+	}
+
+	it('só a Triagem com lead na fila pode ser enviada', () => {
+		expect(pode(novo('novo'))).toBe(true)
+		expect(pode(pessoa('sem-lead'))).toBe(false)
+		expect(pode(novo('com-dono', horas(1), { fatos: fatos({ lead: lead(horas(1)), responsavel: A }) }))).toBe(
+			false,
+		)
+		const fora = { ...lead(horas(1)), estado: 'SEM_POSSIBILIDADE' } as const
+		const depoisDaRecusa = pessoa('fora', {
+			lead: fora,
+			negociacao: { viva: true, criadaEm: dias(5), movimentoEm: dias(4) },
+			processo: { etapa: 'CREDITO_NAO_APROVADO', movimentoEm: dias(4), encerradoEm: dias(4) },
+			visita: { estado: 'NAO_COMPARECEU', criadaEm: dias(3), inicioEm: dias(2), fimEm: dias(2) },
+		})
+		expect(montar({ pessoas: [depoisDaRecusa] }).colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)
+	})
+
+	it('o envio recusado ou expirado pode ser enviado de novo; o que espera o aceite, não', () => {
+		const com = (situacao: 'RECUSADO' | 'EXPIRADO' | 'AGUARDANDO') =>
+			pessoa(situacao, {
+				lead: lead(horas(3)),
+				envio: { situacao, corretor: B, enviadoEm: horas(2), expiraEm: horas(1), fim: horas(1) },
+			})
+		expect(pode(com('RECUSADO'))).toBe(true)
+		expect(pode(com('EXPIRADO'))).toBe(true)
+		expect(pode(com('AGUARDANDO'))).toBe(false)
+	})
+
+	it('o contrato não pode ser enviado', () => {
+		expect(montar({ contratos: [contrato('k')] }).colunas.CONTRATO.cartoes[0]?.podeEnviar).toBe(false)
 	})
 
 	it('sem nome vira "Cliente sem nome"', () => {

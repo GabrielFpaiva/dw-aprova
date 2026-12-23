@@ -1712,6 +1712,9 @@ export interface EsteiraLida {
 	meta: number | null
 	corretores: PessoaDaEquipe[]
 	prazos: PrazosDaEsteira
+	/** Os do "Enviar ao corretor", como na A02 (`LeadsDoGerenteLidos`). */
+	paraEnviar: LeadsDoGerenteLidos['paraEnviar']
+	voce: LeadsDoGerenteLidos['voce']
 }
 
 export abstract class LeiturasDoHub {
@@ -1719,7 +1722,7 @@ export abstract class LeiturasDoHub {
 	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
 	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
 	/** A esteira (task 130.1): o mês `AAAA-MM`, já validado. Pessoas e contratos vêm sem o filtro. */
-	abstract esteira(agora: Date, mes: string, filtro: FiltroDaEsteira): Promise<EsteiraLida>
+	abstract esteira(agora: Date, mes: string, filtro: FiltroDaEsteira, gerenteId: string): Promise<EsteiraLida>
 	abstract leadsDoGerente(
 		agora: Date,
 		filtro: FiltroDosLeadsDoGerente,

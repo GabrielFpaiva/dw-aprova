@@ -2,6 +2,7 @@
  * O quadro da esteira: conta, filtra, ordena e corta (spec
  * `2026-12-22-task-130-1-esteira-no-computador-design.md`, "Totais, filtro e ordem").
  */
+import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
 import { CLIENTE_SEM_NOME } from '@shared/notificacao/textos'
 import {
 	classificar,
@@ -48,6 +49,8 @@ export interface CartaoDaEsteira {
 	etapa: string | null
 	corretor: PessoaDaEquipe | null
 	origem: OrigemDoCartao
+	/** O "Enviar ao corretor": a régua do `EnviarLead`. */
+	podeEnviar: boolean
 }
 
 export interface ColunaMontada {
@@ -97,8 +100,11 @@ export function montarEsteira(dados: {
 		// Na Triagem, `corretor` é quem recusou: não é o dono.
 		const dono = resto.motivo === 'ESPERA_ACEITE' ? resto.corretor : fatos.responsavel
 		if (!doCorretor(dono?.id)) continue
+		const estado = fatos.lead?.estado
+		const podeEnviar =
+			coluna === 'TRIAGEM' && ESTADOS_NA_FILA_DO_GERENTE.some(e => e === estado) && !fatos.negociacao?.viva
 		itens[coluna].push({
-			cartao: { id, nome: nome ?? CLIENTE_SEM_NOME, origem, ...resto },
+			cartao: { id, nome: nome ?? CLIENTE_SEM_NOME, origem, ...resto, podeEnviar },
 			venceEm: resto.parado && venceEm ? venceEm.getTime() : Number.POSITIVE_INFINITY,
 			// Na Visita vale a distância até agora: a de amanhã antes da feita há três semanas.
 			ordem:
@@ -122,6 +128,7 @@ export function montarEsteira(dados: {
 				etapa: null,
 				corretor: vendedor,
 				origem,
+				podeEnviar: false,
 			},
 			venceEm: Number.POSITIVE_INFINITY,
 			ordem: -assinadoEm.getTime(),

@@ -13,7 +13,7 @@ import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
 import { desempenhoDosCorretores, filtroDaOrigem } from './DrizzleLeiturasDoGerente'
-import { ULTIMO_ENVIO_DO_LEAD, umaLista } from './envioDoLead'
+import { quemRecebeOLead, ULTIMO_ENVIO_DO_LEAD, umaLista } from './envioDoLead'
 import type { EsteiraLida, FiltroDeOrigem } from './LeiturasDoHub'
 
 /** Olhar não é registro: sem esta lista, a gerente apagaria o vermelho só de investigar. */
@@ -285,7 +285,12 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
  * Os fatos da esteira (task 130.1). Pessoas e contratos vêm inteiros: quem filtra, conta e corta é `montarEsteira`. O
  * mês e o filtro mudam só `noMes`, `meta` e os contratos (o mês).
  */
-export async function esteira(agora: Date, mesLido: string, filtro: FiltroDaEsteira): Promise<EsteiraLida> {
+export async function esteira(
+	agora: Date,
+	mesLido: string,
+	filtro: FiltroDaEsteira,
+	gerenteId: string,
+): Promise<EsteiraLida> {
 	const { inicio, fim } = Mes.de(mesLido).intervalo()
 	const noMes = (coluna: SQL) =>
 		sql`${coluna} >= ${inicio.toISOString()}::timestamptz and ${coluna} < ${fim.toISOString()}::timestamptz`
@@ -295,7 +300,7 @@ export async function esteira(agora: Date, mesLido: string, filtro: FiltroDaEste
 	/** A régua de `desempenhoDosCorretores`. */
 	const VENDA_DO_MES = sql`${noMes(sql`n.contrato_assinado_em`)} and n.etapa <> 'CANCELADA' and n.vendedor_id is not null`
 
-	const [pessoas, { rows: contratos }, { rows: totais }, desempenho, prazos] = await Promise.all([
+	const [pessoas, { rows: contratos }, { rows: totais }, desempenho, prazos, destinos] = await Promise.all([
 		lerPessoas(agora),
 		db.execute<
 			LinhaDaOrigem & {
@@ -341,6 +346,7 @@ export async function esteira(agora: Date, mesLido: string, filtro: FiltroDaEste
 		`),
 		desempenhoDosCorretores(mesLido),
 		prazosVigentes(),
+		quemRecebeOLead(gerenteId),
 	])
 
 	const meta = filtro.corretor
@@ -376,5 +382,6 @@ export async function esteira(agora: Date, mesLido: string, filtro: FiltroDaEste
 			(a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id.localeCompare(b.id),
 		),
 		prazos,
+		...destinos,
 	}
 }

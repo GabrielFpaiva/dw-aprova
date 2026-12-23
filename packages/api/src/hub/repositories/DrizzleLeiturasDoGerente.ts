@@ -9,7 +9,13 @@ import { db } from '@shared/db/drizzle'
 import { avisadosPelaGerente } from '@shared/notificacao/regras'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
-import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
+import {
+	ENVIO_NA_LINHA,
+	envioAguardando,
+	LEAD_NA_FILA_DO_GERENTE,
+	quemRecebeOLead,
+	ULTIMO_ENVIO_DO_LEAD,
+} from './envioDoLead'
 import {
 	type DesempenhoDoCorretorLido,
 	type DesempenhoDosCorretoresLido,
@@ -285,29 +291,7 @@ export async function leadsDoGerente(
 		order by u.nome, u.id
 	`)
 
-	/** A gerente que pede, quando ativa (task 118). */
-	const {
-		rows: [voce],
-	} = await db.execute<{ id: string; nome: string; email: string }>(sql`
-		select u.id, u.nome, u.email from usuario u
-		where u.id = ${gerenteId} and u.papel in (${sql.join(
-			GERENTE_NO_BANCO.map(p => sql`${p}`),
-			sql`, `,
-		)}) and u.ativo
-	`)
-
-	/**
-	 * Para quem o Gerente envia (task 63): o corretor ativo e a outra gerente ativa, o que o `EnviarLead` aceita (a
-	 * outra aceita no modo corretor, pendência `118-envio-a-outra-gerente`). A própria é o `voce`.
-	 */
-	const { rows: paraEnviar } = await db.execute<{ id: string; nome: string; email: string }>(sql`
-		select u.id, u.nome, u.email from usuario u
-		where u.ativo and u.id <> ${gerenteId} and (u.papel = 'CORRETOR' or u.papel in (${sql.join(
-			GERENTE_NO_BANCO.map(p => sql`${p}`),
-			sql`, `,
-		)}))
-		order by u.nome, u.id
-	`)
+	const { paraEnviar, voce } = await quemRecebeOLead(gerenteId)
 
 	/** Os envios de outra gerente esperando o aceite dela, o que vence primeiro antes: a A02 diz onde aceitar. */
 	const { rows: paraVoce } = await db.execute<{ expira_em: Date | string }>(sql`
@@ -404,8 +388,8 @@ export async function leadsDoGerente(
 				? { id: l.delegada_a_id, nome: l.delegada_a ?? 'Correspondente' }
 				: null,
 		})),
-		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
-		voce: voce ? { id: voce.id, nome: voce.nome, email: voce.email } : null,
+		paraEnviar,
+		voce,
 		enviosParaVoce: paraVoce.map(e => new Date(e.expira_em)),
 	}
 }

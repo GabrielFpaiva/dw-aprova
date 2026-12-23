@@ -356,8 +356,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doGerente.desempenhoDosCorretores(mes)
 	}
 
-	esteira(agora: Date, mes: string, filtro: FiltroDaEsteira): Promise<EsteiraLida> {
-		return daEsteira.esteira(agora, mes, filtro)
+	esteira(agora: Date, mes: string, filtro: FiltroDaEsteira, gerenteId: string): Promise<EsteiraLida> {
+		return daEsteira.esteira(agora, mes, filtro, gerenteId)
 	}
 
 	triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
