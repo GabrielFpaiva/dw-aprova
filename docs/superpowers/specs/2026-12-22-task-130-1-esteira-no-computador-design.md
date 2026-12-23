@@ -54,7 +54,7 @@ visita antiga desmarcada não traz ninguém de volta: encheria a coluna Corretor
 assinado no mês, com negociação não cancelada e com vendedor (a régua de Desempenho). Trocar o mês não mexe nas outras.
 
 **Nas outras quatro, cada pessoa aparece no máximo uma vez.** Quem assinou contrato está fora delas, a não ser que tenha
-começado de novo: visita, envio ou negociação criados depois da assinatura. Só esses fatos novos contam. Essa pessoa pode
+começado de novo: visita, envio ou negociação (ainda viva) criados depois da assinatura. Só esses fatos novos contam. Essa pessoa pode
 aparecer em Contrato, pela venda, e em outra coluna, pelo atendimento novo.
 
 A função testa nesta ordem e para no primeiro caso que servir:
@@ -77,9 +77,9 @@ A função testa nesta ordem e para no primeiro caso que servir:
 - **Crédito recusado com visita nova:** com a negociação ainda viva, o último processo é `CREDITO_NAO_APROVADO` e a visita
   foi criada depois da recusa (o encerramento do processo). Agendada ou realizada, Visita; desmarcada ou não
   comparecida, Corretor, com "Remarcar a visita". Vale mesmo com o lead `SEM_POSSIBILIDADE`. A visita criada antes da
-  recusa não conta. Quando abre um processo novo, volta para Crédito. Entre a visita e o follow-up encerrado como `RETOMOU`, vale o que veio por último: o
-  `RETOMOU` registrado depois da visita leva a Crédito, com "Retomou, falta nova análise"; a visita criada depois dele
-  decide.
+  recusa não conta. Quando abre um processo novo, volta para Crédito. Entre a visita e o follow-up encerrado como
+  `RETOMOU`, vale o que veio por último: o `RETOMOU` registrado depois da visita leva a Crédito, com "Retomou, falta nova
+  análise"; a visita criada depois dele decide.
 - **Visita desmarcada ou não comparecida:** cai em Corretor, com "Remarcar a visita". Vale a visita mais recente.
 - **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada". Se houve visita realizada,
   vale o que aconteceu por último: o cancelamento ou o início da visita, e não o dia em que ela foi marcada.
