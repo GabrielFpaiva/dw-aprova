@@ -120,7 +120,7 @@ export function Esteira(props: EsteiraProps | EsteiraSemLeituraProps) {
 				acao: acao && semLeitura ? { ...acao, aoClicar: undefined, desabilitado: true } : acao,
 			}}
 		>
-			<Cabecalho titulo="Leads">
+			<Cabecalho titulo="Leads" tituloFocavel>
 				<AbasDeLeads ativa="esteira" />
 				<BarraDeFiltros
 					dimensoes={dimensoes}
@@ -143,11 +143,12 @@ export function Esteira(props: EsteiraProps | EsteiraSemLeituraProps) {
 						type="button"
 						className="dwhub-link"
 						onClick={e => {
-							// a linha some com o foco nela, que cairia no `body`
-							e.currentTarget
-								.closest('.dwhub-tela-conteudo')
-								?.querySelector<HTMLElement>('.dwhub-esteira-etapas > [aria-current]')
-								?.focus({ preventScroll: true })
+							// a linha some com o foco nela, que cairia no `body`; sem leitura não há etapas, e vai ao título
+							const conteudo = e.currentTarget.closest('.dwhub-tela-conteudo')
+							const alvo =
+								conteudo?.querySelector<HTMLElement>('.dwhub-esteira-etapas > [aria-current]') ??
+								conteudo?.querySelector<HTMLElement>('h1')
+							alvo?.focus({ preventScroll: true })
 							props.aoLimparTudo?.()
 						}}
 					>

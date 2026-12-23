@@ -410,3 +410,20 @@ test('a 390 px, "Limpar" tira os três filtros, fica na etapa e não perde o foc
 	await expect.poll(() => esteira.at(-1)?.toString()).toBe('')
 	await expect(page.getByRole('button', { name: 'Visita 5' })).toBeFocused()
 })
+
+test('a 390 px, "Limpar" depois da leitura falhada leva o foco ao título, e não ao começo da página', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await entrar(page, 'GERENTE')
+	await page.route(ROTA_DA_ESTEIRA, route => {
+		const url = new URL(route.request().url())
+		return url.searchParams.has('canal') ? route.fulfill({ status: 500, body: '' }) : json(route, quadro(url))
+	})
+	await page.goto('/dwhub/leads?canal=SITE')
+	await expect(page.locator('.dwhub-estado-erro')).toBeVisible()
+	await page.getByRole('button', { name: 'Limpar', exact: true }).click()
+
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeFocused()
+})
