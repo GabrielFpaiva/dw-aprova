@@ -579,6 +579,73 @@ test('na esteira, o lead que já foi enviado fecha o diálogo com o motivo, num 
 	expect(esteira.length).toBeGreaterThan(antes)
 })
 
+test('o aviso da recusa sai ao trocar a etapa, o filtro ou o mês', async ({ page }) => {
+	await comEnvio(page)
+	await page.route(`${API}/leads/TRIAGEM-0/envios`, route =>
+		json(route, { error: 'ENVIO_EM_ANDAMENTO' }, 409),
+	)
+	const recusa = page.getByText('Este lead já foi enviado a um corretor, que ainda tem tempo para aceitar.')
+	const serRecusado = async () => {
+		await botaoDeEnviar(page).click()
+		await dialogoDeEnvio(page).getByText('Marcos Andrade · marcos@dwaprova.com.br').click()
+		await dialogoDeEnvio(page).getByRole('button', { name: 'Enviar lead' }).click()
+		await expect(dialogoDeEnvio(page)).toHaveCount(0)
+		await expect(recusa).toBeVisible()
+	}
+	await page.goto('/dwhub/leads?canal=SITE')
+
+	await serRecusado()
+	await page.getByRole('button', { name: 'Visita 5' }).click()
+	await expect(recusa).toHaveCount(0)
+	await page.getByRole('button', { name: 'Triagem 40' }).click()
+
+	await serRecusado()
+	await page.getByRole('button', { name: 'Limpar', exact: true }).click()
+	await expect(recusa).toHaveCount(0)
+	await expect(page.locator('[data-recarregando]')).toHaveCount(0)
+
+	await serRecusado()
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.getByRole('button', { name: /Escolher o mês/ }).click()
+	await page.getByRole('option').nth(1).click()
+	await expect(recusa).toHaveCount(0)
+})
+
+test('a releitura, mesmo falhada, mantém o diálogo do envio, a busca e o corretor escolhido', async ({
+	page,
+}) => {
+	const { fila, pedidos } = await comEnvio(page)
+	await page.clock.install()
+	await page.goto('/dwhub/leads')
+	await botaoDeEnviar(page).click()
+	const busca = dialogoDeEnvio(page).getByLabel('Buscar corretor')
+	const marcos = dialogoDeEnvio(page).getByRole('radio', { name: /Marcos Andrade/ })
+	await busca.fill('marcos')
+	await dialogoDeEnvio(page).getByText('Marcos Andrade · marcos@dwaprova.com.br').click()
+	const continua = async () => {
+		await expect(busca).toHaveValue('marcos')
+		await expect(marcos).toBeChecked()
+	}
+
+	fila.pessoas = 41
+	await page.clock.fastForward(31_000)
+	await expect(page.locator('.dwhub-esteira-etapas').getByText('Triagem 41')).toBeVisible()
+	await continua()
+
+	// a segunda só sai depois de a tela receber a primeira
+	await page.route(ROTA_DA_ESTEIRA, route => route.fulfill({ status: 500, body: '' }), { times: 2 })
+	for (let i = 0; i < 2; i++) {
+		const falhada = page.waitForResponse(r => ROTA_DA_ESTEIRA.test(r.url()) && r.status() === 500)
+		await page.clock.fastForward(31_000)
+		await falhada
+		await continua()
+	}
+
+	await dialogoDeEnvio(page).getByRole('button', { name: 'Enviar lead' }).click()
+	await expect(dialogoDeEnvio(page)).toHaveCount(0)
+	expect(pedidos).toEqual([{ corretorId: MARCOS, responsavelEsperadoId: null }])
+})
+
 test('com o quadro do filtro anterior à vista, "Enviar ao corretor" espera o novo', async ({ page }) => {
 	const { corpo } = await comEnvio(page)
 	await page.goto('/dwhub/leads?canal=SITE')

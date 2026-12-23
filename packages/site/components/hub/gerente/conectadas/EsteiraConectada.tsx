@@ -129,12 +129,18 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 		envio.abrir(linha)
 	}
 
-	const trocarQuadro = (mudancas: MudancaDeFiltros) => trocar({ ...COLUNAS_FECHADAS, ...mudancas })
+	const trocarQuadro = (mudancas: MudancaDeFiltros) => {
+		setErroNaTela(undefined)
+		trocar({ ...COLUNAS_FECHADAS, ...mudancas })
+	}
 	const moldura: MolduraDaEsteira = {
 		...molduraNaTela(filtros, agora, ultima?.corretores),
 		iniciais,
 		etapa: lerEtapa(consulta),
-		aoTrocarEtapa: coluna => trocar(mudancaDaEtapa(coluna)),
+		aoTrocarEtapa: coluna => {
+			setErroNaTela(undefined)
+			trocar(mudancaDaEtapa(coluna))
+		},
 		aoLimparTudo: () => trocarQuadro({ corretor: null, canal: null, mes: null }),
 		aoTrocarMes: mes => trocarQuadro({ mes: mes === mesDoInstante(agora) ? null : mes }),
 		aoTrocarFiltros: trocarQuadro,
