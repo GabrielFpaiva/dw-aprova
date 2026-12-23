@@ -32,6 +32,7 @@ pela esteira se comportar diferente do envio pela Lista.
   resumo. A gerente deixa de ter ali o caminho para a Lista; os avisos continuam abrindo a Lista, e as abas dela
   levam de volta à Esteira.
 - **A mesma tela, adaptada por CSS.**
+- **Sem pen e sem régua nesta task:** o limite do plano do pen.dev continua atingido. O desenho entra depois.
 - Pedido anterior dele: na coluna Visita, o cartão mostra a data da visita.
 
 ## Abordagens
@@ -96,7 +97,7 @@ A API já manda a data (`quando`) nos três casos: muda só o texto do site.
 - E2e em 390 px: nada passa da largura; enviar sem sair da esteira; a etapa continua ao sair e voltar; altura mínima de
   44 px. O e2e da 130.1 que confere as colunas rolando de lado em 390 px dá lugar a estes.
 - E2e em 1440 px: a tela da 130.1 continua igual.
-- A tela entra no `design/dw-hub.pen` antes do código e passa na régua.
+- Imagens do Storybook em 390 px, aprovadas pelo Gabriel.
 
 ## Fica com quem constrói
 

@@ -39,11 +39,10 @@ usado pela Lista e pela esteira.
 
 ---
 
-### Task 0: A tela no pen (quem conduz, antes do código)
+### Sem pen nesta task
 
-- [ ] Desenhar em `design/dw-hub.pen` a esteira em 390 px: título, barra de etapas, linha "Filtro ativo", cartão da
-  Triagem com o botão, cartão vencido e cartão da Visita. Salvar e anotar o id do nó para a Task 3.
-- [ ] Se o pen continuar bloqueado, parar e perguntar ao Gabriel. A dispensa da 130.1 não vale aqui.
+Decisão do Gabriel (23/12): o limite do plano do pen.dev continua atingido, e a 130.2 segue sem o desenho no pen e sem a
+régua. Ele aprova pelas imagens do Storybook em 390 px. O desenho entra no pen quando o limite voltar.
 
 ### Task 1: A leitura diz quem pode ser enviado e a quem
 
@@ -137,8 +136,7 @@ export function useEnvioDoLead<L extends LinhaDoEnvio>(opcoes: {
 
 **Files:**
 - Modify: `packages/site/lib/hub/esteira.ts`, `packages/site/components/hub/gerente/Esteira.tsx`,
-  `conectadas/EsteiraConectada.tsx`, `Esteira.stories.tsx`, `packages/site/components/hub/catalogo.css`,
-  `fidelity.config.json` (com o nó da Task 0)
+  `conectadas/EsteiraConectada.tsx`, `Esteira.stories.tsx`, `packages/site/components/hub/catalogo.css`
 - Test: `lib/hub/esteira.test.ts`, `Esteira.test.tsx`, `conectadas/EsteiraConectada.test.ts`
 
 **Interfaces:**
@@ -175,8 +173,8 @@ it('a etapa mora na URL; sem ela, ou desconhecida, é a Triagem', () => {
   filtros e mês do cabeçalho **da esteira** (o da Lista não muda), o resumo, o trilho, o `h2` e as colunas sem
   `data-escolhida`; `.dwhub-esteira` vira uma coluna sem rolagem de lado; "mais N" passa a 44 px. O esqueleto da
   esteira mostra uma coluna.
-- [ ] **Step 6: stories** `Celular`, `CelularVisita` e `CelularComFiltro`, em 390 px, com `parameters.fidelity` do nó da
-  Task 0. Rodar `bun fidelity --pen <id>` → código 0.
+- [ ] **Step 6: stories** `Celular`, `CelularVisita` e `CelularComFiltro`, em 390 px, com dado fixo e sem
+  `parameters.fidelity`. Capturar as três e conferir contra o anexo da task.
 - [ ] **Step 7:** testes do site, `bun x tsc --noEmit` e biome → PASS.
 - [ ] **Step 8: Commit** `feat(hub): one stage at a time on the phone, and every visit card shows its date`
 
