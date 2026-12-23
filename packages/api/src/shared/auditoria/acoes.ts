@@ -180,7 +180,11 @@ export const DADOS_POR_ACAO = {
 		corretorId: z.string().nullable(),
 		consentimento: z.boolean().optional(),
 	}),
-	registrar_contato: z.object({ estado: z.string() }),
+	// o envio da distribuição que o contato da gerente tirou (decisão de 22/12, review da #439)
+	registrar_contato: z.object({
+		estado: z.string(),
+		retirado: z.object({ envioId: z.string(), corretorId: z.string() }).optional(),
+	}),
 	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` sem resposta do bureau (desde a task 58, sempre). */
 	/** `jornadaJaLiberada`: o crédito foi aprovado antes, com o lead encerrado; só o lead mudou (#158). */
 	liberar_continuacao: z.object({

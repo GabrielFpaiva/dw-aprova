@@ -265,6 +265,42 @@ describe('distribuição automática × etapas da gerente (junção da #439 com 
 		})
 	})
 
+	describe('2b · o contato que a gerente registra tira o lead da distribuição (decisão do Gabriel, 22/12)', () => {
+		const registrar = (leadId: string) =>
+			testBed
+				.resolve<RegistrarContato>(RegistrarContato)
+				.execute({ id: leadId, estado: 'CONTATO_PENDENTE' as never }, como(gerente))
+
+		it('o envio pendente acaba, o corretor não aceita depois, e nada mais é enviado', async () => {
+			const lead = await criarLeadDaCaptura({ createdAt: new Date() })
+			await passar()
+			const [envio] = await enviosDo(lead.id)
+			aos('2026-12-10T10:01:00')
+
+			await registrar(lead.id)
+
+			expect((await enviosDo(lead.id))[0]?.expiraEm.getTime()).toBe(em('2026-12-10T10:01:00').getTime())
+			expect((await passagemDo(lead.id))?.desfecho).toBe('MANUAL')
+			const [evento] = await db
+				.select()
+				.from(eventoAuditoria)
+				.where(eq(eventoAuditoria.acao, 'registrar_contato'))
+			expect(evento?.dados).toMatchObject({ retirado: { envioId: envio!.id, corretorId: CORRETOR_ID } })
+			expect((await erroDe(aceitar(envio!.id))).code).toBe('ENVIO_RETIRADO')
+			aos('2026-12-10T10:06:00')
+			expect(await passar()).toMatchObject({ enviados: 0, devolvidos: 0 })
+			expect(await enviosDo(lead.id)).toHaveLength(1)
+		})
+
+		it('o lead em que ela registrou contato antes da passada não entra na distribuição', async () => {
+			const lead = await criarLeadDaCaptura({ createdAt: new Date() })
+			await registrar(lead.id)
+
+			expect(await passar()).toMatchObject({ matriculados: 0, enviados: 0 })
+			expect(await passagemDo(lead.id)).toBeUndefined()
+		})
+	})
+
 	describe('3 · a marca "por fora" passa pelos eventos da distribuição', () => {
 		it('envio, devolução e cobrança depois do avanço não apagam a marca; um evento da pessoa apaga', async () => {
 			const lead = await aceitoAs10()

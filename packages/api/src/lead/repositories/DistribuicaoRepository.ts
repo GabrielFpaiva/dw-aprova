@@ -323,7 +323,7 @@ export class DistribuicaoRepository {
 	/**
 	 * Põe na distribuição os leads novos: nascidos depois de ela ser ligada, na fila da gerente, sem corretor e sem nenhum
 	 * envio (o que a gerente mandou à mão é dela) e sem o "Avançar para…"/"Voltar para…" dela (`forcar_etapa`, junção com a
-	 * #441: o lead que ela já moveu é dela). `on conflict do nothing`: duas passadas ao mesmo tempo matriculam uma
+	 * #441) nem o contato que ela registrou (`registrar_contato`, decisão de 22/12): o lead que ela já moveu é dela. `on conflict do nothing`: duas passadas ao mesmo tempo matriculam uma
 	 * vez. Roda também fora do horário: o lead da noite entra e espera a abertura.
 	 */
 	async matricular(ligadaEm: Date, agora: Date): Promise<number> {
@@ -338,7 +338,7 @@ export class DistribuicaoRepository {
 				and not exists (select 1 from envio_de_lead e where e.lead_id = l.id)
 				and not exists (
 					select 1 from evento_auditoria a
-					where a.entidade = 'lead' and a.entidade_id = l.id and a.acao = 'forcar_etapa'
+					where a.entidade = 'lead' and a.entidade_id = l.id and a.acao in ('forcar_etapa', 'registrar_contato')
 				)
 			on conflict (lead_id) do nothing
 			returning lead_id
