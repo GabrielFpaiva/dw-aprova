@@ -20,7 +20,7 @@ export interface OpcoesDaFolha<E> {
 	leituras: number
 	/**
 	 * O envio da folha aberta acabou sem resposta conhecida: o prazo passou, ou a leitura não o traz mais. Quem chama
-	 * confere se o lead já é do corretor antes de dizer que ele voltou ao Gerente.
+	 * confere se o lead já é do corretor antes de dizer que ele saiu da lista dele.
 	 */
 	aoAcabar: (envio: E, porque: 'expirou' | 'saiu') => void
 	/** O aviso tocado é de um envio que não está mais aberto. */
@@ -76,7 +76,7 @@ export function useFolhaDoEnvio<E extends EnvioDaFolha>(opcoes: OpcoesDaFolha<E>
 			setConferencia(null)
 			opcoes.tirarOAvisoDaUrl()
 			if (aviso.passo === 'acabou') return opcoes.aoAvisoVelho()
-			// no desktop, o painel "Enviados pelo Gerente" já está à vista
+			// no desktop, o painel "Enviados para você" já está à vista
 			if (celular) setAberta(aviso.envio)
 			return
 		}

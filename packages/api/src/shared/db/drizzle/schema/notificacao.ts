@@ -61,6 +61,18 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * Desligável como os outros.
 	 */
 	'ACAO_DA_GERENTE',
+	/**
+	 * A distribuição automática (08/12/2026): o corretor que aceitou o lead e não registrou o primeiro contato no prazo é
+	 * cobrado, e com o prazo maior a gerente é avisada. Sai na hora (`TIPOS_SO_NA_HORA`).
+	 */
+	'LEAD_SEM_CONTATO',
+	/** A distribuição automática tentou os corretores e ninguém aceitou: o lead volta à gerente. Sai na hora. */
+	'LEAD_DEVOLVIDO',
+	/**
+	 * A distribuição automática tirou o corretor da fila por envios seguidos sem resposta (plano de 21/12): ele volta
+	 * com um toque, ou sozinho na abertura seguinte. Sai na hora.
+	 */
+	'DISTRIBUICAO_PAUSADA',
 ])
 
 /**

@@ -1,7 +1,7 @@
 /**
  * A folha "Lead novo para você" da B02 no celular (task 130.7): quando ela abre, qual envio mostra e por que fecha.
  * Só decide; quem guarda o estado e chama a API é o `useFolhaDoEnvio`. O prazo conta do relógio do servidor
- * (`agoraPeloServidor`), como no painel "Enviados pelo Gerente".
+ * (`agoraPeloServidor`), como no painel "Enviados para você".
  */
 
 export interface EnvioDaFolha {

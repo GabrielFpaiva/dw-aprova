@@ -12,6 +12,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 
 const pendente = (email: string, aceitoEm: Date | null = null) => ({
 	id: randomUUID(),
@@ -143,6 +144,26 @@ describe('constraints de convite', () => {
 			expect((error as { cause?: { constraint?: string } } | null)?.cause?.constraint).toBe(
 				'usuario_creci_e_cpf_juntos',
 			)
+		})
+	})
+
+	describe('pausa na distribuição de leads (21/12)', () => {
+		const pausar = (ate: Date | null, por: string | null) =>
+			tryCatchAsync(async () =>
+				db
+					.update(usuario)
+					.set({ distribuicaoPausadaAte: ate, distribuicaoPausadaPor: por })
+					.where(eq(usuario.id, CORRETOR_ID)),
+			)
+		const constraint = (error: unknown) =>
+			(error as { cause?: { constraint?: string } } | null)?.cause?.constraint
+
+		it('a hora e quem pausou andam juntos, e quem pausou é um dos três', async () => {
+			expect(constraint((await pausar(new Date(), null)).error)).toBe('usuario_distribuicao_pausada')
+			expect(constraint((await pausar(null, 'CORRETOR')).error)).toBe('usuario_distribuicao_pausada')
+			expect(constraint((await pausar(new Date(), 'OUTRO')).error)).toBe('usuario_distribuicao_pausada')
+			for (const por of ['CORRETOR', 'GERENTE', 'AUTOMATICA'])
+				expect((await pausar(new Date(), por)).error).toBeNull()
 		})
 	})
 })

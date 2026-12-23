@@ -633,6 +633,24 @@ describe('hub · A02 · envio ao corretor', () => {
 		expect(vazio).toContain('Ninguém mais na equipe pode receber o lead.')
 	})
 
+	it('o lead com o corretor da distribuição: o diálogo avisa que enviar tira o lead dele (review da #439)', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			opcoes: [{ id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' }],
+			escolhido: null,
+			semOpcoes: 'Ninguém mais na equipe pode receber o lead.',
+		}
+		const aviso = 'Este lead está com Bruno pela distribuição automática.'
+		expect(renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, aviso }} />)).toContain(
+			aviso,
+		)
+		expect(renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)).not.toContain(
+			'distribuição automática',
+		)
+	})
+
 	/** Task 118: a gerente se escolhe; o rodapé deixa de falar dos 5 minutos de um corretor. */
 	it('"Você (Nome)" em primeiro; escolhida, o rodapé diz que o lead é dela na hora (único e lote)', () => {
 		const dialogo = {

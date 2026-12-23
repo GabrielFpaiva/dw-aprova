@@ -112,7 +112,7 @@ test('a gerente que recebeu o envio vai da A02 à B02 pelo cartão e aceita no m
 	await cartao.click()
 
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)
-	const painel = page.getByRole('region', { name: 'Enviados pelo Gerente' })
+	const painel = page.getByRole('region', { name: 'Enviados para você' })
 	await expect(painel).toContainText('Carla da Captura', { timeout: 30_000 })
 	await painel.getByRole('button', { name: 'Aceitar' }).click()
 

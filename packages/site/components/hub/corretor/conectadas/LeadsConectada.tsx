@@ -150,7 +150,7 @@ export const AVISO_VELHO = 'Este envio não está mais aberto. Se você já acei
  * O que dizer do envio que acabou sem resposta desta tela (task 130.7). O lead pode já ser dele: aceito em outro
  * aparelho, ou aqui com a resposta perdida na rede. A lista à vista não serve (tem aba, busca e página), então pergunta
  * à API por aquele lead. Sem resposta dela, ou com a de uma API que ainda não conhece o `lead` e manda a fila toda,
- * não afirma que ele voltou ao Gerente.
+ * não afirma que ele saiu da lista dele.
  */
 export async function comoOEnvioAcabou(
 	envio: { leadId: string },
@@ -423,9 +423,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		if (ok)
 			setAviso({
 				texto:
-					acao === 'aceite'
-						? 'Lead aceito. Ele está na sua fila.'
-						: 'Lead recusado. Ele volta para o Gerente.',
+					acao === 'aceite' ? 'Lead aceito. Ele está na sua fila.' : 'Lead recusado. Ele sai da sua lista.',
 				chave: Date.now(),
 			})
 	}

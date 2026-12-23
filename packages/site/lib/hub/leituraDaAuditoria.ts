@@ -154,6 +154,19 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	enviar_lead: { titulo: 'Lead enviado para aceite', tipo: 'LEAD_LIBERADO' },
 	aceitar_lead: { titulo: 'Lead aceito', tipo: 'LEAD_LIBERADO' },
 	recusar_lead: { titulo: 'Lead recusado', tipo: 'ACESSO_NEGADO' },
+	// a distribuição automática dos leads (08/12/2026, refeita em 21/12)
+	definir_pausa_na_distribuicao: {
+		titulo: 'Pausa na distribuição de leads',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	pausar_por_falta_de_resposta: { titulo: 'Saiu da distribuição por não responder', tipo: 'ACESSO_NEGADO' },
+	enviar_lead_pela_distribuicao: {
+		titulo: 'Lead enviado pela distribuição automática',
+		tipo: 'LEAD_LIBERADO',
+	},
+	devolver_lead_a_gerente: { titulo: 'Lead devolvido à gerente pela distribuição', tipo: 'ACESSO_NEGADO' },
+	cobrar_primeiro_contato: { titulo: 'Primeiro contato cobrado do corretor', tipo: 'LEAD_LIBERADO' },
+	avisar_gerente_sem_contato: { titulo: 'Gerente avisada: lead aceito sem contato', tipo: 'LEAD_LIBERADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
 	vincular_lead: { titulo: 'Lead da captura vinculado ao cliente', tipo: 'LEAD_LIBERADO' },
@@ -680,11 +693,24 @@ export function autorDoEvento(evento: {
 	autor: string | null
 	papel: string | null
 	autorTipo?: 'USUARIO' | 'CLIENTE' | 'SISTEMA'
+	acao?: string
 }): { nome: string; perfil: string | null } {
 	if (evento.autor) return { nome: evento.autor, perfil: evento.papel ? papelLegivel(evento.papel) : null }
 	if (evento.autorTipo === 'CLIENTE') return { nome: 'Cliente', perfil: 'pelo app' }
+	// os passos que a rotina da distribuição dá (21/12): quem lê vê de onde veio, e não um "Sistema" genérico
+	if (evento.acao && ACOES_DA_DISTRIBUICAO.has(evento.acao))
+		return { nome: 'Distribuição automática', perfil: null }
 	return { nome: 'Sistema', perfil: null }
 }
+
+/** As ações que a rotina da distribuição automática registra (autor `SISTEMA`, na API). */
+const ACOES_DA_DISTRIBUICAO: ReadonlySet<string> = new Set([
+	'enviar_lead_pela_distribuicao',
+	'devolver_lead_a_gerente',
+	'cobrar_primeiro_contato',
+	'avisar_gerente_sem_contato',
+	'pausar_por_falta_de_resposta',
+])
 
 /**
  * Os rótulos das chaves de `dados` que a trilha mais grava (`shared/auditoria/acoes.ts`, na API). A chave

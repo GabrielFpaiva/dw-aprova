@@ -2,6 +2,7 @@ import {
 	AbrirLead,
 	AceitarLead,
 	CadastrarLeadPeloHub,
+	DefinirPausaNaDistribuicao,
 	DelegarTriagem,
 	EncerrarSemPossibilidade,
 	EnviarLead,
@@ -12,6 +13,7 @@ import {
 	RegistrarContato,
 	RetomarTriagem,
 	TriarLead,
+	VerDistribuicao,
 	VincularLeadAoCliente,
 } from '@lead/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
@@ -79,7 +81,12 @@ export const rotasInternas: RouteRegistrar = rota => {
 			RESPONSAVEL_MUDOU: 409,
 		},
 	})
-	const RESPOSTA_AO_ENVIO = { ENVIO_NAO_ENCONTRADO: 404, ENVIO_EXPIRADO: 409, ENVIO_JA_RESPONDIDO: 409 }
+	const RESPOSTA_AO_ENVIO = {
+		ENVIO_NAO_ENCONTRADO: 404,
+		ENVIO_EXPIRADO: 409,
+		ENVIO_JA_RESPONDIDO: 409,
+		ENVIO_RETIRADO: 409,
+	}
 	rota.post('/leads/envios/:id/aceite', AceitarLead, {
 		erros: { ...RESPOSTA_AO_ENVIO, LEAD_FORA_DA_FILA: 409 },
 	})
@@ -116,4 +123,11 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.delete('/leads/:id/triagem/delegacao', RetomarTriagem, {
 		erros: { ...NAO_ENCONTRADO, TRIAGEM_NAO_DELEGADA: 409 },
 	})
+	/**
+	 * A distribuição automática dos leads (refeita em 21/12): o corretor vê a própria situação e se pausa ou volta (o selo
+	 * da barra); a gerente vê a equipe e as regras, e pausa ou volta corretores, um ou vários. Ligar e desligar não tem
+	 * rota: é a trava de lançamento, da equipe técnica.
+	 */
+	rota.get('/distribuicao', VerDistribuicao)
+	rota.put('/distribuicao/pausa', DefinirPausaNaDistribuicao, { erros: { PESSOA_FORA_DO_RODIZIO: 422 } })
 }

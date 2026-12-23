@@ -105,7 +105,7 @@ describe('hub · B02 · envios do Gerente', () => {
 	const base = Padrao.args as PropsDaB02
 
 	it('sem envio, o painel não aparece e a tela fica como no pen', () => {
-		expect(renderToStaticMarkup(<Leads {...base} />)).not.toContain('Enviados pelo Gerente')
+		expect(renderToStaticMarkup(<Leads {...base} />)).not.toContain('Enviados para você')
 	})
 
 	it('com envio, o painel mostra quem enviou, o prazo e as duas respostas', () => {
@@ -123,7 +123,7 @@ describe('hub · B02 · envios do Gerente', () => {
 				]}
 			/>,
 		)
-		expect(html).toContain('Enviados pelo Gerente')
+		expect(html).toContain('Enviados para você')
 		expect(html).toContain('Enviado por Marina')
 		expect(html).toContain('expira em 4 min')
 		expect(html).toContain('>Aceitar<')
@@ -521,7 +521,7 @@ describe('hub · B02 meus leads · o botão "Mais recentes / Mais antigos"', () 
 
 /**
  * 125-D3 (C-22): sai o painel interno "Fila de leads". A região é a do invólucro novo, com o nome da página; o
- * subtítulo do painel vira a nota, e o "Follow-up mensal" vai ao cabeçalho. O painel "Enviados pelo Gerente" não é o
+ * subtítulo do painel vira a nota, e o "Follow-up mensal" vai ao cabeçalho. O painel "Enviados para você" não é o
  * que sai.
  */
 describe('hub · B02 meus leads · a lista sem o painel interno (125-D3, C-22)', () => {
@@ -554,7 +554,7 @@ describe('hub · B02 meus leads · a lista sem o painel interno (125-D3, C-22)',
 				enviados={[{ id: 'e1', nome: 'Rita Souza', enviadoPor: 'Patrícia', prazo: 'expira em 4 min' }]}
 			/>,
 		)
-		expect(comEnvio).toContain('aria-label="Enviados pelo Gerente"')
+		expect(comEnvio).toContain('aria-label="Enviados para você"')
 		expect(comEnvio).toContain('aria-label="Meus leads"')
 	})
 })

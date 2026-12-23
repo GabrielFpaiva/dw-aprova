@@ -21,6 +21,7 @@ export function AvisoFlutuante({
 	chave,
 	aoSumir,
 	semPapel = false,
+	acao,
 }: {
 	/** Sem texto, nada na tela. */
 	texto: string | null
@@ -31,6 +32,8 @@ export function AvisoFlutuante({
 	 * está em toda tela: o leitor de tela anuncia igual, e o "status" da tela continua um só.
 	 */
 	semPapel?: boolean
+	/** Um botão no aviso, como o "Desfazer" da pausa na distribuição (21/12). Some junto com o aviso. */
+	acao?: { rotulo: string; aoClicar: () => void }
 }) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `chave` reinicia o tempo de um aviso repetido
 	useEffect(() => {
@@ -53,6 +56,11 @@ export function AvisoFlutuante({
 					>
 						<CircleCheck size={19} aria-hidden />
 						<span>{texto}</span>
+						{acao ? (
+							<button type="button" className="dwhub-aviso-flutuante-acao" onClick={acao.aoClicar}>
+								{acao.rotulo}
+							</button>
+						) : null}
 					</motion.p>
 				) : null}
 			</AnimatePresence>

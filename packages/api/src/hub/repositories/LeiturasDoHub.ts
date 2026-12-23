@@ -1593,7 +1593,10 @@ export interface LeadsDoGerenteLidos {
 		 * (review da #189, `ENVIO_NA_LINHA`).
 		 */
 		envio: EnvioNaFilaDoGerente | null
-		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
+		/**
+		 * Sem envio da gerente aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). O da
+		 * distribuição não barra: enviar tira o lead dela na hora (decisão de 22/12).
+		 */
 		podeEnviar: boolean
 		/**
 		 * O que a gerente faz no lugar do corretor desde 21/12 (pedido da Jhulyenne), pela mesma régua da B02: o
@@ -1642,6 +1645,11 @@ export interface EnvioNaFilaDoGerente {
 	/** O nome do corretor para quem foi. */
 	corretor: string
 	expiraEm: Date
+	/**
+	 * O envio da distribuição automática (21/12): qual tentativa é e de quantas, para a A02 dizer "com Bruno · 3 min ·
+	 * 2 de 3". Nulo no envio da gerente.
+	 */
+	distribuicao: { tentativa: number; de: number } | null
 }
 
 /** Um envio aguardando o aceite do corretor (B02, task 63). */

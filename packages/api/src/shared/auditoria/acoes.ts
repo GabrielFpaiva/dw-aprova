@@ -180,7 +180,11 @@ export const DADOS_POR_ACAO = {
 		corretorId: z.string().nullable(),
 		consentimento: z.boolean().optional(),
 	}),
-	registrar_contato: z.object({ estado: z.string() }),
+	// o envio da distribuição que o contato da gerente tirou (decisão de 22/12, review da #439)
+	registrar_contato: z.object({
+		estado: z.string(),
+		retirado: z.object({ envioId: z.string(), corretorId: z.string() }).optional(),
+	}),
 	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` sem resposta do bureau (desde a task 58, sempre). */
 	/** `jornadaJaLiberada`: o crédito foi aprovado antes, com o lead encerrado; só o lead mudou (#158). */
 	liberar_continuacao: z.object({
@@ -213,6 +217,11 @@ export const DADOS_POR_ACAO = {
 		aceitoNaHora: z.literal(true).optional(),
 		/** Só com `aceitoNaHora`: o responsável de antes, nulo quando não havia. */
 		deId: z.string().nullable().optional(),
+		/**
+		 * O envio da distribuição que esperava o aceite e que a gerente tirou ao mandar à mão (decisão de 22/12): de quem
+		 * era, para a trilha dizer de quem o lead saiu.
+		 */
+		retirado: z.object({ envioId: z.string(), corretorId: z.string() }).optional(),
 	}),
 	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
 	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
@@ -240,6 +249,11 @@ export const DADOS_POR_ACAO = {
 		pedidosDoTitular: z.number(),
 		/** Os envios ao corretor do lead da captura que passaram ao lead do cliente, na fusão. */
 		envios: z.number(),
+		/**
+		 * A fusão no meio da distribuição automática (review da #439): a passagem do lead da captura passou ao lead que
+		 * ficou, e a distribuição segue com ele.
+		 */
+		distribuicao: z.literal(true).optional(),
 	}),
 	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
 	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),
@@ -313,6 +327,11 @@ export const DADOS_POR_ACAO = {
 		financeiroId: z.string().optional(),
 		processoId: z.string().optional(),
 		pelaNegociacao: z.literal(true).optional(),
+		/**
+		 * O lead movido pela gerente sai da distribuição automática (junção com a #439): o envio que esperava o aceite, que
+		 * ela tirou do corretor.
+		 */
+		retirado: z.object({ envioId: z.string(), corretorId: z.string() }).optional(),
 	}),
 	cancelar_negociacao: z.object({
 		de: z.string(),
@@ -739,6 +758,37 @@ export const DADOS_POR_ACAO = {
 		respondidosJunto: z.number().optional(),
 		/** Respondida junto com esta eliminação, do mesmo lead (D-35, P1 da #421). */
 		junto: z.string().optional(),
+	}),
+	// distribuição automática dos leads (08/12/2026, refeita em 21/12) — a pausa é do próprio corretor e da gerente; o
+	// resto é a rotina (autor SISTEMA)
+	/** Uma por corretor; `pausadaAte` nulo é a volta; `pausadaPor`, quem tinha pausado, quando estava pausado. */
+	definir_pausa_na_distribuicao: z.object({
+		opcao: z.enum(['UMA_HORA', 'ATE_AMANHA', 'VOLTAR']),
+		pausadaAte: z.string().nullable(),
+		estavaPausada: z.boolean(),
+		pausadaPor: z.string().nullable().optional(),
+	}),
+	/** `perdidos`: os envios seguidos sem resposta; `pausadaAte`, a próxima abertura. */
+	pausar_por_falta_de_resposta: z.object({ perdidos: z.number(), pausadaAte: z.string() }),
+	/** `tentativa` começa em 1; `doLink`, o corretor do link recebeu primeiro; `encerrado`, o envio do desativado. */
+	enviar_lead_pela_distribuicao: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		expiraEm: z.string(),
+		prazoMinutos: z.number(),
+		tentativa: z.number(),
+		doLink: z.boolean(),
+		encerrado: z.string().optional(),
+	}),
+	devolver_lead_a_gerente: z.object({ tentativas: z.number(), encerrado: z.string().optional() }),
+	/** `minutos`: os minutos do horário desde o aceite, quando a rotina viu. */
+	cobrar_primeiro_contato: z.object({ envioId: z.string(), corretorId: z.string(), minutos: z.number() }),
+	avisar_gerente_sem_contato: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		minutos: z.number(),
 	}),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),

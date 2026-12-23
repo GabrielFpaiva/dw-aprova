@@ -2,6 +2,7 @@ import { avisoPendente } from '@conducao/repositories'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { destinosDoForcarDoLead, podeEncerrarSemPossibilidade } from '@lead/entities'
 import { type EstadoLead, type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
+import { ACOES_DA_DISTRIBUICAO_NO_LEAD, REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
@@ -184,6 +185,9 @@ export async function leadsDoGerente(
 		envio_corretor: string | null
 		envio_expira_em: string | null
 		envio_na_linha: boolean
+		envio_automatico: boolean | null
+		envio_tentativa: number | string | null
+		tentativas_da_distribuicao: number
 		telefone: string | null
 		triagem: TriagemDoLead | null
 		triagem_descricao: string | null
@@ -199,15 +203,23 @@ export async function leadsDoGerente(
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
 			${ENVIO_NA_LINHA(agora, responsavel)} as envio_na_linha,
+			envio.automatico as envio_automatico, envio.tentativa as envio_tentativa,
+			coalesce((select d.tentativas from distribuicao_de_leads d), ${REGRAS_DA_DISTRIBUICAO_PADRAO.tentativas}) as tentativas_da_distribuicao,
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
 			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
 			sugestao.id as sugestao_id, sugestao.nome as sugestao_nome,
 			-- o "Liberar" que a gerente faz no lugar do corretor (21/12): a jornada travada, como na B02
 			(select j.estado::text from jornada j where j.cliente_id = l.cliente_id limit 1) as jornada,
-			-- a etapa de agora veio do "Avançar para…" da gerente, sem outro evento do lead depois (21/12)
+			-- a etapa de agora veio do "Avançar para…" da gerente, sem outro evento do lead depois (21/12); os da
+			-- distribuição automática (envio, devolução, cobrança) não contam: são do sistema e não mudam a etapa (#439)
 			(select e.acao = 'forcar_etapa' and e.dados ->> 'direcao' = 'AVANCAR' from evento_auditoria e
-				where e.entidade = 'lead' and e.entidade_id = l.id order by e.em desc limit 1) as por_fora
+				where e.entidade = 'lead' and e.entidade_id = l.id
+					and e.acao not in (${sql.join(
+						ACOES_DA_DISTRIBUICAO_NO_LEAD.map(a => sql`${a}`),
+						sql`, `,
+					)})
+				order by e.em desc limit 1) as por_fora
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
@@ -381,9 +393,13 @@ export async function leadsDoGerente(
 							situacao: l.envio_situacao,
 							corretor: l.envio_corretor,
 							expiraEm: new Date(l.envio_expira_em),
+							distribuicao: l.envio_automatico
+								? { tentativa: Number(l.envio_tentativa), de: Number(l.tentativas_da_distribuicao) }
+								: null,
 						}
 					: null,
-			podeEnviar: l.envio_situacao !== 'AGUARDANDO',
+			// o envio da distribuição não barra: a gerente tira o lead dela na hora (decisão de 22/12, review da #439)
+			podeEnviar: l.envio_situacao !== 'AGUARDANDO' || Boolean(l.envio_automatico),
 			proximoContato: PROXIMO_CONTATO[l.estado],
 			podeEncerrar: podeEncerrarSemPossibilidade(l.estado as EstadoLead),
 			podeLiberar: podeLiberar(l.estado, l.jornada),

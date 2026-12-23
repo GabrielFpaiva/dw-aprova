@@ -9,6 +9,7 @@ import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { createApp } from '@shared/http/App'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
+import { truncar } from '@test/support'
 import { container } from 'tsyringe-neo'
 
 const TOKEN = 'token-de-teste-das-rotinas-com-tamanho-suficiente'
@@ -41,7 +42,12 @@ describe('rotas das rotinas', () => {
 		app.request(caminho, { method: 'POST', headers })
 
 	it('sem token, 401', async () => {
-		for (const caminho of ['/rotinas/diaria', '/rotinas/reenvio', '/rotinas/reconsulta-de-credito']) {
+		for (const caminho of [
+			'/rotinas/diaria',
+			'/rotinas/reenvio',
+			'/rotinas/reconsulta-de-credito',
+			'/rotinas/distribuicao',
+		]) {
 			expect((await chamar(caminho)).status).toBe(401)
 		}
 	})
@@ -58,6 +64,14 @@ describe('rotas das rotinas', () => {
 
 		expect(resposta.status).toBe(503)
 		expect(await resposta.json()).toEqual({ error: 'ROTINAS_DESLIGADAS' })
+	})
+
+	/** A distribuição automática (0087) nasce desligada: com o token certo, responde sem mexer em nada. */
+	it('a distribuição, desligada, responde sem fazer nada', async () => {
+		await truncar(['distribuicao_de_leads'])
+		const distribuicao = await chamar('/rotinas/distribuicao', { 'x-rotinas-token': TOKEN })
+		expect(distribuicao.status).toBe(200)
+		expect(await distribuicao.json()).toMatchObject({ ligada: false, matriculados: 0, enviados: 0 })
 	})
 
 	it('token certo executa e devolve as contagens', async () => {

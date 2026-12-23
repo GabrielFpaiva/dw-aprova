@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { ErroDaApi } from '@/lib/hub/api'
+import { textoDoEnvioEncerrado } from '@/lib/hub/envioDoLead'
 import { useBuscaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { clicar, esperar, montarSemDom, porSlot, propsDoTipo } from '@/lib/testes/semDom'
 import { BarraDeFiltros } from '../../BarraDeFiltros'
@@ -154,7 +155,7 @@ describe('como o envio acabou, sem resposta desta tela (task 130.7)', () => {
 
 	it('o lead não é dele: cada fim com o seu texto', async () => {
 		const ler = async () => ({ leads: [] })
-		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toContain('voltou ao Gerente')
+		expect(await comoOEnvioAcabou(envio, 'expirou', ler)).toBe(textoDoEnvioEncerrado('ENVIO_EXPIRADO'))
 		expect(await comoOEnvioAcabou(envio, 'saiu', ler)).toBe('Este envio não está mais com você.')
 	})
 

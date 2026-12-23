@@ -1,3 +1,4 @@
+import { ENVIADO_PELA_DISTRIBUICAO } from '@hub/repositories/envioDoLead'
 import { db } from '@shared/db/drizzle'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
@@ -59,9 +60,6 @@ export interface LeadAbertoLido {
 	caminho: PassoLido[]
 	conversas: ConversaLida[]
 }
-
-/** O autor do envio que a distribuição automática fez (o mesmo nome da B02). */
-export const ENVIADO_PELA_DISTRIBUICAO = 'Distribuição automática'
 
 const data = (valor: string | Date | null): Date | null => (valor === null ? null : new Date(valor))
 

@@ -87,7 +87,7 @@ async function abrirAB02(
 }
 
 const folha = (page: Page) => page.getByRole('dialog', { name: 'Lead novo para você' })
-const painel = (page: Page) => page.getByRole('region', { name: 'Enviados pelo Gerente' })
+const painel = (page: Page) => page.getByRole('region', { name: 'Enviados para você' })
 
 test('o lead que chega sobe na folha; dois toques no Aceitar valem um, e ele entra na fila', async ({
 	page,
@@ -129,7 +129,7 @@ test('o lead que chega sobe na folha; dois toques no Aceitar valem um, e ele ent
 	expect(aceites).toBe(1)
 })
 
-test('o tempo acaba com a folha aberta: ela fecha e diz que o lead voltou ao Gerente', async ({ page }) => {
+test('o tempo acaba com a folha aberta: ela fecha e diz que o lead saiu da lista', async ({ page }) => {
 	const lida = { enviados: [] as object[] }
 	await abrirAB02(page, lida)
 	await expect(page.getByText('Nenhum lead na sua fila.')).toBeVisible()
@@ -139,7 +139,7 @@ test('o tempo acaba com a folha aberta: ela fecha e diz que o lead voltou ao Ger
 	await expect(folha(page)).toBeVisible({ timeout: 10_000 })
 	await expect(folha(page)).toHaveCount(0, { timeout: 15_000 })
 	await expect(
-		page.getByRole('alert').filter({ hasText: 'acabou, e o lead voltou ao Gerente' }),
+		page.getByRole('alert').filter({ hasText: 'acabou, e o lead saiu da sua lista' }),
 	).toBeVisible()
 })
 
@@ -224,7 +224,7 @@ test('no desktop a folha não sobe: o painel de sempre', async ({ page }) => {
 })
 
 /** A resposta perdida: a API gravou o aceite, e a tela não soube. A aba à vista não mostra o lead novo. */
-test('o tempo acaba, mas o lead já é dele: diz que está na fila, e não que voltou ao Gerente', async ({
+test('o tempo acaba, mas o lead já é dele: diz que está na fila, e não que saiu da lista', async ({
 	page,
 }) => {
 	const lida: { enviados: object[]; leads: ReturnType<typeof naFila>[] } = { enviados: [], leads: [] }
@@ -237,7 +237,7 @@ test('o tempo acaba, mas o lead já é dele: diz que está na fila, e não que v
 	await expect(page.getByRole('status').filter({ hasText: 'Este lead já está na sua fila.' })).toBeVisible({
 		timeout: 12_000,
 	})
-	await expect(page.getByText('voltou ao Gerente.')).toHaveCount(0)
+	await expect(page.getByText('saiu da sua lista.')).toHaveCount(0)
 	await expect(folha(page)).toHaveCount(0)
 })
 

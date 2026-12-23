@@ -1,4 +1,5 @@
-import { boolean, index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { checksDosDadosDoCorretor, colunasDosDadosDoCorretor } from './dadosDoCorretor'
 
 /**
@@ -55,6 +56,17 @@ export const usuario = pgTable(
 		 */
 		disponivel: boolean('disponivel').notNull().default(true),
 		/**
+		 * A pausa do corretor na distribuição automática dos leads (plano de 21/12). Corretor ativo **recebe por padrão**:
+		 * fora da distribuição só fica quem está pausado, com hora para voltar (`distribuicao_pausada_ate` no futuro).
+		 * Quem pausou: `CORRETOR` (ele, pelo selo da barra: 1 h ou até a próxima abertura), `GERENTE` (na tela da
+		 * equipe) ou `AUTOMATICA` (perdeu envios seguidos sem responder; volta sozinho na abertura seguinte, ou com um
+		 * toque). `distribuicao_pausada_em` é quando a última pausa começou: os envios perdidos antes dela não contam de
+		 * novo depois da volta. Voltar antes da hora é pôr `distribuicao_pausada_ate` no agora.
+		 */
+		distribuicaoPausadaEm: timestamp('distribuicao_pausada_em', { withTimezone: true }),
+		distribuicaoPausadaAte: timestamp('distribuicao_pausada_ate', { withTimezone: true }),
+		distribuicaoPausadaPor: varchar('distribuicao_pausada_por', { length: 16 }),
+		/**
 		 * CRECI, WhatsApp e CPF, copiados do convite no aceite (task 64). Sem `CHECK` que os exija do
 		 * corretor, como a decisão 15 pedia: o corretor de antes da 0051 não os tem, e quem vira
 		 * corretor pela troca de papel (`EditarPermissoes`) também não. Um `CHECK` recusaria
@@ -70,5 +82,9 @@ export const usuario = pgTable(
 	table => [
 		index('usuario_papel_idx').on(table.papel),
 		...checksDosDadosDoCorretor('usuario', table, { whatsappDeTodos: true }),
+		check(
+			'usuario_distribuicao_pausada',
+			sql`(${table.distribuicaoPausadaAte} is null) = (${table.distribuicaoPausadaPor} is null) and (${table.distribuicaoPausadaPor} is null or ${table.distribuicaoPausadaPor} in ('CORRETOR', 'GERENTE', 'AUTOMATICA'))`,
+		),
 	],
 ).enableRLS()
