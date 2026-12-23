@@ -681,6 +681,7 @@ test('o aviso da recusa sai ao trocar a etapa, o filtro ou o mês', async ({ pag
 
 	await serRecusado()
 	await page.setViewportSize({ width: 1440, height: 900 })
+	await expect(recusa).toBeVisible()
 	await page.getByRole('button', { name: /Escolher o mês/ }).click()
 	await page.getByRole('option').nth(1).click()
 	await expect(recusa).toHaveCount(0)
