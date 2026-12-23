@@ -5,7 +5,7 @@ import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { consultaSerasa, envioDeLead, jornada } from '@shared/db/drizzle/schema'
+import { consultaSerasa, conversa, envioDeLead, jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -85,6 +85,17 @@ describe('hub · B02 leads do corretor', () => {
 		expect(leads).toHaveLength(1)
 		expect(leads[0]?.cliente).toBe('Ana Paula Moreira')
 		expect(leads[0]?.cpf).toBe('•••.318.•••-••')
+	})
+
+	it('"lead": só aquele, mesmo fora da primeira página; o de outro corretor não vem (task 130.7)', async () => {
+		for (let i = 0; i < 10; i++) await lead(`Mariana ${i}`, 'NOVO', 20 - i)
+		const recente = await lead('Ana', 'NOVO')
+		const doOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Ana' })
+		const alheio = await criarLead({ clienteId: doOutro.id, estado: 'NOVO' })
+
+		expect((await ler({ busca: 'Ana' })).leads.map(l => l.id)).not.toContain(recente.id)
+		expect((await ler({ lead: recente.id })).leads.map(l => l.id)).toEqual([recente.id])
+		expect((await ler({ lead: alheio.id })).leads).toEqual([])
 	})
 
 	it('conta por estado, incluindo o "sem possibilidade" que a aba do corretor mostra', async () => {
@@ -340,6 +351,65 @@ describe('hub · B02 leads do corretor', () => {
 			expect(enviados[0]?.expiraEm.getTime()).toBeGreaterThan(Date.now())
 			// o envio não põe o lead na fila dele antes do aceite
 			expect(leads).toEqual([])
+		})
+
+		/** Task 130.7: o que a folha do celular mostra antes do aceite. */
+		describe('o que a pessoa procura e o anúncio (task 130.7)', () => {
+			const conversaDo = (leadId: string, dados: Partial<typeof conversa.$inferInsert> = {}) =>
+				db.insert(conversa).values({
+					id: randomUUID(),
+					canal: 'INSTAGRAM',
+					contato: randomUUID(),
+					estado: 'COM_PESSOA',
+					leadId,
+					...dados,
+				})
+
+			it('vêm da conversa mais recente da Duda', async () => {
+				const l = await criarLeadDaCaptura({ nome: 'Juliana Prado' })
+				await conversaDo(l.id, { interesse: 'Casa no Bessa', createdAt: diasAtras(3) })
+				await conversaDo(l.id, {
+					interesse: '2 quartos em Mangabeira',
+					anuncioId: '1202',
+					anuncioTitulo: 'Use seu FGTS na entrada',
+				})
+				await envio(l.id)
+
+				const [enviado] = (await ler()).enviados
+				expect(enviado?.procura).toBe('2 quartos em Mangabeira')
+				expect(enviado?.anuncio).toBe('Use seu FGTS na entrada')
+			})
+
+			it('sem conversa, o anúncio é o do lead, e o que procura fica nulo', async () => {
+				const l = await criarLeadDaCaptura({ nome: 'Da Captura' })
+				await db.execute(sql`update lead set anuncio = '1202 · Saia do aluguel' where id = ${l.id}`)
+				await envio(l.id)
+
+				const [enviado] = (await ler()).enviados
+				expect(enviado).toMatchObject({ procura: null, anuncio: 'Saia do aluguel' })
+			})
+
+			it('a renda, a restrição e a observação do lead não saem na leitura do envio', async () => {
+				const l = await criarLeadDaCaptura({ nome: 'Com renda' })
+				await conversaDo(l.id, { interesse: '2 quartos', rendaCentavos: 345_600, restricaoNoNome: true })
+				await db.execute(
+					sql`update lead set observacao = 'Renda de R$ 3.456. Tem restrição no nome.' where id = ${l.id}`,
+				)
+				await envio(l.id)
+
+				const { enviados } = await ler()
+				expect(Object.keys(enviados[0] ?? {}).sort()).toEqual([
+					'anuncio',
+					'cliente',
+					'enviadoPor',
+					'envioId',
+					'expiraEm',
+					'leadId',
+					'origem',
+					'procura',
+				])
+				expect(JSON.stringify(enviados)).not.toMatch(/3\.?456|restri/i)
+			})
 		})
 
 		it('a leitura traz o seu agora, para a tela contar o prazo pelo relógio do servidor (review da #189)', async () => {

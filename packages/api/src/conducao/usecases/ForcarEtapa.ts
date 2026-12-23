@@ -18,7 +18,8 @@ import { carregarProcessoDoCliente } from '@financiamento/usecases/carregarProce
 import { conferirLevas } from '@financiamento/usecases/conferirLevas'
 import { EstadoLead } from '@lead/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { LeadRepository } from '@lead/repositories'
+import { DistribuicaoRepository, EnvioDoLeadRepository, LeadRepository } from '@lead/repositories'
+import { retirarEnvioDaDistribuicao } from '@lead/usecases/envioRetirado'
 import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -146,6 +147,8 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		private readonly documentos: DocumentoRepository,
 		private readonly avancarEtapa: AvancarEtapa,
 		private readonly abrirProcesso: AbrirProcessoCaixa,
+		private readonly envios: EnvioDoLeadRepository,
+		private readonly distribuicao: DistribuicaoRepository,
 	) {
 		super()
 	}
@@ -182,11 +185,28 @@ export class ForcarEtapa extends Handler<typeof ForcarEtapaInputSchema, typeof F
 		const r = lead.forcarEtapa(input.para as EstadoLead)
 		conferirADirecao(r.direcao, input.direcao, input.para)
 		await this.leads.save(lead, tx)
+		/**
+		 * A gerente que move o lead o tira da distribuição automática (junção com a #439, coerente com a decisão (a) de
+		 * 22/12): o envio que espera o aceite acaba agora, sem contar como perdido, e nenhuma passada o manda a mais
+		 * ninguém. Com o lead já travado, na ordem da passada (lead, depois a passagem).
+		 */
+		const agora = new Date()
+		const ultimo = await this.envios.ultimoDoLead(lead.id.value, tx)
+		const retirado = ultimo?.aguardando(agora)
+			? await retirarEnvioDaDistribuicao(ultimo, agora, this.envios, tx)
+			: null
+		await this.distribuicao.encerrar(lead.id.value, 'MANUAL', null, agora, tx)
 		await this.auditar(tx, ctx, {
 			entidade: 'lead',
 			entidadeId: lead.id.value,
 			clienteId: lead.clienteId?.value ?? null,
-			dados: { entidade: 'lead', ...r, desfeitos: [], motivo: input.motivo },
+			dados: {
+				entidade: 'lead',
+				...r,
+				desfeitos: [],
+				motivo: input.motivo,
+				...(retirado ? { retirado } : {}),
+			},
 		})
 		return { entidade: 'lead', ...r, desfeitos: [] }
 	}

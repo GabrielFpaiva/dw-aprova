@@ -198,6 +198,23 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   `UPDATE ... where lead_id` fecha o círculo. Trave os filhos antes do pai (`select ... for update`), na ordem
   do outro caminho, e prove com a transação de fora segurando o filho. *Task 75, `VincularLeadAoCliente` ×
   `CorrigirDados` (`travarDoLead`).*
+- **Régua conferida no começo da passada e o relógio que anda dentro dela.** A pausa automática ("perdeu 2 seguidos") era
+  conferida antes do laço dos leads; o segundo envio, criado no meio da passada anterior, vencia alguns milissegundos depois
+  da conferência, e um lead mais adiante no mesmo laço ia ao corretor que já tinha perdido os dois, e esperava 5 minutos à
+  toa. A régua que tira alguém da escolha vale também onde se escolhe, no relógio de cada passo (`perdeuSeguidos` nos
+  `candidatos`). Prove com um `Relogio` que anda entre as leituras da mesma passada. *Revisão antes de abrir a PR da
+  esteira automática, `RodarDistribuicao`.*
+- **`SKIP LOCKED` lido como "não existe".** A passada travava os corretores com `FOR SHARE SKIP LOCKED` e contava quem
+  voltava: o corretor de linha travada por outra transação (a pausa da gerente, a desativação) sumia da lista, e a passada
+  lia "acabaram os corretores" e devolvia o lead à gerente com 1 de 3 tentativas. O que o `SKIP LOCKED` pula é "agora não",
+  nunca "ninguém": leia a lista sem trava, trave depois, e marque quem ficou de fora como travado (espera a próxima
+  passada). Prove com uma transação de fora segurando a linha (`FOR NO KEY UPDATE`). *Review do Gabriel na #439, item 6,
+  `DistribuicaoRepository.candidatos`.*
+- **Fusão que apaga um lado leva o estado dele em cascata.** O vínculo com fusão passava os envios do lead da captura ao
+  lead do cliente e apagava o da captura; a passagem dele na distribuição ia junto pelo `ON DELETE CASCADE`, e o lead
+  saía da distribuição sem envio, sem devolução e sem aviso. Antes de apagar o lado que some, liste toda tabela com FK em
+  cascata para ele e decida o que passa ao lado que fica. *Review do Gabriel na #439, item 5,
+  `VincularLeadAoCliente` → `DistribuicaoRepository.passarAoLead`.*
 - **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*
@@ -537,6 +554,20 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   equipe respondendo pelo Direct (autor `EQUIPE`) não segurava o lead: o lead que a equipe atendia sairia. Quando a regra
   diz "contato" ou "ação de alguém", liste cada autor que a tabela guarda e decida um por um (aqui, a Duda é o sistema e não
   conta). *Revisão antes de abrir a #421, `ultimoContatoDoLead`.*
+  O mesmo vale para a lista de ações: a cobrança do primeiro contato só contava `registrar_contato` e
+  `encerrar_sem_possibilidade`, e o corretor que liberou a continuação, abriu negociação ou agendou visita era cobrado
+  com 1 h e a gerente avisada com 3 h. Passe por `DADOS_POR_ACAO` e pergunte, ação por ação, "isto quer dizer que alguém
+  falou com a pessoa?"; olhe também as que gravam no cliente, e não no lead. *Review do Gabriel na #439, item 2,
+  `ACOES_DE_CONTATO_NO_LEAD` e `ACOES_DE_CONTATO_NO_CLIENTE`.*
+- **Marca derivada do "último evento" que conta os eventos do sistema.** O "por fora" da A02 era "o último evento do lead
+  é o avanço da gerente": o envio, a devolução e a cobrança da distribuição automática, que entraram na outra branch,
+  apagavam a marca sem ninguém mexer no lead. Quando uma leitura pergunta "o que veio depois", diga quais eventos contam
+  (`ACOES_DA_DISTRIBUICAO_NO_LEAD` ficam de fora) e teste com um evento de rotina gravado depois. *Junção da #439 com a
+  #441, `por_fora` em `DrizzleLeiturasDoGerente`.*
+- **Contagem de falhas que conta o que não dava para fazer.** A pausa automática ("perdeu 2 seguidos") contava o envio
+  vencido de um lead que já tinha virado negociação ou sido encerrado: o corretor era pausado por não aceitar o que a API
+  recusaria. Toda régua de "não respondeu" separa o que ele podia ter feito; o envio encerrado por outra pessoa (a gerente
+  que tirou o lead) também não é falha dele. *Review do Gabriel na #439, item 3, `perdeuSeguidos`.*
 
 - **Aviso genérico que toma a vaga do próprio.** A gerente agindo no lugar de alguém gerava `ACAO_DA_GERENTE`; com a
   regra de um aviso por pessoa e o genérico na frente, a inconformidade chegava ao corretor como "registrou a
@@ -656,6 +687,18 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   fechamento no 500 pós-commit chegou ao encerrar lead, não à liberação (B03). Quem despacha a
   correção escreve a lista dos diálogos da tela, e quem corrige devolve a tabela diálogo × correção.
   *#280.*
+- **Diálogo que abre sozinho sobre outra camada.** O que sobe por leitura, e não por clique, encontra a tela como ela
+  estiver: com o menu ☰ aberto o corpo está `inert`, e a folha aparecia por cima sem responder ao toque, enquanto um
+  Esc fechava os dois. Ele espera toda camada aberta (`[aria-expanded="true"]`, outro diálogo), e a condição olha o
+  diálogo que está à vista, não o estado que o abriu. *Task 130.7, `useFolhaDoEnvio`.*
+- **Diálogo que sobe no lugar do que acabou de fechar.** Com dois envios, a folha do segundo nascia com o Aceitar no mesmo
+  ponto da tela, e o segundo toque aceitava um lead que ninguém leu. A trava do pedido em voo não pega: ele já voltou.
+  Quem sobe sozinho ignora o toque por um instante; o teste usa dois registros e 500–700 ms entre os toques. *#442.*
+- **Conferência de um registro pela busca por nome.** "Ana" casa com Mariana e Juliana, e a lista vem de 10 em 10: o
+  registro certo fica na segunda página e a tela afirma que ele não existe. Confira pelo id. *#442, `comoOEnvioAcabou`.*
+- **Desfecho afirmado sem conferir.** "O prazo acabou, e o lead voltou ao Gerente" saía do relógio da tela com o lead já
+  na fila do corretor (aceito em outro aparelho, ou com a resposta perdida na rede). Antes de dizer como acabou, pergunte
+  à API por aquele registro; sem resposta, use um texto que não afirme. *Task 130.7, `comoOEnvioAcabou`.*
 - **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
   a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
   "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`
@@ -966,6 +1009,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   cliente que nasce no app só tem e-mail: o corretor não teria para onde mandar. Antes de prometer um canal num
   texto (WhatsApp, ligação, SMS), confira que o cadastro de quem lê tem o dado. *Review da #273, 17 · Confirmar
   interesse.*
+- **Automação que trava a mão de quem manda.** A distribuição automática segurava o lead 5 minutos a cada tentativa, e o
+  "Enviar" da gerente recusava com `ENVIO_EM_ANDAMENTO` (45 recusas em 15 minutos): ela não tinha como agir no lead. Toda
+  rotina que ocupa um recurso precisa de uma saída na hora para quem tem a palavra final, e quem perde o recurso recebe o
+  motivo (`ENVIO_RETIRADO`, não "o prazo acabou"). Confira os dois lados da corrida (aceite × envio dela). *Review do
+  Gabriel na #439, item 1, `EnviarLead.retirarDaDistribuicao`.*
 
 - **Aviso que diz quem foi avisado sem saber.** "O corretor e o correspondente foram avisados" no processo sem
   correspondente, e no lead. A tela diz só quem a API de fato avisa: a leitura manda a lista (`avisados`, pela mesma
@@ -1318,6 +1366,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Pré-condição engolida pelo capturador de erro.** `expect(await alguemEsperandoTrava()).toBe(true)` dentro de
   `codigoDe(db.transaction(...))` vira string, e `not.toContain('40P01')` passa sem corrida. Confira o resultado
   exato de cada lado. *#349 (task 118), corridas da gerente.*
+- **`toHaveCount(0)` com um nome que não existe mais.** A B02 trocou "Enviados pelo Gerente" por "Enviados para você", e
+  os e2e que afirmavam "a região sumiu" continuaram verdes com o nome velho, enquanto os que procuravam a região caíam no
+  CI. Ao mudar um texto, `grep` o texto velho em `e2e/` e nos testes, e prefira afirmar a presença antes da ausência.
+  *Review do Gabriel na #439, `envio-do-lead.spec.ts`.*
 
 ### 11. Script local, banco e segredo
 
@@ -1421,6 +1473,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   sair ≠ 0 depois de gravar parte do lote; lançar pelo código antes de ler cada item perdia os prontos e o relatório
   por item. O resultado sai por item (a linha do item e o arquivo novo), o código só decide quando nenhum item deu
   certo, e o motivo de cada item não cita a falha de outro. *#347, `exportarPelaCli`.*
+- **Migration renumerada só pelo nome.** Duas branches com a 0086: a que entra depois vira 0087, mas o `drizzle-kit
+  migrate` aplica só o que tem `when` maior que o da última aplicada, e pula em silêncio a de `when` menor. Refaça o
+  `when` (maior que o da anterior), o snapshot sobre o da anterior (`prevId` = `id` dela) e confira que o `generate`
+  não gera diferença; prove num Postgres do zero e num banco que já tem só a outra. `journal.test.ts` guarda a ordem.
+  *Junção da #439 com a #441, `0087_distribuicao_automatica`.*
 
 ## Responder na PR
 

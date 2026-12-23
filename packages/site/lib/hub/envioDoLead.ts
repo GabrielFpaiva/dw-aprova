@@ -35,6 +35,11 @@ export interface EnvioNaLinha {
 	corretor: string
 	/** `Date` ou o texto ISO do JSON da API. */
 	expiraEm: Date | string
+	/**
+	 * O envio da distribuição automática (21/12): a tentativa e de quantas, para a A02 dizer "Com Bruno · 3 min ·
+	 * 2 de 3". Nulo no envio da gerente; ausente na API de antes.
+	 */
+	distribuicao?: { tentativa: number; de: number } | null
 }
 
 const instante = (valor: Date | string) => (valor instanceof Date ? valor : new Date(valor))
@@ -67,6 +72,13 @@ export function seloDoEnvio(
 ): { rotulo: string; apoio: string; tom: 'warn' } | null {
 	if (!envio || situacaoNaTela(envio, agora) !== 'AGUARDANDO') return null
 	const falta = prazoRestante(envio.expiraEm, agora).replace('expira em ', '')
+	// a distribuição automática (21/12): o lead está "com" o corretor da vez, e a tentativa diz quantas faltam
+	if (envio.distribuicao)
+		return {
+			rotulo: `Com ${envio.corretor}`,
+			apoio: `Não alterar notificação • ${falta} · ${envio.distribuicao.tentativa} de ${envio.distribuicao.de}`,
+			tom: 'warn',
+		}
 	return {
 		rotulo: `Aguardando ${envio.corretor}`,
 		apoio: `Não alterar notificação • ${falta}`,
@@ -74,7 +86,19 @@ export function seloDoEnvio(
 	}
 }
 
-/** O "Enviar" da A02: sem envio aguardando, pela API ou porque o prazo já passou na tela. */
+/**
+ * O aviso do "Enviar lead" quando o lead está com um corretor pela distribuição automática (decisão de 22/12, review
+ * da #439): enviar tira o lead dele na hora. Nulo no envio da gerente e no que o prazo já encerrou na tela.
+ */
+export function avisoDaDistribuicao(envio: EnvioNaLinha | null | undefined, agora: Date): string | null {
+	if (!envio?.distribuicao || situacaoNaTela(envio, agora) !== 'AGUARDANDO') return null
+	return `Este lead está com ${envio.corretor} pela distribuição automática. Enviar agora tira o lead dele e encerra a distribuição deste lead.`
+}
+
+/**
+ * O "Enviar" da A02: sem envio da gerente aguardando, pela API ou porque o prazo já passou na tela. O envio da
+ * distribuição não barra (a API manda `podeEnviar`): a gerente tira o lead dela na hora (22/12).
+ */
 export function podeEnviarAgora(
 	linha: { podeEnviar: boolean; envio: EnvioNaLinha | null },
 	agora: Date,
@@ -173,7 +197,9 @@ const DO_ENVIO: Record<string, string> = {
 }
 
 const DA_RESPOSTA: Record<string, string> = {
-	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead voltou ao Gerente.',
+	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.',
+	ENVIO_RETIRADO:
+		'A gerente tirou este lead da distribuição e o enviou a outra pessoa. Ele saiu da sua lista.',
 	ENVIO_JA_RESPONDIDO: 'Este envio já foi respondido.',
 	ENVIO_NAO_ENCONTRADO: 'Este envio não está mais com você.',
 	LEAD_FORA_DA_FILA: 'Este lead saiu da fila do Gerente: abriu negociação ou foi encerrado.',
@@ -202,6 +228,14 @@ export const mensagemDaResposta = pelo(
 	DA_RESPOSTA,
 	'Não foi possível responder ao envio agora. Tente de novo.',
 )
+
+/** O texto de uma recusa do aceite, para a tela dizer o mesmo quando vê o fim do prazo antes da API (task 130.7). */
+export const textoDoEnvioEncerrado = (codigo: 'ENVIO_EXPIRADO' | 'ENVIO_NAO_ENCONTRADO') =>
+	DA_RESPOSTA[codigo] ?? ''
+
+/** A recusa em que o envio acabou para o corretor; o resto (rede, 500) deixa tentar de novo. */
+export const respostaEncerraOEnvio = (erro: unknown): boolean =>
+	erro instanceof ErroDaApi && !!erro.codigo && erro.codigo in DA_RESPOSTA
 
 export const avisoDoEnvio = (corretor: string) =>
 	`Lead enviado a ${corretor}. Ele tem 5 minutos para aceitar.`

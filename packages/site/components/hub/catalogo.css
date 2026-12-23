@@ -3072,6 +3072,19 @@ a.dwhub-capa-mini:focus-visible {
 	height: 16px;
 }
 
+/* O "Desfazer" da pausa na distribuição (21/12): link no próprio aviso, sem caixa */
+.dwhub-aviso-flutuante-acao {
+	margin-left: var(--espaco-2);
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: var(--green-dark);
+	font: inherit;
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
 .dwhub-tela:has(.dwhub-aviso-flutuante) {
 	padding-bottom: 72px;
 }
@@ -5481,6 +5494,108 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 }
 
 /*
+ * A folha "Lead novo para você" (aUQW4, task 130.7): um diálogo preso ao pé da janela, com uma folga em volta. Só
+ * existe no celular (`useNoCelular`), por isso mora fora da media query. Os dados rolam; o tempo e os dois botões ficam.
+ */
+.dwhub-fundo-escurecido.dwhub-folha-do-envio-fundo {
+	align-items: flex-end;
+	padding: var(--espaco-2);
+	padding-bottom: max(var(--espaco-2), env(safe-area-inset-bottom));
+}
+
+.dwhub-dialogo.dwhub-folha-do-envio {
+	gap: var(--espaco-9);
+	width: 100%;
+	max-width: 520px;
+	max-height: 100%;
+	padding: var(--espaco-12);
+}
+
+.dwhub-folha-do-envio > * + * {
+	border-top: 0;
+}
+
+.dwhub-folha-do-envio > :not(.dwhub-folha-do-envio-dados) {
+	flex-shrink: 0;
+}
+
+.dwhub-folha-do-envio-titulo {
+	display: flex;
+	gap: var(--espaco-2);
+	align-items: center;
+	height: 36px;
+}
+
+.dwhub-folha-do-envio-titulo h2 {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--texto-9);
+	font-weight: 700;
+}
+
+.dwhub-folha-do-envio-prazo {
+	display: flex;
+	gap: var(--espaco-2);
+	align-items: center;
+	height: 48px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+/* algarismos de mesma largura: o texto ao lado não treme a cada segundo */
+.dwhub-folha-do-envio-prazo strong {
+	color: var(--green-dark);
+	font-size: var(--texto-16);
+	font-variant-numeric: tabular-nums;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.dwhub-folha-do-envio-dados {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-2);
+	min-height: 0;
+	margin: 0;
+	overflow-y: auto;
+	font-size: var(--texto-3);
+	line-height: 1.4;
+}
+
+.dwhub-folha-do-envio-dados > div {
+	display: flex;
+	gap: var(--espaco-8);
+}
+
+.dwhub-folha-do-envio-dados dt {
+	flex-shrink: 0;
+	width: 72px;
+	color: var(--text-secondary);
+}
+
+.dwhub-folha-do-envio-dados dd {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	color: var(--text-primary);
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.dwhub-folha-do-envio-acoes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-2);
+}
+
+/* com a folha aberta, os avisos sobem para o topo: no pé, cobririam o "Recusar" do lead seguinte */
+html:has(.dwhub-folha-do-envio-fundo:not([data-saindo]))
+:is(.dwhub-erro-flutuante, .dwhub-aviso-flutuante-lugar) {
+	top: calc(var(--espaco-16) + env(safe-area-inset-top));
+	bottom: auto;
+}
+
+/*
  * ==========================================================================================
  * Celular e telas estreitas (frente N2 da supertask de 29/09; anexo B, itens 10–14 e 65–69)
  * ==========================================================================================
@@ -7162,6 +7277,89 @@ html:has(.dwhub-fundo-escurecido) {
 		#000 calc(100% - var(--espaco-16)),
 		transparent
 	);
+}
+
+/*
+ * A distribuição automática (21/12), sem desenho no pen: o selo da barra do corretor (o Selo, como botão, com o menu do
+ * avatar) e o painel da equipe da gerente (as regras em lista de rótulo e valor). Só tokens: a régua compara quando o
+ * desenho existir.
+ */
+.dwhub-distribuicao {
+	position: relative;
+	z-index: 5;
+	display: flex;
+}
+
+.dwhub-distribuicao-selo {
+	border: 0;
+	font: inherit;
+	font-size: var(--texto-3);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.dwhub-distribuicao-menu {
+	min-width: 260px;
+}
+
+.dwhub-distribuicao-explicacao {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: var(--espaco-2) var(--espaco-4);
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	white-space: normal;
+}
+
+.dwhub-distribuicao-explicacao strong {
+	color: var(--navy);
+	font-size: var(--texto-4);
+}
+
+.dwhub-distribuicao-equipe {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-5);
+}
+
+.dwhub-distribuicao-marcados {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	font-weight: 600;
+}
+
+.dwhub-distribuicao-regras h3 {
+	margin: 0 0 var(--espaco-2);
+	color: var(--navy);
+	font-size: var(--texto-4);
+}
+
+.dwhub-distribuicao-regras dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: var(--espaco-2) var(--espaco-6);
+	margin: 0;
+}
+
+.dwhub-distribuicao-regras dt {
+	color: var(--text-muted);
+	font-size: var(--texto-1);
+	font-weight: 700;
+	text-transform: uppercase;
+}
+
+.dwhub-distribuicao-regras dd {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-distribuicao-regras p {
+	margin: var(--espaco-2) 0 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
 }
 
 /*

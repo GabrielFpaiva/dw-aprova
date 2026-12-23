@@ -27,6 +27,10 @@ export type DomainErrors =
 export type ApplicationErrors =
 	| 'LEAD_NAO_ENCONTRADO'
 	/**
+	 * A pausa da distribuição (21/12) de quem não recebe lead da distribuição: não é corretor, ou está inativo.
+	 */
+	| 'PESSOA_FORA_DO_RODIZIO'
+	/**
 	 * O lead não sai pela guarda de 12 meses (D-35): teve contato desde o limite, ganhou cliente, tem envio esperando aceite
 	 * ou pedido do titular em aberto. Na rotina é corrida perdida, não falha.
 	 */
@@ -53,8 +57,16 @@ export type ApplicationErrors =
 	| 'LEAD_FORA_DA_FILA'
 	/** O corretor escolhido já é o responsável: o envio não mudaria nada. */
 	| 'JA_E_O_RESPONSAVEL'
-	/** Há um envio do lead ainda dentro dos 5 minutos: um envio vivo por lead (decisão 6). */
+	/**
+	 * Há um envio da gerente ainda dentro dos 5 minutos: um envio vivo por lead (decisão 6). O da distribuição não
+	 * barra: a gerente tira o lead dela na hora (decisão de 22/12).
+	 */
 	| 'ENVIO_EM_ANDAMENTO'
+	/**
+	 * O aceite (ou a recusa) de um envio da distribuição que a gerente tirou do corretor ao mandar o lead à mão (decisão
+	 * de 22/12): o envio acabou ali, e o lead saiu da lista dele.
+	 */
+	| 'ENVIO_RETIRADO'
 	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
 	| 'CORRESPONDENTE_INVALIDO'
 	/**

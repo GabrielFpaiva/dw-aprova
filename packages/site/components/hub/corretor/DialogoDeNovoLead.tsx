@@ -52,7 +52,7 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			titulo="Novo lead"
 			subtitulo={
 				props.doGerente
-					? 'A pessoa entra na fila de leads, sem corretor, até você atribuir'
+					? 'A pessoa entra na fila de leads, sem corretor, até ser enviada a um corretor'
 					: 'A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato'
 			}
 			erro={props.erro}

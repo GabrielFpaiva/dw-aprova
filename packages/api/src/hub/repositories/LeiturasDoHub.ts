@@ -647,6 +647,8 @@ export interface LeadDoCorretorLido {
 export interface ListaDeLeadsDoCorretor {
 	/** Trecho do nome ou dígitos do CPF, como na A02. */
 	busca?: string
+	/** Só este lead (task 130.7). */
+	lead?: string
 	/** 10 por página, a partir de 1; sem ela, a primeira. */
 	pagina?: number
 	/** Só ordena a lista, pela entrada do lead; sem ela, o mais parado primeiro. */
@@ -1591,7 +1593,10 @@ export interface LeadsDoGerenteLidos {
 		 * (review da #189, `ENVIO_NA_LINHA`).
 		 */
 		envio: EnvioNaFilaDoGerente | null
-		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
+		/**
+		 * Sem envio da gerente aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). O da
+		 * distribuição não barra: enviar tira o lead dela na hora (decisão de 22/12).
+		 */
 		podeEnviar: boolean
 		/**
 		 * O que a gerente faz no lugar do corretor desde 21/12 (pedido da Jhulyenne), pela mesma régua da B02: o
@@ -1640,6 +1645,11 @@ export interface EnvioNaFilaDoGerente {
 	/** O nome do corretor para quem foi. */
 	corretor: string
 	expiraEm: Date
+	/**
+	 * O envio da distribuição automática (21/12): qual tentativa é e de quantas, para a A02 dizer "com Bruno · 3 min ·
+	 * 2 de 3". Nulo no envio da gerente.
+	 */
+	distribuicao: { tentativa: number; de: number } | null
 }
 
 /** Um envio aguardando o aceite do corretor (B02, task 63). */
@@ -1652,6 +1662,10 @@ export interface EnvioParaOCorretor {
 	/** O Gerente que enviou. */
 	enviadoPor: string
 	expiraEm: Date
+	/** O que a pessoa disse à Duda que procura (task 130.7). Sem renda nem restrição: ele ainda não aceitou. */
+	procura: string | null
+	/** O título do anúncio de onde ela veio (`anuncioDoEnvio`). */
+	anuncio: string | null
 }
 
 /** Um lead delegado ao correspondente para triar (task 62), no painel da C01. */

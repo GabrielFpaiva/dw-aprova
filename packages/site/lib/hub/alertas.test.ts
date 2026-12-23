@@ -22,7 +22,7 @@ describe('hub · G04', () => {
 describe('hub · G04 com a fase 1D', () => {
 	/** A 1D criou o aviso ao correspondente quando a sinalização atribui o processo a ele. */
 	it('tem o processo atribuído, depois dos da 1A', () => {
-		expect(TIPOS_DA_G04.at(-7)).toBe('PROCESSO_ATRIBUIDO')
+		expect(TIPOS_DA_G04.at(-10)).toBe('PROCESSO_ATRIBUIDO') // +4 com a ACAO_DA_GERENTE (#441) e os três da distribuição (#439)
 		expect(ALERTAS.PROCESSO_ATRIBUIDO).toEqual({
 			titulo: 'Processo atribuído',
 			detalhe: 'Um processo novo ficou com você',
@@ -33,7 +33,7 @@ describe('hub · G04 com a fase 1D', () => {
 describe('hub · G04 com a simulação por PDF', () => {
 	/** O corretor é avisado de cada simulação registrada; desligável como os outros. */
 	it('tem a simulação pronta, antes do lead enviado e do follow-up, como o enum da API', () => {
-		expect(TIPOS_DA_G04.at(-6)).toBe('SIMULACAO_PRONTA')
+		expect(TIPOS_DA_G04.at(-9)).toBe('SIMULACAO_PRONTA') // +4 com a ACAO_DA_GERENTE (#441) e os três da distribuição (#439)
 		expect(ALERTAS.SIMULACAO_PRONTA).toEqual({
 			titulo: 'Simulação pronta',
 			detalhe: 'O correspondente registrou a simulação de um cliente seu',
@@ -43,7 +43,7 @@ describe('hub · G04 com a simulação por PDF', () => {
 
 describe('hub · G04 com o envio do lead (task 63)', () => {
 	it('tem o lead enviado, antes do follow-up, como o enum da API', () => {
-		expect(TIPOS_DA_G04.at(-5)).toBe('LEAD_ENVIADO')
+		expect(TIPOS_DA_G04.at(-8)).toBe('LEAD_ENVIADO') // +4 com a ACAO_DA_GERENTE (#441) e os três da distribuição (#439)
 		expect(ALERTAS.LEAD_ENVIADO).toEqual({
 			titulo: 'Lead enviado',
 			detalhe:
@@ -86,19 +86,19 @@ describe('hub · G04 com a análise de crédito (task 65)', () => {
 describe('hub · G04 com o follow-up mensal (task 71)', () => {
 	it('tem o follow-up, no fim, como o enum da API', () => {
 		// depois dele só o formulário liberado (task 03), que veio depois no enum
-		expect(TIPOS_DA_G04.at(-4)).toBe('FOLLOW_UP')
+		expect(TIPOS_DA_G04.at(-7)).toBe('FOLLOW_UP') // +4 com a ACAO_DA_GERENTE (#441) e os três da distribuição (#439)
 		expect(ALERTAS.FOLLOW_UP.titulo).toBe('Follow-up mensal')
 	})
 
 	it('tem o formulário liberado (task 03), no fim, só para corretor e Gerente', () => {
-		expect(TIPOS_DA_G04.at(-3)).toBe('FORMULARIO_LIBERADO')
+		expect(TIPOS_DA_G04.at(-6)).toBe('FORMULARIO_LIBERADO') // +4 com a ACAO_DA_GERENTE (#441) e os três da distribuição (#439)
 		expect(tipoNaG04Do('FORMULARIO_LIBERADO', 'CORRETOR')).toBe(true)
 		expect(tipoNaG04Do('FORMULARIO_LIBERADO', 'CORRESPONDENTE')).toBe(false)
 	})
 
 	/** Task 98: a carteira de outro corretor que o Gerente passou; só o corretor a recebe. */
 	it('tem a carteira recebida, no fim, só para o corretor', () => {
-		expect(TIPOS_DA_G04.at(-2)).toBe('CARTEIRA_RECEBIDA')
+		expect(TIPOS_DA_G04.at(-5)).toBe('CARTEIRA_RECEBIDA') // +4 com a ACAO_DA_GERENTE (#441) e os três da distribuição (#439)
 		expect(ALERTAS.CARTEIRA_RECEBIDA.titulo).toBe('Carteira recebida')
 		expect(tipoNaG04Do('CARTEIRA_RECEBIDA', 'CORRETOR')).toBe(true)
 		expect(tipoNaG04Do('CARTEIRA_RECEBIDA', 'GERENTE')).toBe(false)
@@ -106,12 +106,24 @@ describe('hub · G04 com o follow-up mensal (task 71)', () => {
 	})
 
 	/** Pedido da Jhulyenne (21/12): a gerente fez no lugar, ou avançou ou voltou; vai ao corretor e ao correspondente. */
-	it('tem a ação da gerente, no fim, para o corretor e o correspondente', () => {
-		expect(TIPOS_DA_G04.at(-1)).toBe('ACAO_DA_GERENTE')
+	it('tem a ação da gerente, antes dos da distribuição, para o corretor e o correspondente', () => {
+		expect(TIPOS_DA_G04.at(-4)).toBe('ACAO_DA_GERENTE')
 		expect(ALERTAS.ACAO_DA_GERENTE.titulo).toBe('Ação da gerente')
 		expect(tipoNaG04Do('ACAO_DA_GERENTE', 'CORRETOR')).toBe(true)
 		expect(tipoNaG04Do('ACAO_DA_GERENTE', 'CORRESPONDENTE')).toBe(true)
 		expect(tipoNaG04Do('ACAO_DA_GERENTE', 'GERENTE')).toBe(false)
+	})
+
+	/** A distribuição automática: a cobrança ao corretor e à gerente; a devolução, só à gerente; a saída, ao corretor. */
+	it('tem os avisos da distribuição automática, no fim, para quem os recebe', () => {
+		expect(TIPOS_DA_G04.slice(-3)).toEqual(['LEAD_SEM_CONTATO', 'LEAD_DEVOLVIDO', 'DISTRIBUICAO_PAUSADA'])
+		expect(tipoNaG04Do('DISTRIBUICAO_PAUSADA', 'CORRETOR')).toBe(true)
+		expect(tipoNaG04Do('DISTRIBUICAO_PAUSADA', 'GERENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_SEM_CONTATO', 'CORRETOR')).toBe(true)
+		expect(tipoNaG04Do('LEAD_SEM_CONTATO', 'GERENTE')).toBe(true)
+		expect(tipoNaG04Do('LEAD_SEM_CONTATO', 'CORRESPONDENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_DEVOLVIDO', 'GERENTE')).toBe(true)
+		expect(tipoNaG04Do('LEAD_DEVOLVIDO', 'CORRETOR')).toBe(false)
 	})
 
 	/** Todo tipo desligável da API está na G04: o que faltasse aqui não teria interruptor. */

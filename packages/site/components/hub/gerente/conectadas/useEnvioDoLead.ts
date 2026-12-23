@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
 import { comecarAtividade } from '@/lib/hub/atividade'
 import {
+	avisoDaDistribuicao,
 	avisoDoEnvio,
 	avisoDoEnvioASi,
 	type CorretorParaEnviar,
@@ -154,6 +155,7 @@ export function useEnvioDoLead<L extends LinhaDoEnvio>({
 				: 'Ninguém mais na equipe pode receber o lead.',
 			enviando,
 			erro: envio.erro,
+			aviso: avisoDaDistribuicao(doEnvio.envio, agora),
 			aoBuscar: busca =>
 				setEnvio(atual => (atual ? { ...atual, busca, escolhido: null, erro: undefined } : atual)),
 			aoEscolher: id => setEnvio(atual => (atual ? { ...atual, escolhido: id, erro: undefined } : atual)),

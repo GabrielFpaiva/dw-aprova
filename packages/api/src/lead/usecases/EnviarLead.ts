@@ -5,7 +5,7 @@ import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { EnvioDoLead } from '@lead/entities'
 import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EnvioDoLeadRepository, LeadRepository } from '@lead/repositories'
+import { DistribuicaoRepository, EnvioDoLeadRepository, LeadRepository } from '@lead/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
@@ -15,6 +15,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { assumirOLead } from './assumirOLead'
+import { retirarEnvioDaDistribuicao } from './envioRetirado'
 import { garantirNaFilaDoGerente } from './filaDoGerente'
 
 export const EnviarLeadInputSchema = z.object({
@@ -44,7 +45,8 @@ export const EnviarLeadOutputSchema = z.object({
  * desativação ao mesmo tempo não deixa o envio com conta inativa, como na `EscolherCorrespondente` — e o
  * lead com `FOR UPDATE`, que serializa dois Gerentes enviando o mesmo lead: o segundo vê o envio do
  * primeiro e recebe `ENVIO_EM_ANDAMENTO`. "Um envio vivo por lead" depende do relógio e não cabe num
- * índice; é esta trava que garante.
+ * índice; é esta trava que garante. O envio vivo da distribuição automática não barra: ela tira o lead da
+ * distribuição na hora (decisão de 22/12, review da #439, `retirarEnvioDaDistribuicao`).
  *
  * A gerente que vende (task 118, D-2) envia o lead a si mesma: o envio nasce aceito e os efeitos do aceite
  * (`assumirOLead`) acontecem nesta transação, com as travas do `AceitarLead` (o cliente com `travarSemChave`
@@ -66,6 +68,7 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 		private readonly clientes: ClienteRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly carteira: CarteiraDoCorretor,
+		private readonly distribuicao: DistribuicaoRepository,
 	) {
 		super()
 	}
@@ -117,7 +120,15 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 			 */
 			const agora = new Date()
 			const ultimo = await this.envios.ultimoDoLead(lead.id.value, tx)
-			if (ultimo?.aguardando(agora)) throw new BaseError<ApplicationErrors>('ENVIO_EM_ANDAMENTO')
+			/**
+			 * O envio vivo: o da gerente barra (`ENVIO_EM_ANDAMENTO`, a regra de sempre); o da distribuição, ela tira na
+			 * hora (decisão de 22/12, review da #439).
+			 */
+			if (ultimo?.aguardando(agora) && !ultimo.automatico)
+				throw new BaseError<ApplicationErrors>('ENVIO_EM_ANDAMENTO')
+			const retirado = ultimo?.aguardando(agora)
+				? await retirarEnvioDaDistribuicao(ultimo, agora, this.envios, tx)
+				: null
 
 			const envio = paraSiMesma
 				? EnvioDoLead.assumir({ leadId: lead.id.value, gerenteId: input.corretorId, agora })
@@ -128,6 +139,11 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 						agora,
 					})
 			await this.envios.insert(envio, tx)
+			/**
+			 * O envio dela tira o lead da distribuição na hora (decisão de 22/12): a passada seguinte o encerraria como
+			 * `MANUAL` de qualquer jeito, e assim nenhuma passada no meio o manda a mais alguém.
+			 */
+			await this.distribuicao.encerrar(lead.id.value, 'MANUAL', null, agora, tx)
 			const assumido = paraSiMesma
 				? await assumirOLead(lead, clienteId, input.corretorId, this.carteira, this.leads, tx)
 				: null
@@ -142,6 +158,7 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 					corretorNome: destino.nome,
 					expiraEm: envio.expiraEm.toISOString(),
 					...(assumido ? { aceitoNaHora: true, deId: assumido.deId } : {}),
+					...(retirado ? { retirado } : {}),
 				},
 			})
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	agoraPeloServidor,
+	avisoDaDistribuicao,
 	avisoDoEnvio,
 	avisoDoEnvioASi,
 	avisoDoLote,
@@ -18,6 +19,7 @@ import {
 	notaDoEnvio,
 	podeEnviarAgora,
 	prazoRestante,
+	respostaEncerraOEnvio,
 	rotuloDoEnvio,
 	seloDoEnvio,
 	semResultadoDaBusca,
@@ -55,6 +57,19 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(seloDoEnvio(longo, AGORA)?.apoio).toBe('Não alterar notificação • 5 min')
 		})
 
+		it('o envio da distribuição automática diz com quem está, quanto falta e a tentativa (21/12)', () => {
+			const daDistribuicao = { ...aguardando, distribuicao: { tentativa: 2, de: 3 } }
+			const selo = seloDoEnvio(daDistribuicao, AGORA)
+			expect(selo).toEqual({
+				rotulo: 'Com Rafael Lima',
+				apoio: 'Não alterar notificação • 1 min · 2 de 3',
+				tom: 'warn',
+			})
+			// a linha da A02 junta o rótulo e o que vem depois do ponto: "Com Rafael Lima · 1 min · 2 de 3"
+			expect(selo?.apoio.split(' • ').at(-1)).toBe('1 min · 2 de 3')
+			expect(seloDoEnvio({ ...aguardando, distribuicao: null }, AGORA)?.rotulo).toBe('Aguardando Rafael Lima')
+		})
+
 		it('sem selo quando o prazo passou na tela, no recusado, no expirado e sem envio', () => {
 			expect(seloDoEnvio(aguardando, depois(60_000))).toBeNull()
 			expect(seloDoEnvio({ ...aguardando, situacao: 'RECUSADO' }, AGORA)).toBeNull()
@@ -76,6 +91,17 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(podeEnviarAgora({ podeEnviar: true, envio: null }, AGORA)).toBe(true)
 			expect(podeEnviarAgora({ podeEnviar: false, envio: aguardando }, AGORA)).toBe(false)
 			expect(podeEnviarAgora({ podeEnviar: false, envio: aguardando }, depois(60_000))).toBe(true)
+		})
+
+		it('o lead com o corretor da distribuição avisa que enviar tira o lead dele (review da #439)', () => {
+			const daDistribuicao = { ...aguardando, distribuicao: { tentativa: 2, de: 3 } }
+			expect(avisoDaDistribuicao(daDistribuicao, AGORA)).toBe(
+				`Este lead está com ${aguardando.corretor} pela distribuição automática. Enviar agora tira o lead dele e encerra a distribuição deste lead.`,
+			)
+			expect(avisoDaDistribuicao(aguardando, AGORA)).toBeNull()
+			expect(avisoDaDistribuicao({ ...daDistribuicao, distribuicao: null }, AGORA)).toBeNull()
+			expect(avisoDaDistribuicao(daDistribuicao, depois(60_000))).toBeNull()
+			expect(avisoDaDistribuicao(null, AGORA)).toBeNull()
 		})
 
 		it('o rótulo é "Enviar" sem responsável e "Redistribuir" com', () => {
@@ -238,9 +264,19 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(prazoRestante(depois(-1), AGORA)).toBe('expirou')
 		})
 
+		it('a recusa do envio que acabou não deixa tentar de novo; a falha da rede e o 500 deixam (task 130.7)', () => {
+			expect(respostaEncerraOEnvio(erro('ENVIO_EXPIRADO'))).toBe(true)
+			expect(respostaEncerraOEnvio(erro('ENVIO_JA_RESPONDIDO'))).toBe(true)
+			expect(respostaEncerraOEnvio(erro('ERRO_INTERNO'))).toBe(false)
+			expect(respostaEncerraOEnvio(new TypeError('Failed to fetch'))).toBe(false)
+		})
+
 		it('as recusas do aceite e da recusa têm texto próprio', () => {
 			expect(mensagemDaResposta(erro('ENVIO_EXPIRADO'))).toBe(
-				'O prazo de 5 minutos deste envio acabou, e o lead voltou ao Gerente.',
+				'O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.',
+			)
+			expect(mensagemDaResposta(erro('ENVIO_RETIRADO'))).toBe(
+				'A gerente tirou este lead da distribuição e o enviou a outra pessoa. Ele saiu da sua lista.',
 			)
 			expect(mensagemDaResposta(erro('ENVIO_JA_RESPONDIDO'))).toBe('Este envio já foi respondido.')
 			expect(mensagemDaResposta(erro('ENVIO_NAO_ENCONTRADO'))).toBe('Este envio não está mais com você.')

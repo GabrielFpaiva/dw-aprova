@@ -414,7 +414,7 @@ export function NovoCliente(props: NovoClienteProps) {
 							? [
 									{
 										titulo: 'Entra na fila de leads',
-										detalhe: 'Sem corretor, até você atribuir',
+										detalhe: 'Sem corretor, até ser enviada a um corretor',
 										selo: ['info-neutro', 'Automático'],
 									} satisfies Passo,
 								]

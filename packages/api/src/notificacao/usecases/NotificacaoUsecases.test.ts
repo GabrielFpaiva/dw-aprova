@@ -228,7 +228,7 @@ describe('notificação · central e preferências', () => {
 
 			expect(saida.frequencia).toBe('NA_HORA')
 			expect(Object.values(saida.emailPorTipo).every(Boolean)).toBe(true)
-			expect(Object.keys(saida.emailPorTipo)).toHaveLength(17) // com SIMULACAO_PRONTA (simulação por PDF), LEAD_ENVIADO (task 63), FOLLOW_UP (task 71), FORMULARIO_LIBERADO (task 03), CARTEIRA_RECEBIDA (task 98) e ACAO_DA_GERENTE (21/12)
+			expect(Object.keys(saida.emailPorTipo)).toHaveLength(20) // com SIMULACAO_PRONTA (simulação por PDF), LEAD_ENVIADO (task 63), FOLLOW_UP (task 71), FORMULARIO_LIBERADO (task 03), CARTEIRA_RECEBIDA (task 98), ACAO_DA_GERENTE (21/12), LEAD_SEM_CONTATO, LEAD_DEVOLVIDO e DISTRIBUICAO_PAUSADA (distribuição automática)
 		})
 
 		it('editar grava os tipos desligados, audita, e a leitura devolve o que foi salvo', async () => {

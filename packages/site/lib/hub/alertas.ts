@@ -23,6 +23,9 @@ export const TIPOS_DA_G04 = [
 	'FORMULARIO_LIBERADO',
 	'CARTEIRA_RECEBIDA',
 	'ACAO_DA_GERENTE',
+	'LEAD_SEM_CONTATO',
+	'LEAD_DEVOLVIDO',
+	'DISTRIBUICAO_PAUSADA',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -100,6 +103,20 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Ação da gerente',
 		detalhe: 'A gerente fez uma etapa sua, ou avançou ou voltou a etapa de um caso seu, com o motivo',
 	},
+	/** A distribuição automática (08/12/2026, refeita em 21/12): fora do pen, como o follow-up. */
+	LEAD_SEM_CONTATO: {
+		titulo: 'Lead sem primeiro contato',
+		detalhe:
+			'Um lead da distribuição automática foi aceito e o contato ainda não foi registrado; sempre na hora',
+	},
+	LEAD_DEVOLVIDO: {
+		titulo: 'Lead devolvido pela distribuição',
+		detalhe: 'Ninguém aceitou ou ninguém estava disponível, e o lead voltou para você; sempre na hora',
+	},
+	DISTRIBUICAO_PAUSADA: {
+		titulo: 'Saída da distribuição',
+		detalhe: 'Você deixou de responder leads seguidos e saiu da distribuição; sempre na hora',
+	},
 }
 
 /**
@@ -116,6 +133,11 @@ const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	CARTEIRA_RECEBIDA: ['CORRETOR'],
 	// o corretor e o correspondente do caso que a gerente tocou (21/12)
 	ACAO_DA_GERENTE: ['CORRETOR', 'CORRESPONDENTE'],
+	// a distribuição automática (08/12/2026): a cobrança ao corretor e o aviso à gerente; a devolução, só à gerente; a
+	// saída por falta de resposta, só ao corretor
+	LEAD_SEM_CONTATO: ['CORRETOR', 'GERENTE'],
+	LEAD_DEVOLVIDO: ['GERENTE'],
+	DISTRIBUICAO_PAUSADA: ['CORRETOR'],
 }
 
 /**

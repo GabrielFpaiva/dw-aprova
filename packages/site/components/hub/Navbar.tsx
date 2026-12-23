@@ -35,6 +35,7 @@ import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AreasDoPapel } from './areasDoPapel'
 import { BotaoFlutuante } from './BotaoFlutuante'
 import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
+import { SeloDaDistribuicaoConectada } from './corretor/conectadas/SeloDaDistribuicaoConectada'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 import { Sino, SinoConectado } from './SinoDeNotificacoes'
 
@@ -475,6 +476,10 @@ export function Navbar({
 						>
 							<X size={20} />
 						</button>
+					) : null}
+					{papel === 'CORRETOR' && perfil && !perfil.noModoCorretor ? (
+						// a distribuição automática (21/12): o selo fixo de quem recebe leads, ao lado do sino
+						<SeloDaDistribuicaoConectada id={perfil.id} />
 					) : null}
 					{notificacoes ? (
 						<Sino naoLidas={notificacoes.naoLidas} aoAbrir={() => setGavetaAberta(false)} />

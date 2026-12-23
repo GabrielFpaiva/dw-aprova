@@ -268,14 +268,14 @@ test.describe('Hub · G02 central de notificações', () => {
 		expect(pedidos.map(p => p.url)).toContain('/notificacoes?limite=50')
 	})
 
-	/** O lead enviado tem 5 minutos: o clique leva à B02, onde o "Aceitar" é o primeiro bloco. */
-	test('clicar no lead enviado marca como lido e leva à fila de leads', async ({ page }) => {
+	/** O lead enviado tem 5 minutos: o clique leva à B02 com ele no endereço (130.7: no celular abre a folha dele). */
+	test('clicar no lead enviado marca como lido e leva àquele lead na B02', async ({ page }) => {
 		const pedidos = await montarApi(page, 'CORRETOR', DO_CORRETOR)
 		await entrar(page)
 		await sino(page).click()
 
 		await linha(page, 'Lead enviado a você').getByRole('link').click()
-		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		await expect(page).toHaveURL(/\/dwhub\/leads\?lead=11111111-1111-4111-8111-111111111111$/)
 		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/a1/lida' })
 	})
 
