@@ -17,7 +17,7 @@ import {
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, notInArray, type SQL } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
@@ -27,6 +27,7 @@ import {
 	juntar,
 	listarCampos,
 	motivoDoFollowUp,
+	nomeDaEtapa,
 	rotuloDocumento,
 	rotuloSolicitacao,
 	tituloDoRetorno,
@@ -39,6 +40,8 @@ export interface AutorDoEvento {
 	nome: string | null
 	/** A gerente que agiu no modo corretor (task 118, passo 3; `papelReal` do contexto). */
 	noModoCorretor?: true
+	/** O papel com que agiu, como a auditoria gravou (`autor_papel`); nulo fora de usuário. */
+	papel?: string | null
 }
 
 /** O que uma ação avisa, e a quem. Tirar o autor e os inativos é da derivação, não da regra. */
@@ -350,23 +353,51 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 		alvo: daNegociacao,
 	}
 	if (!financeiroId) return doCorretor
-	/**
-	 * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
-	 * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
-	 * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
-	 * e-mail leva à fila (`caminhoNoHub`). Vem antes do aviso do corretor: com o corretor inativo e sem
-	 * financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
-	 */
-	return [
-		{
-			tipo: 'RETORNO_DA_CAIXA',
-			titulo: 'Venda pronta para o financeiro',
-			descricao,
-			destinatarios: await financeirosOuGerentes(tx),
-			alvo: { entidade: 'financeiro', entidadeId: financeiroId },
-		},
-		doCorretor,
-	]
+	return [await vendaProntaParaOFinanceiro(financeiroId, descricao, tx), doCorretor]
+}
+
+/**
+ * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
+ * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
+ * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
+ * e-mail leva à fila (`caminhoNoHub`). No retorno do banco, vem antes do aviso do corretor: com o corretor
+ * inativo e sem financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
+ */
+async function vendaProntaParaOFinanceiro(
+	financeiroId: string,
+	descricao: string,
+	tx: Transaction,
+): Promise<Aviso> {
+	return {
+		tipo: 'RETORNO_DA_CAIXA',
+		titulo: 'Venda pronta para o financeiro',
+		descricao,
+		destinatarios: await financeirosOuGerentes(tx),
+		alvo: { entidade: 'financeiro', entidadeId: financeiroId },
+	}
+}
+
+/**
+ * A conformidade do "Avançar para…" da gerente (21/12) abre o financeiro como o retorno do banco, e avisa quem o
+ * registra do mesmo jeito (revisão antes da PR: o financeiro aberto pelo forçar ficava sem aviso). O corretor e o
+ * correspondente já recebem o aviso da gerente (`avisoDaGerente`). Só o evento do processo leva `financeiroId`,
+ * inclusive o do processo que o forçar da negociação levou junto (`pelaNegociacao`).
+ */
+const financeiroPeloForcar: Regra = async (evento, _autor, tx) => {
+	const { entidade, financeiroId } = evento.dados as { entidade: string; financeiroId?: string }
+	if (entidade !== 'processo_caixa' || !financeiroId) return null
+	const [linha] = await tx
+		.select({
+			unidadeId: negociacao.unidadeId,
+			empreendimentoId: negociacao.empreendimentoId,
+			preferenciaAndar: negociacao.preferenciaAndar,
+		})
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+	const descricao = juntar(await nomeDoCliente(evento.clienteId, tx), await alvoDescrito(linha, tx))
+	return vendaProntaParaOFinanceiro(financeiroId, descricao, tx)
 }
 
 /** Quem registra o financeiro: o papel financeiro, ativo; sem nenhum, os Gerentes. */
@@ -638,7 +669,7 @@ const formularioLiberado: Regra = async (evento, _autor, tx) => {
  * pediria migration de enum e uma linha a mais na G04 (a mesma escolha do `documentoDevolvido`).
  * Correspondente ausente ou inativo passa o aviso aos Gerentes.
  */
-const assinadoPeloCorretor: Regra = async (evento, _autor, tx) => {
+const assinadoPeloCorretor: Regra = async (evento, autor, tx) => {
 	if ((evento.dados as { comArquivo?: boolean }).comArquivo !== true) return null
 	const [linha] = await tx
 		.select({ correspondenteId: negociacao.correspondenteId })
@@ -650,7 +681,7 @@ const assinadoPeloCorretor: Regra = async (evento, _autor, tx) => {
 	return {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Formulário assinado recebido',
-		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · o corretor anexou o PDF assinado`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${autor.papel === Papel.GERENTE ? 'a gerente' : 'o corretor'} anexou o PDF assinado`,
 		destinatarios: await responsavelOuGerentes(linha.correspondenteId, tx),
 	}
 }
@@ -1088,6 +1119,196 @@ const comAvisoDasOrfas =
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
+/**
+ * O que a gerente faz no lugar do corretor ou do correspondente (pedido da Jhulyenne, 21/12), como o aviso conta:
+ * "<nome> <rótulo>". As ações de pedir URL de envio (`iniciar_*`) não entram: o registro que as segue é que avisa. O
+ * retorno do banco conta qual foi (revisão da #441: a inconformidade chegava como "registrou a conformidade").
+ */
+const FEITO_NO_LUGAR: Partial<Record<AcaoAuditada, string | ((dados: Record<string, unknown>) => string)>> = {
+	abrir_processo_caixa: 'abriu o processo de financiamento',
+	liberar_formulario: 'liberou o formulário para assinatura',
+	refazer_simulacao: 'refez a simulação',
+	registrar_simulacao: 'registrou uma simulação',
+	registrar_envio_a_caixa: 'registrou o envio ao banco',
+	registrar_protocolo_do_envio: 'registrou o protocolo do envio ao banco',
+	avancar_etapa_bancaria: 'avançou a etapa bancária',
+	registrar_retorno: dados =>
+		dados.tipoRetorno === 'INCONFORMIDADE'
+			? 'registrou que o processo não está em conformidade'
+			: 'registrou a conformidade',
+	resolver_pendencia: 'marcou a correção como feita',
+	registrar_aceite_da_simulacao: 'registrou o aceite da simulação',
+	registrar_entrevista_da_renda_informal: 'registrou a entrevista da renda informal',
+	registrar_assinado_recebido: 'registrou o formulário assinado',
+	registrar_contrato_assinado: 'registrou o contrato assinado',
+	aprovar_documento: 'aprovou um documento',
+	devolver_documento: 'devolveu um documento',
+	abrir_lead: 'abriu o lead',
+	registrar_contato: 'registrou o contato do lead',
+	encerrar_sem_possibilidade: 'encerrou o lead sem possibilidade',
+	liberar_continuacao: 'liberou a continuação do lead',
+}
+
+/** O corretor e o correspondente do caso: os dois que a gerente substitui. Nulo quem o caso não tem. */
+export interface EnvolvidosDoCaso {
+	corretor: string | null
+	correspondente: string | null
+}
+
+/** Onde o caso está: a entidade do evento (ou da tela) e o cliente. */
+export interface OndeEstaOCaso {
+	entidade: string
+	entidadeId: string
+	clienteId: string | null
+}
+
+const NINGUEM: EnvolvidosDoCaso = { corretor: null, correspondente: null }
+
+/** O corretor e o correspondente do caso, pela entidade: os dois que a gerente substituiu. */
+async function envolvidosDoCaso(onde: OndeEstaOCaso, tx: Transaction): Promise<EnvolvidosDoCaso> {
+	const daNegociacao = async (condicao: SQL | undefined): Promise<EnvolvidosDoCaso | null> => {
+		const [n] = await tx
+			.select({ corretor: negociacao.corretorId, correspondente: negociacao.correspondenteId })
+			.from(negociacao)
+			.where(condicao)
+			.limit(1)
+		return n ?? null
+	}
+	const doCliente = async (clienteId: string | null): Promise<EnvolvidosDoCaso> => {
+		if (!clienteId) return NINGUEM
+		const viva = await daNegociacao(
+			and(eq(negociacao.clienteId, clienteId), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])),
+		)
+		if (viva) return viva
+		const [c] = await tx
+			.select({ corretorId: cliente.corretorId })
+			.from(cliente)
+			.where(eq(cliente.id, clienteId))
+		return { corretor: c?.corretorId ?? null, correspondente: null }
+	}
+	switch (onde.entidade) {
+		case 'processo_caixa': {
+			const [p] = await tx
+				.select({ negociacaoId: processoCaixa.negociacaoId })
+				.from(processoCaixa)
+				.where(eq(processoCaixa.id, onde.entidadeId))
+			return (p && (await daNegociacao(eq(negociacao.id, p.negociacaoId)))) || NINGUEM
+		}
+		case 'negociacao':
+			return (await daNegociacao(eq(negociacao.id, onde.entidadeId))) ?? NINGUEM
+		case 'documento': {
+			const [d] = await tx
+				.select({ negociacaoId: documento.negociacaoId, clienteId: documento.clienteId })
+				.from(documento)
+				.where(eq(documento.id, onde.entidadeId))
+			return d?.negociacaoId
+				? ((await daNegociacao(eq(negociacao.id, d.negociacaoId))) ?? NINGUEM)
+				: doCliente(d?.clienteId ?? null)
+		}
+		case 'lead': {
+			const [l] = await tx
+				.select({ responsavelId: lead.responsavelId, clienteId: lead.clienteId })
+				.from(lead)
+				.where(eq(lead.id, onde.entidadeId))
+			return l?.responsavelId
+				? { corretor: l.responsavelId, correspondente: null }
+				: doCliente(l?.clienteId ?? null)
+		}
+		default:
+			return doCliente(onde.clienteId)
+	}
+}
+
+/**
+ * Quem o aviso da gerente alcança de fato, pelo papel no caso: os envolvidos ativos, menos ela (quem age não é
+ * avisado). É a conta da derivação, e as telas a leem para dizer só quem é avisado (revisão da #441: o diálogo dizia
+ * "o corretor e o correspondente" num processo sem correspondente).
+ */
+export async function avisadosPelaGerente(
+	onde: OndeEstaOCaso,
+	autorId: string,
+	tx: Transaction,
+): Promise<('CORRETOR' | 'CORRESPONDENTE')[]> {
+	const envolvidos = await envolvidosDoCaso(onde, tx)
+	const ids = [envolvidos.corretor, envolvidos.correspondente].filter(
+		(id): id is string => id !== null && id !== autorId,
+	)
+	if (ids.length === 0) return []
+	const ativos = new Set(
+		(
+			await tx
+				.select({ id: usuario.id })
+				.from(usuario)
+				.where(and(inArray(usuario.id, ids), eq(usuario.ativo, true)))
+		).map(u => u.id),
+	)
+	return [
+		...(envolvidos.corretor && envolvidos.corretor !== autorId && ativos.has(envolvidos.corretor)
+			? (['CORRETOR'] as const)
+			: []),
+		...(envolvidos.correspondente &&
+		envolvidos.correspondente !== autorId &&
+		ativos.has(envolvidos.correspondente)
+			? (['CORRESPONDENTE'] as const)
+			: []),
+	]
+}
+
+const idsDos = (envolvidos: EnvolvidosDoCaso): string[] =>
+	[envolvidos.corretor, envolvidos.correspondente].filter((id): id is string => id !== null)
+
+/**
+ * O aviso de que a gerente fez algo que era do corretor ou do correspondente do caso (pedido da Jhulyenne, 21/12):
+ * uma ação no lugar deles (`FEITO_NO_LUGAR`) ou o "Avançar para…"/"Voltar para…" (`forcar_etapa`, com o motivo). Os
+ * dois são avisados (decisão do Cauet). Vale só para a gerente no papel dela: no modo corretor ela age como
+ * corretora da própria carteira. O processo que o forçar da negociação levou junto (`pelaNegociacao`) não avisa de
+ * novo: o evento da negociação já avisa.
+ *
+ * Vem depois das regras da ação (`derivarNotificacoes`, revisão da #441): quem já recebe o aviso próprio da ação (a
+ * inconformidade, o documento devolvido com o motivo) fica com ele, com o tipo, o texto e o destino de sempre; este
+ * vai só a quem a ação não avisaria.
+ */
+export async function avisoDaGerente(
+	evento: EventoPendente,
+	autor: AutorDoEvento,
+	tx: Transaction,
+): Promise<Aviso | null> {
+	if (autor.tipo !== 'USUARIO' || autor.noModoCorretor || papelVigente(autor.papel) !== Papel.GERENTE)
+		return null
+	const quem = autor.nome ?? 'A gerente'
+	if (evento.acao === 'forcar_etapa') {
+		const dados = evento.dados as {
+			de: string
+			para: string
+			direcao: string
+			motivo: string
+			pelaNegociacao?: true
+		}
+		if (dados.pelaNegociacao) return null
+		const destinatarios = idsDos(await envolvidosDoCaso(evento, tx))
+		if (destinatarios.length === 0) return null
+		const motivo = dados.motivo.length > 140 ? `${dados.motivo.slice(0, 139)}…` : dados.motivo
+		return {
+			tipo: 'ACAO_DA_GERENTE',
+			titulo: dados.direcao === 'VOLTAR' ? `${quem} voltou uma etapa` : `${quem} avançou uma etapa`,
+			descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${nomeDaEtapa(dados.de)} → ${nomeDaEtapa(dados.para)} · ${motivo}`,
+			destinatarios,
+		}
+	}
+	const rotulo = FEITO_NO_LUGAR[evento.acao as AcaoAuditada]
+	if (!rotulo) return null
+	// o processo que o "Avançar para…" da negociação abriu: o evento do forçar avisa, com o motivo
+	if ((evento.dados as { peloForcar?: true }).peloForcar) return null
+	const destinatarios = idsDos(await envolvidosDoCaso(evento, tx))
+	if (destinatarios.length === 0) return null
+	return {
+		tipo: 'ACAO_DA_GERENTE',
+		titulo: `${quem} ${typeof rotulo === 'function' ? rotulo(evento.dados as Record<string, unknown>) : rotulo}`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · feito pela gerente, no lugar do responsável`,
+		destinatarios,
+	}
+}
+
 export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
@@ -1106,6 +1327,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	pedir_documento_personalizado: documentoPedido,
 	// o anexo do personalizado confirma pelo `confirmar_anexo` de sempre, que já avisa o correspondente
 	registrar_retorno: retornoDaCaixa,
+	forcar_etapa: financeiroPeloForcar,
 	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,
 	liberar_formulario: formularioLiberado,

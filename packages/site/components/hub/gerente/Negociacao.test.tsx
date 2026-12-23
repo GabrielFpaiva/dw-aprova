@@ -120,3 +120,23 @@ describe('hub · A06 manter a venda', () => {
 		expect(html).not.toContain('quer desistir:')
 	})
 })
+
+/**
+ * Segunda revisão da #441: a A06 era só leitura, sem o "Corrigido". Com a correção aberta no processo, o contrato sai do
+ * "Avançar para…" (a API o recusaria), a tela diz por quê e oferece o "Corrigido" no lugar do corretor.
+ */
+describe('hub · A06 com a correção aberta no processo', () => {
+	it('diz por que o contrato não está no "Avançar para…" e oferece o "Corrigido"', () => {
+		const base = Padrao.args as Props
+		const html = renderToStaticMarkup(
+			<Negociacao
+				{...base}
+				correcaoAberta={{ texto: 'Há correção aberta com o corretor.', aoMarcarCorrigido: () => {} }}
+			/>,
+		)
+		expect(html).toContain('Há correção aberta com o corretor.')
+		expect(html).toContain('>Corrigido<')
+		const sem = renderToStaticMarkup(<Negociacao {...base} />)
+		expect(sem).not.toContain('>Corrigido<')
+	})
+})

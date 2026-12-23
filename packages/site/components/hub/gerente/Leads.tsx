@@ -124,6 +124,16 @@ export interface LeadNaFilaDoGerente {
 	 * string vazia é uma delegação viva (`acoesDaLinhaDoLead`).
 	 */
 	delegadaA?: string | null
+	/**
+	 * A etapa de agora veio do "Avançar para…" da gerente (21/12), sem contato registrado depois: feita por fora,
+	 * registrada por ela. Sai ao lado do selo do estado.
+	 */
+	porFora?: boolean
+	/**
+	 * O que a gerente faz nesta linha no lugar do corretor e o forçar de etapa (21/12): o contato, o "Liberar", o
+	 * "Sem possibilidade", o "Avançar para…" e o "Voltar para…". Vão ao ⋯, depois das ações da fila.
+	 */
+	itensDaGerente?: ItemDoMenu[]
 }
 
 /** Uma dimensão da barra: o que a URL escolheu (e a leitura aplicou) e as opções, sem a de "todas". */
@@ -481,7 +491,10 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 		acoes: acoesDaLinhaDoLead(lead, !!props.triagem),
 		urgencia: urgenciaDoLead(lead.vencendoOPrazo, props.prazoDeContatoDias),
 	}))
-	const comAcoes = linhas.some(({ acoes }) => acoes.principal !== null || acoes.menu.length > 0)
+	const comAcoes = linhas.some(
+		({ lead, acoes }) =>
+			acoes.principal !== null || acoes.menu.length > 0 || (lead.itensDaGerente?.length ?? 0) > 0,
+	)
 	const focoDeRetorno = () => regiao.current
 
 	function marcar(id: string) {
@@ -641,6 +654,15 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 									<span key="estado" className="dwhub-celula-em-duas-linhas">
 										<span>
 											<Selo tom={ESTADO[lead.estado].tom}>{ESTADO[lead.estado].rotulo}</Selo>
+											{lead.porFora ? (
+												<span
+													className="dwhub-triagem-vazia"
+													data-slot="por-fora"
+													title="Etapa feita por fora, registrada pela gerente"
+												>
+													{' · feito por fora'}
+												</span>
+											) : null}
 										</span>
 										<TriagemEmTexto lead={lead} />
 									</span>,
@@ -687,10 +709,13 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 															props={props}
 														/>
 													) : null}
-													{acoes.menu.length > 0 ? (
+													{acoes.menu.length > 0 || (lead.itensDaGerente?.length ?? 0) > 0 ? (
 														<MenuDaLinha
 															nome={lead.nome}
-															itens={itensDoMenu(acoes.menu, lead, props)}
+															itens={[
+																...itensDoMenu(acoes.menu, lead, props),
+																...(lead.itensDaGerente ?? []),
+															]}
 															focoDeRetorno={focoDeRetorno}
 														/>
 													) : null}

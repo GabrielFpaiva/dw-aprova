@@ -808,3 +808,46 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		expect(destinoDoEvento({ entidade: 'regra_operacional', entidadeId: 'unica' })).toBeNull()
 	})
 })
+
+/** O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12). */
+describe('hub · o forçar de etapa na trilha', () => {
+	it('o avanço diz o motivo, o de → para, as puladas e a segunda leva por fora, sem repetir a etapa', () => {
+		const e = evento(
+			'forcar_etapa',
+			{
+				entidade: 'processo_caixa',
+				de: 'DOCUMENTOS_RECEBIDOS',
+				para: 'DOCUMENTACAO_ENVIADA',
+				direcao: 'AVANCAR',
+				puladas: ['ANALISE_CREDITO', 'SIMULACAO', 'AGUARDANDO_ASSINATURA'],
+				desfeitos: [],
+				motivo: 'Feito por fora',
+				etapa: 'DOCUMENTACAO_ENVIADA',
+				semSegundaLeva: true,
+			},
+			'Ana',
+			'processo_caixa',
+		)
+		expect(leituraDaAcao(e.acao, e.dados).titulo).toBe('Etapa avançada pela gerente')
+		expect(alvoDoEvento(e)).toBe(
+			'Ana · Feito por fora · Documentos → Enviado · 3 etapas feitas por fora · documentos conferidos por fora',
+		)
+	})
+
+	it('a volta troca o título e conta os marcos desfeitos', () => {
+		const dados = {
+			entidade: 'processo_caixa',
+			de: 'EM_ANALISE',
+			para: 'SIMULACAO',
+			direcao: 'VOLTAR',
+			puladas: ['AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA'],
+			desfeitos: ['ACEITE', 'ENVIO'],
+			motivo: 'Banco mudou',
+			etapa: 'SIMULACAO',
+		}
+		expect(leituraDaAcao('forcar_etapa', dados).titulo).toBe('Etapa voltada pela gerente')
+		expect(alvoDoEvento(evento('forcar_etapa', dados, null, 'processo_caixa'))).toBe(
+			'Banco mudou · Em análise → Simulação · 2 marcos desfeitos',
+		)
+	})
+})

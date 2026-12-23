@@ -9,6 +9,8 @@ import { preAprovacaoPendenteSql } from '@negociacao/objects/exigirCreditoLibera
 import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
+import { avisadosPelaGerente } from '@shared/notificacao/regras'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import {
@@ -40,6 +42,7 @@ import {
 	type ClienteNaCarteiraLido,
 	type CreditoNaCarteira,
 	type DesempenhoDosCorretoresLido,
+	type DestinosDoForcarLidos,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoPedidoLido,
@@ -330,6 +333,9 @@ const lista = (etapas: readonly string[]) =>
 		sql`, `,
 	)
 
+/** A etapa que a gerente levou no "Avançar para…" (pedido da Jhulyenne, 21/12), como a jornada a mostra. */
+const FEITO_POR_FORA = 'feito por fora, registrado pela gerente'
+
 @injectable()
 export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida> {
@@ -527,6 +533,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				escolha_unidade: string | null
 				contrato_em: Date | null
 				entrega_em: Date | null
+				financiamento_por_fora: boolean
+				contrato_por_fora: boolean
 			}>(sql`
 				with primeiro_interesse as (
 					select i.created_at, ${alvoDescrito('e', 'u', 'i')} as unidade
@@ -552,6 +560,19 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				etapa as (
 					select dados ->> 'para' as para, min(em) as em from evento_auditoria
 					where cliente_id = ${id} and acao = 'avancar_etapa' group by dados ->> 'para'
+				),
+				-- o "Avançar para…" da gerente (21/12): o destino e as etapas puladas, feitas por fora. Só os da negociação
+				-- que conta, e só os de depois da última volta dela, que os desfez (revisão da #441: a marca ficava depois
+				-- da volta, e pelo cliente passava a outra negociação)
+				forcada as (
+					select dados ->> 'para' as para, dados -> 'puladas' as puladas from evento_auditoria f
+					where ${neg ? sql`f.entidade = 'negociacao' and f.entidade_id = ${neg.id}` : sql`false`}
+						and f.acao = 'forcar_etapa' and f.dados ->> 'direcao' = 'AVANCAR'
+						and not exists (
+							select 1 from evento_auditoria v
+							where v.entidade = f.entidade and v.entidade_id = f.entidade_id and v.acao = 'forcar_etapa'
+								and v.dados ->> 'direcao' = 'VOLTAR' and (v.em, v.id) > (f.em, f.id)
+						)
 				)
 				select
 					(select created_at from primeiro_interesse) as interesse_em,
@@ -564,7 +585,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select em from escolha) as escolha_em,
 					(select unidade from escolha) as escolha_unidade,
 					(select em from etapa where para = 'CONTRATO_ASSINADO') as contrato_em,
-					(select em from etapa where para = 'IMOVEL_ENTREGUE') as entrega_em
+					(select em from etapa where para = 'IMOVEL_ENTREGUE') as entrega_em,
+					exists (select 1 from forcada where para = 'FINANCIAMENTO_EM_ANDAMENTO' or puladas ? 'FINANCIAMENTO_EM_ANDAMENTO') as financiamento_por_fora,
+					exists (select 1 from forcada where para = 'CONTRATO_ASSINADO') as contrato_por_fora
 			`)
 		).rows
 		const bruto = marcos as NonNullable<typeof marcos>
@@ -610,15 +633,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			FINANCIAMENTO: {
 				em: data(neg?.processo_em),
 				detalhe: neg?.processo_etapa
-					? [TEXTO_DA_ETAPA_BANCARIA[neg.processo_etapa] ?? neg.processo_etapa, neg.correspondente]
+					? [
+							TEXTO_DA_ETAPA_BANCARIA[neg.processo_etapa] ?? neg.processo_etapa,
+							neg.correspondente,
+							m.financiamento_por_fora ? FEITO_POR_FORA : null,
+						]
 							.filter(Boolean)
 							.join(' · ')
-					: null,
+					: m.financiamento_por_fora
+						? FEITO_POR_FORA
+						: null,
 				alcancou: !!neg?.processo_em || neg?.etapa === 'FINANCIAMENTO_EM_ANDAMENTO',
 			},
 			CONTRATO_ASSINADO: {
 				em: m.contrato_em,
-				detalhe: null,
+				detalhe: m.contrato_por_fora ? FEITO_POR_FORA : null,
 				alcancou: m.contrato_em !== null || neg?.etapa === 'CONTRATO_ASSINADO',
 			},
 			IMOVEL_ENTREGUE: {
@@ -903,9 +932,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select count(*) from retorno_caixa r join processo_caixa q on q.id = r.processo_id
 						where r.abre_pendencia and r.resolvido_em is null and q.encerrado_em is null
 						and ${dele(sql`q.negociacao_id`)})::int as "pendenciasAbertas",
-					(select count(distinct entidade_id) from evento_auditoria
-						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONFORME'
-						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "conformesNoMes",
+					-- a primeira chegada à conformidade: o contrato e outros eventos depois dela repetem a etapa na trilha
+					-- (segunda revisão da #441), e contariam o processo de novo no mês em que acontecem
+					(select count(*) from (
+						select min(em) as em from evento_auditoria
+						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONFORME' ${eventoDele}
+						group by entidade_id
+					) primeira where primeira.em >= ${mes.inicio} and primeira.em < ${mes.fim})::int as "conformesNoMes",
 					(select count(distinct entidade_id) from evento_auditoria
 						where entidade = 'processo_caixa' and acao = 'registrar_contrato_assinado'
 						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "contratosNoMes"
@@ -1293,7 +1326,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return dasAbas.historico(recorte, corretorId)
 	}
 
-	historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null> {
+	historicoDoProcesso(processoId: string, correspondenteId: string | null): Promise<HistoricoLido | null> {
 		return dasAbas.historicoDoProcesso(processoId, correspondenteId)
 	}
 
@@ -1433,12 +1466,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	processoDoCorrespondente(
 		id: string,
-		correspondenteId: string,
+		correspondenteId: string | null,
+		leitorId?: string,
 	): Promise<ProcessoDoCorrespondenteLido | null> {
-		return doCorrespondente.processoDoCorrespondente(id, correspondenteId)
+		return doCorrespondente.processoDoCorrespondente(id, correspondenteId, leitorId)
 	}
 
-	documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null> {
+	avisadosPelaGerente(
+		onde: { entidade: string; entidadeId: string; clienteId: string | null },
+		leitorId: string,
+	): Promise<DestinosDoForcarLidos['avisados']> {
+		// fora de transação: a mesma conta da derivação, lida pela conexão comum (a consulta é a mesma)
+		return avisadosPelaGerente(onde, leitorId, db as unknown as Transaction)
+	}
+
+	documentoEmRevisao(id: string, correspondenteId: string | null): Promise<DocumentoEmRevisaoLido | null> {
 		return doCorrespondente.documentoEmRevisao(id, correspondenteId)
 	}
 

@@ -34,6 +34,11 @@ export type ApplicationErrors =
 	| 'ULTIMO_GERENTE'
 	| 'NAO_PODE_DESATIVAR_A_SI_MESMO'
 	| 'PROCESSO_NAO_ENCONTRADO'
+	/**
+	 * Revisão da #441: a tela mandou o correspondente que via (`correspondenteEsperadoId`) e o de agora é outro. A
+	 * atribuição de uma tela velha trocava quem outra pessoa já tinha atribuído. Como o `RESPONSAVEL_MUDOU` do lead (#192).
+	 */
+	| 'CORRESPONDENTE_MUDOU'
 	| 'DESTINO_INVALIDO'
 	| 'ORIGEM_INVALIDA'
 	| 'CARTEIRA_SEM_DESTINO'

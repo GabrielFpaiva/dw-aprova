@@ -37,6 +37,11 @@ export const RedistribuirProcessosInputSchema = z
 			.optional(),
 		/** O correspondente de quem saem todos os processos abertos (task 26). */
 		origemId: z.uuid().optional(),
+		/**
+		 * Pela lista: o correspondente que a tela via nos processos, `null` para "sem correspondente" (revisão da #441).
+		 * Presente e diferente do de agora, depois da trava, é 409 `CORRESPONDENTE_MUDOU`, sem mover nada.
+		 */
+		correspondenteEsperadoId: z.uuid().nullable().optional(),
 		destinoId: z.uuid(),
 	})
 	.refine(e => (e.processoIds === undefined) !== (e.origemId === undefined), {
@@ -116,7 +121,12 @@ export class RedistribuirProcessos extends Handler<
 			 */
 			const movimentos = origem
 				? await this.processos.transferirDaOrigem(origem.id.value, destino.id.value, transaction)
-				: await this.processos.transferir(input.processoIds ?? [], destino.id.value, transaction)
+				: await this.processos.transferir(
+						input.processoIds ?? [],
+						destino.id.value,
+						transaction,
+						input.correspondenteEsperadoId,
+					)
 			if (origem && movimentos.length === 0) throw new BaseError<ApplicationErrors>('SEM_PROCESSOS_ABERTOS')
 
 			await this.redistribuicaoRepository.registrar(

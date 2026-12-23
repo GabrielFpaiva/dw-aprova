@@ -177,9 +177,10 @@ describe('negociacao · usecases', () => {
 	})
 
 	/** Decisão 9 do plano da 1D: quem vê tudo não opera o financiamento — hoje, o Gerente. */
-	it('pelo financiamento, o Gerente não avança', async () => {
+	/** A gerente avança no lugar do corretor e do correspondente desde 21/12 (pedido da Jhulyenne); o Financeiro, não. */
+	it('pelo financiamento, o Financeiro não avança', async () => {
 		await levarAoFinanciamento()
-		const gerente = { usuario: { id: OUTRO_CORRETOR, email: 'gerente@dw.com', papel: Papel.GERENTE } }
+		const gerente = { usuario: { id: OUTRO_CORRETOR, email: 'financeiro@dw.com', papel: Papel.FINANCEIRO } }
 
 		const erro = await erroDe(
 			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(

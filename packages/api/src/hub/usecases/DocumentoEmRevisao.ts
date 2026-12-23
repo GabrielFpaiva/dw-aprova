@@ -40,7 +40,8 @@ export class DocumentoEmRevisao extends Handler<
 > {
 	readonly name = 'hub_documento_em_revisao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	/** A gerente revê o documento no lugar do correspondente (21/12; revisão da #441), de qualquer processo. */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = DocumentoEmRevisaoInputSchema
 	readonly outputSchema = DocumentoEmRevisaoOutputSchema
 
@@ -49,7 +50,10 @@ export class DocumentoEmRevisao extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const documento = await this.leituras.documentoEmRevisao(input.id, correspondenteDe(ctx))
+		const documento = await this.leituras.documentoEmRevisao(
+			input.id,
+			ctx.usuario?.papel === Papel.GERENTE ? null : correspondenteDe(ctx),
+		)
 		if (!documento) throw new BaseError('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 		return documento
 	}

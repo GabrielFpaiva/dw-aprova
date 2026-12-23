@@ -14,10 +14,13 @@ import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
+import { BLOQUEIO_DO_FORCAR, type DestinosDoForcar } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
+import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
 import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeForcarEtapa } from '../../DialogoDeForcarEtapa'
 import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
 import { CancelarNegociacao, ManterVenda } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -74,6 +77,15 @@ interface DetalheLido {
 	} | null
 	/** O aviso de desistência ainda não tratado (task 35); nulo sem ele, e a API de antes não manda o campo. */
 	avisoDeDesistencia?: AvisoPendente | null
+	/** A etapa crua, para o "Avançar para…" (21/12). */
+	etapa?: string
+	/**
+	 * O processo da Caixa, para o "Ver processo da Caixa" (21/12); nulo sem processo. A `inconformidade` é a correção
+	 * aberta com o corretor, que a gerente marca "Corrigido" daqui (segunda revisão da #441).
+	 */
+	financiamento?: { processoId: string; inconformidade?: { retornoId: string } | null } | null
+	/** Os destinos do forçar que a API aceita (21/12); a API de antes não manda. */
+	forcar?: DestinosDoForcar
 }
 
 /** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
@@ -106,6 +118,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	 */
 	const [mantendo, setMantendo] = useState<AvisoPendente | null>(null)
 	const [combinado, setCombinado] = useState('')
+	/** O "Corrigido" da gerente no lugar do corretor (segunda revisão da #441), com o anel enquanto a API trabalha. */
+	const [corrigindo, setCorrigindo] = useState(false)
 	/** O `enviando` só chega na próxima renderização: o segundo clique no mesmo instante passava (review da #250). */
 	const mantendoEmVoo = useRef(false)
 	const [motivo, setMotivo] = useState('')
@@ -116,6 +130,10 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const registro = useRegistrarFinanceiro(leitura.recarregar)
+	/** O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12). */
+	const forcar = useForcarEtapa('negociacao', id, leitura.recarregarComResultado, texto =>
+		setDepois({ tom: 'ok', texto, chave: Date.now() }),
+	)
 	const { limparAviso } = registro
 	/** O aviso verde é um só na tela (um `role="status"`): o do registro ou o do cancelamento. */
 	const semAvisoNenhum = useCallback(() => {
@@ -139,6 +157,22 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			? proximoPasso(financeiro.etapa)
 			: null
 	const subtitulo = `${n.cliente} · ${n.unidade}`
+	const destinos = leitura.dados.forcar ?? { avancar: [], voltar: [] }
+	/** Um diálogo e um aviso por vez, como no cancelar. */
+	const abrirForcar = (direcao: 'AVANCAR' | 'VOLTAR') => () => {
+		registro.fechar()
+		registro.limparAviso()
+		setCancelando(false)
+		setMantendo(null)
+		setDepois(null)
+		// a etapa que a tela mostra vai no corpo: a API recusa se ela já for outra (revisão da #441)
+		if (leitura.dados.etapa)
+			forcar.abrir(direcao, {
+				de: leitura.dados.etapa,
+				pedemEnvio: destinos.pedemEnvio ?? [],
+				avisados: destinos.avisados ?? [],
+			})
+	}
 
 	/**
 	 * Task 35: mantém a venda depois do aviso; fecha com a A06 relida, já sem o aviso e sem o botão. Leva o
@@ -167,6 +201,38 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		} finally {
 			mantendoEmVoo.current = false
 			setEnviando(false)
+		}
+	}
+
+	/**
+	 * O "Corrigido" no lugar do corretor (segunda revisão da #441): a rota dele, que aceita a gerente. Com a correção
+	 * fechada, o contrato volta ao "Avançar para…" na releitura. A recusa fica fora de diálogo, no erro da tela.
+	 */
+	async function marcarCorrigido(processoId: string, retornoId: string) {
+		if (corrigindo) return
+		registro.fechar()
+		registro.limparAviso()
+		setDepois(null)
+		setCorrigindo(true)
+		try {
+			await chamarApi<unknown>(`/processos-caixa/${processoId}/retornos/${retornoId}/resolucao`, {
+				metodo: 'PATCH',
+				corpo: {},
+			})
+			await leitura.recarregar()
+			// o erro do avançar recusado pela correção sai junto (terceira revisão da #441). O texto não promete a etapa
+			// livre: com outra correção aberta, a tela relida ainda mostra o bloqueio
+			forcar.limparErroForaDoDialogo()
+			setDepois({
+				tom: 'ok',
+				texto: 'Correção marcada como feita.',
+				chave: Date.now(),
+			})
+		} catch (e) {
+			void leitura.recarregar()
+			setDepois({ tom: 'falha', texto: mensagemDoErro(e), chave: Date.now() })
+		} finally {
+			setCorrigindo(false)
 		}
 	}
 
@@ -236,6 +302,23 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				],
 			}}
 			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
+			correcaoAberta={(() => {
+				const fin = leitura.dados.financiamento
+				const correcao = fin?.inconformidade
+				if (!fin || !correcao || destinos.bloqueio !== 'CORRECAO_EM_ABERTO') return undefined
+				return {
+					texto: BLOQUEIO_DO_FORCAR.CORRECAO_EM_ABERTO,
+					aoMarcarCorrigido: () => void marcarCorrigido(fin.processoId, correcao.retornoId),
+					marcando: corrigindo,
+				}
+			})()}
+			aoAvancarPara={destinos.avancar.length > 0 ? abrirForcar('AVANCAR') : undefined}
+			aoVoltarPara={destinos.voltar.length > 0 ? abrirForcar('VOLTAR') : undefined}
+			processoHref={
+				leitura.dados.financiamento
+					? `/dwhub/financiamentos/${leitura.dados.financiamento.processoId}`
+					: undefined
+			}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			avisoDeDesistencia={textoDoAvisoPendente(leitura.dados.avisoDeDesistencia)}
 			podeManter={n.situacao === 'CONTRATO_ASSINADO' && Boolean(leitura.dados.avisoDeDesistencia)}
@@ -307,6 +390,25 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						aoConfirmar={cancelar}
 					/>
 				) : null,
+				forcar.direcao && leitura.dados.etapa ? (
+					<DialogoDeForcarEtapa
+						key="forcar"
+						entidade="negociacao"
+						id={id}
+						subtitulo={subtitulo}
+						direcao={forcar.direcao}
+						de={forcar.contexto?.de ?? leitura.dados.etapa}
+						destinos={forcar.direcao === 'AVANCAR' ? destinos.avancar : destinos.voltar}
+						pedemEnvio={forcar.contexto?.pedemEnvio}
+						avisados={forcar.contexto?.avisados ?? []}
+						digitado={forcar.digitado}
+						salvando={forcar.salvando}
+						erro={forcar.erro}
+						aoMudar={forcar.mudar}
+						aoCancelar={forcar.fechar}
+						aoSalvar={forcar.salvar}
+					/>
+				) : null,
 				// some com a ação: a releitura que tirou o registro (etapa andou, negociação cancelada) o fecha
 				registro.aberto && registro.aberto.passo === passo ? (
 					<DialogoDoFinanceiro
@@ -337,6 +439,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					/>
 					<ErroFlutuante texto={registro.erroForaDoDialogo} />
 					<ErroFlutuante texto={depois?.tom === 'falha' ? depois.texto : null} />
+					<ErroFlutuante texto={forcar.erroForaDoDialogo} />
 				</>
 			}
 		/>

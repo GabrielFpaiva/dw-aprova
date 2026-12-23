@@ -2,14 +2,20 @@ import {
 	BadgeCheck,
 	Calculator,
 	Check,
+	CircleArrowLeft,
 	CircleArrowRight,
 	Download,
 	FileCheck,
 	FileUp,
+	Hash,
 	Landmark,
 	type LucideIcon,
+	MessageSquareText,
 	Send,
+	Signature,
 	TriangleAlert,
+	UserPlus,
+	Wrench,
 } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
@@ -24,7 +30,7 @@ import { Colunas } from '../Colunas'
 import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
-import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
+import { AREAS_DO_CORRESPONDENTE, AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
@@ -55,6 +61,14 @@ export type AcaoDoProcesso =
 	| 'REFAZER_SIMULACAO'
 	/** O PDF assinado que o corretor subiu (task 88), para mandar ao banco. Em qualquer etapa. */
 	| 'BAIXAR_ASSINADO'
+	/** Só a gerente, no lugar do corretor (pedido da Jhulyenne, 21/12): o aceite, a entrevista e o contrato. */
+	| 'REGISTRAR_ACEITE'
+	| 'REGISTRAR_ENTREVISTA'
+	| 'REGISTRAR_CONTRATO'
+	/** O envio feito por fora pela gerente, sem protocolo (revisão da #441): quem tem o processo completa depois. */
+	| 'REGISTRAR_PROTOCOLO'
+	/** O "Corrigido" da gerente no lugar do corretor (segunda revisão da #441), com a correção dele aberta. */
+	| 'MARCAR_CORRIGIDO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -72,6 +86,26 @@ export type AbaDoProcesso = 'ETAPAS' | 'DOCUMENTOS' | 'SIMULACOES' | 'RETORNOS' 
 
 export interface ProcessoProps {
 	iniciaisUsuario: string
+	/** A gerente abre a C02 desde 21/12: o menu dela, e não o do correspondente. */
+	daGerente?: boolean
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (21/12), cada um só com destino que a API oferece. Sem eles,
+	 * os botões não aparecem.
+	 */
+	aoAvancarPara?: () => void
+	aoVoltarPara?: () => void
+	/**
+	 * Por que a gerente não tem "Avançar para…" nem "Voltar para…" agora (segunda revisão da #441): a correção aberta
+	 * com o corretor. Fica no "O que fazer agora", junto do "Corrigido" que a desfaz.
+	 */
+	bloqueioDoForcar?: string
+	/**
+	 * O processo sem correspondente (revisão da #441): a gerente atribui um daqui, como na redistribuição da equipe.
+	 * Sem ele, o botão não aparece.
+	 */
+	aoAtribuirCorrespondente?: () => void
+	/** O envio sem protocolo (`REGISTRAR_PROTOCOLO`, revisão da #441): abre o diálogo que o completa. */
+	aoRegistrarProtocolo?: () => void
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
@@ -152,7 +186,23 @@ export interface ProcessoProps {
 }
 
 /** As ações que a C02 dispara direto, sem navegar nem escolher arquivo. */
-export type AcaoDireta = 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | 'REGISTRAR_ASSINADO_RECEBIDO'
+export type AcaoDireta =
+	| 'REGISTRAR_ENVIO'
+	| 'AVANCAR_ETAPA'
+	| 'REENVIAR'
+	| 'REGISTRAR_ASSINADO_RECEBIDO'
+	| 'REGISTRAR_ACEITE'
+	| 'REGISTRAR_ENTREVISTA'
+	| 'REGISTRAR_CONTRATO'
+	| 'MARCAR_CORRIGIDO'
+
+/** As ações da gerente no lugar do corretor (21/12): o rótulo e o ícone do botão. */
+const NO_LUGAR_DO_CORRETOR: { acao: AcaoDireta & AcaoDoProcesso; rotulo: string; icone: LucideIcon }[] = [
+	{ acao: 'MARCAR_CORRIGIDO', rotulo: 'Corrigido', icone: Wrench },
+	{ acao: 'REGISTRAR_ACEITE', rotulo: 'Registrar aceite da simulação', icone: Check },
+	{ acao: 'REGISTRAR_ENTREVISTA', rotulo: 'Registrar entrevista da renda', icone: MessageSquareText },
+	{ acao: 'REGISTRAR_CONTRATO', rotulo: 'Registrar contrato assinado', icone: Signature },
+]
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
 
@@ -168,8 +218,8 @@ export function Processo(props: ProcessoProps) {
 	return (
 		<TelaHub
 			navbar={{
-				ativa: 'financiamentos',
-				areas: AREAS_DO_CORRESPONDENTE,
+				ativa: props.daGerente ? 'clientes' : 'financiamentos',
+				areas: props.daGerente ? AREAS_DO_GERENTE : AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciaisUsuario,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
@@ -194,6 +244,26 @@ export function Processo(props: ProcessoProps) {
 						rotulo="WhatsApp do corretor"
 						de={processo.corretor}
 					/>
+				) : null}
+				{props.aoRegistrarProtocolo && pode(props, 'REGISTRAR_PROTOCOLO') ? (
+					<Botao variante="secundario" icone={Hash} aoClicar={props.aoRegistrarProtocolo}>
+						Registrar protocolo
+					</Botao>
+				) : null}
+				{props.aoAtribuirCorrespondente ? (
+					<Botao variante="secundario" icone={UserPlus} aoClicar={props.aoAtribuirCorrespondente}>
+						Atribuir correspondente
+					</Botao>
+				) : null}
+				{props.aoVoltarPara ? (
+					<Botao variante="secundario" icone={CircleArrowLeft} aoClicar={props.aoVoltarPara}>
+						Voltar para…
+					</Botao>
+				) : null}
+				{props.aoAvancarPara ? (
+					<Botao variante="secundario" icone={CircleArrowRight} aoClicar={props.aoAvancarPara}>
+						Avançar para…
+					</Botao>
 				) : null}
 				{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
 					<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
@@ -227,6 +297,19 @@ export function Processo(props: ProcessoProps) {
 					<>
 						<Painel titulo="O que fazer agora">
 							<div className="dwhub-acoes-empilhadas">
+								{NO_LUGAR_DO_CORRETOR.filter(({ acao }) => pode(props, acao)).map(
+									({ acao, rotulo, icone }) => (
+										<Botao
+											key={acao}
+											variante="primario"
+											icone={icone}
+											carregando={props.ocupada === acao}
+											aoClicar={() => props.aoAgir?.(acao)}
+										>
+											{rotulo}
+										</Botao>
+									),
+								)}
 								{pode(props, 'REGISTRAR_ANALISE_DE_CREDITO') && props.aoRegistrarCredito ? (
 									<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
 										Registrar análise de crédito
@@ -276,6 +359,7 @@ export function Processo(props: ProcessoProps) {
 								{correcaoComOCorretor(props.acoes) ? (
 									<p className="dwhub-vazio">{CONFORMIDADE_ESPERA_O_CORRETOR}</p>
 								) : null}
+								{props.bloqueioDoForcar ? <p className="dwhub-vazio">{props.bloqueioDoForcar}</p> : null}
 								{pode(props, 'REENVIAR') ? (
 									<Botao
 										variante="secundario"

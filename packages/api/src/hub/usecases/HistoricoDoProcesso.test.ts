@@ -201,13 +201,12 @@ describe('hub · C02 histórico do processo', () => {
 	)
 
 	it(
-		'só o correspondente lê: o Gerente e o corretor recebem NAO_AUTORIZADO (403)',
+		'o correspondente e a gerente leem (ela abre a C02 desde 21/12); o corretor recebe NAO_AUTORIZADO (403)',
 		async () => {
 			const { p } = await processo()
-			for (const ctx of [gerente, corretor]) {
-				const { error } = await tryCatchAsync(() => ler(p.id, ctx))
-				expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
-			}
+			const { error } = await tryCatchAsync(() => ler(p.id, corretor))
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+			expect(await ler(p.id, gerente)).toHaveProperty('eventos')
 		},
 		LENTO,
 	)

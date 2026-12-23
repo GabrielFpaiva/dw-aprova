@@ -92,7 +92,7 @@ describe('ProcessoCaixa', () => {
 		{ etapa: 'APROVADO' },
 		{ etapa: E.CONFORME },
 		{ etapa: E.CANCELADO },
-		{ enviadoEm: new Date() },
+		{ protocolo: '   ' },
 		{ encerradoEm: new Date() },
 	])
 		it(`recusa corrupção ${JSON.stringify(props)}`, () => {
@@ -253,8 +253,10 @@ describe('ProcessoCaixa · o banco do envio', () => {
 		expect(p.toProps().banco).toBeNull()
 	})
 
-	it('recusa restaurar processo enviado sem banco, ou com banco fora da lista', () => {
+	it('recusa restaurar processo com banco fora da lista, ou enviado sem banco; sem protocolo, é o envio por fora', () => {
 		const enviado = enviadoAo(Banco.CAIXA).toProps()
+		// o envio que a gerente registra ao avançar pode não ter protocolo (revisão da #441), mas tem banco (a segunda)
+		expect(ProcessoCaixa.restore({ ...enviado, protocolo: null }).protocolo).toBeNull()
 		expect(() => ProcessoCaixa.restore({ ...enviado, banco: null })).toThrow('PROCESSO_CORROMPIDO')
 		expect(() => ProcessoCaixa.restore({ ...enviado, banco: 'CEF' as Banco })).toThrow('PROCESSO_CORROMPIDO')
 		expect(ProcessoCaixa.restore(enviado).banco).toBe(Banco.CAIXA)

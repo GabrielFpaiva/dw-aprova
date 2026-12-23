@@ -174,13 +174,16 @@ describe('revisão de documento', () => {
 		expect((error as BaseError).code).toBe('TRANSICAO_DE_DOCUMENTO_INVALIDA')
 	})
 
-	/** Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"). */
-	it('o Gerente não aprova nem devolve', async () => {
-		const gerente = {
-			usuario: { id: '2d7c9e14-3b5a-4f8e-9a61-7c2b4d6e8f10', email: 'gerente@dw.com', papel: Papel.GERENTE },
+	/**
+	 * Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"); a gerente revisa no lugar dele
+	 * desde 21/12 (pedido da Jhulyenne, coberto em `conducao/usecases/ForcarEtapa.test.ts`). O Financeiro, não.
+	 */
+	it('o Financeiro não aprova nem devolve', async () => {
+		const financeiro = {
+			usuario: { id: '2d7c9e14-3b5a-4f8e-9a61-7c2b4d6e8f10', email: 'fin@dw.com', papel: Papel.FINANCEIRO },
 		}
-		expect(((await tryCatchAsync(() => aprovar(gerente))).error as BaseError).code).toBe('NAO_AUTORIZADO')
-		expect(((await tryCatchAsync(() => devolver('ilegível', gerente))).error as BaseError).code).toBe(
+		expect(((await tryCatchAsync(() => aprovar(financeiro))).error as BaseError).code).toBe('NAO_AUTORIZADO')
+		expect(((await tryCatchAsync(() => devolver('ilegível', financeiro))).error as BaseError).code).toBe(
 			'NAO_AUTORIZADO',
 		)
 	})

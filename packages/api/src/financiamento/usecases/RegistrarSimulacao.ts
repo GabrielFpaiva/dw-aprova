@@ -35,7 +35,7 @@ export class RegistrarSimulacao extends Handler<typeof Input, typeof Output> {
 	 * O corretor simula na carteira dele, com as mesmas regras (task 66, decisão 8 da reunião de 29/09).
 	 * O alcance é o de `carregarProcesso`: fora dele, `PROCESSO_NAO_ENCONTRADO`, nunca 403.
 	 */
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

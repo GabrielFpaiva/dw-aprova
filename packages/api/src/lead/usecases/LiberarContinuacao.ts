@@ -42,7 +42,7 @@ export class LiberarContinuacao extends Handler<
 > {
 	readonly name = 'liberar_continuacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = LiberarContinuacaoInputSchema
 	readonly outputSchema = LiberarContinuacaoOutputSchema
 

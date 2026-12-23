@@ -263,6 +263,37 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   pai antes de contar, com a mesma trava de quem grava a filha. E quem esperava essa trava acorda sem o pai: abre outro,
   em vez de falhar. Teste os dois lados da corrida. *D-32 na #419, `ApagarMensagensAntigas` × `ReceberMensagem`.*
 
+- **Direção tirada da linha do banco, e não da tela.** O "Avançar para…" mandava só o destino; a API comparava com a
+  etapa gravada, e a tela velha (C02 aberta em "Análise de crédito", o processo já em "Documentação enviada") pedia um
+  avanço que virava volta e apagava aceite, formulário, assinado, envio e protocolo. Toda ação que muda de estado por
+  "ir para X" manda o estado que a tela mostrava (`de`) e a intenção (`direcao`), e a API confere os dois depois da
+  trava (409 `ETAPA_MUDOU`), em cada entidade irmã (lead, negociação, processo). *Revisão da #441, `ForcarEtapa`.*
+- **Atalho que salta o passo e deixa um dado que nunca se completa.** O avanço forçado pulava o envio ao banco sem
+  nada gravado, e nenhuma tela completava o protocolo depois. Liste o que cada passo pulado grava e decida, com quem
+  decide o produto, o que o atalho grava sozinho e o que fica para depois; o que fica para depois precisa de caminho
+  de escrita (com auditoria) e de ação na tela. Confira os `CHECK`s que o dado incompleto fere, e o caminho indireto
+  (a negociação que avança até o contrato). Na #441 o Gabriel decidiu: a data é a de agora, o protocolo é opcional e
+  se completa por `RegistrarProtocoloDoEnvio`, e o banco não se pede: é a Caixa (segunda revisão). *Revisão da #441.*
+- **Campo deixado nulo que outra leitura usa.** O envio forçado ficava sem banco, e a resposta de "com quem
+  compartilhamos" da LGPD (`bancosDoTitular`) lê os bancos dos envios: com outro processo enviado, ela citava só o
+  banco dele e dizia "não compartilhamos com mais ninguém". Antes de deixar um campo nulo num atalho, procure quem o
+  lê (grep da coluna) e teste a leitura com dois registros, um com o campo e outro sem. Se o atalho sempre grava o
+  campo, o `CHECK` que o exige fica. *Segunda revisão da #441, `ProcessoCaixa.forcarEtapa`.*
+- **Atribuição de tela velha que troca o que outra pessoa fez.** Duas atribuições seguidas da mesma C02 "sem
+  correspondente" davam 200, e a segunda trocava a primeira. A escrita que parte do que a tela viu manda o valor
+  esperado (`correspondenteEsperadoId: null`), e a API o confere depois da trava (`for update`), com 409 próprio
+  (`CORRESPONDENTE_MUDOU`), como o "Enviar lead" (#192, `responsavelEsperadoId`). *Segunda revisão da #441,
+  `RedistribuirProcessos`.*
+- **Volta que esquece a regra que o desfazer normal dispara.** O "Refazer simulação" obriga simulação nova antes do
+  aceite (#215); a volta forçada à simulação não, e a simulação antiga passava. E sair de "Não está em conformidade"
+  com correção aberta a escondia, e a conformidade seguia recusando. Para cada atalho de volta, procure as regras que
+  olham "a última ação foi X" ou "há Y aberto" e decida se o atalho conta como X ou se recusa com Y aberto.
+  *Revisão da #441, `ultimaAcaoEntre` e `CORRECAO_EM_ABERTO`.*
+- **Marca derivada de evento, sem recorte nem desfazer.** "Feito por fora" vinha do evento de avanço filtrado por
+  cliente: passava a outra negociação dele e ficava depois da volta. A marca que sai da auditoria filtra pela
+  entidade (`entidade_id`), não pelo cliente, e ignora o evento que um evento posterior desfez. *Revisão da #441,
+  jornada da A06.*
+
 ### 2. A mesma regra em dois lugares
 
 - **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
@@ -450,6 +481,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
+- **Usecase aninhado que avisa por conta própria.** O "Avançar para…" da negociação chamava o `AbrirProcessoCaixa.execute`,
+  cujo evento também gerava o aviso da gerente ("abriu o processo"), e o corretor e o correspondente recebiam dois avisos
+  pela mesma ação. Quem chama outro usecase dentro da sua ação confere os avisos que o evento de dentro deriva; o de dentro
+  entra por uma porta interna que marca o evento (`peloForcar`), e a regra o cala. O contrário também: o efeito que o atalho
+  reproduz (abrir o financeiro) leva o aviso do caminho normal ("Venda pronta para o financeiro"). *Revisão antes da PR de
+  `feat/gerente-avanca-etapas`, `ForcarEtapa` × `avisoDaGerente` e `financeiroPeloForcar`.*
 - **Aviso cujo próximo passo é do próprio autor.** O aviso da pré-análise órfã vai aos Gerentes, e só
   um Gerente desativa o correspondente ou troca o papel dele: o filtro do autor no `derivar` apagava o
   único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação
@@ -500,6 +537,22 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   equipe respondendo pelo Direct (autor `EQUIPE`) não segurava o lead: o lead que a equipe atendia sairia. Quando a regra
   diz "contato" ou "ação de alguém", liste cada autor que a tabela guarda e decida um por um (aqui, a Duda é o sistema e não
   conta). *Revisão antes de abrir a #421, `ultimoContatoDoLead`.*
+
+- **Aviso genérico que toma a vaga do próprio.** A gerente agindo no lugar de alguém gerava `ACAO_DA_GERENTE`; com a
+  regra de um aviso por pessoa e o genérico na frente, a inconformidade chegava ao corretor como "registrou a
+  conformidade" e a devolução sem documento nem motivo. O aviso próprio da ação vem primeiro e guarda tipo, texto e
+  destino; o genérico só vai a quem a ação não avisa. Teste o conteúdo que chega a cada pessoa, não só quantos.
+  *Revisão da #441, `derivarNotificacoes`.*
+- **Papel novo liberado na escrita e esquecido na leitura e na página.** A gerente podia aprovar documento pela API,
+  mas a C03 só abria para o correspondente e a leitura dela recusava; e atribuir correspondente ao processo sem
+  origem não tinha tela (a redistribuição só era chamada por `origemId`). Quando um papel ganha uma ação, percorra o
+  caminho inteiro pela tela: a página (`ExigePapel`), a leitura que ela chama, o menu e o botão que leva até ali.
+  Faça o percurso completo do papel novo no caso sem o papel antigo (sem correspondente). *Revisão da #441.*
+- **Leitura que oferece o que o usecase recusa.** A C02 da gerente oferecia sete destinos com a correção aberta e o
+  "Registrar aceite" depois da volta à simulação; os dois davam 409. A leitura que monta botões usa a mesma função
+  que o usecase confere (`simulacaoPedeNova`, a lista de correções abertas), e quando tira o botão diz por quê
+  (`bloqueio`). Procure as recusas do usecase (`throw new BaseError`) e confira que cada uma tem o espelho na leitura,
+  nas telas irmãs (C02, A06). *Segunda revisão da #441.*
 
 ### 3. Estado assíncrono na tela
 
@@ -752,6 +805,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Escolha não conferida contra as opções depois de uma releitura.** No diálogo de envio, um 500 pós-commit com
   a própria gerente escolhida relia, tirava-a das opções, e o `escolhido` continuava armado no primário; o mesmo
   com `CORRETOR_INVALIDO`. O primário desliga quando `escolhido ∉ opcoes`. *#349 (task 118), diálogo "Enviar lead".*
+- **Diálogo que não se recupera da recusa de tela velha.** O "Avançar para…" relia a tela no `ETAPA_MUDOU` e deixava o
+  diálogo aberto com o `de` velho: o segundo clique dava 409 de novo. A recusa que diz "a tela mudou" fecha o diálogo
+  e mostra o texto fora dele (`erroForaDoDialogo` no `ErroFlutuante`); só a recusa que o diálogo ainda resolve fica
+  nele. *Segunda revisão da #441, `useForcarEtapa`.*
 - **Controle que mostra a resposta velha enquanto a nova chega.** O filtro trocado muda a URL, mas o painel, os chips
   e o "Filtrar (n)" liam o `recorte` da resposta anterior: até a releitura chegar, a tela desmarcava o que a pessoa
   acabou de marcar. Enquanto o dado na tela é de outro caminho (`useLeitura` diz), o controle mostra o que está na URL;
@@ -910,6 +967,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   texto (WhatsApp, ligação, SMS), confira que o cadastro de quem lê tem o dado. *Review da #273, 17 · Confirmar
   interesse.*
 
+- **Aviso que diz quem foi avisado sem saber.** "O corretor e o correspondente foram avisados" no processo sem
+  correspondente, e no lead. A tela diz só quem a API de fato avisa: a leitura manda a lista (`avisados`, pela mesma
+  função que a notificação usa, sem o autor e sem inativos), e o texto sai dela; sem ninguém, não promete nada.
+  *Revisão da #441, `DialogoDeForcarEtapa` e os avisos da C02.*
+- **Recusa que manda fazer o que a tela não oferece.** "Há correção aberta: marque-a como feita", mas a C02 da gerente
+  não tinha o "Corrigido" e a A06 era só leitura. Todo texto de erro que pede uma ação aponta um botão que existe na
+  tela de quem lê, com o nome do botão; se não existe, o botão entra junto com o texto. *Segunda revisão da #441.*
+
 ### 5. CSS e layout
 
 - **Altura mínima fixa dentro de diálogo com `overflow: hidden`.** Em tela baixa (< ~800 px) o
@@ -1041,6 +1106,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   *Task 106.5, C01 "Pré-análises".*
 
 ### 7. Auditoria e documento
+
+- **Evento que repete a etapa e é contado como chegada.** "Conformes no mês" (A07) e "concluídos no mês" (C06) contam
+  eventos com `dados.etapa = CONFORME`; completar o protocolo (e registrar o contrato) gravava a etapa de novo, e o
+  processo conforme há 40 dias contava outra vez. Evento que não muda a etapa não grava `etapa`; e a contagem de
+  chegada usa a primeira vez (`min(em)` por `entidade_id`). Ao gravar `etapa` num evento novo, procure os leitores
+  (`dados ->> 'etapa'`, o "desde quando" da C02, o tempo de análise). *Segunda revisão da #441.*
 
 - **Entidade nova fora da categoria da auditoria.** Gravar uma ação de documento com entidade
   `documento_personalizado` não a põe no filtro DOCUMENTOS da A12: a categoria precisa incluir essa

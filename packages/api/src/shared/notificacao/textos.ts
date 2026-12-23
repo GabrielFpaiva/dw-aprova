@@ -115,3 +115,26 @@ const MOTIVO_DO_FOLLOW_UP: Record<string, string> = {
 export function motivoDoFollowUp(motivo: string): string {
 	return MOTIVO_DO_FOLLOW_UP[motivo] ?? motivo.toLowerCase().replaceAll('_', ' ')
 }
+
+/** O nome de cada etapa no aviso do "Avançar para…" da gerente (21/12): lead, negociação e processo. */
+const NOME_DA_ETAPA: Record<string, string> = {
+	NOVO: 'Novo',
+	CONTATO_PENDENTE: 'Contato pendente',
+	CONTATO_REALIZADO: 'Contato realizado',
+	EM_AVALIACAO: 'Em avaliação',
+	INICIADA: 'Negociação iniciada',
+	FINANCIAMENTO_EM_ANDAMENTO: 'Financiamento em andamento',
+	CONTRATO_ASSINADO: 'Contrato assinado',
+	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
+	ANALISE_CREDITO: 'Análise de crédito',
+	SIMULACAO: 'Simulação',
+	AGUARDANDO_ASSINATURA: 'Aguardando assinatura',
+	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
+	EM_ANALISE: 'Em análise',
+	INCONFORME: 'Não está em conformidade',
+	CONFORME: 'Conformidade',
+}
+
+export function nomeDaEtapa(etapa: string): string {
+	return NOME_DA_ETAPA[etapa] ?? etapa
+}
