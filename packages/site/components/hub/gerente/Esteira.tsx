@@ -92,7 +92,7 @@ const semTroca = () => {}
 /**
  * A esteira de leads da Gerente (task 130.1): em que etapa cada pessoa está e quem passou do prazo. O desenho é o
  * esboço aprovado na task, sem nó no pen. O cartão não abre nada até a folha do lead existir (130.3).
- * No celular, o da Triagem tem o "Enviar ao corretor" (130.2).
+ * No celular, o da Triagem e o que está com a distribuição automática têm o "Enviar ao corretor" (130.2).
  * Sem leitura, só o miolo muda: a barra não remonta, e o filtro que falhou se desfaz ali.
  * Até 900 px (task 130.2), o CSS mostra uma etapa por vez, com a barra de etapas no lugar das abas e dos filtros.
  */
@@ -215,7 +215,7 @@ function quadro(props: EsteiraProps) {
 							dados={props.colunas[coluna]}
 							escolhida={coluna === props.etapa}
 							aoAbrirMais={props.aoAbrirMais}
-							aoEnviar={coluna === 'TRIAGEM' ? props.aoEnviar : undefined}
+							aoEnviar={coluna === 'TRIAGEM' || coluna === 'CORRETOR' ? props.aoEnviar : undefined}
 						/>
 					))}
 				</section>

@@ -132,6 +132,32 @@ describe('gerente/conectadas/EsteiraConectada · os leads para enviar', () => {
 		expect(leadsParaEnviar(comTres(3), filtros('mes=2026-11')).inteira).toBe(true)
 	})
 
+	it('o lead que está com a distribuição automática vem com o responsável e o envio de verdade, uma vez só', () => {
+		const envio = {
+			situacao: 'AGUARDANDO',
+			corretor: 'Bruno Lima',
+			expiraEm: new Date('2026-12-17T12:03:00-03:00'),
+			distribuicao: { tentativa: 1, de: 3 },
+		} as const
+		const comADistribuicao = [
+			{ id: 'l9', nome: 'Davi Luz', responsavel: MARINA, envio },
+			{ id: 'l1', nome: 'Ana Souza', responsavel: null, envio },
+		]
+		const leads = leadsParaEnviar({ ...comTres(7), comADistribuicao }, filtros('canal=SITE'))
+		expect(leads.linhas).toEqual([
+			{ id: 'l3', cliente: 'Caio Reis', corretor: null, corretorId: null, podeEnviar: true },
+			{
+				id: 'l9',
+				cliente: 'Davi Luz',
+				corretor: 'Marina Souza',
+				corretorId: MARINA.id,
+				podeEnviar: true,
+				envio,
+			},
+			{ id: 'l1', cliente: 'Ana Souza', corretor: null, corretorId: null, podeEnviar: true, envio },
+		])
+	})
+
 	it('a API de antes não oferece envio', () => {
 		expect(leadsParaEnviar(lida, filtros())).toMatchObject({ linhas: [], paraEnviar: [], voce: null })
 		expect(naTela().colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)

@@ -1,6 +1,6 @@
 import { rotuloDaOrigem } from './cadastroDeLead'
 import { mesDoInstante } from './desempenho'
-import { type CorretorParaEnviar, prazoRestante, type VoceNoEnvio } from './envioDoLead'
+import { type CorretorParaEnviar, type EnvioNaLinha, prazoRestante, type VoceNoEnvio } from './envioDoLead'
 import { type ConsultaDaUrl, comFiltros, lerFiltro, lerId, type MudancaDeFiltros } from './filtrosNaUrl'
 import { diaMes, esperaDesde, hora } from './formatar'
 import { ORIGENS_DA_FILA, type OrigemNaFila } from './leadsDoGerente'
@@ -26,6 +26,8 @@ export interface EsteiraLida {
 	/** Quem recebe lead (task 130.2) e a própria Gerente; a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
 	voce?: VoceNoEnvio | null
+	/** Todo lead que está com a distribuição automática, à vista ou não; a API de antes não manda. */
+	comADistribuicao?: { id: string; nome: string; responsavel: PessoaDaEquipe | null; envio: EnvioNaLinha }[]
 	colunas: Record<
 		ColunaDaEsteira,
 		{
@@ -43,7 +45,7 @@ export interface EsteiraLida {
 				etapa: string | null
 				corretor: PessoaDaEquipe | null
 				origem: { canal: string | null; campanha: string | null; anuncio: string | null }
-				/** Aí o `id` é o do lead. */
+				/** Aí o `id` é o do lead. Em Corretor, só o que está com a distribuição automática. */
 				podeEnviar?: boolean
 			}[]
 		}
@@ -144,16 +146,30 @@ export function caminhoDaEsteira(f: FiltrosDaEsteira): string {
 	})
 }
 
-/** O que o `useEnvioDoLead` lê da esteira: a Triagem, onde ninguém é responsável (o `corretor` do cartão é quem não aceitou). */
+/**
+ * O que o `useEnvioDoLead` lê da esteira: a Triagem, onde ninguém é responsável (o `corretor` do cartão é quem não
+ * aceitou), e os leads que estão com a distribuição automática.
+ */
 export function leadsParaEnviar(
 	lida: EsteiraLida,
 	{ corretor, canal }: Pick<FiltrosDaEsteira, 'corretor' | 'canal'>,
 ) {
 	const { agora, cartoes } = lida.colunas.TRIAGEM
+	const comADistribuicao = lida.comADistribuicao ?? []
 	return {
-		linhas: cartoes
-			.filter(c => c.podeEnviar)
-			.map(c => ({ id: c.id, cliente: c.nome, corretor: null, corretorId: null, podeEnviar: true })),
+		linhas: [
+			...cartoes
+				.filter(c => c.podeEnviar && !comADistribuicao.some(l => l.id === c.id))
+				.map(c => ({ id: c.id, cliente: c.nome, corretor: null, corretorId: null, podeEnviar: true })),
+			...comADistribuicao.map(({ id, nome, responsavel, envio }) => ({
+				id,
+				cliente: nome,
+				corretor: responsavel?.nome ?? null,
+				corretorId: responsavel?.id ?? null,
+				podeEnviar: true,
+				envio,
+			})),
+		],
 		/** Cortada ou filtrada, a coluna não prova que o lead saiu da fila. */
 		inteira: cartoes.length >= agora && corretor === null && canal === null,
 		paraEnviar: lida.paraEnviar ?? [],
@@ -268,7 +284,7 @@ export interface CartaoNaTela {
 	tipoDaOrigem: 'ANUNCIO' | 'INDICACAO' | 'PLANTAO_LOJA' | 'OUTRA'
 	/** O nome inteiro; a tela mostra as iniciais. */
 	corretor: string | null
-	/** O "Enviar ao corretor", que só a Triagem mostra. */
+	/** O "Enviar ao corretor", que só a Triagem e Corretor mostram. */
 	podeEnviar: boolean
 }
 

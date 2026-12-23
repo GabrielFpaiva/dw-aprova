@@ -2,7 +2,7 @@
 
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useMemo, useState } from 'react'
-import { useLeitura } from '@/lib/hub/api'
+import { INTERVALO_DAS_LISTAS_DE_CHEGADA_MS, useLeitura } from '@/lib/hub/api'
 import { mesDoInstante, mesesDoSeletor, rotuloDoMes } from '@/lib/hub/desempenho'
 import { temParaQuemEnviar } from '@/lib/hub/envioDoLead'
 import {
@@ -93,9 +93,12 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 	const filtros = lerFiltrosDaEsteira(consulta, agora)
 	// 404 aqui é a API de antes, ainda sem a rota: passa sozinho, e a tela segue tentando
 	const [semRota, setSemRota] = useState(false)
+	const [envioAberto, setEnvioAberto] = useState(false)
 	const leitura = useLeitura<EsteiraLida>(caminhoDaEsteira(filtros), {
 		manterAoTrocar: true,
 		releSemDado: semRota,
+		// com o diálogo do envio aberto, na volta da Lista: a distribuição pode levar o lead nesse meio tempo
+		intervalo: envioAberto ? INTERVALO_DAS_LISTAS_DE_CHEGADA_MS : undefined,
 	})
 	if (leitura.estado === 'pronta' && leitura.dados !== ultima) setUltima(leitura.dados)
 	const erro = leitura.estado === 'erro' ? leitura.erro : null
@@ -122,6 +125,7 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 		avisar: texto => setAviso({ texto, chave: Date.now() }),
 		falhar: setErroNaTela,
 	})
+	if (!!envio.dialogo !== envioAberto) setEnvioAberto(!!envio.dialogo)
 	const abrirEnvio = (id: string) => {
 		const linha = lida?.linhas.find(l => l.id === id)
 		if (!linha || doCaminhoAnterior) return
@@ -144,7 +148,10 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 		aoLimparTudo: () => trocarQuadro({ corretor: null, canal: null, mes: null }),
 		aoTrocarMes: mes => trocarQuadro({ mes: mes === mesDoInstante(agora) ? null : mes }),
 		aoTrocarFiltros: trocarQuadro,
-		aoNovoLead: novoLead.abrir,
+		aoNovoLead: () => {
+			setErroNaTela(undefined)
+			novoLead.abrir()
+		},
 		sobreposicao: (
 			<>
 				{novoLead.dialogo}
@@ -161,7 +168,10 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 				<Esteira
 					{...moldura}
 					{...quadroNaTela(leitura.dados, agora)}
-					aoAbrirMais={coluna => trocar(abrirMais(coluna, filtros))}
+					aoAbrirMais={coluna => {
+						setErroNaTela(undefined)
+						trocar(abrirMais(coluna, filtros))
+					}}
 					aoLimparFiltros={() => trocarQuadro({ corretor: null, canal: null })}
 					aoEnviar={lida && temParaQuemEnviar(lida.paraEnviar, lida.voce) ? abrirEnvio : undefined}
 				/>

@@ -221,6 +221,30 @@ export const Celular: StoryObj<typeof Esteira> = {
 	},
 }
 
+/** Os dois esperam o aceite: a Kelly está com a distribuição automática e tem o botão; o Breno, a gerente enviou. */
+export const CelularCorretor: StoryObj<typeof Esteira> = {
+	...celular,
+	args: {
+		...cheia,
+		etapa: 'CORRETOR',
+		aoEnviar: () => {},
+		colunas: {
+			...cheia.colunas,
+			CORRETOR: {
+				...cheia.colunas.CORRETOR,
+				agora: 2,
+				cartoes: [
+					cartao('Kelly Fernandes', 'ESPERA_ACEITE', TOUR, 'Paulo Nunes', {
+						quando: ha(-3 * MIN),
+						podeEnviar: true,
+					}),
+					cartao('Breno Farias', 'ESPERA_ACEITE', FGTS, 'Camila Rocha', { quando: ha(-4 * MIN) }),
+				],
+			},
+		},
+	},
+}
+
 /** A visita que passou sem resultado, a realizada e a marcada: toda visita diz a data. */
 export const CelularVisita: StoryObj<typeof Esteira> = {
 	...celular,

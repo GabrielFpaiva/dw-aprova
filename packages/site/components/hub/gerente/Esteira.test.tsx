@@ -95,7 +95,7 @@ describe('hub · esteira de leads', () => {
 		for (const cartao of cartoes(html)) expect(cartao).not.toMatch(/<a |<button|tabindex|role="button"/)
 	})
 
-	it('o cartão da Triagem que pode ser enviado tem o botão com o nome da pessoa', () => {
+	it('na Triagem e em Corretor, o cartão que pode ser enviado tem o botão com o nome da pessoa', () => {
 		const enviados: string[] = []
 		const triagem = props.colunas.TRIAGEM
 		const [jose, ...outros] = triagem.cartoes.map(c => ({ ...c, podeEnviar: false }))
@@ -107,7 +107,11 @@ describe('hub · esteira de leads', () => {
 			},
 			CORRETOR: {
 				...props.colunas.CORRETOR,
-				cartoes: props.colunas.CORRETOR.cartoes.map(c => ({ ...c, podeEnviar: true })),
+				cartoes: props.colunas.CORRETOR.cartoes.map((c, i) => ({ ...c, podeEnviar: i === 1 })),
+			},
+			VISITA: {
+				...props.colunas.VISITA,
+				cartoes: props.colunas.VISITA.cartoes.map(c => ({ ...c, podeEnviar: true })),
 			},
 		}
 		const comBotao = cartoes(desenhar({ colunas: comUm, aoEnviar: () => {} })).filter(c =>
@@ -115,6 +119,7 @@ describe('hub · esteira de leads', () => {
 		)
 		expect(comBotao.map(c => texto(c.match(/<button[\s\S]*<\/button>/)?.[0] ?? '').trim())).toEqual([
 			'Enviar ao corretor o lead José Carlos Melo',
+			`Enviar ao corretor o lead ${props.colunas.CORRETOR.cartoes[1]?.nome}`,
 		])
 		// sem a quem enviar, a tela não passa o `aoEnviar`
 		expect(cartoes(desenhar({ colunas: comUm })).join('')).not.toContain('<button')
