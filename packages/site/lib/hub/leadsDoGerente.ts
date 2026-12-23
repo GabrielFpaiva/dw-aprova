@@ -10,7 +10,7 @@ import {
 import { TRIAGENS } from './triagem'
 /**
  * A fila de leads do Gerente (A02, task 53): o que a tela deriva da leitura e da URL. A aba, o corretor,
- * a busca, a triagem e a atribuição (task 72) moram na URL (`/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO`),
+ * a busca, a triagem e a atribuição (task 72) moram na URL (`/dwhub/leads/lista?estado=NOVO&triagem=NAO_TRIADO`),
  * como a task 20 faz nas outras listas: recarregar, voltar e mandar o link mantêm o recorte. E vão à API
  * como parâmetro.
  */
@@ -179,7 +179,7 @@ export const caminhoDosLeadsDoGerente = (filtros: FiltrosDosLeads) =>
 	comFiltros(CAMINHOS_DO_GERENTE.leads, filtros, true)
 
 /** A URL da tela com o recorte escolhido. */
-export const rotaDosLeads = (filtros: FiltrosDosLeads) => comFiltros('/dwhub/leads', filtros, false)
+export const rotaDosLeads = (filtros: FiltrosDosLeads) => comFiltros('/dwhub/leads/lista', filtros, false)
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 

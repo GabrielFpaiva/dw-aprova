@@ -15,6 +15,7 @@ import {
 	rendaDaEntrada,
 	segundaLevaCompleta,
 	soDaSegundaLeva,
+	tiposQueFaltam,
 } from './Exigencias'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -304,5 +305,39 @@ describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
 
 	it('o máximo é o da renda que mais pede: as duas rendas, 3', () => {
 		expect(MAXIMO_DE_DOCUMENTOS_NA_ENTRADA).toBe(3)
+	})
+})
+
+describe('tiposQueFaltam', () => {
+	const PRIMEIRA_FORMAL = new Map<string, number>([
+		[T.RG_CPF, 1],
+		[T.COMPROVANTE_RESIDENCIA, 1],
+		[T.CONTRACHEQUE, 2],
+	])
+
+	it('sem renda declarada, RENDA vem primeiro', () => {
+		expect(tiposQueFaltam(perfil(null), new Map(), false)).toEqual([
+			'RENDA',
+			T.RG_CPF,
+			T.COMPROVANTE_RESIDENCIA,
+		])
+	})
+
+	it('a primeira leva incompleta: um contracheque de dois ainda falta, e conta uma vez', () => {
+		const chegados = new Map<string, number>([
+			[T.RG_CPF, 1],
+			[T.CONTRACHEQUE, 1],
+		])
+		expect(tiposQueFaltam(perfil(TipoRenda.FORMAL), chegados, false)).toEqual([
+			T.COMPROVANTE_RESIDENCIA,
+			T.CONTRACHEQUE,
+		])
+	})
+
+	it('a segunda leva só conta na assinatura, com ESTADO_CIVIL antes quando não foi declarado', () => {
+		const solteiro = perfil(TipoRenda.FORMAL, EstadoCivil.SOLTEIRO)
+		expect(tiposQueFaltam(solteiro, PRIMEIRA_FORMAL, false)).toEqual([])
+		expect(tiposQueFaltam(solteiro, PRIMEIRA_FORMAL, true)).toEqual([T.CERTIDAO_NASCIMENTO, T.FGTS])
+		expect(tiposQueFaltam(perfil(TipoRenda.FORMAL), PRIMEIRA_FORMAL, true)).toEqual(['ESTADO_CIVIL', T.FGTS])
 	})
 })

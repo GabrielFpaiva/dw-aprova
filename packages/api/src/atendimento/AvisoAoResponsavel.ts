@@ -65,7 +65,9 @@ export class AvisoAoResponsavel {
 				(linha): linha is string => Boolean(linha),
 			),
 			acao: { texto: 'Abrir o Direct', url: DIRECT },
-			links: conversa.leadId ? [{ texto: 'Ver a fila de leads', url: `${origemDoHub()}/dwhub/leads` }] : [],
+			links: conversa.leadId
+				? [{ texto: 'Ver a fila de leads', url: `${origemDoHub()}/dwhub/leads/lista` }]
+				: [],
 		})
 		const desde = conversa.comPessoaDesde?.toISOString() ?? 'sem-hora'
 		const envio = await tryCatchAsync(() =>

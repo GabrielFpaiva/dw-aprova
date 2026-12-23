@@ -33,7 +33,7 @@ const Output = EtapaOutput
 export class RegistrarAssinadoRecebido extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_assinado_recebido'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(
@@ -47,9 +47,9 @@ export class RegistrarAssinadoRecebido extends Handler<typeof Input, typeof Outp
 		const chave = input.chave ?? null
 		if (ctx.usuario?.papel === Papel.CORRETOR && !chave)
 			throw new BaseError<ApplicationErrors>('ASSINADO_SEM_ARQUIVO', { id: input.id })
-		// O arquivo é do corretor: o correspondente só registra (review da #219). Com chave, o aviso diria que
-		// o corretor anexou o PDF.
-		if (chave && ctx.usuario?.papel !== Papel.CORRETOR)
+		// O arquivo é do corretor: o correspondente só registra (review da #219). A gerente que registra no lugar
+		// deles (pedido da Jhulyenne, 21/12) sobe o PDF se o tiver: o feito por fora pode vir sem arquivo.
+		if (chave && ctx.usuario?.papel !== Papel.CORRETOR && ctx.usuario?.papel !== Papel.GERENTE)
 			throw new BaseError<AuthErrors>('NAO_AUTORIZADO', { papel: ctx.usuario?.papel, usecase: this.name })
 		if (chave) {
 			// O alcance antes do storage: fora dele, o erro é o mesmo de processo inexistente.

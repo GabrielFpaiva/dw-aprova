@@ -53,6 +53,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	recolher_anexo_abandonado: { titulo: 'Envio abandonado recolhido', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	registrar_retorno: { titulo: 'Conformidade registrada', tipo: 'RETORNO_CAIXA' },
 	registrar_envio_a_caixa: { titulo: 'Documentação enviada ao banco', tipo: 'RETORNO_CAIXA' },
+	// o protocolo do envio que a gerente registrou por fora, completado depois (revisão da #441)
+	registrar_protocolo_do_envio: { titulo: 'Protocolo do envio registrado', tipo: 'RETORNO_CAIXA' },
 	abrir_processo_caixa: { titulo: 'Processo de financiamento aberto', tipo: 'RETORNO_CAIXA' },
 	avancar_etapa_bancaria: { titulo: 'Etapa do financiamento avançada', tipo: 'RETORNO_CAIXA' },
 	registrar_simulacao: { titulo: 'Simulação cadastrada', tipo: 'RETORNO_CAIXA' },
@@ -176,6 +178,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	anotar_etapa: { titulo: 'Etapa personalizada anotada', tipo: 'NEGOCIACAO_INICIADA' },
 	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
 	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
+	// o "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12); a volta troca o título
+	forcar_etapa: { titulo: 'Etapa avançada pela gerente', tipo: 'NEGOCIACAO_INICIADA' },
 	avisar_desistencia: { titulo: 'Aviso de desistência ao Gerente', tipo: 'ACESSO_NEGADO' },
 	/** Task 35: o Gerente manteve a venda depois do aviso. */
 	manter_venda: { titulo: 'Venda mantida pelo Gerente', tipo: 'TROCA_APROVADA' },
@@ -299,6 +303,8 @@ export function leituraDaAcao(
 		const leituraDoResultado = LEITURA_DA_IDENTIDADE[String(dados.resultado)]
 		if (leituraDoResultado) return leituraDoResultado
 	}
+	if (acao === 'forcar_etapa' && dados.direcao === 'VOLTAR')
+		return { titulo: 'Etapa voltada pela gerente', tipo: 'ACESSO_NEGADO' }
 	// o contato que o app gravou; o repetido (já completo, nada gravado) fica com o título neutro e sem tipo de troca
 	if (acao === 'contato_informado' && dados.repetida !== true)
 		return { titulo: 'Contato completado no app', tipo: 'TROCA_APROVADA' }
@@ -601,6 +607,23 @@ export interface EventoParaLer {
 	dados: Record<string, unknown>
 }
 
+/**
+ * O que o forçar da gerente fez além de mudar a etapa (21/12): as etapas puladas, feitas por fora, o que a volta
+ * desfez e a segunda leva conferida por fora.
+ */
+function doForcar(dados: Record<string, unknown>): string | undefined {
+	const puladas = Array.isArray(dados.puladas) ? dados.puladas.length : 0
+	const desfeitos = Array.isArray(dados.desfeitos) ? dados.desfeitos.length : 0
+	const partes = [
+		puladas && dados.direcao !== 'VOLTAR'
+			? `${puladas} ${puladas === 1 ? 'etapa feita' : 'etapas feitas'} por fora`
+			: undefined,
+		desfeitos ? `${desfeitos} ${desfeitos === 1 ? 'marco desfeito' : 'marcos desfeitos'}` : undefined,
+		dados.semSegundaLeva === true ? 'documentos conferidos por fora' : undefined,
+	].filter(Boolean)
+	return partes.length ? partes.join(' · ') : undefined
+}
+
 /** O complemento da linha: sobre quem e sobre o quê o evento foi. */
 export function alvoDoEvento(evento: EventoParaLer): string {
 	const dados = evento.dados as Record<string, string | undefined>
@@ -631,7 +654,9 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 				: undefined,
 		evento.acao === 'avancar_etapa' ? vendaDoContrato(evento.dados) : undefined,
 		texto(dados.estado) ? valor(dados.estado as string) : undefined,
-		texto(dados.etapa) ? valor(dados.etapa as string) : undefined,
+		// no forçar, a etapa do processo é o próprio destino, que o "de → para" já disse
+		texto(dados.etapa) && evento.acao !== 'forcar_etapa' ? valor(dados.etapa as string) : undefined,
+		evento.acao === 'forcar_etapa' ? doForcar(evento.dados) : undefined,
 		evento.acao === 'editar_unidade' ? edicaoDaUnidade(evento.dados) : undefined,
 		evento.entidade === 'financeiro' && texto(dados.valor) ? dinheiro(dados.valor as string) : undefined,
 		evento.entidade === 'financeiro' && texto(dados.forma)

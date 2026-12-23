@@ -332,7 +332,8 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
-		usuario = gerente.usuario
+		// a gerente abre no lugar do correspondente desde 21/12; o Financeiro, não
+		usuario = { ...gerente.usuario, papel: Papel.FINANCEIRO }
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
 		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
@@ -361,8 +362,11 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(200)
 		expect((await chamar('/processos-caixa')).body).toMatchObject({ processos: [{ id }] })
 	})
-	/** Hub sem admin: pendências continuam só do corretor da carteira — o Gerente não lê nem resolve (decisão 11). */
-	it('rota de pendências não é capturada por :id; o Gerente não lê nem resolve', async () => {
+	/**
+	 * Hub sem admin: a lista de pendências continua só do corretor da carteira (decisão 11). Resolver, a gerente
+	 * resolve no lugar dele desde 21/12 (pedido da Jhulyenne).
+	 */
+	it('rota de pendências não é capturada por :id; o Gerente não lê a lista, e resolve no lugar', async () => {
 		const id = await abrir()
 		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		usuario = corretor.usuario
@@ -383,18 +387,16 @@ describe('financiamento · HTTP e permissões', () => {
 		const retornoId = (r.body as { id: string }).id
 		usuario = gerente.usuario
 		expect((await chamar('/processos-caixa/pendencias')).status).toBe(403)
-		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
-			403,
-		)
 		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
 		expect((await chamar('/processos-caixa/pendencias')).body).toEqual({ pendencias: [] })
 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
 			404,
 		)
-		usuario = corretor.usuario
+		usuario = gerente.usuario
 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
 			200,
 		)
+		usuario = corretor.usuario
 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
 			409,
 		)
@@ -514,7 +516,8 @@ describe('financiamento · HTTP e permissões', () => {
 				body: { error: 'PROCESSO_NAO_ENCONTRADO' },
 			})
 
-		usuario = gerente.usuario
+		// a gerente simula no lugar do correspondente desde 21/12; o Financeiro, não
+		usuario = { ...gerente.usuario, papel: Papel.FINANCEIRO }
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
@@ -527,21 +530,22 @@ describe('financiamento · HTTP e permissões', () => {
 
 	it('todos os usecases internos exigem os papéis literais da spec', async () => {
 		const permitidos: Record<string, readonly Papel[]> = {
-			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
+			/** Desde 21/12 (pedido da Jhulyenne), a gerente faz no lugar do corretor e do correspondente. */
+			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE],
 			/** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, com as mesmas regras. */
-			RegistrarSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
-			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE],
-			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
-			RegistrarRetorno: [Papel.CORRESPONDENTE],
-			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			RegistrarContratoAssinado: [Papel.CORRETOR],
-			RegistrarAceiteDaSimulacao: [Papel.CORRETOR],
+			RegistrarSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
+			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE, Papel.GERENTE],
+			AvancarEtapaBancaria: [Papel.CORRESPONDENTE, Papel.GERENTE],
+			RegistrarRetorno: [Papel.CORRESPONDENTE, Papel.GERENTE],
+			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE],
+			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.GERENTE],
+			RegistrarAceiteDaSimulacao: [Papel.CORRETOR, Papel.GERENTE],
 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.GERENTE],
 			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Gerente lê tudo. */
 			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 			ListarPendencias: [Papel.CORRETOR],
-			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
-			LerPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
+			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
+			LerPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {

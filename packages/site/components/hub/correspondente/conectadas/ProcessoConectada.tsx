@@ -1,6 +1,6 @@
 'use client'
 
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, UserPlus, UserRound } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useRef, useState } from 'react'
@@ -29,27 +29,34 @@ import {
 	mensagemDoErroDoProcesso,
 } from '@/lib/hub/envioAoBanco'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { BLOQUEIO_DO_FORCAR, quemEAvisado } from '@/lib/hub/forcarEtapa'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { caminhoDoAssinado, liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
+import { useForcarEtapa } from '@/lib/hub/useForcarEtapa'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
+import { DialogoDeEscolha } from '../../DialogoDeEscolha'
+import { DialogoDeForcarEtapa } from '../../DialogoDeForcarEtapa'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
+import { NAVBAR_DO_GERENTE } from '../../gerente/navbar'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
+import { DialogoDeProtocolo } from '../DialogoDeProtocolo'
 import { type AbaDoProcesso, type AcaoDireta, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import {
 	acoesNaTela,
 	complementosDasEtapas,
+	corpoDaAtribuicao,
 	dadosDoProcesso,
 	detalheDaEtapa,
 	type ProcessoLido,
@@ -66,6 +73,9 @@ const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> =
 	EM_ANALISE: 'Em análise',
 	CONFORME: 'Conformidade',
 }
+
+/** A etapa que a gerente pulou no "Avançar para…" (21/12), na linha do tempo. */
+const FEITA_POR_FORA = 'feito por fora, registrado pela gerente'
 
 const ABAS: AbaDoProcesso[] = ['ETAPAS', 'DOCUMENTOS', 'SIMULACOES', 'RETORNOS', 'HISTORICO']
 
@@ -101,7 +111,19 @@ function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
  * `DialogoDeEnvio`, que valida protocolo e data antes de chamar a API e mostra o erro dela sem
  * fechar. "Avançar etapa" é a única transição manual que a API aceita (enviado → em análise).
  */
-export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; iniciais: string }) {
+export function ProcessoCorrespondenteConectada({
+	id,
+	iniciais,
+	daGerente = false,
+}: {
+	id: string
+	iniciais: string
+	/**
+	 * A gerente abre a C02 desde 21/12 (pedido da Jhulyenne): o menu dela, o "Avançar para…" e o "Voltar para…", e as
+	 * ações que ela faz no lugar do corretor. A leitura é a mesma; a API manda o que é dela.
+	 */
+	daGerente?: boolean
+}) {
 	const leitura = useProcessoDoCorrespondente(id)
 	// Pelo router, e não por `window.location`: vindo da C04 sem recarregar, a tela nova renderiza
 	// antes de o endereço mudar, e `window.location.search` ainda seria o da C04.
@@ -110,6 +132,10 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	/** Avançar, reenviar e o envio mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
 	const andamento = useAcao(mensagemDaAcao)
 	const [envio, setEnvio] = useState<EnvioDigitado | null>(null)
+	/** O protocolo do envio feito por fora (revisão da #441); `null` com o diálogo fechado. */
+	const [protocolo, setProtocolo] = useState<{ texto: string; salvando?: boolean; erro?: string } | null>(
+		null,
+	)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
 	/** O "Adicionar etapa" (task 67) escreve na negociação do processo e relê a C02 antes de fechar. */
@@ -152,12 +178,20 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	} | null>(null)
 	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
 	const cancelamentoEmVoo = useRef(false)
+	/** O correspondente escolhido para o processo sem nenhum (revisão da #441); `null` com o diálogo fechado. */
+	const [atribuindo, setAtribuindo] = useState<{ escolhido: string; indo?: boolean; erro?: string } | null>(
+		null,
+	)
+	/** A recusa da atribuição de tela velha (`CORRESPONDENTE_MUDOU`), com o diálogo fechado: já não há o que escolher. */
+	const [atribuindoForaDoDialogo, setAtribuindoForaDoDialogo] = useState<string | undefined>()
+	/** O "Avançar para…" e o "Voltar para…" da gerente (21/12). */
+	const forcar = useForcarEtapa('processo_caixa', id, leitura.recarregarComResultado, texto =>
+		setAviso({ texto, chave: Date.now() }),
+	)
 	const base = `/dwhub/financiamentos/${id}`
-	const navbar = {
-		ativa: 'financiamentos' as const,
-		iniciais,
-		...NAVBAR_DO_CORRESPONDENTE,
-	}
+	const navbar = daGerente
+		? { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
+		: { ativa: 'financiamentos' as const, iniciais, ...NAVBAR_DO_CORRESPONDENTE }
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -182,6 +216,47 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				protocolo: '',
 				data: hojeDigitado(),
 			})
+		// no lugar do corretor (21/12): as rotas dele, que aceitam a gerente. O aviso diz só quem a API avisa (revisão
+		// da #441): sem correspondente no processo, ou com alguém inativo, ele não aparece
+		const avisados = l.forcar?.avisados ?? []
+		const quem = quemEAvisado(avisados)
+		const comAviso = (feito: string) =>
+			quem ? `${feito} ${quem} ${avisados.length > 1 ? 'foram avisados' : 'foi avisado'}.` : feito
+		const daGerenteNoLugar: Partial<Record<AcaoDireta, { caminho: string; aviso: string }>> = {
+			REGISTRAR_ACEITE: { caminho: 'aceite', aviso: comAviso('Aceite registrado.') },
+			REGISTRAR_ENTREVISTA: { caminho: 'entrevista', aviso: comAviso('Entrevista registrada.') },
+			REGISTRAR_CONTRATO: { caminho: 'contrato-assinado', aviso: comAviso('Contrato registrado.') },
+		}
+		// o "Corrigido" no lugar do corretor (segunda revisão da #441): a rota dele, que aceita a gerente
+		const correcao = l.retornos.find(r => r.abrePendencia && !r.resolvidoEm)
+		if (qual === 'MARCAR_CORRIGIDO' && correcao) {
+			const registrou = await andamento.executar(qual, () =>
+				escreverEReler(`/processos-caixa/${id}/retornos/${correcao.id}/resolucao`, 'PATCH', {}),
+			)
+			if (registrou) {
+				// o erro do avançar recusado pela correção sai junto (terceira revisão da #441); com outra correção aberta, a
+				// etapa ainda não muda
+				forcar.limparErroForaDoDialogo()
+				const outras = l.retornos.filter(r => r.abrePendencia && !r.resolvidoEm).length > 1
+				setAviso({
+					texto: comAviso(
+						outras
+							? 'Correção marcada como feita. Ainda há outra correção aberta.'
+							: 'Correção marcada como feita: a etapa já pode mudar.',
+					),
+					chave: Date.now(),
+				})
+			}
+			return
+		}
+		const noLugar = daGerenteNoLugar[qual]
+		if (noLugar) {
+			const registrou = await andamento.executar(qual, () =>
+				escreverEReler(`/processos-caixa/${id}/${noLugar.caminho}`, 'POST', {}),
+			)
+			if (registrou) setAviso({ texto: noLugar.aviso, chave: Date.now() })
+			return
+		}
 		if (qual === 'REGISTRAR_ASSINADO_RECEBIDO') {
 			const registrou = await andamento.executar(qual, () =>
 				escreverEReler(`/processos-caixa/${id}/assinado-recebido`, 'POST', {}),
@@ -413,6 +488,67 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	/** O mesmo para o "Refazer simulação": sem a ação na leitura, o diálogo não fica aberto. */
 	const refazerAberto = refazer !== null && l.acoes.includes('REFAZER_SIMULACAO') ? refazer : null
 
+	const destinos = l.forcar ?? { avancar: [], voltar: [] }
+	const abrirForcar = (direcao: 'AVANCAR' | 'VOLTAR') => () => {
+		andamento.limparErro()
+		// a etapa que a tela mostra vai no corpo: a API recusa se ela já for outra (revisão da #441)
+		forcar.abrir(direcao, {
+			de: l.processo.etapa,
+			temCredito: credito !== null,
+			pedemEnvio: destinos.pedemEnvio ?? [],
+			avisados: destinos.avisados ?? [],
+		})
+	}
+	/** Revisão da #441: o envio feito por fora sem protocolo se completa aqui, pela rota própria. */
+	async function registrarProtocolo() {
+		if (!protocolo || protocolo.salvando) return
+		setProtocolo({ ...protocolo, salvando: true, erro: undefined })
+		try {
+			await chamarApi(`/processos-caixa/${id}/envio/protocolo`, {
+				metodo: 'POST',
+				corpo: { protocolo: protocolo.texto.trim() },
+			})
+			await leitura.recarregar()
+			setProtocolo(null)
+			setAviso({ texto: `Protocolo ${protocolo.texto.trim()} registrado.`, chave: Date.now() })
+		} catch (e) {
+			void leitura.recarregar()
+			setProtocolo({
+				...protocolo,
+				salvando: false,
+				erro: mensagemDoErroDoProcesso(e, 'Não deu para registrar o protocolo.'),
+			})
+		}
+	}
+	/** Revisão da #441: o processo sem correspondente ganha um pela redistribuição da equipe, pela negociação. */
+	const semCorrespondente = daGerente && l.correspondente === null && l.negociacaoId !== undefined
+	async function atribuirCorrespondente() {
+		if (!atribuindo?.escolhido || atribuindo.indo || !l.negociacaoId) return
+		setAtribuindo({ ...atribuindo, indo: true, erro: undefined })
+		try {
+			await chamarApi('/equipe/redistribuicao', {
+				metodo: 'POST',
+				corpo: corpoDaAtribuicao(l.negociacaoId, atribuindo.escolhido),
+			})
+			await leitura.recarregar()
+			const nome = l.correspondentes?.find(c => c.id === atribuindo.escolhido)?.nome ?? 'O correspondente'
+			setAtribuindo(null)
+			setAviso({ texto: `${nome} agora cuida deste processo.`, chave: Date.now() })
+		} catch (e) {
+			void leitura.recarregar()
+			if (e instanceof ErroDaApi && e.codigo === 'CORRESPONDENTE_MUDOU') {
+				setAtribuindo(null)
+				setAtribuindoForaDoDialogo(mensagemDoErroDoProcesso(e, 'Não deu para atribuir.'))
+				return
+			}
+			setAtribuindo({
+				...atribuindo,
+				indo: false,
+				erro: mensagemDoErroDoProcesso(e, 'Não deu para atribuir.'),
+			})
+		}
+	}
+
 	const mudarEnvio = (campo: CampoDoEnvio, valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
@@ -423,8 +559,25 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		<>
 			<Processo
 				iniciaisUsuario={iniciais}
-				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
-				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
+				daGerente={daGerente}
+				aoAvancarPara={
+					daGerente && destinos.avancar.length > 0 && !andamento.ocupada ? abrirForcar('AVANCAR') : undefined
+				}
+				aoVoltarPara={
+					daGerente && destinos.voltar.length > 0 && !andamento.ocupada ? abrirForcar('VOLTAR') : undefined
+				}
+				bloqueioDoForcar={daGerente && l.forcar?.bloqueio ? BLOQUEIO_DO_FORCAR[l.forcar.bloqueio] : undefined}
+				aoRegistrarProtocolo={!andamento.ocupada ? () => setProtocolo({ texto: '' }) : undefined}
+				aoAtribuirCorrespondente={
+					semCorrespondente && !andamento.ocupada
+						? () => {
+								setAtribuindoForaDoDialogo(undefined)
+								setAtribuindo({ escolhido: '' })
+							}
+						: undefined
+				}
+				perfilHref={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilHref}
+				perfilRotulo={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				processo={{
 					titulo: [l.processo.cliente, l.processo.protocolo].filter(Boolean).join(' · '),
 					iniciais: iniciaisDe(l.processo.cliente),
@@ -448,7 +601,9 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					l.etapas.map(e => ({
 						passo: {
 							titulo: TITULO_DA_ETAPA[e.etapa],
-							detalhe: detalheDaEtapa(e, complemento[e.etapa]),
+							detalhe: e.porFora
+								? [e.em ? diaMes(e.em) : null, FEITA_POR_FORA].filter(Boolean).join(' · ')
+								: detalheDaEtapa(e, complemento[e.etapa]),
 							estado: e.estado,
 						},
 						em: e.em,
@@ -534,7 +689,58 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				}
 			/>
 			<AnimatePresence>
-				{analise.aberto && podeAnalisar ? (
+				{forcar.direcao ? (
+					<DialogoDeForcarEtapa
+						key="forcar"
+						entidade="processo_caixa"
+						id={id}
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						direcao={forcar.direcao}
+						de={forcar.contexto?.de ?? l.processo.etapa}
+						destinos={forcar.direcao === 'AVANCAR' ? destinos.avancar : destinos.voltar}
+						temCredito={forcar.contexto?.temCredito}
+						pedemEnvio={forcar.contexto?.pedemEnvio}
+						avisados={forcar.contexto?.avisados ?? []}
+						digitado={forcar.digitado}
+						salvando={forcar.salvando}
+						erro={forcar.erro}
+						aoMudar={forcar.mudar}
+						aoCancelar={forcar.fechar}
+						aoSalvar={forcar.salvar}
+					/>
+				) : protocolo && l.acoes.includes('REGISTRAR_PROTOCOLO') ? (
+					<DialogoDeProtocolo
+						key="protocolo"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						protocolo={protocolo.texto}
+						salvando={protocolo.salvando}
+						erro={protocolo.erro}
+						aoMudar={texto => setProtocolo({ ...protocolo, texto, erro: undefined })}
+						aoCancelar={() => {
+							if (!protocolo.salvando) setProtocolo(null)
+						}}
+						aoSalvar={registrarProtocolo}
+					/>
+				) : atribuindo && semCorrespondente ? (
+					<DialogoDeEscolha
+						key="atribuir"
+						icone={UserPlus}
+						titulo="Atribuir correspondente"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						campo={{ rotulo: 'Correspondente', icone: UserRound, vazio: 'Escolha o correspondente' }}
+						opcoes={(l.correspondentes ?? []).map(c => ({ valor: c.id, rotulo: c.nome }))}
+						escolhido={atribuindo.escolhido}
+						semOpcoes="Não há correspondente ativo na equipe. Convide um em Equipe."
+						erro={atribuindo.erro}
+						primario={{ rotulo: 'Atribuir', icone: UserPlus }}
+						indo={atribuindo.indo}
+						aoEscolher={escolhido => setAtribuindo({ ...atribuindo, escolhido, erro: undefined })}
+						aoCancelar={() => {
+							if (!atribuindo.indo) setAtribuindo(null)
+						}}
+						aoConfirmar={atribuirCorrespondente}
+					/>
+				) : analise.aberto && podeAnalisar ? (
 					<DialogoDeAnaliseDeCredito
 						key="analise"
 						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
@@ -642,7 +848,13 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				) : (
 					<ErroFlutuante
 						key="erro"
-						texto={andamento.erro ?? adicionarEtapa.erroForaDoDialogo ?? analise.erroForaDoDialogo}
+						texto={
+							andamento.erro ??
+							adicionarEtapa.erroForaDoDialogo ??
+							analise.erroForaDoDialogo ??
+							forcar.erroForaDoDialogo ??
+							atribuindoForaDoDialogo
+						}
 					/>
 				)}
 			</AnimatePresence>

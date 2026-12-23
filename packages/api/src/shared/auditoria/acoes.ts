@@ -287,6 +287,33 @@ export const DADOS_POR_ACAO = {
 	anotar_etapa: z.object({ anotacaoId: z.string(), caracteres: z.number() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): a entidade, de onde para onde, a
+	 * direção, as etapas do meio (puladas ao avançar, desfeitas ao voltar), o que deixou de valer (marcos, envio) e o
+	 * motivo. No processo, `etapa` é a nova, para a trilha da C02; `semSegundaLeva` diz que o envio passou sem a segunda
+	 * leva aprovada no Hub (documentos conferidos por fora); `pelaNegociacao`, que foi o forçar da negociação que o levou.
+	 */
+	forcar_etapa: z.object({
+		entidade: z.enum(['lead', 'negociacao', 'processo_caixa']),
+		de: z.string(),
+		para: z.string(),
+		direcao: z.enum(['AVANCAR', 'VOLTAR']),
+		puladas: z.array(z.string()),
+		desfeitos: z.array(z.string()),
+		motivo: z.string(),
+		etapa: z.string().optional(),
+		semSegundaLeva: z.literal(true).optional(),
+		/**
+		 * O envio feito por fora que o avanço gravou (revisão da #441): a data é a do evento, e o protocolo, opcional, vai
+		 * quando ela informou.
+		 */
+		envioPorFora: z.literal(true).optional(),
+		protocolo: z.string().optional(),
+		resultadoDoCredito: z.string().optional(),
+		financeiroId: z.string().optional(),
+		processoId: z.string().optional(),
+		pelaNegociacao: z.literal(true).optional(),
+	}),
 	cancelar_negociacao: z.object({
 		de: z.string(),
 		para: z.string(),
@@ -431,7 +458,12 @@ export const DADOS_POR_ACAO = {
 	 * `preAnalise` (task 106.5, E-12): o processo aberto encerra a pré-análise do cliente, e quem perdeu o acesso fica
 	 * na trilha, como na recusa. Opcional: os eventos de antes não a têm.
 	 */
-	abrir_processo_caixa: z.object({ etapa: z.string(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
+	// `peloForcar`: aberto pelo "Avançar para…" da negociação (21/12); o aviso da gerente sai do `forcar_etapa`
+	abrir_processo_caixa: z.object({
+		etapa: z.string(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
+		peloForcar: z.literal(true).optional(),
+	}),
 	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
 	/** O banco entrou com a task 33; o evento de antes dela não tem o campo. */
 	registrar_envio_a_caixa: z.object({
@@ -439,6 +471,11 @@ export const DADOS_POR_ACAO = {
 		protocolo: z.string(),
 		banco: z.string().optional(),
 	}),
+	/**
+	 * O protocolo que completa o envio feito por fora pela gerente (revisão da #441). Sem `etapa`: não é chegada a uma
+	 * etapa, e as contagens pela trilha a leriam como uma (segunda revisão da #441).
+	 */
+	registrar_protocolo_do_envio: z.object({ protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
 	/**

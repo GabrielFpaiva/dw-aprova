@@ -255,6 +255,10 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/gerente/leads')).toBe(true)
 		expect(releSozinha('/hub/dono/leads')).toBe(true)
 		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		// a esteira (task 130.1), com o que a URL escolheu
+		expect(releSozinha('/hub/gerente/esteira')).toBe(true)
+		expect(releSozinha('/hub/gerente/esteira?mes=2026-11&corretores=23')).toBe(true)
+		expect(intervaloDaReleitura('/hub/gerente/esteira')).toBe(INTERVALO_DA_RELEITURA_MS)
 		// a B02 (task 63): o envio do Gerente tem 5 minutos para ser aceito
 		expect(releSozinha('/hub/corretor/leads')).toBe(true)
 		expect(releSozinha('/hub/corretor/leads?estado=NOVO')).toBe(true)

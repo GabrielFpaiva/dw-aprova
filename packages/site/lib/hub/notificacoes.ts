@@ -68,11 +68,12 @@ export function destinoDaNotificacao(alvo: Alvo, papel: Papel): string | null {
 			if (papel === 'CORRETOR' && clienteId) return `/dwhub/clientes/${clienteId}/documentos`
 			// a Gerente dona da carteira (task 118): a lista de documentos é só do corretor; a ficha abre para ela
 			return papel === 'GERENTE' && clienteId ? `/dwhub/clientes/${clienteId}` : null
-		// o envio do Gerente (task 63): o "Aceitar" é o primeiro bloco da B02
-		// no celular, o aviso do envio abre a folha daquele lead (task 130.7); a A02 não tem folha
+		// o envio do Gerente (task 63): o "Aceitar" é o primeiro bloco da B02; a fila da Gerente é a Lista. No celular, o
+		// aviso do envio abre a folha daquele lead (task 130.7); a Lista não tem folha
 		case 'lead':
-			if (alvo.tipo === 'LEAD_ENVIADO' && papel === 'CORRETOR') return `/dwhub/leads?lead=${entidadeId}`
-			return corretorOuGerente(papel) ? '/dwhub/leads' : null
+			if (papel === 'GERENTE') return '/dwhub/leads/lista'
+			if (papel !== 'CORRETOR') return null
+			return alvo.tipo === 'LEAD_ENVIADO' ? `/dwhub/leads?lead=${entidadeId}` : '/dwhub/leads'
 		case 'follow_up':
 			return corretorOuGerente(papel) ? '/dwhub/follow-ups' : null
 		// quem recebeu a carteira ou os processos de outra pessoa (task 98): a lista dele
@@ -167,6 +168,7 @@ export const TIPOS_DA_CENTRAL = [
 	'FOLLOW_UP',
 	'FORMULARIO_LIBERADO',
 	'CARTEIRA_RECEBIDA',
+	'ACAO_DA_GERENTE',
 ] as const
 export type TipoDaCentral = (typeof TIPOS_DA_CENTRAL)[number]
 
@@ -198,7 +200,7 @@ export const ASSUNTOS_DA_CENTRAL: Record<
 	negociacoes: { rotulo: 'Negociações', tipos: ['DESISTENCIA_AVISADA', 'NEGOCIACAO_CANCELADA'] },
 	equipe: {
 		rotulo: 'Equipe e conformidade',
-		tipos: ['SOLICITACAO_ADMINISTRATIVA', 'CARTEIRA_RECEBIDA', 'AVISO_LGPD'],
+		tipos: ['SOLICITACAO_ADMINISTRATIVA', 'CARTEIRA_RECEBIDA', 'ACAO_DA_GERENTE', 'AVISO_LGPD'],
 	},
 }
 /** De quem é a próxima ação: "o corretor precisa corrigir", "o correspondente precisa verificar o arquivo". */
@@ -236,6 +238,8 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	DESISTENCIA_AVISADA: 'GERENTE',
 	NEGOCIACAO_CANCELADA: 'AVISO',
 	AVISO_LGPD: 'AVISO',
+	// a gerente fez no lugar do corretor ou do correspondente (21/12): só informa
+	ACAO_DA_GERENTE: 'AVISO',
 }
 
 /**

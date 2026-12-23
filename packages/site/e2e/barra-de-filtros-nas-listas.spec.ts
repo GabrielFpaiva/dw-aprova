@@ -191,7 +191,7 @@ test.describe('A02', () => {
 	}) => {
 		await entrarComoGerente(page)
 		await filaDoGerente(page)
-		await page.goto('/dwhub/leads?estado=NOVO')
+		await page.goto('/dwhub/leads/lista?estado=NOVO')
 		await expect(linhas(page)).toHaveCount(5)
 		// o que deve estar na barra, antes de afirmar o que não está
 		await expect(filtrar(page)).toBeVisible()
@@ -251,7 +251,7 @@ test.describe('A02', () => {
 		await page.setViewportSize({ width: 390, height: 844 })
 		await entrarComoGerente(page)
 		await filaDoGerente(page)
-		await page.goto('/dwhub/leads?estado=NOVO')
+		await page.goto('/dwhub/leads/lista?estado=NOVO')
 		await expect(linhas(page)).toHaveCount(5)
 		// no celular o botão diz "Filtros": o rótulo estreito é o que se vê
 		await expect(filtrar(page).getByText('Filtros', { exact: true })).toBeVisible()
@@ -286,7 +286,7 @@ test.describe('A02', () => {
 		await page.clock.install()
 		await entrarComoGerente(page)
 		const pedidos = await filaDoGerente(page)
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads/lista')
 		await expect(linhas(page)).toHaveCount(9)
 		const campo = busca(page, BUSCA_DA_A02)
 
@@ -317,7 +317,7 @@ test.describe('A02', () => {
 		await page.clock.install()
 		await entrarComoGerente(page)
 		const pedidos = await filaDoGerente(page)
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads/lista')
 		await expect(linhas(page)).toHaveCount(9)
 		const campo = busca(page, BUSCA_DA_A02)
 
@@ -339,7 +339,7 @@ test.describe('A02', () => {
 		await page.clock.install()
 		await entrarComoGerente(page)
 		await filaDoGerente(page)
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads/lista')
 		await expect(linhas(page)).toHaveCount(9)
 		const campo = busca(page, BUSCA_DA_A02)
 
@@ -368,7 +368,7 @@ test.describe('A02', () => {
 			pedidos.push(new URL(route.request().url()).search)
 			return route.fulfill({ status: 500, body: '' })
 		})
-		await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+		await page.goto('/dwhub/leads/lista?triagem=NAO_TRIADO')
 
 		// o erro de sempre e, acima dele, a barra com o chip do filtro que a URL escolheu
 		await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
@@ -386,7 +386,7 @@ test.describe('A02', () => {
 		// o ✕ do chip relê, sem o filtro
 		const antes = pedidos.length
 		await clicar(chip)
-		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 		await expect.poll(() => pedidos.length).toBeGreaterThan(antes)
 		expect(pedidos.at(-1)).not.toContain('triagem')
 		await expect(chips(page)).toHaveCount(0)
@@ -407,13 +407,13 @@ test.describe('A02', () => {
 				? route.fulfill({ status: 500, body: '' })
 				: route.fallback(),
 		)
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads/lista')
 		await expect(linhas(page)).toHaveCount(9)
 		const botao = barra(page).locator('[data-slot="ordem-da-lista"] button')
 		await expect(botao).toHaveText('Mais recentes')
 
 		await clicar(botao)
-		await expect(page).toHaveURL(/\/dwhub\/leads\?ordem=ANTIGOS$/)
+		await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?ordem=ANTIGOS$/)
 		await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
 		expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
 		await expect(botao).toBeFocused()
@@ -421,7 +421,7 @@ test.describe('A02', () => {
 
 		// a ordem se desfaz dali: a leitura de antes volta, e o foco segue no botão
 		await clicar(botao)
-		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 		await expect(linhas(page)).toHaveCount(9)
 		await expect(page.locator('.dwhub-estado-erro')).toHaveCount(0)
 		await expect(botao).toHaveText('Mais recentes')
@@ -432,7 +432,7 @@ test.describe('A02', () => {
 test('o N de M muda com a busca', async ({ page }) => {
 	await entrarComoGerente(page)
 	const pedidos = await filaDoGerente(page)
-	await page.goto('/dwhub/leads?estado=NOVO')
+	await page.goto('/dwhub/leads/lista?estado=NOVO')
 	await expect(linhas(page)).toHaveCount(5)
 	await expect(totalDaBarra(page, '5 leads')).toBeVisible()
 	await expect(page.getByText(/ de \d+ leads$/)).toHaveCount(0)
@@ -740,7 +740,7 @@ for (const [largura, altura] of LARGURAS) {
 		await page.setViewportSize({ width: largura, height: altura })
 		await entrarComoGerente(page)
 		await filaDoGerente(page)
-		await page.goto('/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR')
+		await page.goto('/dwhub/leads/lista?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR')
 		await expect(linhas(page)).toHaveCount(4)
 		await expect(chips(page)).toHaveCount(2)
 		const rotuloDoBotao = (n: number) => (largura > 900 ? `Filtrar (${n})` : `Filtros (${n})`)
@@ -916,7 +916,7 @@ function conferirALinhaDosControles(
 }
 
 const URL_COM_4_CHIPS =
-	'/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&origem=INSTAGRAM&credito=RECUSADO&busca=Ana'
+	'/dwhub/leads/lista?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&origem=INSTAGRAM&credito=RECUSADO&busca=Ana'
 
 test('A02 os controles da barra ficam numa linha e os chips abaixo', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -927,12 +927,12 @@ test('A02 os controles da barra ficam numa linha e os chips abaixo', async ({ pa
 		await page.setViewportSize({ width: largura, height: 900 })
 		const em = (estado: string) => `${estado} a ${largura} px`
 
-		await page.goto('/dwhub/leads?estado=NOVO')
+		await page.goto('/dwhub/leads/lista?estado=NOVO')
 		await expect(chips(page)).toHaveCount(0)
 		await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
 		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), em('0 chips'), 0, false)
 
-		await page.goto('/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&busca=Ana')
+		await page.goto('/dwhub/leads/lista?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&busca=Ana')
 		await expect(chips(page)).toHaveCount(2)
 		await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
 		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), em('2 chips e busca'), 2, true)
@@ -945,7 +945,7 @@ test('A02 os controles da barra ficam numa linha e os chips abaixo', async ({ pa
 
 	// o corte de 900 px: a 901 a 1ª linha cabe inteira com a caixa da busca cedendo, e a barra não rola de lado
 	await page.setViewportSize({ width: 901, height: 800 })
-	await page.goto('/dwhub/leads?estado=NOVO')
+	await page.goto('/dwhub/leads/lista?estado=NOVO')
 	await expect(chips(page)).toHaveCount(0)
 	await expect(totalDaBarra(page, '128 de 312 leads')).toBeVisible()
 	conferirALinhaDosControles(await medirAsLinhasDaBarra(page), '0 chips a 901 px', 0, false)
@@ -957,7 +957,7 @@ test('A02 só com busca o Limpar tudo fica sozinho na 2ª linha', async ({ page 
 
 	for (const largura of [1024, 1440]) {
 		await page.setViewportSize({ width: largura, height: 900 })
-		await page.goto('/dwhub/leads?estado=NOVO&busca=Ana')
+		await page.goto('/dwhub/leads/lista?estado=NOVO&busca=Ana')
 		await expect(chips(page)).toHaveCount(0)
 		await expect(limparTudo(page)).toBeVisible()
 		conferirALinhaDosControles(await medirAsLinhasDaBarra(page), `só a busca a ${largura} px`, 0, true)
@@ -999,7 +999,7 @@ test('a 390 a ordem do Tab na barra segue a ordem visual', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await entrarComoGerente(page)
 	await filaDoGerente(page)
-	await page.goto('/dwhub/leads?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&busca=Ana')
+	await page.goto('/dwhub/leads/lista?estado=NOVO&triagem=NAO_TRIADO&atribuicao=SEM_CORRETOR&busca=Ana')
 	await expect(chips(page)).toHaveCount(2)
 	await expect(limparTudo(page)).toBeVisible()
 	await expect(barra(page).locator('[data-slot="ordem-da-lista"]')).toBeVisible()
@@ -1932,7 +1932,7 @@ async function abrirListaD(page: Page, papel: 'A02' | 'B02', largura: number, al
 		await entrarComoCorretor(page)
 		await lerOCorretorD(page)
 	}
-	await page.goto('/dwhub/leads')
+	await page.goto(papel === 'A02' ? '/dwhub/leads/lista' : '/dwhub/leads')
 	await expect(linhas(page)).toHaveCount(10)
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
 	return pedidos
@@ -1974,7 +1974,7 @@ test('a aba Vencendo o prazo vazia diz "Nenhum lead vencendo o prazo."', async (
 		page,
 		LEADS_D.map(l => ({ ...l, vencendoOPrazo: false })),
 	)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(10)
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
 	const aba = page.getByRole('tab', { name: /^Vencendo o prazo/ })
@@ -2221,7 +2221,7 @@ for (const largura of [901, 920, 960, 1024]) {
 		await page.route(/\/hub\/(dono|gerente)\/leads(\?.*)?$/, route =>
 			route.fulfill({ status: 500, body: '' }),
 		)
-		await page.goto('/dwhub/leads?estado=VENCENDO')
+		await page.goto('/dwhub/leads/lista?estado=VENCENDO')
 		await expect(page.locator('.dwhub-estado-erro')).toContainText('Não foi possível carregar esta tela.')
 		await expect(barra(page)).toBeVisible()
 		// sem as sete abas a prova seria vazia

@@ -4,7 +4,6 @@ import { ClienteRepository } from '@cliente/repositories'
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { ultimaAcaoEntre } from '@shared/auditoria'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -17,8 +16,10 @@ import { ProcessoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
 import { conferirLevas } from './conferirLevas'
 import { EtapaOutput, IdInput } from './schemas'
+import { simulacaoPedeNova } from './simulacaoPedeNova'
 
 const Input = IdInput
+
 const Output = EtapaOutput
 
 /**
@@ -39,7 +40,7 @@ const Output = EtapaOutput
 export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_aceite_da_simulacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 
@@ -62,13 +63,12 @@ export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Out
 				true,
 			)
 			// Com a linha travada pelo `carregarProcessoDoCliente`: a simulação nova não entra no meio.
-			const ultima = await ultimaAcaoEntre(
-				['refazer_simulacao', 'registrar_simulacao'],
-				'processo_caixa',
-				p.id.value,
-				tx,
-			)
-			if (ultima === 'refazer_simulacao') throw new BaseError<ApplicationErrors>('SIMULACAO_NAO_REFEITA')
+			/**
+			 * O "Voltar para…" da gerente até a simulação (ou antes dela) conta como o "Refazer simulação" (revisão da #441):
+			 * a volta desfaz o aceite, e a simulação de antes ficou para os números de antes.
+			 */
+			if (await simulacaoPedeNova(p.id.value, tx))
+				throw new BaseError<ApplicationErrors>('SIMULACAO_NAO_REFEITA')
 			// Fora da simulação quem responde é a entidade, com a transição inválida.
 			// A primeira leva anexada e aprovada (tasks 45 e 105); sem a renda, a mesma recusa da sinalização.
 			if (p.etapa === EtapaProcesso.SIMULACAO)

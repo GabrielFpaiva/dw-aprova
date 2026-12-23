@@ -273,6 +273,85 @@ const marcosDe = (p: ProcessoCaixaProps): MarcosDaAssinatura => ({
 	assinadoRecebido: p.assinadoRecebido ?? null,
 })
 
+/**
+ * A linha do processo para o "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): as etapas
+ * em ordem, a mesma da C02 (`ETAPAS_DO_PROCESSO`). O inconforme fica entre a análise e a conformidade, e não é
+ * destino: é resposta do banco. Cancelado e crédito não aprovado também não são (ver `forcarEtapa`).
+ */
+export const LINHA_DO_PROCESSO: readonly E[] = [
+	E.DOCUMENTOS_RECEBIDOS,
+	E.ANALISE_CREDITO,
+	E.SIMULACAO,
+	E.AGUARDANDO_ASSINATURA,
+	E.DOCUMENTACAO_ENVIADA,
+	E.EM_ANALISE,
+	E.CONFORME,
+]
+
+/** A posição na linha; o inconforme conta entre a análise e a conformidade. */
+function posicaoNaLinha(etapa: E): number {
+	if (etapa === E.INCONFORME) return LINHA_DO_PROCESSO.indexOf(E.EM_ANALISE) + 0.5
+	return LINHA_DO_PROCESSO.indexOf(etapa)
+}
+
+/** O que a gerente desfaz ao voltar: os marcos da assinatura e os dados do envio. */
+export type DesfeitoNoProcesso = 'ACEITE' | 'FORMULARIO' | 'ENTREVISTA' | 'ASSINADO' | 'ENVIO'
+
+/** O resultado do forçar: para onde foi, as etapas do meio e o que deixou de valer. */
+export interface EtapaForcada {
+	de: E
+	para: E
+	direcao: 'AVANCAR' | 'VOLTAR'
+	/** As etapas entre a de antes e a nova, nas duas direções, na ordem da linha. */
+	puladas: E[]
+	desfeitos: DesfeitoNoProcesso[]
+}
+
+/**
+ * As etapas do envio em diante: chegar a elas sem envio registrado grava o envio feito por fora, com a data de agora e
+ * o protocolo, se ela tiver (decisão do Gabriel na revisão da #441, 22/12).
+ */
+export function pedeEnvio(para: E): boolean {
+	return posicaoNaLinha(para) >= LINHA_DO_PROCESSO.indexOf(E.DOCUMENTACAO_ENVIADA)
+}
+
+/** O `max(200)` do protocolo, depois do trim, como no envio de sempre (`RegistrarEnvioACaixa`). */
+export const PROTOCOLO_MAXIMO = 200
+
+function protocoloConferido(protocolo: string): string {
+	const p = protocolo.trim()
+	if (!p || p.length > PROTOCOLO_MAXIMO) throw new BaseError('PROTOCOLO_INVALIDO')
+	return p
+}
+
+/**
+ * Para onde a gerente pode levar o processo agora, pela régua de `forcarEtapa`: vivo, e as etapas da linha à frente
+ * e atrás. As recusas que dependem do que está gravado (a volta que apagaria a análise de crédito) vêm do
+ * `forcarEtapa`, não daqui: a tela oferece e a API diz o porquê.
+ */
+export function destinosDoForcar(etapa: E, temEnvio = false): { avancar: E[]; voltar: E[]; pedemEnvio: E[] } {
+	if (ETAPAS_ENCERRADAS_PROCESSO.has(etapa)) return { avancar: [], voltar: [], pedemEnvio: [] }
+	const aqui = posicaoNaLinha(etapa)
+	const avancar = LINHA_DO_PROCESSO.filter(e => posicaoNaLinha(e) > aqui)
+	return {
+		avancar,
+		voltar: LINHA_DO_PROCESSO.filter(e => posicaoNaLinha(e) < aqui),
+		// o avanço que chega ao envio sem envio registrado grava o envio por fora, com o protocolo opcional (revisão da #441)
+		pedemEnvio: temEnvio ? [] : avancar.filter(pedeEnvio),
+	}
+}
+
+/** O protocolo, a data e o banco do envio: as regras do `registrarEnvio` (task 40). */
+function conferirEnvio(envio: { protocolo: string; enviadoEm: Date; banco: Banco }, agora: Date): void {
+	const { protocolo, enviadoEm, banco } = envio
+	if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime()) || !BANCOS.has(banco))
+		throw new BaseError('PROCESSO_CORROMPIDO')
+	// pelo dia de Fortaleza, como a C02 (task 40): o "agora" do navegador pode estar adiantado
+	const dia = diaNoNegocio(enviadoEm)
+	if (dia > diaNoNegocio(agora)) throw new BaseError('ENVIADO_EM_NO_FUTURO')
+	if (dia < PRIMEIRO_DIA_DO_ENVIO) throw new BaseError('ENVIADO_EM_INVALIDO')
+}
+
 export class ProcessoCaixa extends AggregateRoot {
 	private constructor(private props: ProcessoCaixaProps) {
 		super(new Id(props.id))
@@ -296,11 +375,15 @@ export class ProcessoCaixa extends AggregateRoot {
 		if (
 			!Object.values(E).includes(props.etapa) ||
 			ETAPAS_ENCERRADAS_PROCESSO.has(props.etapa) !== (props.encerradoEm !== null) ||
-			(props.enviadoEm !== null && !props.protocolo?.trim()) ||
+			/**
+			 * O envio feito por fora, que a gerente registra ao avançar (revisão da #441), tem a data e o banco e pode não ter
+			 * protocolo, que se completa depois (`registrarProtocolo`). O protocolo gravado não é vazio, e o banco é um da
+			 * lista (task 33). O envio sem banco é o processo de antes da task 33, que o `CHECK` do banco não deixa existir
+			 * (`processo_caixa_banco_no_envio_check`) e que aqui lê como corrompido.
+			 */
 			(props.protocolo !== null && !props.protocolo.trim()) ||
-			// o banco é do envio (task 33): enviado sem ele, ou um que a lista não tem, não se lê
-			(props.enviadoEm !== null && !props.banco) ||
 			(props.banco != null && !BANCOS.has(props.banco)) ||
+			(props.enviadoEm != null && props.banco == null) ||
 			!creditoCabeNaEtapa(props.etapa, props.credito ?? null, props.id)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
@@ -427,18 +510,45 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * existiu para ele.
 	 */
 	registrarEnvio(protocolo: string, enviadoEm: Date, banco: Banco, agora: Date = new Date()): void {
-		if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime()) || !BANCOS.has(banco))
-			throw new BaseError('PROCESSO_CORROMPIDO')
-		// pelo dia de Fortaleza, como a C02 (task 40): o "agora" do navegador pode estar adiantado
-		const dia = diaNoNegocio(enviadoEm)
-		if (dia > diaNoNegocio(agora)) throw new BaseError('ENVIADO_EM_NO_FUTURO')
-		if (dia < PRIMEIRO_DIA_DO_ENVIO) throw new BaseError('ENVIADO_EM_INVALIDO')
+		conferirEnvio({ protocolo, enviadoEm, banco }, agora)
 		if (this.etapa === E.AGUARDANDO_ASSINATURA && this.props.aceite && !this.props.assinadoRecebido)
 			throw new BaseError('ASSINADO_NAO_RECEBIDO')
 		this.avancar(E.DOCUMENTACAO_ENVIADA)
-		this.props.protocolo = protocolo.trim()
-		this.props.enviadoEm = new Date(enviadoEm)
-		this.props.banco = banco
+		this.gravarEnvio({ protocolo, enviadoEm, banco })
+	}
+	private gravarEnvio(envio: { protocolo: string; enviadoEm: Date; banco: Banco }): void {
+		this.props.protocolo = envio.protocolo.trim()
+		this.props.enviadoEm = new Date(envio.enviadoEm)
+		this.props.banco = envio.banco
+	}
+	/** O protocolo do envio; nulo antes dele e no envio feito por fora sem protocolo (revisão da #441). */
+	get protocolo(): string | null {
+		return this.props.protocolo
+	}
+	/** O processo tem o envio registrado (a data): o avanço da gerente não grava outro. */
+	get temEnvio(): boolean {
+		return this.props.enviadoEm != null
+	}
+	/**
+	 * O envio sem protocolo: o feito por fora pela gerente, que se completa depois (`registrarProtocolo`). Vale também na
+	 * conformidade, aonde o contrato forçado leva o processo direto; o cancelado e o crédito não aprovado, não.
+	 */
+	get faltaProtocolo(): boolean {
+		return this.aceitaProtocolo && this.props.enviadoEm != null && this.props.protocolo == null
+	}
+	private get aceitaProtocolo(): boolean {
+		return this.estaVivo || this.etapa === E.CONFORME
+	}
+	/**
+	 * Completa o protocolo do envio feito por fora (revisão da #441): com envio e sem protocolo, no processo vivo ou na
+	 * conformidade. O protocolo gravado não se reescreve por aqui.
+	 */
+	registrarProtocolo(protocolo: string): void {
+		if (!this.aceitaProtocolo) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
+		if (this.props.enviadoEm == null) throw new BaseError('PROCESSO_SEM_ENVIO')
+		if (this.props.protocolo != null) throw new BaseError('MARCO_JA_REGISTRADO', { marco: 'PROTOCOLO' })
+		this.props.protocolo = protocoloConferido(protocolo)
+		this.atualizar()
 	}
 	/** O corretor mostrou a simulação e o cliente aceitou (marco 1): começa a espera pelo papel assinado. */
 	registrarAceite(por: string): void {
@@ -514,6 +624,122 @@ export class ProcessoCaixa extends AggregateRoot {
 	/** Corrigido, o correspondente reenvia: o processo volta para análise. */
 	reenviar(): void {
 		this.avancar(E.EM_ANALISE)
+	}
+
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): leva o processo a qualquer etapa
+	 * da linha, à frente ou atrás, fora de `TRANSICOES`, como o `cancelar` e o `refazerSimulacao`. Quem chama grava o
+	 * motivo na auditoria (`forcar_etapa`).
+	 *
+	 * Ao avançar, o que o banco cobra das etapas puladas é preenchido com a hora e o id dela (`por`): a análise de
+	 * crédito, quando o destino é a própria análise (o resultado vem de `resultadoDoCredito`, só os que aprovam), e o
+	 * aceite, ao passar pela assinatura. O formulário, a entrevista e o assinado ficam nulos: pedem arquivo ou só
+	 * cabem em renda informal, e o processo de antes da task 03 já vive sem eles. Chegar ao envio ou além sem envio
+	 * registrado grava o envio feito por fora com a data de agora e o banco `CAIXA`, sem perguntar nada à gerente, e o
+	 * `protocolo` se ela informar (decisões do Gabriel nas revisões da #441, 22/12). O banco vai sempre: a resposta de
+	 * "com quem compartilhamos" da LGPD (`bancosDoTitular`) lê os bancos dos envios, e um envio sem banco sumia dela.
+	 *
+	 * Ao voltar, deixa de valer o que é das etapas desfeitas, como no `refazerSimulacao`: antes da assinatura, os
+	 * quatro marcos; antes do envio, o protocolo, a data e o banco (o evento do envio continua na auditoria, e o
+	 * arquivo no bucket). A análise de crédito registrada não se desfaz: voltar aos documentos recebidos a apagaria,
+	 * com a descrição e o print, e isso é recusado (`VOLTA_APAGARIA_ANALISE_DE_CREDITO`).
+	 *
+	 * Estados encerrados ficam como estão: a conformidade abriu o financeiro, o cancelado veio da negociação e o
+	 * crédito não aprovado é resposta do banco. Também não são destino.
+	 */
+	forcarEtapa(
+		para: E,
+		por: string,
+		opcoes: {
+			resultadoDoCredito?: ResultadoAnaliseCredito | null
+			correcoesAbertas?: readonly string[]
+			/** O protocolo do envio feito por fora, opcional: só vale ao chegar ao envio ou além sem envio (`pedeEnvio`). */
+			protocolo?: string | null
+		} = {},
+	): EtapaForcada {
+		const de = this.etapa
+		if (!this.estaVivo) throw new BaseError('FORCAR_DE_ETAPA_ENCERRADA', { de })
+		if (!LINHA_DO_PROCESSO.includes(para) || para === de)
+			throw new BaseError('ETAPA_DE_DESTINO_INVALIDA', { de, para })
+		const resultado = opcoes.resultadoDoCredito ?? null
+		if (resultado !== null && !RESULTADOS_QUE_APROVAM.has(resultado))
+			throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
+		const autor = new Id(por).value
+		const daqui = posicaoNaLinha(de)
+		const ali = posicaoNaLinha(para)
+		const direcao = ali > daqui ? 'AVANCAR' : 'VOLTAR'
+		const [menor, maior] = direcao === 'AVANCAR' ? [daqui, ali] : [ali, daqui]
+		const puladas = LINHA_DO_PROCESSO.filter(e => posicaoNaLinha(e) > menor && posicaoNaLinha(e) < maior)
+		const desfeitos: DesfeitoNoProcesso[] = []
+		const indice = (e: E) => LINHA_DO_PROCESSO.indexOf(e)
+
+		if (direcao === 'VOLTAR' && para === E.DOCUMENTOS_RECEBIDOS && this.props.credito)
+			throw new BaseError('VOLTA_APAGARIA_ANALISE_DE_CREDITO', { de, para })
+		if (para === E.ANALISE_CREDITO && !this.props.credito && resultado === null)
+			throw new BaseError('CREDITO_OBRIGATORIO', { para })
+		/**
+		 * Com correção aberta com o corretor, a etapa não muda por aqui, para nenhum lado (revisão da #441): sair de "Não
+		 * está em conformidade" a escondia da C02 e da B08, e a conformidade seguia recusada com `CORRECAO_EM_ABERTO`. A
+		 * gerente marca a correção como feita (`ResolverPendencia`, que ela faz no lugar do corretor) e então muda.
+		 */
+		if ((opcoes.correcoesAbertas?.length ?? 0) > 0)
+			throw new BaseError('CORRECAO_EM_ABERTO', { retornos: [...(opcoes.correcoesAbertas ?? [])] })
+		const gravaEnvio = direcao === 'AVANCAR' && pedeEnvio(para) && !this.temEnvio
+		const protocolo = gravaEnvio && opcoes.protocolo ? protocoloConferido(opcoes.protocolo) : null
+
+		this.props.etapa = para
+		this.atualizar()
+		const agora = this.props.atualizadoEm
+
+		if (direcao === 'AVANCAR') {
+			// o resultado informado vale só sobre crédito nenhum: a análise registrada não se reescreve por aqui
+			if (resultado !== null && !this.props.credito)
+				this.props.credito = {
+					resultado,
+					condicao: null,
+					em: agora,
+					por: autor,
+					descricao: null,
+					print: null,
+				}
+			if (indice(para) >= indice(E.AGUARDANDO_ASSINATURA) && !this.props.aceite)
+				this.props.aceite = { em: agora, por: autor }
+			if (gravaEnvio) {
+				this.props.enviadoEm = agora
+				this.props.protocolo = protocolo
+				this.props.banco = Banco.CAIXA
+			}
+		} else {
+			if (indice(para) < indice(E.AGUARDANDO_ASSINATURA)) {
+				const marcos = marcosDe(this.props)
+				if (marcos.aceite) desfeitos.push('ACEITE')
+				if (marcos.formulario) desfeitos.push('FORMULARIO')
+				if (marcos.entrevista) desfeitos.push('ENTREVISTA')
+				if (marcos.assinadoRecebido) desfeitos.push('ASSINADO')
+				this.props.aceite = null
+				this.props.formulario = null
+				this.props.entrevista = null
+				this.props.assinadoRecebido = null
+			}
+			if (indice(para) < indice(E.DOCUMENTACAO_ENVIADA) && (this.props.enviadoEm || this.props.protocolo)) {
+				desfeitos.push('ENVIO')
+				this.props.protocolo = null
+				this.props.enviadoEm = null
+				this.props.banco = null
+			}
+			// voltar à análise sem crédito gravado (o processo que a gerente fez pular a análise) pede o resultado
+			if (para === E.ANALISE_CREDITO && !this.props.credito && resultado !== null)
+				this.props.credito = {
+					resultado,
+					condicao: null,
+					em: agora,
+					por: autor,
+					descricao: null,
+					print: null,
+				}
+		}
+		if (!this.estaVivo) this.props.encerradoEm = agora
+		return { de, para, direcao, puladas, desfeitos }
 	}
 
 	/**

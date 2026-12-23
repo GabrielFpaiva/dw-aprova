@@ -589,6 +589,13 @@
       "when": 1796747890457,
       "tag": "0085_canais_do_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797875639439,
+      "tag": "0086_acao_da_gerente",
+      "breakpoints": true
     }
   ]
 }

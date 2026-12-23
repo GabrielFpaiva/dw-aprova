@@ -23,7 +23,8 @@ export class HistoricoDoProcesso extends Handler<
 > {
 	readonly name = 'hub_historico_do_processo'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	/** E a gerente, que abre a C02 de qualquer processo (21/12). */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = HistoricoDoProcessoInputSchema
 	readonly outputSchema = HistoricoOutputSchema
 
@@ -33,7 +34,10 @@ export class HistoricoDoProcesso extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const quem = ctx.usuario!
-		const historico = await this.leituras.historicoDoProcesso(input.id, quem.id)
+		const historico = await this.leituras.historicoDoProcesso(
+			input.id,
+			quem.papel === Papel.GERENTE ? null : quem.id,
+		)
 		if (!historico) throw new BaseError('PROCESSO_NAO_ENCONTRADO', { id: input.id })
 		return historicoPara(historico, quem.papel)
 	}

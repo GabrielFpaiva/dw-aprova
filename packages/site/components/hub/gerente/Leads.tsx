@@ -46,6 +46,7 @@ import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
+import { AbasDeLeads } from './AbasDeLeads'
 import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
@@ -124,6 +125,16 @@ export interface LeadNaFilaDoGerente {
 	 * string vazia é uma delegação viva (`acoesDaLinhaDoLead`).
 	 */
 	delegadaA?: string | null
+	/**
+	 * A etapa de agora veio do "Avançar para…" da gerente (21/12), sem contato registrado depois: feita por fora,
+	 * registrada por ela. Sai ao lado do selo do estado.
+	 */
+	porFora?: boolean
+	/**
+	 * O que a gerente faz nesta linha no lugar do corretor e o forçar de etapa (21/12): o contato, o "Liberar", o
+	 * "Sem possibilidade", o "Avançar para…" e o "Voltar para…". Vão ao ⋯, depois das ações da fila.
+	 */
+	itensDaGerente?: ItemDoMenu[]
 }
 
 /** Uma dimensão da barra: o que a URL escolheu (e a leitura aplicou) e as opções, sem a de "todas". */
@@ -168,9 +179,19 @@ export function dimensoesDaFila(filtros: FiltrosDaFila | undefined): DimensaoDoF
 
 const semTroca = () => {}
 
-/** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
-const TITULO_DA_FILA = 'Leads para recuperar'
-const SUBTITULO_DA_FILA = 'Quem foi bloqueado na simulação e ainda pode virar cliente'
+/** O nome da região da lista (125-D3, C-22), e não o da página, que é "Leads": os e2e e o leitor de tela a acham por ele. */
+const NOME_DA_FILA = 'Leads para recuperar'
+
+/** O subtítulo fica abaixo da linha: as abas não saem do lugar na troca com a Esteira (Gabriel, 22/12). */
+export function CabecalhoDaFila({ children }: { children?: ReactNode }) {
+	return (
+		<Cabecalho titulo="Leads">
+			<AbasDeLeads ativa="lista" />
+			{children}
+			<p className="dwhub-cabecalho-abaixo">Quem foi bloqueado na simulação e ainda pode virar cliente</p>
+		</Cabecalho>
+	)
+}
 
 /**
  * As abas da barra: "Todos", a "Vencendo o prazo" na posição 1, só com a API que recorta por prazo (125-D, D-3), e uma
@@ -388,7 +409,7 @@ function telaDaLeituraFalhada({ navbar, erro, ...barra }: LeituraFalhaDaFilaProp
 		: undefined
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
-			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA} />
+			<CabecalhoDaFila />
 			{null}
 			{null}
 			<BarraDeFiltros
@@ -481,7 +502,10 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 		acoes: acoesDaLinhaDoLead(lead, !!props.triagem),
 		urgencia: urgenciaDoLead(lead.vencendoOPrazo, props.prazoDeContatoDias),
 	}))
-	const comAcoes = linhas.some(({ acoes }) => acoes.principal !== null || acoes.menu.length > 0)
+	const comAcoes = linhas.some(
+		({ lead, acoes }) =>
+			acoes.principal !== null || acoes.menu.length > 0 || (lead.itensDaGerente?.length ?? 0) > 0,
+	)
 	const focoDeRetorno = () => regiao.current
 
 	function marcar(id: string) {
@@ -513,12 +537,12 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
-			<Cabecalho titulo={TITULO_DA_FILA} subtitulo={SUBTITULO_DA_FILA}>
+			<CabecalhoDaFila>
 				{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
 				<Link className="dwhub-cabecalho-atalho" href="/dwhub/follow-ups">
 					Follow-up mensal
 				</Link>
-			</Cabecalho>
+			</CabecalhoDaFila>
 			{/* 125-D (C-20): os três cartões viraram uma linha de texto, logo abaixo do cabeçalho (pen LrjjM) */}
 			<IndicadoresEmLinha indicadores={props.indicadores} />
 			{props.enviosParaVoce ? <CartaoDeEnviosParaVoce {...props.enviosParaVoce} /> : null}
@@ -596,8 +620,8 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 					) : undefined
 				}
 			/>
-			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da página e a nota é o subtítulo dele */}
-			<section className="dwhub-lista-da-tela" aria-label={TITULO_DA_FILA}>
+			{/* 125-D3 (C-22): sem o painel interno, a região da lista leva o nome da fila e a nota é o subtítulo dela */}
+			<section className="dwhub-lista-da-tela" aria-label={NOME_DA_FILA}>
 				<p className="dwhub-lista-da-tela-nota" data-slot="nota-da-lista">
 					{props.subtituloDaFila}
 				</p>
@@ -641,6 +665,15 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 									<span key="estado" className="dwhub-celula-em-duas-linhas">
 										<span>
 											<Selo tom={ESTADO[lead.estado].tom}>{ESTADO[lead.estado].rotulo}</Selo>
+											{lead.porFora ? (
+												<span
+													className="dwhub-triagem-vazia"
+													data-slot="por-fora"
+													title="Etapa feita por fora, registrada pela gerente"
+												>
+													{' · feito por fora'}
+												</span>
+											) : null}
 										</span>
 										<TriagemEmTexto lead={lead} />
 									</span>,
@@ -687,10 +720,13 @@ export function LeadsParaRecuperar(entrada: LeadsParaRecuperarProps | LeituraFal
 															props={props}
 														/>
 													) : null}
-													{acoes.menu.length > 0 ? (
+													{acoes.menu.length > 0 || (lead.itensDaGerente?.length ?? 0) > 0 ? (
 														<MenuDaLinha
 															nome={lead.nome}
-															itens={itensDoMenu(acoes.menu, lead, props)}
+															itens={[
+																...itensDoMenu(acoes.menu, lead, props),
+																...(lead.itensDaGerente ?? []),
+															]}
 															focoDeRetorno={focoDeRetorno}
 														/>
 													) : null}

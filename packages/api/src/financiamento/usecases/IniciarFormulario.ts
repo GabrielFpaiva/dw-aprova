@@ -36,7 +36,7 @@ const Output = z.object({ chave: z.string(), url: z.string(), expiraEm: z.date()
 export class IniciarFormulario extends Handler<typeof Input, typeof Output> {
 	readonly name = 'iniciar_formulario'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

@@ -10,6 +10,7 @@ import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
+import { NAVBAR_DO_GERENTE } from '../../gerente/navbar'
 import { useArquivo } from '../../Visualizador'
 import { Documento, type Finalidade } from '../Documento'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -61,7 +62,18 @@ function salvarNoComputador(arquivo: Blob, nome: string) {
  * de `GET /documentos/:id/arquivo`, que também registra a abertura na auditoria. Aprovar, devolver
  * e baixar são as rotas do módulo `documento`.
  */
-export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciais: string; nome: string }) {
+export function DocumentoConectada({
+	id,
+	iniciais,
+	nome,
+	daGerente = false,
+}: {
+	id: string
+	iniciais: string
+	nome: string
+	/** A gerente abre a C03 desde a revisão da #441: o processo sem correspondente fica com ela. */
+	daGerente?: boolean
+}) {
 	const leitura = useLeitura<DocumentoLido>(`/hub/correspondente/documentos/${id}`)
 	const [motivo, setMotivo] = useState('')
 	const [ocupado, setOcupado] = useState(false)
@@ -74,11 +86,9 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	const arquivo = useArquivo(id)
 	const avisar = useAvisar()
 
-	const navbar = {
-		ativa: 'financiamentos' as const,
-		iniciais,
-		...NAVBAR_DO_CORRESPONDENTE,
-	}
+	const navbar = daGerente
+		? { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
+		: { ativa: 'financiamentos' as const, iniciais, ...NAVBAR_DO_CORRESPONDENTE }
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -150,8 +160,9 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 		<>
 			<Documento
 				iniciais={iniciais}
-				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
-				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
+				daGerente={daGerente}
+				perfilHref={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilHref}
+				perfilRotulo={daGerente ? undefined : NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				titulo={tipo}
 				subtitulo={[
 					d.cliente,
@@ -186,7 +197,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 								finalidade: download.finalidade,
 								descricao: download.descricao,
 								// A marca real leva nome, papel, data e o id do registro — não há CPF de quem baixa (lacuna 7).
-								exemploDaMarca: `Baixado por ${nome} · Correspondente · ${dataHora(new Date()).replace(' · ', ' ')} · DW Hub`,
+								exemploDaMarca: `Baixado por ${nome} · ${daGerente ? 'Gerente' : 'Correspondente'} · ${dataHora(new Date()).replace(' · ', ' ')} · DW Hub`,
 								baixando: ocupado,
 								aoEscolher: finalidade => setDownload(atual => atual && { ...atual, finalidade }),
 								aoDescrever: descricao => setDownload(atual => atual && { ...atual, descricao }),

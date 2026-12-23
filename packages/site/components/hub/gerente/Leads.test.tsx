@@ -40,6 +40,17 @@ const cheias = (trecho: string) => trecho.match(/data-forma="botao" data-destaqu
 
 /** Task 53: a fila de leads do Gerente. */
 describe('hub · A02 leads do Gerente', () => {
+	it('tem as abas da tela de leads, com a Lista marcada (task 130.1)', () => {
+		expect(html).toMatch(/href="\/dwhub\/leads"[^>]*>Esteira<\/a>/)
+		expect(html).toMatch(/aria-current="page"[^>]*>Lista<\/a>/)
+	})
+
+	it('o título é "Leads", como na Esteira, e o subtítulo vem depois das abas', () => {
+		const cabecalho = html.match(/<header class="dwhub-cabecalho">([\s\S]*?)<\/header>/)?.[1] ?? ''
+		expect(cabecalho).toContain('<h1>Leads</h1>')
+		expect(cabecalho.indexOf('Quem foi bloqueado')).toBeGreaterThan(cabecalho.indexOf('</nav>'))
+	})
+
 	it('nem "Registrar", nem "Liberar" (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')
@@ -126,7 +137,7 @@ describe('hub · A02 leads do Gerente', () => {
 	 */
 	it('os filtros viram o "Filtrar (n)" da barra, acima da fila; o cabeçalho fica sem eles', () => {
 		const cabecalho = html.match(/<header class="dwhub-cabecalho">([\s\S]*?)<\/header>/)?.[1] ?? ''
-		expect(cabecalho).toContain('Leads para recuperar')
+		expect(cabecalho).toContain('<h1>Leads</h1>')
 		expect(cabecalho).not.toContain('dwhub-filtros')
 		expect(cabecalho).not.toContain('data-slot="seletor"')
 		expect(html).not.toContain('data-slot="filtros-da-fila"')
@@ -1057,5 +1068,36 @@ describe('A02 · a linha de indicadores e a aba Vencendo o prazo (125-D)', () =>
 		])
 		expect(naAba).toMatch(/aria-selected="true"[^>]*data-aba="VENCENDO"/)
 		expect(abas(falhou('TODOS', false)).map(([id]) => id)).not.toContain('VENCENDO')
+	})
+})
+
+describe('A02 · a gerente no lugar do corretor (21/12)', () => {
+	const sozinho = (extra: Partial<LeadNaFilaDoGerente>): LeadNaFilaDoGerente => ({
+		id: 'x',
+		nome: 'Ana',
+		href: null,
+		cpf: '—',
+		corretor: 'Rafael',
+		espera: '1 d',
+		estado: 'CONTATO_REALIZADO',
+		vencendoOPrazo: false,
+		...extra,
+	})
+	const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
+		linhasDe(
+			// sem a triagem, a linha não tem outra ação: o ⋯ é só das da gerente
+			renderToStaticMarkup(<LeadsParaRecuperar {...props} triagem={undefined} leads={[sozinho(extra)]} />),
+		)[0] ?? ''
+
+	it('marca "feito por fora" ao lado do selo da etapa que veio do "Avançar para…"', () => {
+		expect(linha({ porFora: true })).toContain('data-slot="por-fora"')
+		expect(linha({ porFora: true })).toContain('feito por fora')
+		expect(linha({})).not.toContain('data-slot="por-fora"')
+	})
+
+	it('as ações da gerente abrem o ⋯ mesmo na linha sem outra ação', () => {
+		const item = { id: 'AVANCAR_PARA', rotulo: 'Avançar para…', aoEscolher: () => {} }
+		expect(linha({})).not.toContain('Mais ações para Ana')
+		expect(linha({ itensDaGerente: [item] })).toContain('Mais ações para Ana')
 	})
 })

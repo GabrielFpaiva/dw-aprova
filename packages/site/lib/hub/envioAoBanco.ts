@@ -131,6 +131,11 @@ const MENSAGEM: Record<string, string> = {
 	RENDA_NAO_DECLARADA: 'A renda do cliente não foi declarada. O corretor declara em Documentos do cliente.',
 	FORMULARIO_NAO_LIBERADO: 'Libere o formulário antes de registrar o assinado. A tela já foi atualizada.',
 	MARCO_JA_REGISTRADO: 'Isso já foi registrado neste processo. A tela já foi atualizada.',
+	// O protocolo do envio feito por fora (revisão da #441)
+	PROCESSO_SEM_ENVIO: 'O envio ao banco não está registrado neste processo. A tela já foi atualizada.',
+	CORRESPONDENTE_MUDOU:
+		'Outra pessoa atribuiu um correspondente a este processo enquanto a tela estava aberta. A tela já foi atualizada.',
+	PROTOCOLO_INVALIDO: 'Confira o protocolo: de 1 a 200 caracteres.',
 	FORMULARIO_INVALIDO: 'O arquivo do formulário não é um PDF válido. Escolha outro.',
 	FORMULARIO_NAO_ENVIADO: 'O formulário não chegou ao Hub. Tente de novo.',
 	ARQUIVO_ACIMA_DO_LIMITE: 'O formulário passa do limite de tamanho de arquivo. Escolha um PDF menor.',

@@ -3,6 +3,7 @@ import { AvisosDeDesistencia, DrizzleAvisosDeDesistencia } from './repositories'
 import {
 	AvisarDesistencia,
 	CancelarNegociacao,
+	ForcarEtapa,
 	ManterVenda,
 	SinalizarDocumentacaoAnexada,
 	TrocarUnidade,
@@ -11,6 +12,7 @@ import {
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AvisarDesistencia, instance: AvisarDesistencia },
 	{ token: CancelarNegociacao, instance: CancelarNegociacao },
+	{ token: ForcarEtapa, instance: ForcarEtapa },
 	{ token: ManterVenda, instance: ManterVenda },
 	/**
 	 * A leitura do aviso pendente (task 35) é da trilha, que é o Postgres em todo modo: os testes de usecase

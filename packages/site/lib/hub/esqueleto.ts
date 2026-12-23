@@ -8,13 +8,13 @@ export type FormaDaTela = 'lista' | 'detalhe' | 'formulario' | 'visao-geral' | '
 
 export interface DesenhoDoEsqueleto {
 	forma: FormaDaTela
-	/** O que abre a tela: título e subtítulo, o cabeçalho de entidade (avatar e nome) ou a capa de 180. */
-	topo: 'cabecalho' | 'entidade' | 'capa'
+	/** O que abre a tela: título e subtítulo, o cabeçalho de entidade (avatar e nome) ou a capa de 180; `nenhum` com o cabeçalho de verdade à vista. */
+	topo: 'cabecalho' | 'entidade' | 'capa' | 'nenhum'
 	/** A fileira de indicadores. O Hub só tem fileiras de 3 (anexo B, item 58). */
 	indicadores: 0 | 3
 	abas: boolean
 	/** O conteúdo da coluna principal. */
-	principal: 'tabela' | 'linhas' | 'grade' | 'campos' | 'folha'
+	principal: 'tabela' | 'linhas' | 'grade' | 'campos' | 'folha' | 'esteira'
 	/** Linhas da tabela ou do painel; pares de campos no formulário. */
 	linhas: number
 	/** A largura da coluna da direita, como a tela passa ao `Colunas`; 0 é sem coluna. */
@@ -97,7 +97,9 @@ export const ESQUELETO_DA_TELA = {
 	C01: com('visao-geral', { principal: 'tabela', linhas: 8 }),
 	// listas
 	// 125-D (C-20): os três indicadores viraram uma linha de texto, e a linha não tem esqueleto de cartão
-	A02: com('lista', { semPainel: true }),
+	// nas duas telas de leads da Gerente, o título e as abas de verdade ficam à vista, fora do esqueleto (task 130.1)
+	A02: com('lista', { topo: 'nenhum', semPainel: true }),
+	ESTEIRA: com('lista', { topo: 'nenhum', abas: false, principal: 'esteira' }),
 	A03: com('lista', { semPainel: true }),
 	B04: com('lista', { semPainel: true }),
 	B02: com('lista', { semPainel: true }),

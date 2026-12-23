@@ -55,6 +55,12 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * correspondente que recebe processos é avisado pelo `PROCESSO_ATRIBUIDO`. Desligável como os outros.
 	 */
 	'CARTEIRA_RECEBIDA',
+	/**
+	 * A gerente fez algo que era do corretor ou do correspondente do caso (pedido da Jhulyenne, 21/12): uma ação no
+	 * lugar deles, ou o "Avançar para…"/"Voltar para…" de uma etapa. Os dois são avisados sempre (decisão do Cauet).
+	 * Desligável como os outros.
+	 */
+	'ACAO_DA_GERENTE',
 ])
 
 /**

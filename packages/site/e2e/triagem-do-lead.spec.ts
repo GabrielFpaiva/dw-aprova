@@ -101,7 +101,7 @@ test('o Gerente tria o lead: "Outro" pede a descrição, e a linha volta com o s
 		atual = linhaDoCliente({ triagem: 'OUTRO', triagemDescricao: 'Mora em outra cidade' })
 		return json(route, { triagem: 'OUTRO', triagemDescricao: 'Mora em outra cidade', triadaEm: new Date() })
 	})
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	const linha = linhaDe(page, 'Ana Paula Moreira')
 	await expect(linha).toContainText('Não triado')
@@ -146,7 +146,7 @@ test('o Triar e o Delegar que tiram a linha da lista devolvem o foco à região'
 			delegadaEm: new Date(),
 		})
 	})
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	const regiao = page.locator('[data-slot="regiao-da-lista"]')
 
 	// Triar: o botão cheio da linha
@@ -176,7 +176,7 @@ test('o Triar e o Delegar que tiram a linha da lista devolvem o foco à região'
 test('o lead da captura mostra o WhatsApp junto do nome', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => json(route, fila(linhaDoCliente())))
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	await expect(linhaDe(page, 'Carla da Captura').getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
 		'href',
@@ -207,7 +207,7 @@ test('o Gerente delega a um correspondente e retoma; o "Retomar" velho relê e e
 		atual = linhaDoCliente()
 		return json(route, { correspondenteId: RODRIGO })
 	})
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	const linha = linhaDe(page, 'Ana Paula Moreira')
 	// "Delegar" nunca é a ação cheia da linha (task 125-B3): mora no ⋯
@@ -245,7 +245,7 @@ test('sem correspondente ativo, o "Delegar" diz o que fazer em vez de oferecer u
 }) => {
 	await entrar(page, 'GERENTE')
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => json(route, fila(linhaDoCliente(), [])))
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	await linhaDe(page, 'Ana Paula Moreira')
 		.getByRole('button', { name: 'Mais ações para Ana Paula Moreira' })
@@ -264,7 +264,7 @@ test('com a API de antes da triagem, a A02 não oferece triar nem delegar', asyn
 		leads: semTriagem.leads.map(l => ({ ...l, podeVincular: l.id === 'l2' })),
 	}
 	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => json(route, comVinculo))
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	const captura = linhaDe(page, 'Carla da Captura')
 	await captura.getByRole('button', { name: 'Mais ações para Carla da Captura' }).click()

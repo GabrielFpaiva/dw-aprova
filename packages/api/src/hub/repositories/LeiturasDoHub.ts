@@ -3,6 +3,14 @@ import type { PreferenciaAndar } from '@estoque/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
 import { ResultadoAnaliseCredito } from '@financiamento/enums'
+import type {
+	ColunaDaEsteira,
+	ContratoLido,
+	FiltroDaEsteira,
+	PessoaDaEquipe,
+	PessoaLida,
+	PrazosDaEsteira,
+} from '@hub/objects'
 import type { EstadoInteresse } from '@interesse/enums'
 import { ESTADOS_NA_FILA_DO_GERENTE, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
@@ -17,6 +25,22 @@ import type {
 	TipoPedido,
 } from '@titular/enums'
 import type { PaginaLida } from './paginacao'
+
+/**
+ * O "Avançar para…" e o "Voltar para…" nas telas da gerente (21/12): os destinos de cada direção, os que pedem o envio
+ * feito por fora e quem o forçar avisa de fato (revisão da #441). O schema é o `DestinosDoForcarSchema`.
+ */
+export interface DestinosDoForcarLidos {
+	avancar: string[]
+	voltar: string[]
+	pedemEnvio: string[]
+	avisados: ('CORRETOR' | 'CORRESPONDENTE')[]
+	/**
+	 * Por que não há destino (segunda revisão da #441): a correção aberta com o corretor, que o forçar recusa para todos
+	 * os lados. Ausente quando nada bloqueia.
+	 */
+	bloqueio?: 'CORRECAO_EM_ABERTO'
+}
 
 /** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
 export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
@@ -367,6 +391,11 @@ export interface EtapaDoProcessoLida {
 	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
 	estado: 'feito' | 'atual' | 'futuro'
 	em: Date | null
+	/**
+	 * A etapa que a gerente pulou no "Avançar para…" (pedido da Jhulyenne, 21/12) e que nenhum evento registrou depois:
+	 * feita por fora, registrada pela gerente. Ausente (falso) nas outras.
+	 */
+	porFora?: boolean
 }
 
 export const ESTADOS_DE_UNIDADE = [
@@ -836,6 +865,8 @@ export interface FinanciamentoDaNegociacaoLido {
 	/** Com DDD, só dígitos, para o WhatsApp entre corretor e correspondente (task 92); nulo sem número. */
 	correspondenteWhatsapp: string | null
 	etapa: EtapaDoProcessoAtual
+	/** O envio ao banco registrado (a data; o feito por fora pode não ter protocolo): o contrato forçado não grava outro. */
+	enviado: boolean
 	/** Decimais da simulação vigente; null quando ainda não houve uma. */
 	parcelaEstimada: string | null
 	entrada: string | null
@@ -1086,6 +1117,23 @@ export const ACOES_DO_PROCESSO = [
 	'REFAZER_SIMULACAO',
 	/** O PDF assinado que o corretor subiu (task 88), para o correspondente mandar ao banco. */
 	'BAIXAR_ASSINADO',
+	/**
+	 * Só para a gerente, que faz no lugar do corretor (pedido da Jhulyenne, 21/12): o aceite da simulação, a entrevista
+	 * da renda informal e o contrato assinado. O correspondente nunca recebe.
+	 */
+	'REGISTRAR_ACEITE',
+	'REGISTRAR_ENTREVISTA',
+	'REGISTRAR_CONTRATO',
+	/**
+	 * O envio feito por fora pela gerente, sem protocolo (revisão da #441): quem tem o processo completa depois. Só no
+	 * processo vivo, com envio e sem protocolo.
+	 */
+	'REGISTRAR_PROTOCOLO',
+	/**
+	 * O "Corrigido" da gerente no lugar do corretor (segunda revisão da #441): com a correção aberta, o forçar recusa
+	 * (`CORRECAO_EM_ABERTO`), e a C02 dela não tinha como fechá-la.
+	 */
+	'MARCAR_CORRIGIDO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 
@@ -1184,6 +1232,14 @@ export interface ProcessoDoCorrespondenteLido {
 	anotacoes: AnotacaoLida[]
 	/** O financeiro que este processo abriu na conformidade (task 68); o correspondente só lê. */
 	financeiro: FinanceiroLido | null
+	/**
+	 * Só na leitura da gerente: para onde o "Avançar para…" e o "Voltar para…" levam o processo agora
+	 * (`destinosDoForcar`), os que pedem o envio e quem é avisado. Ausente para o correspondente.
+	 */
+	forcar?: DestinosDoForcarLidos
+	/** Só para a gerente: o correspondente da negociação, nulo sem um, e a quem ela pode atribuir o processo. */
+	correspondente?: { id: string; nome: string } | null
+	correspondentes?: { id: string; nome: string }[]
 }
 
 /**
@@ -1540,6 +1596,17 @@ export interface LeadsDoGerenteLidos {
 		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
 		podeEnviar: boolean
 		/**
+		 * O que a gerente faz no lugar do corretor desde 21/12 (pedido da Jhulyenne), pela mesma régua da B02: o
+		 * próximo contato, o "Sem possibilidade" e o "Liberar" da jornada travada.
+		 */
+		proximoContato: EstadoNaFilaDoCorretor | null
+		podeEncerrar: boolean
+		podeLiberar: boolean
+		/** Os destinos do "Avançar para…" e do "Voltar para…" (`destinosDoForcarDoLead`) e quem é avisado. */
+		forcar: DestinosDoForcarLidos
+		/** A etapa de agora veio do "Avançar para…" da gerente, sem contato registrado depois: feita por fora. */
+		porFora: boolean
+		/**
 		 * O lead da captura sem envio aguardando: o "Vincular ao cliente" da A02 (task 75), a mesma régua do
 		 * `VincularLeadAoCliente`. Falso no lead que já tem cliente.
 		 */
@@ -1642,10 +1709,23 @@ export interface DesempenhoDosCorretoresLido {
 	corretores: DesempenhoDoCorretorLido[]
 }
 
+/** Os fatos da esteira de leads (task 130.1): `montarEsteira` faz as colunas com eles. */
+export interface EsteiraLida {
+	pessoas: PessoaLida[]
+	contratos: ContratoLido[]
+	noMes: Record<ColunaDaEsteira, number>
+	/** A soma, ou a do corretor filtrado; nula com filtro de canal ou sem meta no mês. */
+	meta: number | null
+	corretores: PessoaDaEquipe[]
+	prazos: PrazosDaEsteira
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
 	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
 	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
+	/** A esteira (task 130.1): o mês `AAAA-MM`, já validado. Pessoas e contratos vêm sem o filtro. */
+	abstract esteira(agora: Date, mes: string, filtro: FiltroDaEsteira): Promise<EsteiraLida>
 	abstract leadsDoGerente(
 		agora: Date,
 		filtro: FiltroDosLeadsDoGerente,
@@ -1725,7 +1805,10 @@ export abstract class LeiturasDoHub {
 	 * Os eventos do processo, das simulações e dos retornos dele e dos documentos da negociação dele (task 19,
 	 * C02). `null` quando o processo não existe ou a negociação não é deste correspondente.
 	 */
-	abstract historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null>
+	abstract historicoDoProcesso(
+		processoId: string,
+		correspondenteId: string | null,
+	): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(
 		corretorId: string | undefined,
@@ -1742,12 +1825,28 @@ export abstract class LeiturasDoHub {
 	/** null quando o processo não existe ou a negociação dele não é da carteira dele. */
 	abstract simulacaoDoCorretor(id: string, corretorId?: string): Promise<SimulacaoDoCorretorLida | null>
 	/** null quando o processo não existe ou não é dele. */
+	/** `correspondenteId` nulo: a gerente, que lê qualquer processo (e recebe as ações dela). */
 	abstract processoDoCorrespondente(
 		id: string,
-		correspondenteId: string,
+		correspondenteId: string | null,
+		leitorId?: string,
 	): Promise<ProcessoDoCorrespondenteLido | null>
-	/** null quando o documento não existe ou é de cliente sem negociação com ele. */
-	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
+	/**
+	 * null quando o documento não existe ou é de cliente sem negociação com ele. `correspondenteId` nulo: a gerente,
+	 * que revê qualquer documento (revisão da #441: o processo sem correspondente ficava sem quem o revisse).
+	 */
+	abstract documentoEmRevisao(
+		id: string,
+		correspondenteId: string | null,
+	): Promise<DocumentoEmRevisaoLido | null>
+	/**
+	 * Quem o "Avançar para…" e o "fazer no lugar" da gerente avisam de fato no caso (`avisadosPelaGerente`, a conta da
+	 * derivação das notificações): a tela diz só esses (revisão da #441).
+	 */
+	abstract avisadosPelaGerente(
+		onde: { entidade: string; entidadeId: string; clienteId: string | null },
+		leitorId: string,
+	): Promise<DestinosDoForcarLidos['avisados']>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
 	/** `comLeads`: o site que já sabe mostrar o lead da captura (task 75) o pede; o de antes não. */

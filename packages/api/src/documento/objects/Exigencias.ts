@@ -198,3 +198,26 @@ export function segundaLevaCompleta(
 ): boolean {
 	return oQueFalta(exigencias('SEGUNDA', perfil), documentos, negociacaoId).length === 0
 }
+
+/**
+ * Os tipos que ainda faltam para a negociação andar, um por item ainda que faltem dois. `chegados`: quantos de cada
+ * tipo ninguém recusou. `RENDA` vem primeiro sem a renda declarada; na assinatura entra a segunda leva, com
+ * `ESTADO_CIVIL` antes quando não foi declarado.
+ */
+export function tiposQueFaltam(
+	perfil: PerfilDoCliente,
+	chegados: ReadonlyMap<string, number>,
+	naAssinatura: boolean,
+): string[] {
+	const documentos = [
+		...exigencias('PRIMEIRA', perfil),
+		...(naAssinatura ? exigencias('SEGUNDA', perfil) : []),
+	]
+		.filter(e => (chegados.get(e.tipo) ?? 0) < e.quantidade)
+		.map(e => e.tipo as string)
+	return [
+		...(perfil.renda === null ? ['RENDA'] : []),
+		...(naAssinatura && perfil.estadoCivil === null ? ['ESTADO_CIVIL'] : []),
+		...documentos,
+	]
+}

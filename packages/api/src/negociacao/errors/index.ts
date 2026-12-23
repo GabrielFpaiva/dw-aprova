@@ -1,5 +1,7 @@
 export type DomainErrors =
 	| 'TRANSICAO_DE_NEGOCIACAO_INVALIDA'
+	/** O "Voltar para…" da gerente (21/12) só volta do financiamento ao início. */
+	| 'ETAPA_DE_DESTINO_INVALIDA'
 	| 'NEGOCIACAO_CORROMPIDA'
 	| 'MOTIVO_OBRIGATORIO'
 	/** O VGV ou o percentual da comissão fora do formato na assinatura do contrato (task 70). */

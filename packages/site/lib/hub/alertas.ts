@@ -22,6 +22,7 @@ export const TIPOS_DA_G04 = [
 	'FOLLOW_UP',
 	'FORMULARIO_LIBERADO',
 	'CARTEIRA_RECEBIDA',
+	'ACAO_DA_GERENTE',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -94,6 +95,11 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Carteira recebida',
 		detalhe: 'O Gerente passou para você a carteira de outro corretor',
 	},
+	/** Pedido da Jhulyenne (21/12), fora do pen: a gerente fez uma etapa sua, ou avançou e voltou o caso. */
+	ACAO_DA_GERENTE: {
+		titulo: 'Ação da gerente',
+		detalhe: 'A gerente fez uma etapa sua, ou avançou ou voltou a etapa de um caso seu, com o motivo',
+	},
 }
 
 /**
@@ -108,6 +114,8 @@ const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	FORMULARIO_LIBERADO: ['CORRETOR', 'GERENTE'],
 	// a carteira de outro corretor, na redistribuição (task 98)
 	CARTEIRA_RECEBIDA: ['CORRETOR'],
+	// o corretor e o correspondente do caso que a gerente tocou (21/12)
+	ACAO_DA_GERENTE: ['CORRETOR', 'CORRESPONDENTE'],
 }
 
 /**

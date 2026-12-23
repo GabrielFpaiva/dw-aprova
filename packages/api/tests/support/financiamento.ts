@@ -38,6 +38,7 @@ import { db } from '@shared/db/drizzle'
 import { empreendimento, unidade, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
+import type { InstanceRegistry } from '@shared/types/Registry'
 import { eq } from 'drizzle-orm'
 import {
 	ADMIN_ID,
@@ -297,7 +298,12 @@ export async function anexarAsDuasLevas(bed: TestBed, n: Negociacao): Promise<vo
  */
 export async function prepararFinanciamento(
 	mode: TestMode = 'integration',
-	opcoes: { semUnidade?: boolean; valorDoEmpreendimento?: string | null } = {},
+	opcoes: {
+		semUnidade?: boolean
+		valorDoEmpreendimento?: string | null
+		/** Registries a mais (o forçar da gerente, 21/12, pede o lead e a condução). */
+		registries?: InstanceRegistry[]
+	} = {},
 ) {
 	const bed = await TestBed.create(mode, {
 		registries: [
@@ -314,6 +320,7 @@ export async function prepararFinanciamento(
 			// A abertura do processo reavalia a pré-análise do cliente (task 106.5): lê a jornada e a equipe.
 			JORNADA,
 			EQUIPE,
+			...(opcoes.registries ?? []),
 		],
 		tables: TABELAS,
 	})

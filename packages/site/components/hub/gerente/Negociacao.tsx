@@ -1,7 +1,16 @@
-import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react'
+import {
+	CircleArrowLeft,
+	CircleArrowRight,
+	CircleCheck,
+	CircleX,
+	Landmark,
+	TriangleAlert,
+	Wrench,
+} from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
+import { navegar } from '@/lib/hub/navegacao'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
@@ -41,6 +50,19 @@ export interface NegociacaoProps {
 	 * nada. A `acao` é o registro da próxima etapa, quando a API a oferece (`REGISTRAR_FINANCEIRO`).
 	 */
 	financeiro?: { lido: FinanceiroLido; acao?: { rotulo: string; aoClicar: () => void } } | null
+	/**
+	 * O "Avançar para…" e o "Voltar para…" da gerente (pedido da Jhulyenne, 21/12): cada um só com destino que a API
+	 * oferece (`forcar` da leitura). Sem eles, os botões não aparecem.
+	 */
+	aoAvancarPara?: () => void
+	aoVoltarPara?: () => void
+	/**
+	 * A correção aberta com o corretor no processo (segunda revisão da #441): o porquê do contrato que saiu do "Avançar
+	 * para…", acima da linha do tempo, e o "Corrigido" que a fecha no lugar dele. Sem ela, nada.
+	 */
+	correcaoAberta?: { texto: string; aoMarcarCorrigido?: () => void; marcando?: boolean }
+	/** O processo da Caixa desta negociação, que a gerente abre na C02 desde 21/12. */
+	processoHref?: string
 	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
 	sobreposicao?: ReactNode
 	/** O aviso verde e o erro de uma ação, fora da animação dos diálogos. */
@@ -72,6 +94,35 @@ export function Negociacao(props: NegociacaoProps) {
 				dados={negociacao.dados}
 				selo={<Selo tom={situacao.tom}>{situacao.rotulo}</Selo>}
 			>
+				{props.processoHref ? (
+					<Botao
+						variante="secundario"
+						icone={Landmark}
+						aoClicar={() => navegar(props.processoHref as string)}
+					>
+						Ver processo de financiamento
+					</Botao>
+				) : null}
+				{props.correcaoAberta?.aoMarcarCorrigido ? (
+					<Botao
+						variante="secundario"
+						icone={Wrench}
+						carregando={props.correcaoAberta.marcando}
+						aoClicar={props.correcaoAberta.aoMarcarCorrigido}
+					>
+						Corrigido
+					</Botao>
+				) : null}
+				{props.aoVoltarPara ? (
+					<Botao variante="secundario" icone={CircleArrowLeft} aoClicar={props.aoVoltarPara}>
+						Voltar para…
+					</Botao>
+				) : null}
+				{props.aoAvancarPara ? (
+					<Botao variante="secundario" icone={CircleArrowRight} aoClicar={props.aoAvancarPara}>
+						Avançar para…
+					</Botao>
+				) : null}
 				{props.podeManter ? (
 					<Botao variante="secundario" icone={CircleCheck} aoClicar={props.aoManter}>
 						Manter venda
@@ -110,6 +161,12 @@ export function Negociacao(props: NegociacaoProps) {
 					<p className="dwhub-regra" data-tom="warn">
 						<TriangleAlert size={19} />
 						<span>{props.avisoDeDesistencia}</span>
+					</p>
+				) : null}
+				{props.correcaoAberta ? (
+					<p className="dwhub-regra" data-tom="warn">
+						<TriangleAlert size={19} />
+						<span>{props.correcaoAberta.texto}</span>
 					</p>
 				) : null}
 				<Painel titulo="Etapa comercial" subtitulo="Fluxo do interesse até a entrega do imóvel">
