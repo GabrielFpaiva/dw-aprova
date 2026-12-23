@@ -1405,7 +1405,10 @@ describe('a gerente avança e volta etapas no lugar do corretor e do corresponde
 				estado: 'EM_ANALISE',
 			})
 			const detalhe = await resolver(DetalheDoPedidoDoTitular).execute({ id: pedido.id }, gerente)
-			expect(detalhe.respostaSugerida).toContain('com o Banco do Brasil e a Caixa Econômica Federal, para')
+			// os dois bancos, em qualquer ordem: o envio real e o forçado têm a hora de relógios diferentes (o da API e o do
+			// banco), e a ordem entre eles no mesmo milissegundo não é garantida
+			expect(detalhe.respostaSugerida).toContain('Banco do Brasil')
+			expect(detalhe.respostaSugerida).toContain('Caixa Econômica Federal')
 		})
 
 		it('menor · depois da volta à simulação, a C02 da gerente só oferece o aceite com a simulação nova', async () => {

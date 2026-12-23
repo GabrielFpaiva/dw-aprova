@@ -198,8 +198,7 @@ const DO_ENVIO: Record<string, string> = {
 
 const DA_RESPOSTA: Record<string, string> = {
 	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.',
-	ENVIO_RETIRADO:
-		'A gerente tirou este lead da distribuição e o enviou a outra pessoa. Ele saiu da sua lista.',
+	ENVIO_RETIRADO: 'A gerente tirou este lead da distribuição. Ele saiu da sua lista.',
 	ENVIO_JA_RESPONDIDO: 'Este envio já foi respondido.',
 	ENVIO_NAO_ENCONTRADO: 'Este envio não está mais com você.',
 	LEAD_FORA_DA_FILA: 'Este lead saiu da fila do Gerente: abriu negociação ou foi encerrado.',

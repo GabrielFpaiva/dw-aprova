@@ -276,7 +276,7 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 				'O prazo de 5 minutos deste envio acabou, e o lead saiu da sua lista.',
 			)
 			expect(mensagemDaResposta(erro('ENVIO_RETIRADO'))).toBe(
-				'A gerente tirou este lead da distribuição e o enviou a outra pessoa. Ele saiu da sua lista.',
+				'A gerente tirou este lead da distribuição. Ele saiu da sua lista.',
 			)
 			expect(mensagemDaResposta(erro('ENVIO_JA_RESPONDIDO'))).toBe('Este envio já foi respondido.')
 			expect(mensagemDaResposta(erro('ENVIO_NAO_ENCONTRADO'))).toBe('Este envio não está mais com você.')

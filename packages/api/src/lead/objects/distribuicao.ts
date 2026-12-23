@@ -127,7 +127,12 @@ export function proximoPassoDaDistribuicao(
 			encerrarEnvioId,
 		}
 	}
-	if (aindaNao.length > 0) return encerrarEnvioId ? devolver : { tipo: 'ESPERAR', motivo: 'NA_FILA' }
+	/**
+	 * Quem falta tentar está ocupado ou com a linha travada: o lead espera a vez, mesmo com o envio do desativado em
+	 * aberto (N3, revisão 2 da #439). Devolver aqui mandava à gerente com 1 de 3 tentativas; o envio dele vence sozinho
+	 * no prazo, e a passada que achar alguém livre o encerra antes (`encerrarEnvioId` no `ENVIAR`).
+	 */
+	if (aindaNao.length > 0) return { tipo: 'ESPERAR', motivo: 'NA_FILA' }
 	if (tentadas === 0 && minutosNoHorario(lead.entrouEm, agora, regras) < regras.semNinguemMinutos)
 		return { tipo: 'ESPERAR', motivo: 'NINGUEM_DISPONIVEL' }
 	return devolver
