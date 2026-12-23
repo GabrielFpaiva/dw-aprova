@@ -1,7 +1,7 @@
 'use client'
 
 import { LayoutDashboard, LogOut, type LucideIcon, RotateCw } from 'lucide-react'
-import { useContext, useState } from 'react'
+import { type ReactNode, useContext, useState } from 'react'
 import { relerAsLeituras } from '@/lib/hub/api'
 import type { DesenhoDoEsqueleto, FormaDaTela } from '@/lib/hub/esqueleto'
 import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
@@ -21,12 +21,15 @@ export function EstadoDaTela({
 	navbar,
 	erro,
 	forma,
+	cabecalho,
 }: {
 	navbar: Omit<NavbarProps, 'acao'> & {
 		acao?: { rotulo: string; icone: LucideIcon; iconeNoCelular?: LucideIcon }
 	}
 	erro?: Error
 	forma?: FormaDaTela | DesenhoDoEsqueleto
+	/** O que a tela mostra já antes do dado (as abas de Leads); a `forma` dela tem `topo: 'nenhum'`. */
+	cabecalho?: ReactNode
 }) {
 	// Carregando e erro não agem: a ação da navbar aparece, mas desenhada desabilitada.
 	const acao = navbar.acao
@@ -39,6 +42,7 @@ export function EstadoDaTela({
 		: undefined
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
+			{cabecalho}
 			{erro ? (
 				<FalhaDaLeitura erro={erro} />
 			) : (

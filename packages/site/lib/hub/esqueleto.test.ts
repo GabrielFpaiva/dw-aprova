@@ -126,6 +126,14 @@ describe('hub · o esqueleto das quatro listas sem o painel interno (125-D3)', (
 	})
 })
 
+/** Task 130.1: o esqueleto da esteira tem a faixa do resumo e as cinco colunas, sem um segundo título. */
+it('hub · o esqueleto da esteira tem a forma do quadro', () => {
+	const html = renderToStaticMarkup(createElement(Esqueleto, { forma: ESQUELETO_DA_TELA.ESTEIRA }))
+	expect(html.match(/dwhub-esteira-resumo/g)).toHaveLength(1)
+	expect(html.match(/dwhub-esteira-coluna/g)).toHaveLength(5)
+	expect(html).not.toContain('dwhub-cabecalho')
+})
+
 describe('hub · o desenho a partir da forma', () => {
 	it('só a forma dá o desenho padrão dela', () => {
 		expect(desenhoDoEsqueleto('lista')).toEqual({

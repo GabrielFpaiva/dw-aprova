@@ -1,7 +1,7 @@
 import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
-import { chaveDoPareamento, devolucoesEmAberto, exigencias } from '@documento/objects'
+import { chaveDoPareamento, devolucoesEmAberto, exigencias, tiposQueFaltam } from '@documento/objects'
 import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
 import { MotivoDoFollowUp } from '@followup/enums'
@@ -1259,16 +1259,5 @@ export async function documentacaoQueFalta(negociacaoId: string): Promise<string
 		group by d.tipo
 	`)
 	const chegados = new Map(rows.map(r => [r.tipo, r.chegados]))
-	const perfil = { renda, estadoCivil }
-	const documentos = [
-		...exigencias('PRIMEIRA', perfil),
-		...(naAssinatura ? exigencias('SEGUNDA', perfil) : []),
-	]
-		.filter(e => (chegados.get(e.tipo) ?? 0) < e.quantidade)
-		.map(e => e.tipo as string)
-	return [
-		...(renda === null ? ['RENDA'] : []),
-		...(naAssinatura && estadoCivil === null ? ['ESTADO_CIVIL'] : []),
-		...documentos,
-	]
+	return tiposQueFaltam({ renda, estadoCivil }, chegados, naAssinatura)
 }

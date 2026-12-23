@@ -104,7 +104,7 @@ test('o Gerente vincula pela sugestão do mesmo WhatsApp, e o lead sai da linha 
 		await json(route, { leadId: 'l1', clienteId: CLIENTE, clienteNovo: false, fundido: false })
 	})
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await abrirOMenuDaPrimeiraLinha(page)
 	await page.getByRole('menuitem', { name: 'Vincular' }).click()
 
@@ -136,7 +136,7 @@ test('pelo CPF: o CPF inválido não sai da tela; o válido vai só com os dígi
 		await json(route, { leadId: 'l1', clienteId: CLIENTE, clienteNovo: true, fundido: false })
 	})
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await abrirOMenuDaPrimeiraLinha(page)
 	await page.getByRole('menuitem', { name: 'Vincular' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Vincular ao cliente' })
@@ -168,7 +168,7 @@ test('o cliente de outro corretor fica no diálogo; o lead que já foi vinculado
 	})
 	await page.route(`${API}/leads/l1/vinculo`, route => json(route, { error: resposta }, 409))
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await abrirOMenuDaPrimeiraLinha(page)
 	await page.getByRole('menuitem', { name: 'Vincular' }).click()
 	const dialogo = page.getByRole('dialog', { name: 'Vincular ao cliente' })

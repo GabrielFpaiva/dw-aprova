@@ -221,7 +221,7 @@ test('o cliente que voltou a negociar: a recusa fecha o diálogo, relê a lista 
 test('o Gerente chega pela A02 e vê o corretor de cada follow-up', async ({ page }) => {
 	const api = novaApi({ itens: [item({ corretor: null, daCarteira: true })] })
 	await entrar(page, 'GERENTE', api)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 
 	await page.getByRole('link', { name: 'Follow-up mensal' }).click()
 	await expect(page).toHaveURL(/\/dwhub\/follow-ups$/)

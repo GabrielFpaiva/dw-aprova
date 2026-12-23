@@ -119,8 +119,8 @@ const navbar = (page: Page) => page.locator('[data-slot="navbar"]')
 test.describe('A · o "Novo lead" na tela de Leads', () => {
 	test('a gerente cadastra da tela de Leads, e o diálogo fecha com a fila já relida', async ({ page }) => {
 		const api = await entrar(page, 'GERENTE')
-		await page.goto('/dwhub/leads')
-		await expect(page.getByRole('heading', { name: 'Leads para recuperar' })).toBeVisible()
+		await page.goto('/dwhub/leads/lista')
+		await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
 
 		await page.getByRole('button', { name: 'Novo lead', exact: true }).click()
 		await cadastrarSoComNomeETelefone(page)
@@ -176,8 +176,8 @@ test.describe('B · no celular, a ação verde é o botão flutuante', () => {
 
 	test('na tela de Leads da gerente, o "Novo lead" está à vista com a gaveta fechada', async ({ page }) => {
 		await entrar(page, 'GERENTE')
-		await page.goto('/dwhub/leads')
-		await expect(page.getByRole('heading', { name: 'Leads para recuperar' })).toBeVisible()
+		await page.goto('/dwhub/leads/lista')
+		await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Novo lead', exact: true })).toBeVisible()
 	})
 

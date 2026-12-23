@@ -3,6 +3,14 @@ import type { PreferenciaAndar } from '@estoque/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
 import { ResultadoAnaliseCredito } from '@financiamento/enums'
+import type {
+	ColunaDaEsteira,
+	ContratoLido,
+	FiltroDaEsteira,
+	PessoaDaEquipe,
+	PessoaLida,
+	PrazosDaEsteira,
+} from '@hub/objects'
 import type { EstadoInteresse } from '@interesse/enums'
 import { ESTADOS_NA_FILA_DO_GERENTE, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
@@ -1695,10 +1703,23 @@ export interface DesempenhoDosCorretoresLido {
 	corretores: DesempenhoDoCorretorLido[]
 }
 
+/** Os fatos da esteira de leads (task 130.1): `montarEsteira` faz as colunas com eles. */
+export interface EsteiraLida {
+	pessoas: PessoaLida[]
+	contratos: ContratoLido[]
+	noMes: Record<ColunaDaEsteira, number>
+	/** A soma, ou a do corretor filtrado; nula com filtro de canal ou sem meta no mês. */
+	meta: number | null
+	corretores: PessoaDaEquipe[]
+	prazos: PrazosDaEsteira
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
 	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
 	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
+	/** A esteira (task 130.1): o mês `AAAA-MM`, já validado. Pessoas e contratos vêm sem o filtro. */
+	abstract esteira(agora: Date, mes: string, filtro: FiltroDaEsteira): Promise<EsteiraLida>
 	abstract leadsDoGerente(
 		agora: Date,
 		filtro: FiltroDosLeadsDoGerente,

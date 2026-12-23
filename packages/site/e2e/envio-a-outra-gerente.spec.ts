@@ -105,7 +105,7 @@ test('a gerente que recebeu o envio vai da A02 à B02 pelo cartão e aceita no m
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await expect(page).toHaveURL(/\/dwhub$/, { timeout: 30_000 })
 
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	const cartao = page.getByRole('button', { name: /Um lead foi enviado a você/ })
 	await expect(cartao).toBeVisible({ timeout: 30_000 })
 	await expect(cartao).toContainText('no modo corretor.')

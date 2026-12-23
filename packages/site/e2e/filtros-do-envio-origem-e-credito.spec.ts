@@ -121,23 +121,25 @@ test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem
 }) => {
 	await entrarComoGerente(page)
 	const pedidos = await fila(page, true)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linhas(page)).toHaveCount(3)
 
 	// o envio vivo é um texto âmbar com quem espera e o que falta (125-B3, T6)
 	await expect(page.getByText(/Aguardando Rafael Lima · [45] min/)).toBeVisible()
 
 	await escolherNoPainel(page, 'Envio expirado')
-	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?atribuicao=EXPIRADO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?atribuicao=EXPIRADO&ordem=RECENTES&pagina=1')
 
 	await escolherNoPainel(page, 'Instagram')
-	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&origem=INSTAGRAM$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?atribuicao=EXPIRADO&origem=INSTAGRAM$/)
 	await expect(linhas(page)).toHaveCount(1)
 	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')
 
 	await escolherNoPainel(page, 'Recusado')
-	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO$/)
+	await expect(page).toHaveURL(
+		/\/dwhub\/leads\/lista\?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO$/,
+	)
 	await expect
 		.poll(() => pedidos.at(-1))
 		.toBe('/hub/dono/leads?atribuicao=EXPIRADO&origem=INSTAGRAM&credito=RECUSADO&ordem=RECENTES&pagina=1')
@@ -148,7 +150,7 @@ test('a A02 filtra pelo envio, pela origem e pelo crédito, na URL e na API, sem
 
 	// o ✕ do chip tira o filtro da URL e da API
 	await page.getByRole('button', { name: 'Tirar o filtro Origem: Instagram' }).click()
-	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=EXPIRADO&credito=RECUSADO$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista\?atribuicao=EXPIRADO&credito=RECUSADO$/)
 })
 
 /** Site antes da API: sem origem e crédito no `recorte`, a API os ignora, e a tela não os oferece. */
@@ -157,7 +159,7 @@ test('com a API da 72, a A02 não oferece a origem nem o crédito, mas segue com
 }) => {
 	await entrarComoGerente(page)
 	await fila(page, false)
-	await page.goto('/dwhub/leads?origem=INSTAGRAM')
+	await page.goto('/dwhub/leads/lista?origem=INSTAGRAM')
 	await expect(linhas(page)).toHaveCount(3)
 
 	// a barra tem um só "Filtrar": o painel traz Triagem e Atribuição, sem Origem nem Crédito

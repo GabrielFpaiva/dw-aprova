@@ -164,7 +164,7 @@ async function abrirA02(page: Page, largura: number, altura = 1000): Promise<Fal
 	await page.getByLabel('Senha').fill('senha-correta-123')
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await expect(page).toHaveURL(/\/dwhub$/)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads/lista')
 	await expect(linha(page, 'Ana Paula Moreira')).toBeVisible()
 	// a splash da entrada cobre a tela por um instante: o clique de mouse só vale depois dela
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
@@ -854,7 +854,7 @@ test('o clique no contêiner do menu não navega', async ({ page }) => {
 	await expect(page).toHaveURL(/\/dwhub\/clientes\/cliente-l1$/, { timeout: 20_000 })
 	const levou = Date.now() - inicio
 	await page.goBack()
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 	await expect(linha(page, ANA)).toBeVisible()
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
 
@@ -880,7 +880,7 @@ test('o clique no contêiner do menu não navega', async ({ page }) => {
 		() => false,
 	)
 	expect(navegou, 'o clique no contêiner do menu navegou pela linha').toBe(false)
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
 	await expect(menu).toBeVisible()
 })
 

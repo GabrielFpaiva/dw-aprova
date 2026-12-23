@@ -108,7 +108,7 @@ describe('hub · leads do Gerente', () => {
 			expect(caminhoDosLeadsDoGerente(filtros)).toBe(
 				'/hub/dono/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR&ordem=RECENTES',
 			)
-			expect(rotaDosLeads(filtros)).toBe('/dwhub/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR')
+			expect(rotaDosLeads(filtros)).toBe('/dwhub/leads/lista?triagem=DELEGADA&atribuicao=SEM_CORRETOR')
 		})
 
 		/** As opções são as do `FILTROS_DE_TRIAGEM`/`FILTROS_DE_ATRIBUICAO` da API, na mesma ordem. */
@@ -145,9 +145,9 @@ describe('hub · leads do Gerente', () => {
 		})
 
 		it('a rota da tela guarda os mesmos filtros', () => {
-			expect(rotaDosLeads({ estado: null, corretor: null, busca: '' })).toBe('/dwhub/leads')
+			expect(rotaDosLeads({ estado: null, corretor: null, busca: '' })).toBe('/dwhub/leads/lista')
 			expect(rotaDosLeads({ estado: 'RECUPERADO', corretor: null, busca: '' })).toBe(
-				'/dwhub/leads?estado=RECUPERADO',
+				'/dwhub/leads/lista?estado=RECUPERADO',
 			)
 		})
 	})
@@ -191,7 +191,7 @@ describe('hub · leads do Gerente', () => {
 		)
 		expect(caminhoDosLeadsDoGerente(vencendo)).not.toContain('estado=')
 		// a URL da tela guarda a aba pela chave das abas
-		expect(rotaDosLeads(vencendo)).toBe('/dwhub/leads?estado=VENCENDO')
+		expect(rotaDosLeads(vencendo)).toBe('/dwhub/leads/lista?estado=VENCENDO')
 		expect(lerFiltrosDosLeads(consulta('estado=VENCENDO'))).toMatchObject({ estado: 'VENCENDO' })
 		// as outras abas seguem com `estado`, sem `prazo`
 		expect(caminhoDosLeadsDoGerente({ ...vencendo, estado: 'NOVO' })).toBe(
@@ -373,7 +373,7 @@ describe('hub · leads do Gerente', () => {
 				'/hub/dono/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30&ordem=RECENTES',
 			)
 			expect(rotaDosLeads(filtros)).toBe(
-				'/dwhub/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30',
+				'/dwhub/leads/lista?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30',
 			)
 		})
 
@@ -468,13 +468,13 @@ describe('hub · ordem da fila do Gerente (task 95)', () => {
 
 	it('sem ordem escolhida, pede à API os mais recentes; a URL da tela só guarda a que não é a padrão', () => {
 		expect(caminhoDosLeadsDoGerente(nada)).toBe('/hub/dono/leads?ordem=RECENTES')
-		expect(rotaDosLeads(nada)).toBe('/dwhub/leads')
+		expect(rotaDosLeads(nada)).toBe('/dwhub/leads/lista')
 		const recentes = { ...nada, estado: 'NOVO' as const, ordem: 'RECENTES' as const }
 		expect(caminhoDosLeadsDoGerente(recentes)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES')
-		expect(rotaDosLeads(recentes)).toBe('/dwhub/leads?estado=NOVO')
+		expect(rotaDosLeads(recentes)).toBe('/dwhub/leads/lista?estado=NOVO')
 		const antigos = { ...nada, estado: 'NOVO' as const, ordem: 'ANTIGOS' as const }
 		expect(caminhoDosLeadsDoGerente(antigos)).toBe('/hub/dono/leads?estado=NOVO&ordem=ANTIGOS')
-		expect(rotaDosLeads(antigos)).toBe('/dwhub/leads?estado=NOVO&ordem=ANTIGOS')
+		expect(rotaDosLeads(antigos)).toBe('/dwhub/leads/lista?estado=NOVO&ordem=ANTIGOS')
 	})
 
 	it('as ordens são as que a API aceita', () => {
