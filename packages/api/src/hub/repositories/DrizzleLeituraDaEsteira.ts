@@ -13,7 +13,14 @@ import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
 import { desempenhoDosCorretores, filtroDaOrigem } from './DrizzleLeiturasDoGerente'
-import { quemRecebeOLead, ULTIMO_ENVIO_DO_LEAD, umaLista } from './envioDoLead'
+import {
+	DISTRIBUICAO_DO_ENVIO,
+	distribuicaoDoEnvio,
+	type LinhaDaDistribuicao,
+	quemRecebeOLead,
+	ULTIMO_ENVIO_DO_LEAD,
+	umaLista,
+} from './envioDoLead'
 import type { EsteiraLida, FiltroDeOrigem } from './LeiturasDoHub'
 
 /** Olhar não é registro: sem esta lista, a gerente apagaria o vermelho só de investigar. */
@@ -99,7 +106,7 @@ type Linha = LinhaDaOrigem & {
 async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 	const visitaRecente = new Date(agora.getTime() - VISITA_RECENTE_DIAS * DIA_MS).toISOString()
 	const [{ rows }, { rows: documentos }] = await Promise.all([
-		db.execute<Linha>(sql`
+		db.execute<Linha & LinhaDaDistribuicao>(sql`
 			select l.id as lead_id, c.id as cliente_id, coalesce(c.nome, l.nome) as nome, ${ORIGEM},
 				c.renda_tipo::text as renda, c.estado_civil::text as estado_civil,
 				l.estado as lead_estado, l.created_at as lead_criado_em, l.updated_at as lead_atualizado_em,
@@ -121,7 +128,7 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 				r.id as responsavel_id, r.nome as responsavel,
 				envio.situacao as envio_situacao, envio.corretor_id as envio_corretor_id, envio.corretor as envio_corretor,
 				envio.enviada_em as envio_enviado_em, envio.expira_em as envio_expira_em,
-				coalesce(envio.aceita_em, envio.fim) as envio_fim,
+				coalesce(envio.aceita_em, envio.fim) as envio_fim, ${DISTRIBUICAO_DO_ENVIO},
 				vis.estado as visita_estado, vis.created_at as visita_criada_em, vis.inicio_em as visita_inicio_em,
 				vis.fim_em as visita_fim_em,
 				neg.id as negociacao_id, neg.viva as negociacao_viva, neg.created_at as negociacao_criada_em,
@@ -230,6 +237,7 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 						enviadoEm: new Date(l.envio_enviado_em),
 						expiraEm: new Date(l.envio_expira_em),
 						fim: new Date(l.envio_fim),
+						distribuicao: distribuicaoDoEnvio(l),
 					}
 				: null,
 			visita: l.visita_estado

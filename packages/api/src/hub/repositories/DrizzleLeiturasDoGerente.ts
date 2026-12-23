@@ -2,7 +2,7 @@ import { avisoPendente } from '@conducao/repositories'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { destinosDoForcarDoLead, podeEncerrarSemPossibilidade } from '@lead/entities'
 import { type EstadoLead, type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
-import { ACOES_DA_DISTRIBUICAO_NO_LEAD, REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
+import { ACOES_DA_DISTRIBUICAO_NO_LEAD } from '@lead/objects'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
@@ -11,9 +11,12 @@ import { avisadosPelaGerente } from '@shared/notificacao/regras'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
 import {
+	DISTRIBUICAO_DO_ENVIO,
+	distribuicaoDoEnvio,
 	ENVIO_NA_LINHA,
 	envioAguardando,
 	LEAD_NA_FILA_DO_GERENTE,
+	type LinhaDaDistribuicao,
 	quemRecebeOLead,
 	ULTIMO_ENVIO_DO_LEAD,
 } from './envioDoLead'
@@ -176,7 +179,7 @@ export async function leadsDoGerente(
 		? ULTIMO_ENVIO_DO_LEAD(agora)
 		: sql``
 
-	type Linha = {
+	type Linha = LinhaDaDistribuicao & {
 		id: string
 		cliente_id: string | null
 		cliente: string | null
@@ -191,9 +194,6 @@ export async function leadsDoGerente(
 		envio_corretor: string | null
 		envio_expira_em: string | null
 		envio_na_linha: boolean
-		envio_automatico: boolean | null
-		envio_tentativa: number | string | null
-		tentativas_da_distribuicao: number
 		telefone: string | null
 		triagem: TriagemDoLead | null
 		triagem_descricao: string | null
@@ -209,8 +209,7 @@ export async function leadsDoGerente(
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
 			${ENVIO_NA_LINHA(agora, responsavel)} as envio_na_linha,
-			envio.automatico as envio_automatico, envio.tentativa as envio_tentativa,
-			coalesce((select d.tentativas from distribuicao_de_leads d), ${REGRAS_DA_DISTRIBUICAO_PADRAO.tentativas}) as tentativas_da_distribuicao,
+			${DISTRIBUICAO_DO_ENVIO},
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
 			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
@@ -377,9 +376,7 @@ export async function leadsDoGerente(
 							situacao: l.envio_situacao,
 							corretor: l.envio_corretor,
 							expiraEm: new Date(l.envio_expira_em),
-							distribuicao: l.envio_automatico
-								? { tentativa: Number(l.envio_tentativa), de: Number(l.tentativas_da_distribuicao) }
-								: null,
+							distribuicao: distribuicaoDoEnvio(l),
 						}
 					: null,
 			// o envio da distribuição não barra: a gerente tira o lead dela na hora (decisão de 22/12, review da #439)

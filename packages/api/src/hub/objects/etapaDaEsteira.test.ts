@@ -41,6 +41,7 @@ const envio = (m: Partial<Envio> = {}): Envio => ({
 	enviadoEm: horas(1),
 	expiraEm: horas(-1),
 	fim: horas(-1),
+	distribuicao: null,
 	...m,
 })
 const visita = (m: Partial<Visita> = {}): Visita => ({

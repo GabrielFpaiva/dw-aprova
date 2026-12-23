@@ -57,6 +57,14 @@ const contagem = z.object({
 	...Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, z.number()])),
 } as Record<'TODOS' | (typeof ESTADOS_DA_FILA)[number], z.ZodNumber>)
 
+export const EnvioNaFilaSchema = z.object({
+	situacao: z.enum(SITUACOES_DO_ENVIO_NA_FILA),
+	corretor: z.string(),
+	expiraEm: z.date(),
+	/** O envio da distribuição automática (21/12): a tentativa e de quantas; nulo no da gerente. */
+	distribuicao: z.object({ tentativa: z.number(), de: z.number() }).nullable(),
+})
+
 export const LeadsDoGerenteOutputSchema = z.object({
 	indicadores: z.object({
 		naFila: z.number(),
@@ -95,15 +103,7 @@ export const LeadsDoGerenteOutputSchema = z.object({
 			vencendoOPrazo: z.boolean(),
 			origem: z.string().nullable(),
 			/** O último envio ao corretor que não foi aceito (task 63), pelo relógio da leitura. */
-			envio: z
-				.object({
-					situacao: z.enum(SITUACOES_DO_ENVIO_NA_FILA),
-					corretor: z.string(),
-					expiraEm: z.date(),
-					/** O envio da distribuição automática (21/12): a tentativa e de quantas; nulo no da gerente. */
-					distribuicao: z.object({ tentativa: z.number(), de: z.number() }).nullable(),
-				})
-				.nullable(),
+			envio: EnvioNaFilaSchema.nullable(),
 			/** Sem envio aguardando: a A02 oferece "Enviar"/"Redistribuir". */
 			podeEnviar: z.boolean(),
 			/** O que a gerente faz no lugar do corretor (21/12), pela régua da B02. */

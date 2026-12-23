@@ -1,4 +1,5 @@
 import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
+import { REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
@@ -80,6 +81,22 @@ export const ULTIMO_ENVIO_DO_LEAD = (agora: Date): SQL => sql`left join lateral 
 	order by e.ordem desc
 	limit 1
 ) envio on true`
+
+/** As colunas de `distribuicaoDoEnvio`, sobre o alias `envio` (`ULTIMO_ENVIO_DO_LEAD`). */
+export const DISTRIBUICAO_DO_ENVIO = sql`envio.automatico as envio_automatico, envio.tentativa as envio_tentativa,
+	coalesce((select d.tentativas from distribuicao_de_leads d), ${REGRAS_DA_DISTRIBUICAO_PADRAO.tentativas}) as tentativas_da_distribuicao`
+
+export type LinhaDaDistribuicao = {
+	envio_automatico: boolean | null
+	envio_tentativa: number | string | null
+	tentativas_da_distribuicao: number
+}
+
+/** "2 de 3", no envio da distribuição automática; nulo no da gerente. */
+export const distribuicaoDoEnvio = (l: LinhaDaDistribuicao) =>
+	l.envio_automatico
+		? { tentativa: Number(l.envio_tentativa), de: Number(l.tentativas_da_distribuicao) }
+		: null
 
 /**
  * O último envio (alias `envio`, `ULTIMO_ENVIO_DO_LEAD`) fica na linha da A02 enquanto ainda diz algo sobre

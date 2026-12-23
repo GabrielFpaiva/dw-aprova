@@ -6,7 +6,14 @@ import { classificar, type FiltroDaEsteira, montarEsteira } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { conversa, envioDeLead, followUp, metaDeVenda, usuario } from '@shared/db/drizzle/schema'
+import {
+	conversa,
+	distribuicaoDeLeads,
+	envioDeLead,
+	followUp,
+	metaDeVenda,
+	usuario,
+} from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -181,6 +188,7 @@ describe('hub · leitura da esteira', () => {
 				enviadoEm: minutos(30),
 				expiraEm: minutos(25),
 				fim: minutos(28),
+				distribuicao: null,
 			},
 			visita: {
 				estado: 'AGENDADA',
@@ -225,6 +233,25 @@ describe('hub · leitura da esteira', () => {
 		expect(await criar({ expiraEm: minutos(-1) })).toEqual(['AGUARDANDO', minutos(-1).getTime()])
 		expect(await criar({ expiraEm: AGORA })).toEqual(['EXPIRADO', AGORA.getTime()])
 		expect(await criar({ recusadaEm: minutos(17) })).toEqual(['RECUSADO', minutos(17).getTime()])
+	})
+
+	it('o envio da distribuição automática traz a tentativa, a mesma da Lista; o da gerente, não', async () => {
+		const auto = { enviadoPor: null, enviadaEm: minutos(2), expiraEm: minutos(-3) }
+		const l = await criarLeadDaCaptura({ createdAt: dias(1) })
+		const daGerente = await criarLeadDaCaptura({ createdAt: dias(1) })
+		await enviar(daGerente.id, { expiraEm: minutos(-3) })
+		await enviar(l.id, auto)
+		const distribuicaoDe = async (id: string) => (await pessoa(id)).fatos.envio?.distribuicao
+		expect(await distribuicaoDe(l.id)).toEqual({ tentativa: 1, de: 3 })
+		expect(await distribuicaoDe(daGerente.id)).toBeNull()
+
+		await db.insert(distribuicaoDeLeads).values({ tentativas: 4 })
+		await enviar(l.id, { ...auto, corretorId: OUTRO_CORRETOR })
+		expect(await distribuicaoDe(l.id)).toEqual({ tentativa: 2, de: 4 })
+		const lista = await bed
+			.resolve<LeiturasDoHub>(LeiturasDoHub as unknown as InjectionToken<LeiturasDoHub>)
+			.leadsDoGerente(AGORA, {}, ADMIN_ID)
+		expect(await distribuicaoDe(l.id)).toEqual(lista.leads.find(x => x.id === l.id)?.envio?.distribuicao)
 	})
 
 	describe('cliente sem lead', () => {

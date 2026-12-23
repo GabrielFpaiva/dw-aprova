@@ -16,6 +16,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { ZodError, z } from 'zod'
+import { EnvioNaFilaSchema } from './LeadsDoGerente'
 
 /** Quantos cartões trazer de uma coluna; vem da URL como texto. */
 const quantos = z.coerce.number().int().min(CARTOES_DE_INICIO).max(TETO_DE_CARTOES).default(CARTOES_DE_INICIO)
@@ -74,6 +75,15 @@ export const EsteiraDoGerenteOutputSchema = z.object({
 	/** A quem o "Enviar ao corretor" envia, e a própria gerente: os mesmos da A02. */
 	paraEnviar: z.array(destinatario),
 	voce: destinatario.nullable(),
+	/** Todo lead que está com a distribuição automática, com qualquer filtro, mês ou corte: ela também o envia. */
+	comADistribuicao: z.array(
+		z.object({
+			id: z.string(),
+			nome: z.string(),
+			responsavel: pessoaDaEquipe.nullable(),
+			envio: EnvioNaFilaSchema,
+		}),
+	),
 	colunas: z.object(
 		Object.fromEntries(COLUNAS_DA_ESTEIRA.map(c => [c, coluna])) as Record<ColunaDaEsteira, typeof coluna>,
 	),
@@ -108,7 +118,7 @@ export class EsteiraDoGerente extends Handler<
 
 		const filtro = { corretor: input.corretor, canal: input.canal }
 		const lida = await this.leituras.esteira(agora, mes, filtro, ctx.usuario!.id)
-		const { colunas, parados } = montarEsteira({
+		const { colunas, parados, comADistribuicao } = montarEsteira({
 			pessoas: lida.pessoas,
 			contratos: lida.contratos,
 			prazos: lida.prazos,
@@ -132,6 +142,7 @@ export class EsteiraDoGerente extends Handler<
 			corretores: lida.corretores,
 			paraEnviar: lida.paraEnviar,
 			voce: lida.voce,
+			comADistribuicao,
 			colunas: Object.fromEntries(
 				COLUNAS_DA_ESTEIRA.map(c => [c, { ...colunas[c], noMes: lida.noMes[c] }]),
 			) as this['output']['colunas'],

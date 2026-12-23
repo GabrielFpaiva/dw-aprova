@@ -32,6 +32,8 @@ export interface FatosDaPessoa {
 		enviadoEm: Date
 		expiraEm: Date
 		fim: Date
+		/** O da distribuição automática: a tentativa e de quantas. Nulo no da gerente. */
+		distribuicao: { tentativa: number; de: number } | null
 	} | null
 	/** A agendada de início mais antigo; sem agendada, a de `criadaEm` mais recente. */
 	visita: {
