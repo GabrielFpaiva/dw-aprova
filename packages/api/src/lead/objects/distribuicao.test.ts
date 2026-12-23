@@ -188,6 +188,19 @@ describe('distribuição · corretor desativado ou que se desligou com envio em 
 		expect(proximoPassoDaDistribuicao(l, livres('bia'), DE_DIA, REGRAS)).toMatchObject({ tipo: 'ESPERAR' })
 	})
 
+	it('N3 · desativado, e quem falta tentar está travado ou ocupado: o lead espera a vez, sem voltar à gerente', () => {
+		const l = lead({ envios: [envio('ana', SituacaoDoEnvio.AGUARDANDO, { corretorAtivo: false })] })
+		for (const bia of [
+			{ id: 'bia', ocupado: false, travado: true },
+			{ id: 'bia', ocupado: true },
+		]) {
+			expect(proximoPassoDaDistribuicao(l, [bia], DE_DIA, REGRAS)).toEqual({
+				tipo: 'ESPERAR',
+				motivo: 'NA_FILA',
+			})
+		}
+	})
+
 	it('desativado fora do horário: o envio se encerra e o lead volta à gerente', () => {
 		const l = lead({ envios: [envio('ana', SituacaoDoEnvio.AGUARDANDO, { corretorAtivo: false })] })
 		expect(proximoPassoDaDistribuicao(l, livres('bia'), DE_NOITE, REGRAS)).toMatchObject({
