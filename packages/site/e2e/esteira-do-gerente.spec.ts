@@ -1,4 +1,4 @@
-import { expect, type Page, type Route, test } from '@playwright/test'
+import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
@@ -380,22 +380,45 @@ test('a 390 px, uma etapa por vez, sem reler a API ao trocar nem passar da largu
 	expect(await sobra()).toBe(0)
 
 	const lidas = esteira.length
-	const contrato = etapas.getByRole('button', { name: 'Contrato 5' })
-	await contrato.click()
-	await expect(contrato).toHaveAttribute('aria-current', 'true')
-	await expect(naVista).toHaveCount(1)
-	await expect(naVista).toHaveAttribute('aria-label', 'Contrato')
-	await expect(cartoes(page, 'Contrato')).toHaveCount(3)
+	for (const etapa of ['Corretor', 'Visita', 'Crédito', 'Contrato']) {
+		const botao = etapas.getByRole('button', { name: `${etapa} 5` })
+		await botao.click()
+		await expect(botao).toHaveAttribute('aria-current', 'true')
+		await expect(naVista).toHaveCount(1)
+		await expect(naVista).toHaveAttribute('aria-label', etapa)
+		await expect(cartoes(page, etapa)).toHaveCount(3)
+		expect(await sobra()).toBe(0)
+	}
 	expect(consulta(page)).toEqual({ etapa: 'contrato' })
 	expect(esteira).toHaveLength(lidas)
-	expect(await sobra()).toBe(0)
 
 	// a etapa da URL abre à vista, com a barra rolada até ela e a página parada
 	await page.reload()
 	await expect(cartoes(page, 'Contrato')).toHaveCount(3)
-	await expect(contrato).toBeInViewport({ ratio: 1 })
+	await expect(etapas.getByRole('button', { name: 'Contrato 5' })).toBeInViewport({ ratio: 1 })
 	expect(await sobra()).toBe(0)
 	expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('a 390 px, a etapa escolhida continua ao abrir Clientes pelo menu e voltar', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await entrar(page, 'GERENTE')
+	await page.goto('/dwhub/leads')
+	const visita = page.getByRole('button', { name: 'Visita 5' })
+	await visita.click()
+	await expect(visita).toHaveAttribute('aria-current', 'true')
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: /menu$/ }).click()
+	await navbar.getByRole('link', { name: 'Clientes' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/clientes$/)
+	await expect(visita).toHaveCount(0)
+	await page.goBack()
+
+	await expect(cartoes(page, 'Visita')).toHaveCount(3)
+	await expect(visita).toHaveAttribute('aria-current', 'true')
+	await expect(visita).toBeInViewport({ ratio: 1 })
+	expect(consulta(page)).toEqual({ etapa: 'visita' })
 })
 
 test('a 390 px, "Limpar" tira os três filtros, fica na etapa e não perde o foco', async ({ page }) => {
@@ -416,15 +439,20 @@ test('a 390 px, "Limpar" depois da leitura falhada leva o foco ao título, e nã
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await entrar(page, 'GERENTE')
+	const canais: (string | null)[] = []
 	await page.route(ROTA_DA_ESTEIRA, route => {
 		const url = new URL(route.request().url())
+		canais.push(url.searchParams.get('canal'))
 		return url.searchParams.has('canal') ? route.fulfill({ status: 500, body: '' }) : json(route, quadro(url))
 	})
 	await page.goto('/dwhub/leads?canal=SITE')
 	await expect(page.locator('.dwhub-estado-erro')).toBeVisible()
+	expect(canais.at(-1)).toBe('SITE')
+	const antes = canais.length
 	await page.getByRole('button', { name: 'Limpar', exact: true }).click()
 
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	expect(canais[antes]).toBeNull()
 	await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeFocused()
 })
 
@@ -474,7 +502,6 @@ const dialogoDeEnvio = (page: Page) => page.getByRole('dialog', { name: 'Enviar 
 test('a 390 px, a Gerente envia o lead sem sair da esteira', async ({ page }) => {
 	const { pedidos } = await comEnvio(page)
 	await page.goto('/dwhub/leads')
-	expect((await botaoDeEnviar(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
 	await botaoDeEnviar(page).click()
 
 	const dialogo = dialogoDeEnvio(page)
@@ -499,6 +526,45 @@ test('a 390 px, a Gerente envia o lead sem sair da esteira', async ({ page }) =>
 			return lugar && mais ? lugar.y + lugar.height <= mais.y : null
 		})
 		.toBe(true)
+})
+
+test('a 390 px, o que se toca na esteira tem pelo menos 44 px de altura', async ({ page }) => {
+	await comEnvio(page)
+	await page.goto('/dwhub/leads?canal=SITE')
+	await expect(botaoDeEnviar(page)).toBeVisible()
+	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' }).getByRole('button')
+	await expect(etapas).toHaveCount(5)
+	for (const alvo of [
+		...(await etapas.all()),
+		botaoDeEnviar(page),
+		page.getByRole('button', { name: 'mais 37 em Triagem' }),
+		page.getByRole('button', { name: 'Limpar', exact: true }),
+	])
+		expect((await alvo.boundingBox())?.height, String(alvo)).toBeGreaterThanOrEqual(44)
+})
+
+test('a 390 px, no fim da rolagem, o "+" não cobre o último cartão nem o "mais N"', async ({ page }) => {
+	const { fila } = await comEnvio(page)
+	// baixa, para a coluna passar da tela também com três cartões
+	await page.setViewportSize({ width: 390, height: 600 })
+	/** Quanto sobra entre o pé do alvo e o topo do "+", com a página no fim. */
+	const folga = async (alvo: Locator) => {
+		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+		const mais = await page.getByRole('button', { name: 'Novo lead' }).boundingBox()
+		const lugar = await alvo.boundingBox()
+		return mais && lugar ? mais.y - (lugar.y + lugar.height) : Number.NaN
+	}
+	await page.goto('/dwhub/leads')
+	const maisN = page.getByRole('button', { name: 'mais 37 em Triagem' })
+	await expect(maisN).toBeVisible()
+	expect(await folga(maisN)).toBeGreaterThanOrEqual(0)
+
+	fila.pessoas = 3
+	await page.reload()
+	await expect(page.getByRole('button', { name: 'Triagem 3', exact: true })).toBeVisible()
+	await expect(maisN).toHaveCount(0)
+	expect(await folga(cartoes(page, 'Triagem').last())).toBeGreaterThanOrEqual(0)
 })
 
 test('o diálogo do envio segue aberto e usável nas releituras, também com o lead fora dos três primeiros', async ({
@@ -662,17 +728,28 @@ test('com o quadro do filtro anterior à vista, "Enviar ao corretor" espera o no
 	await expect(dialogoDeEnvio(page)).toBeVisible()
 })
 
-test('"Enviar ao corretor" não aparece com a API de antes nem acima de 900 px', async ({ page }) => {
+test('"Enviar ao corretor" não aparece com a API de antes', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await entrar(page, 'GERENTE')
 	await page.goto('/dwhub/leads')
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
 	await expect(page.getByText('Enviar ao corretor')).toHaveCount(0)
+})
 
+test('a 900 px vale a tela do celular; a 901 px, a do computador', async ({ page }) => {
 	await comEnvio(page)
+	await page.setViewportSize({ width: 900, height: 844 })
 	await page.goto('/dwhub/leads')
+	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' })
+	const naVista = page.locator('.dwhub-esteira-coluna:visible')
+	await expect(etapas).toBeVisible()
+	await expect(naVista).toHaveCount(1)
 	await expect(botaoDeEnviar(page)).toBeVisible()
+	await expect(abas(page)).toBeHidden()
+
 	await page.setViewportSize({ width: 901, height: 844 })
-	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
-	await expect(botaoDeEnviar(page)).toBeHidden()
+	await expect(etapas).toHaveCount(0)
+	await expect(naVista).toHaveCount(5)
+	await expect(botaoDeEnviar(page)).toHaveCount(0)
+	await expect(abas(page)).toBeVisible()
 })
