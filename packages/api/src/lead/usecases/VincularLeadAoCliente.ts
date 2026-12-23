@@ -6,6 +6,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { Lead } from '@lead/entities'
 import type { ApplicationErrors, DomainErrors } from '@lead/errors'
+import type { PassagemNaFusao } from '@lead/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DistribuicaoRepository, EnvioDoLeadRepository, LeadRepository } from '@lead/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -181,7 +182,7 @@ export class VincularLeadAoCliente extends Handler<
 
 			let ficou: Lead
 			let envios = 0
-			let naDistribuicao = false
+			let naDistribuicao: PassagemNaFusao = null
 			if (doCliente) {
 				/**
 				 * A origem do mais antigo, salvo com o cliente que já tem corretor: ele segue com esse corretor, e o
@@ -193,8 +194,16 @@ export class VincularLeadAoCliente extends Handler<
 					corretorDoClienteId === null && (await this.maisAntigo(daCaptura, doCliente, tx))
 				const fusao = Lead.fundir(doCliente, daCaptura, { origemDaCaptura, corretorDoClienteId })
 				envios = await this.envios.passarAoLead(daCaptura.id.value, doCliente.id.value, tx)
-				/** Antes de o lead da captura sumir (a passagem dele iria junto, em cascata, sem envio nem aviso). */
-				naDistribuicao = await this.distribuicao.passarAoLead(daCaptura.id.value, doCliente.id.value, tx)
+				/**
+				 * Antes de o lead da captura sumir (a passagem dele iria junto, em cascata, sem envio nem aviso). Quem fica
+				 * com o lead é o corretor do cliente, ou o responsável da captura, que passa a ser o do cliente.
+				 */
+				naDistribuicao = await this.distribuicao.passarAoLead(
+					daCaptura.id.value,
+					doCliente.id.value,
+					corretorDoClienteId ?? responsavelId,
+					tx,
+				)
 				await this.leads.fundir(
 					fusao.lead,
 					daCaptura.id.value,
@@ -221,7 +230,8 @@ export class VincularLeadAoCliente extends Handler<
 					corretorDoClienteId,
 					pedidosDoTitular: pedidosDoTitular.length,
 					envios,
-					...(naDistribuicao ? { distribuicao: true as const } : {}),
+					...(naDistribuicao === 'PASSOU' ? { distribuicao: true as const } : {}),
+					...(naDistribuicao === 'ACABOU' ? { distribuicaoEncerrada: true as const } : {}),
 				},
 			})
 

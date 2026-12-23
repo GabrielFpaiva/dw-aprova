@@ -26,6 +26,11 @@ export interface LeadNaDistribuicao {
 	naFila: boolean
 	/** O lead ainda não tem corretor: nem responsável da captura, nem `cliente.corretor_id`. */
 	semResponsavel: boolean
+	/**
+	 * A gerente já mexeu nele, ou no lead da captura fundido nele: o envio à mão, o "Avançar para…"/"Voltar para…" ou o
+	 * contato registrado (N6, revisão 2 da #439). O lead que ela moveu é dela, e a passagem que a fusão trouxe acaba.
+	 */
+	movidoPelaGerente: boolean
 	/** O corretor do link por onde a pessoa chegou (`lead.corretor_origem_id`), ou nulo. */
 	corretorDoLinkId: string | null
 	envios: readonly EnvioNaDistribuicao[]
@@ -93,6 +98,7 @@ export function proximoPassoDaDistribuicao(
 		return { tipo: 'ENCERRAR', desfecho: 'MANUAL', envioAceitoId: null }
 	const aceito = lead.envios.find(e => e.situacao === SituacaoDoEnvio.ACEITO)
 	if (aceito) return { tipo: 'ENCERRAR', desfecho: 'ACEITO', envioAceitoId: aceito.id }
+	if (lead.movidoPelaGerente) return { tipo: 'ENCERRAR', desfecho: 'MANUAL', envioAceitoId: null }
 	if (!lead.naFila) return { tipo: 'ENCERRAR', desfecho: 'FORA_DA_FILA', envioAceitoId: null }
 	if (!lead.semResponsavel) return { tipo: 'ENCERRAR', desfecho: 'MANUAL', envioAceitoId: null }
 

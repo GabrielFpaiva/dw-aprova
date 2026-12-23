@@ -16,13 +16,21 @@ import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { ACOES_DA_DISTRIBUICAO_NO_LEAD } from '@lead/objects'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
-import { AceitarLead, DefinirPausaNaDistribuicao, EnviarLead, RegistrarContato } from '@lead/usecases'
+import {
+	AceitarLead,
+	DefinirPausaNaDistribuicao,
+	EnviarLead,
+	RecusarLead,
+	RegistrarContato,
+	VincularLeadAoCliente,
+} from '@lead/usecases'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import {
+	cliente as clienteTable,
 	distribuicaoDeLeads,
 	distribuicaoDoLead,
 	envioDeLead,
@@ -392,6 +400,333 @@ describe('distribuição automática × etapas da gerente (junção da #439 com 
 			expect(await novosDe(OUTRO_CORRETOR, antes)).toEqual(['LEAD_ENVIADO'])
 			// quem perdeu o envio não recebe aviso nenhum (o motivo vem no aceite: `ENVIO_RETIRADO`)
 			expect(await novosDe(CORRETOR_ID, doCorretor)).toEqual([])
+		})
+	})
+	/**
+	 * N4–N6 da revisão 2 da #439: o vínculo que funde o lead da captura no lead do cliente apaga o da captura, e os
+	 * eventos dele ficam com o id que sumiu. A leitura segue a fusão pelo `vincular_lead` (o lead que ficou guarda o id
+	 * do que foi absorvido): o que a gerente fez em qualquer dos dois lados continua valendo, e a cobrança segue quem
+	 * aceitou.
+	 */
+	describe('5 · a fusão do vínculo não perde o que a gerente fez nem a cobrança (revisão 2 da #439)', () => {
+		const pausa = () => testBed.resolve<DefinirPausaNaDistribuicao>(DefinirPausaNaDistribuicao)
+		const vincular = (daCapturaId: string, alvo: { clienteId: string } | { cpf: string }) =>
+			testBed
+				.resolve<VincularLeadAoCliente>(VincularLeadAoCliente)
+				.execute({ id: daCapturaId, ...alvo }, como(gerente))
+		const recusar = (envioId: string, corretorId: string) =>
+			testBed.resolve<RecusarLead>(RecusarLead).execute({ id: envioId }, como(corretor(corretorId)))
+		const registrar = (leadId: string, quem: AuthenticatedUser) =>
+			testBed
+				.resolve<RegistrarContato>(RegistrarContato)
+				.execute({ id: leadId, estado: 'CONTATO_PENDENTE' as never }, como(quem))
+		const automaticosDo = async (leadId: string) =>
+			(await enviosDo(leadId)).filter(e => e.enviadoPor === null)
+		const dadosDoVinculo = async () =>
+			(await db.select().from(eventoAuditoria).where(eq(eventoAuditoria.acao, 'vincular_lead')))[0]?.dados
+
+		const CAMINHOS = ['o envio à mão', 'o "Avançar para…"', 'o contato registrado'] as const
+		type Caminho = (typeof CAMINHOS)[number]
+		const LADOS = ['no lead da captura (o que some)', 'no lead do cliente (o que fica)'] as const
+		/** A gerente tira o lead da distribuição por um dos três caminhos. */
+		const tirar = async (caminho: Caminho, leadId: string) => {
+			if (caminho === 'o envio à mão') {
+				await testBed
+					.resolve<EnviarLead>(EnviarLead)
+					.execute({ id: leadId, corretorId: OUTRO_CORRETOR, responsavelEsperadoId: null }, como(gerente))
+				// o vínculo recusa envio esperando o aceite: o destino recusa
+				const [ultimo] = (await enviosDo(leadId)).slice(-1)
+				await recusar(ultimo!.id, OUTRO_CORRETOR)
+				return
+			}
+			if (caminho === 'o "Avançar para…"') {
+				await forcar({
+					entidade: 'lead',
+					id: leadId,
+					de: 'NOVO',
+					para: 'CONTATO_PENDENTE',
+					direcao: 'AVANCAR',
+				})
+				return
+			}
+			await registrar(leadId, gerente)
+		}
+		/** Válido: o vínculo relê o cliente pela entidade. O cliente novo (sem fusão) usa outro. */
+		const CPF_DO_CLIENTE = '52998224725'
+		const CPF_NOVO = '11144477735'
+		/** Antes de ligar (9 h): o lead não entra sozinho na distribuição. */
+		const ANTES_DE_LIGAR = em('2026-12-10T08:00:00')
+
+		describe('N4 · o envio que a gerente tirou continua tirado depois da fusão', () => {
+			for (const lado of LADOS) {
+				for (const caminho of CAMINHOS) {
+					it(`${caminho}, ${lado}: o aceite diz ENVIO_RETIRADO, e o envio não conta para a pausa`, async () => {
+						const naCaptura = lado === LADOS[0]
+						const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+						const daCaptura = await criarLeadDaCaptura({ createdAt: naCaptura ? new Date() : ANTES_DE_LIGAR })
+						const doCliente = await criarLead({
+							clienteId: cliente.id,
+							createdAt: naCaptura ? ANTES_DE_LIGAR : new Date(),
+						})
+						const movido = naCaptura ? daCaptura : doCliente
+						await passar()
+						const [envio] = await enviosDo(movido.id)
+						expect(envio?.corretorId).toBe(CORRETOR_ID)
+						aos('2026-12-10T10:01:00')
+						await tirar(caminho, movido.id)
+
+						await vincular(daCaptura.id, { clienteId: cliente.id })
+
+						expect((await erroDe(aceitar(envio!.id))).code).toBe('ENVIO_RETIRADO')
+						aos('2026-12-10T10:02:00')
+						const perdido = await criarLeadDaCaptura({ createdAt: new Date() })
+						await passar()
+						expect((await enviosDo(perdido.id))[0]?.corretorId).toBe(CORRETOR_ID)
+						// o segundo envio vence às 10h07: com o tirado, seriam dois seguidos
+						aos('2026-12-10T10:08:00')
+						expect(await passar()).toMatchObject({ pausados: 0 })
+					})
+				}
+			}
+
+			it('controle: o vínculo sem fusão (cliente novo) continua igual', async () => {
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				const [envio] = await enviosDo(daCaptura.id)
+				aos('2026-12-10T10:01:00')
+				await tirar('o "Avançar para…"', daCaptura.id)
+
+				await vincular(daCaptura.id, { cpf: CPF_NOVO })
+				expect(await dadosDoVinculo()).toMatchObject({ fundido: false })
+
+				expect((await erroDe(aceitar(envio!.id))).code).toBe('ENVIO_RETIRADO')
+			})
+		})
+
+		describe('N6 · o lead que a gerente moveu não volta à distribuição pela fusão', () => {
+			for (const lado of LADOS) {
+				for (const caminho of CAMINHOS) {
+					it(`${caminho}, ${lado}: a passagem acaba como MANUAL, sem envio a ninguém`, async () => {
+						const naCaptura = lado === LADOS[0]
+						const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+						const novoDoLado = (captura: boolean) =>
+							captura
+								? criarLeadDaCaptura({ createdAt: new Date() })
+								: criarLead({ clienteId: cliente.id, createdAt: new Date() })
+						const movido = await novoDoLado(naCaptura)
+						await tirar(caminho, movido.id)
+						// o outro lead entra na distribuição sem ninguém para receber: a passagem fica aberta, sem envio
+						await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+						aos('2026-12-10T10:01:00')
+						const outro = await novoDoLado(!naCaptura)
+						expect(await passar()).toMatchObject({ matriculados: 1, enviados: 0 })
+						const [daCaptura, doCliente] = naCaptura ? [movido, outro] : [outro, movido]
+
+						await vincular(daCaptura.id, { clienteId: cliente.id })
+						await pausa().execute({ ids: [CORRETOR_ID], opcao: 'VOLTAR' }, como(gerente))
+
+						aos('2026-12-10T10:02:00')
+						expect(await passar()).toMatchObject({ enviados: 0 })
+						expect((await passagemDo(doCliente.id))?.desfecho).toBe('MANUAL')
+						expect(await automaticosDo(doCliente.id)).toHaveLength(0)
+					})
+				}
+			}
+
+			it('duas capturas fundidas no mesmo lead: o que a gerente fez na primeira vale para a segunda', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: ANTES_DE_LIGAR })
+				const primeira = await criarLeadDaCaptura({ createdAt: new Date() })
+				await tirar('o "Avançar para…"', primeira.id)
+				await vincular(primeira.id, { clienteId: cliente.id })
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+				aos('2026-12-10T10:01:00')
+				const segunda = await criarLeadDaCaptura({ createdAt: new Date() })
+				expect(await passar()).toMatchObject({ matriculados: 1, enviados: 0 })
+
+				await vincular(segunda.id, { clienteId: cliente.id })
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'VOLTAR' }, como(gerente))
+
+				aos('2026-12-10T10:02:00')
+				expect(await passar()).toMatchObject({ enviados: 0 })
+				expect((await passagemDo(doCliente.id))?.desfecho).toBe('MANUAL')
+			})
+
+			it('a fusão em cadeia (A em B, B em C) segue até o primeiro', async () => {
+				// o vínculo de hoje não funde um lead com cliente (`LEAD_JA_VINCULADO`): a cadeia é gravada à mão
+				const a = await criarLeadDaCaptura({ createdAt: ANTES_DE_LIGAR })
+				await tirar('o "Avançar para…"', a.id)
+				const b = await criarLeadDaCaptura({ createdAt: ANTES_DE_LIGAR })
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+				const c = await criarLeadDaCaptura({ createdAt: new Date() })
+				expect(await passar()).toMatchObject({ matriculados: 1, enviados: 0 })
+				for (const [ficou, absorvido] of [
+					[b.id, a.id],
+					[c.id, b.id],
+				]) {
+					await db.insert(eventoAuditoria).values({
+						id: crypto.randomUUID(),
+						acao: 'vincular_lead',
+						autorTipo: 'USUARIO',
+						entidade: 'lead',
+						entidadeId: ficou!,
+						dados: { leadDaCapturaId: absorvido, fundido: true },
+					})
+				}
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'VOLTAR' }, como(gerente))
+
+				aos('2026-12-10T10:02:00')
+				expect(await passar()).toMatchObject({ enviados: 0 })
+				expect((await passagemDo(c.id))?.desfecho).toBe('MANUAL')
+			})
+
+			it('controle: sem nada da gerente, a distribuição segue com o lead que ficou', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: ANTES_DE_LIGAR })
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'VOLTAR' }, como(gerente))
+
+				aos('2026-12-10T10:02:00')
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect(await automaticosDo(doCliente.id)).toHaveLength(1)
+			})
+		})
+
+		describe('irmão · a devolução da captura continua valendo depois da fusão (N1)', () => {
+			it('o último envio perdido do lead que voltou à gerente conta para a pausa, mesmo fundido num cliente com corretor', async () => {
+				await db.update(distribuicaoDeLeads).set({ tentativas: 1 })
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				aos('2026-12-10T10:06:00')
+				expect(await passar()).toMatchObject({ devolvidos: 1 })
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE, corretorId: OUTRO_CORRETOR })
+				await criarLead({ clienteId: cliente.id, createdAt: ANTES_DE_LIGAR })
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+
+				aos('2026-12-10T10:07:00')
+				const perdido = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				expect((await enviosDo(perdido.id))[0]?.corretorId).toBe(CORRETOR_ID)
+				// o segundo envio vence às 10h12: com o da captura devolvida, são dois seguidos
+				aos('2026-12-10T10:13:00')
+				expect(await passar()).toMatchObject({ pausados: 1 })
+			})
+		})
+
+		describe('N5 · a cobrança do lead aceito segue o corretor que aceitou', () => {
+			it('aceito e vinculado com fusão: cobra com 1 h do aceite e avisa a gerente com 3 h', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: ANTES_DE_LIGAR })
+				const daCaptura = await aceitoAs10()
+				aos('2026-12-10T10:10:00')
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+				expect(await dadosDoVinculo()).toMatchObject({ fundido: true, distribuicao: true })
+
+				aos('2026-12-10T10:59:00')
+				expect(await passar()).toMatchObject({ cobrados: 0 })
+				aos('2026-12-10T11:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 1 })
+				aos('2026-12-10T13:00:00')
+				expect(await passar()).toMatchObject({ gerenteAvisada: 1 })
+				expect((await passagemDo(doCliente.id))?.desfecho).toBe('ACEITO')
+			})
+
+			it('o contato que o corretor registrou no lead da captura, antes da fusão, encerra a cobrança', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: ANTES_DE_LIGAR })
+				const daCaptura = await aceitoAs10()
+				aos('2026-12-10T10:30:00')
+				await registrar(daCaptura.id, corretor(CORRETOR_ID))
+				aos('2026-12-10T10:40:00')
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+
+				aos('2026-12-10T14:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 0, gerenteAvisada: 0 })
+				// a passagem aceita passou ao lead que ficou, e o contato de antes da fusão a encerrou
+				expect((await passagemDo(doCliente.id))?.cobrancaEncerradaEm).toBeInstanceOf(Date)
+			})
+
+			it('as duas aceitas: fica a do responsável pelo lead que ficou, e quem não é não é cobrado', async () => {
+				// o lead do cliente foi aceito pelo Outro Corretor às 10 h...
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+				await pausa().execute({ ids: [OUTRO_CORRETOR], opcao: 'VOLTAR' }, como(gerente))
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: new Date() })
+				await passar()
+				await aceitar((await enviosDo(doCliente.id))[0]!.id, OUTRO_CORRETOR)
+				await passar()
+				// ...e o cliente passou ao Corretor de Teste (como a transferência da carteira faz), que aceitou a captura
+				await db.update(clienteTable).set({ corretorId: CORRETOR_ID }).where(eq(clienteTable.id, cliente.id))
+				await pausa().execute({ ids: [OUTRO_CORRETOR], opcao: 'ATE_AMANHA' }, como(gerente))
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'VOLTAR' }, como(gerente))
+				aos('2026-12-10T10:30:00')
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				const [daCapturaEnvio] = await enviosDo(daCaptura.id)
+				await aceitar(daCapturaEnvio!.id)
+				await passar()
+				aos('2026-12-10T10:40:00')
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+
+				aos('2026-12-10T11:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 0 })
+				aos('2026-12-10T11:30:00')
+				expect(await passar()).toMatchObject({ cobrados: 1 })
+				expect((await passagemDo(doCliente.id))?.envioAceitoId).toBe(daCapturaEnvio!.id)
+				expect((await avisosDe(OUTRO_CORRETOR)).filter(n => n.tipo === 'LEAD_SEM_CONTATO')).toHaveLength(0)
+			})
+
+			it('as duas aceitas pelo mesmo corretor: conta do primeiro aceite, e o contato feito desde ele encerra', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await aceitoAs10(cliente.id)
+				aos('2026-12-10T10:20:00')
+				await registrar(doCliente.id, corretor(CORRETOR_ID))
+				aos('2026-12-10T10:30:00')
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				await aceitar((await enviosDo(daCaptura.id))[0]!.id)
+				await passar()
+				aos('2026-12-10T10:40:00')
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+				expect(await dadosDoVinculo()).toMatchObject({ distribuicaoEncerrada: true })
+
+				aos('2026-12-10T14:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 0, gerenteAvisada: 0 })
+				expect((await passagemDo(doCliente.id))?.cobrancaEncerradaEm).toBeInstanceOf(Date)
+			})
+
+			it('o lead que fica já aceito: a cobrança dele segue, e o vínculo registra que a passagem da captura acabou', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await aceitoAs10(cliente.id)
+				await pausa().execute({ ids: [CORRETOR_ID], opcao: 'ATE_AMANHA' }, como(gerente))
+				aos('2026-12-10T10:10:00')
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await passar()
+				expect(await passagemDo(daCaptura.id)).toMatchObject({ desfecho: null })
+
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+
+				expect(await dadosDoVinculo()).toMatchObject({ fundido: true, distribuicaoEncerrada: true })
+				expect(await dadosDoVinculo()).not.toHaveProperty('distribuicao')
+				expect(await db.select().from(distribuicaoDoLead)).toHaveLength(1)
+				aos('2026-12-10T11:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 1 })
+				expect((await passagemDo(doCliente.id))?.desfecho).toBe('ACEITO')
+			})
+
+			it('controle: aceito e vinculado sem fusão, a cobrança continua igual', async () => {
+				const daCaptura = await aceitoAs10()
+				aos('2026-12-10T10:10:00')
+				await vincular(daCaptura.id, { cpf: CPF_NOVO })
+
+				aos('2026-12-10T11:00:00')
+				expect(await passar()).toMatchObject({ cobrados: 1 })
+				aos('2026-12-10T13:00:00')
+				expect(await passar()).toMatchObject({ gerenteAvisada: 1 })
+			})
 		})
 	})
 })
