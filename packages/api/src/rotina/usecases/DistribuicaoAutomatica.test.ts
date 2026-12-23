@@ -1209,6 +1209,26 @@ describe('distribuição automática dos leads (08/12/2026, refeita em 21/12)', 
 
 				expect(await passar()).toMatchObject({ pausados: 1 })
 			})
+
+			it('N1 · perdeu a última tentativa, o lead voltou à gerente e ganhou corretor depois: conta', async () => {
+				const primeiro = await leadNovo()
+				await passar()
+				expect((await enviosDo(primeiro.id))[0]?.corretorId).toBe(CORRETOR_ID)
+				aos('2026-12-10T10:05:00')
+				await passar()
+				expect((await passagemDo(primeiro.id))?.desfecho).toBe('DEVOLVIDO')
+				// bem depois do prazo, a gerente passa o lead a outro corretor: não muda que ele perdeu
+				aos('2026-12-10T10:59:00')
+				await db
+					.update(tabelaLead)
+					.set({ responsavelId: OUTRO_CORRETOR })
+					.where(eq(tabelaLead.id, primeiro.id))
+				await leadNovo()
+				await passar()
+				aos('2026-12-10T11:05:00')
+
+				expect(await passar()).toMatchObject({ pausados: 1 })
+			})
 		})
 
 		describe('5 · vínculo com fusão no meio das tentativas', () => {

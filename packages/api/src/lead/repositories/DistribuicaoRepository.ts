@@ -79,7 +79,12 @@ const semPausa = (agora: Date) =>
  * envio em `dados.retirado`), ou o lead saiu da fila ou ganhou
  * corretor por outro caminho com ele ainda como a última tentativa (negociação aberta, encerrado, vínculo a cliente com
  * corretor). Se o lead tivesse continuado aceitável depois do prazo, a passada seguinte o teria mandado a outro, e este
- * não seria o último. O lead que saiu da fila depois de outro aceitar não salva quem perdeu antes: há envio depois.
+ * não seria o último. O lead que saiu da fila depois de outro aceitar não salva quem perdeu antes: há envio depois. Nem o
+ * que voltou à gerente (`DEVOLVIDO`) e só depois ganhou corretor ou saiu da fila (N1, revisão 2 da #439): a passagem
+ * fechou porque ele continuava aceitável no prazo.
+ *
+ * shortcut: o lead que sai da fila no minuto entre o fim do prazo e a passada seguinte fecha como `FORA_DA_FILA` e
+ * perdoa o envio; resolver isso pede a hora de cada mudança do lead, o que nenhuma tabela guarda hoje.
  */
 const naoDavaParaAceitar = sql`(
 	exists (
@@ -92,6 +97,9 @@ const naoDavaParaAceitar = sql`(
 	)
 	or (
 		not exists (select 1 from envio_de_lead d where d.lead_id = e.lead_id and d.ordem > e.ordem)
+		-- N1 (revisão 2 da #439): o lead que voltou à gerente (DEVOLVIDO) já tinha passado o prazo aceitável; o que
+		-- aconteceu com ele depois não perdoa o envio perdido
+		and not exists (select 1 from distribuicao_do_lead p where p.lead_id = e.lead_id and p.desfecho = 'DEVOLVIDO')
 		and exists (
 			select 1 from lead l left join cliente c on c.id = l.cliente_id
 			where l.id = e.lead_id
