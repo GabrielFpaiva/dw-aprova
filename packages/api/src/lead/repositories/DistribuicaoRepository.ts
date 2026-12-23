@@ -101,12 +101,14 @@ const naoDavaParaAceitar = sql`(
 		not exists (select 1 from envio_de_lead d where d.lead_id = e.lead_id and d.ordem > e.ordem)
 		-- N1 (revisão 2 da #439): o lead que voltou à gerente (DEVOLVIDO) já tinha passado o prazo aceitável; o que
 		-- aconteceu com ele depois não perdoa o envio perdido. Pelo evento da devolução, que a fusão não apaga (a
-		-- passagem da captura some com o lead dela, e a do lead que fica se reabre: passarAoLead)
+		-- passagem da captura some com o lead dela, e a do lead que fica se reabre: passarAoLead). Só a devolução
+		-- de depois deste envio: a de uma passagem anterior nada diz dele
 		and not exists (select 1 from distribuicao_do_lead p where p.lead_id = e.lead_id and p.desfecho = 'DEVOLVIDO')
 		and not exists (
 			select 1 from evento_auditoria a
 			where a.entidade = 'lead' and a.entidade_id in ${leadsDaFusao(sql`e.lead_id`)}
 				and a.acao = 'devolver_lead_a_gerente'
+				and a.em >= e.enviada_em
 		)
 		and exists (
 			select 1 from lead l left join cliente c on c.id = l.cliente_id

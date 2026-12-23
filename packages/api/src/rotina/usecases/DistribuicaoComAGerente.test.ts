@@ -614,6 +614,51 @@ describe('distribuição automática × etapas da gerente (junção da #439 com 
 				aos('2026-12-10T10:13:00')
 				expect(await passar()).toMatchObject({ pausados: 1 })
 			})
+
+			it('a devolução antiga do lead que ficou não pune o envio de depois dela, que não deu para aceitar', async () => {
+				const cliente = await criarCliente({ cpf: CPF_DO_CLIENTE })
+				const doCliente = await criarLead({ clienteId: cliente.id, createdAt: new Date() })
+				// a passagem anterior dele, gravada à mão: perdido às 10h05 e devolvido às 10h06. O `em` da trilha é o relógio
+				// do banco e não se altera; aqui ele precisa ser a hora do teste, antes do envio de depois
+				await db.insert(envioDeLead).values({
+					id: crypto.randomUUID(),
+					leadId: doCliente.id,
+					corretorId: CORRETOR_ID,
+					enviadaEm: em('2026-12-10T10:00:00'),
+					expiraEm: em('2026-12-10T10:05:00'),
+				})
+				await db.insert(distribuicaoDoLead).values({
+					leadId: doCliente.id,
+					entrouEm: em('2026-12-10T10:00:00'),
+					desfecho: 'DEVOLVIDO',
+					encerradaEm: em('2026-12-10T10:06:00'),
+				})
+				await db.insert(eventoAuditoria).values({
+					id: crypto.randomUUID(),
+					acao: 'devolver_lead_a_gerente',
+					autorTipo: 'SISTEMA',
+					entidade: 'lead',
+					entidadeId: doCliente.id,
+					clienteId: cliente.id,
+					dados: { tentativas: 1 },
+					em: em('2026-12-10T10:06:00'),
+				})
+				// a captura nova da mesma pessoa entra na distribuição, e a fusão reabre a passagem
+				aos('2026-12-10T10:07:00')
+				const daCaptura = await criarLeadDaCaptura({ createdAt: new Date() })
+				await db.insert(distribuicaoDoLead).values({ leadId: daCaptura.id, entrouEm: new Date() })
+				await vincular(daCaptura.id, { clienteId: cliente.id })
+				aos('2026-12-10T10:08:00')
+				expect(await passar()).toMatchObject({ enviados: 1 })
+				expect((await enviosDo(doCliente.id)).map(e => e.corretorId)).toEqual([CORRETOR_ID, CORRETOR_ID])
+				// com o envio esperando, o cliente ganha outro corretor: este não dava para aceitar
+				await db
+					.update(clienteTable)
+					.set({ corretorId: OUTRO_CORRETOR })
+					.where(eq(clienteTable.id, cliente.id))
+				aos('2026-12-10T10:14:00')
+				expect(await passar()).toMatchObject({ pausados: 0 })
+			})
 		})
 
 		describe('N5 · a cobrança do lead aceito segue o corretor que aceitou', () => {
