@@ -74,16 +74,19 @@ A função testa nesta ordem e para no primeiro caso que servir:
   vínculo de lead feitos depois do follow-up (depois do encerramento, se ele já acabou).
 - **Follow-up encerrado como `RETOMOU`, ainda sem processo novo:** Crédito, com "Retomou, falta nova análise". Essa
   pessoa já saiu da tela de Follow-ups, então precisa aparecer aqui.
-- **Crédito recusado com visita nova:** o último processo é `CREDITO_NAO_APROVADO` e a visita foi criada depois da recusa
-  (o encerramento do processo). Agendada ou realizada, Visita; desmarcada ou não comparecida, Corretor, com "Remarcar a
-  visita". Vale mesmo com o lead `SEM_POSSIBILIDADE`. A visita criada antes da recusa não conta. Quando abre um processo
-  novo, volta para Crédito.
+- **Crédito recusado com visita nova:** com a negociação ainda viva, o último processo é `CREDITO_NAO_APROVADO` e a visita
+  foi criada depois da recusa (o encerramento do processo). Agendada ou realizada, Visita; desmarcada ou não
+  comparecida, Corretor, com "Remarcar a visita". Vale mesmo com o lead `SEM_POSSIBILIDADE`. A visita criada antes da
+  recusa não conta. Quando abre um processo novo, volta para Crédito. Entre a visita e o follow-up encerrado como `RETOMOU`, vale o que veio por último: o
+  `RETOMOU` registrado depois da visita leva a Crédito, com "Retomou, falta nova análise"; a visita criada depois dele
+  decide.
 - **Visita desmarcada ou não comparecida:** cai em Corretor, com "Remarcar a visita". Vale a visita mais recente.
 - **Negociação cancelada por outro motivo:** cai em Corretor, com "Negociação cancelada". Se houve visita realizada,
   vale o que aconteceu por último: o cancelamento ou o início da visita, e não o dia em que ela foi marcada.
 - **Várias visitas:** a agendada vence; sem agendada, a mais recente. Entre as agendadas, primeiro a que já passou e está
   sem resultado, que é a ação pendente; depois, a mais próxima. Se a pessoa voltou depois do contrato, do follow-up ou
-  da recusa do crédito, as visitas marcadas depois disso vêm antes.
+  da recusa do crédito, as visitas marcadas depois disso vêm antes. O follow-up encerrado como `RETOMOU` não entra nessa
+  escolha.
 
 ## Prazo
 

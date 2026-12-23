@@ -341,6 +341,21 @@ describe('classificar: a visita nova depois do crédito recusado', () => {
 		])
 	})
 
+	it('com a negociação cancelada, o lead SEM_POSSIBILIDADE sai', () => {
+		const fechada = { visita: nova(feita), negociacao: cancelada(dias(1)) }
+		expect(ler({ ...fechada, lead: lead({ estado: 'SEM_POSSIBILIDADE' }) })).toBeNull()
+		expect(ler(fechada)?.slice(0, 2)).toEqual(['CORRETOR', 'NEGOCIACAO_CANCELADA'])
+	})
+
+	it('entre a visita nova e o RETOMOU, vale o que veio por último', () => {
+		const retomou = (em: Date) => ({
+			followUp: followUp({ ativo: false, encerramento: 'RETOMOU', criadoEm: dias(40), encerradoEm: em }),
+		})
+		for (const estado of ['AGENDADA', 'CANCELADA'] as const)
+			expect(ler({ visita: nova({ estado }), ...retomou(dias(2)) })).toEqual(['CREDITO', 'RETOMOU', false])
+		expect(ler({ visita: nova(), ...retomou(dias(4)) })).toEqual(['VISITA', 'VISITA_MARCADA', false])
+	})
+
 	it('criada antes da recusa, ou sem visita: segue fora', () => {
 		expect(ler({ visita: nova({ criadaEm: dias(41) }) })).toBeNull()
 		expect(ler({})).toBeNull()

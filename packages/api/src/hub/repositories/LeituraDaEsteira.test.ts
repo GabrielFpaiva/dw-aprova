@@ -380,6 +380,26 @@ describe('hub · leitura da esteira', () => {
 		})
 	})
 
+	it('o follow-up encerrado como RETOMOU não entra na escolha da visita', async () => {
+		const c = await novoCliente()
+		const n = await negociar(c.id, { ...cancelada(dias(20)), createdAt: dias(30) })
+		await db.insert(followUp).values({
+			id: randomUUID(),
+			clienteId: c.id,
+			negociacaoId: n.id,
+			motivo: 'DESISTENCIA_PELA_PARCELA',
+			proximoContatoEm: '2026-10-21',
+			estado: 'ENCERRADO',
+			encerramento: 'RETOMOU',
+			criadoEm: dias(20),
+			encerradoEm: dias(5),
+		})
+		await visitar(c.id, { inicioEm: dias(-1), createdAt: dias(10) })
+		await visitar(c.id, { inicioEm: dias(-2), createdAt: dias(2), estado: 'CANCELADA' })
+		const { visita } = (await pessoa(c.id)).fatos
+		expect([visita?.estado, visita?.inicioEm.getTime()]).toEqual(['AGENDADA', dias(-1).getTime()])
+	})
+
 	describe('entre as visitas agendadas', () => {
 		const inicioDaVisita = async (id: string) => (await pessoa(id)).fatos.visita?.inicioEm
 

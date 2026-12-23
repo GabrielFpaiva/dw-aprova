@@ -128,10 +128,15 @@ function saiuPeloFollowUp({ followUp, visita, envio, vinculadoEm }: FatosDaPesso
 	return !followUp.retomado && !voltou
 }
 
-/** O crédito foi recusado e a pessoa marcou outra visita depois: quem decide é a visita (Gabriel, 22/12). */
-function visitaDepoisDaRecusa({ processo, visita }: FatosDaPessoa): boolean {
-	if (processo?.etapa !== 'CREDITO_NAO_APROVADO' || !processo.encerradoEm || !visita) return false
-	return visita.criadaEm > processo.encerradoEm
+/**
+ * Com a negociação ainda viva, o crédito foi recusado e a pessoa marcou outra visita depois: quem decide é a visita
+ * (Gabriel, 22/12). O RETOMOU registrado depois da visita vale mais que ela.
+ */
+function visitaDepoisDaRecusa({ negociacao, processo, visita, followUp }: FatosDaPessoa): boolean {
+	if (!negociacao?.viva || processo?.etapa !== 'CREDITO_NAO_APROVADO' || !processo.encerradoEm || !visita)
+		return false
+	const retomouEm = followUp?.encerramento === 'RETOMOU' ? followUp.encerradoEm : null
+	return visita.criadaEm > processo.encerradoEm && !(retomouEm && retomouEm > visita.criadaEm)
 }
 
 export function classificar(todos: FatosDaPessoa, prazos: PrazosDaEsteira, agora: Date): Posicao | null {

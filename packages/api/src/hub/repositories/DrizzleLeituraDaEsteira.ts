@@ -167,13 +167,15 @@ async function lerPessoas(agora: Date): Promise<PessoaLida[]> {
 					order by f.criado_em desc, f.id
 					limit 1
 				) fu on true
-				-- primeiro a marcada depois do contrato, do follow-up ou da recusa: a esquecida de antes deles não conta na
-				-- regra. Entre as agendadas, a de início mais antigo: a que passou sem resultado, depois a mais próxima
+				-- primeiro a marcada depois do contrato, do follow-up (menos o RETOMOU) ou da recusa: a esquecida de antes
+				-- deles não conta na regra. Entre as agendadas, a de início mais antigo: a que passou sem resultado, depois a
+				-- mais próxima
 				left join lateral (
 					select v.estado, v.created_at, v.inicio_em, v.fim_em from visita v
 					where v.cliente_id = c.id
 					order by v.created_at > greatest(
-							con.em, fu.criado_em, fu.encerrado_em,
+							con.em,
+							case when fu.encerramento is distinct from 'RETOMOU' then greatest(fu.criado_em, fu.encerrado_em) end,
 							case when proc.etapa = 'CREDITO_NAO_APROVADO' then proc.encerrado_em end
 						) desc,
 						v.estado = 'AGENDADA' desc,
