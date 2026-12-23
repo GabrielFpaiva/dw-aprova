@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { type AcaoDoCorretor, acoesDoLeadDoCorretor } from '@/lib/hub/acaoDaLinha'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
+import { useAssentado } from '@/lib/hub/useAssentado'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { BarraDeFiltros } from '../BarraDeFiltros'
@@ -46,6 +47,29 @@ export const ESTADO: Record<EstadoDoLead, { rotulo: string; tom: TomSelo }> = {
 	EM_AVALIACAO: { rotulo: 'Em avaliação', tom: 'warn' },
 	RECUPERADO: { rotulo: 'Recuperado', tom: 'green' },
 	SEM_POSSIBILIDADE: { rotulo: 'Sem possibilidade', tom: 'neutro' },
+}
+
+/**
+ * Aceitar e Recusar de um envio do painel. A resposta (ou o prazo) do envio de cima sobe os de baixo, com os botões no
+ * mesmo ponto: a linha que mudou de lugar espera um instante para responder; as outras seguem respondendo.
+ */
+function RespostasDoEnvio(props: {
+	linha: number
+	respondendo: boolean
+	aoAceitar: () => void
+	aoRecusar: () => void
+}) {
+	const inerte = !useAssentado(props.linha)
+	return (
+		<span className="dwhub-tabela-acoes">
+			<LinkDeAcao carregando={props.respondendo} inerte={inerte} aoClicar={props.aoAceitar}>
+				Aceitar
+			</LinkDeAcao>
+			<LinkDeAcao carregando={props.respondendo} inerte={inerte} aoClicar={props.aoRecusar}>
+				Recusar
+			</LinkDeAcao>
+		</span>
+	)
 }
 
 /** O título da página, e o nome da região da lista (125-D3, C-22): os e2e e o leitor de tela a acham por ele. */
@@ -354,7 +378,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							{ rotulo: 'PRAZO', largura: 150 },
 							{ rotulo: 'AÇÕES', largura: 190, acoes: true },
 						]}
-						linhas={props.enviados.map(enviado => ({
+						linhas={props.enviados.map((enviado, linha) => ({
 							id: enviado.id,
 							celulas: [
 								enviado.origem ? (
@@ -371,20 +395,13 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 								<Selo key="prazo" tom="warn">
 									{enviado.prazo}
 								</Selo>,
-								<span key="acoes" className="dwhub-tabela-acoes">
-									<LinkDeAcao
-										carregando={props.respondendo === enviado.id}
-										aoClicar={() => props.aoAceitar?.(enviado.id)}
-									>
-										Aceitar
-									</LinkDeAcao>
-									<LinkDeAcao
-										carregando={props.respondendo === enviado.id}
-										aoClicar={() => props.aoRecusar?.(enviado.id)}
-									>
-										Recusar
-									</LinkDeAcao>
-								</span>,
+								<RespostasDoEnvio
+									key="acoes"
+									linha={linha}
+									respondendo={props.respondendo === enviado.id}
+									aoAceitar={() => props.aoAceitar?.(enviado.id)}
+									aoRecusar={() => props.aoRecusar?.(enviado.id)}
+								/>,
 							],
 						}))}
 					/>

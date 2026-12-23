@@ -1,7 +1,8 @@
 'use client'
 
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { useAssentado } from '@/lib/hub/useAssentado'
 import { Botao } from '../Botao'
 import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 
@@ -24,24 +25,14 @@ export interface FolhaDoEnvioProps {
 	focoDeRetorno?: () => HTMLElement | null
 }
 
-/**
- * A folha sobe sozinha, e o dedo pode já estar a caminho: com dois envios, o segundo toque no Aceitar do primeiro caía
- * no Aceitar do seguinte, e o corretor aceitava um lead que não leu. No primeiro segundo ela não responde ao toque; o
- * Esc responde, porque não recusa nada.
- */
-export const ESPERA_DO_TOQUE_MS = 1_000
-
 /** B02 no celular · a folha que sobe quando chega um lead (aUQW4, task 130.7). Sem renda nem restrição: ele não aceitou ainda. */
 export function FolhaDoEnvio(props: FolhaDoEnvioProps) {
 	const cartao = useRef<HTMLDivElement>(null)
 	const ids = useIdsDoDialogo()
 	const respondendo = props.respondendo ?? null
 	const bloqueado = respondendo !== null
-	const [pronta, setPronta] = useState(false)
-	useEffect(() => {
-		const espera = setTimeout(() => setPronta(true), ESPERA_DO_TOQUE_MS)
-		return () => clearTimeout(espera)
-	}, [])
+	// ela sobe sozinha: no primeiro segundo não responde ao toque. O Esc responde, porque não recusa nada
+	const pronta = useAssentado()
 	useFocoDoDialogo(cartao, {
 		aoCancelar: props.aoFechar,
 		bloqueado,

@@ -693,7 +693,8 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   diálogo que está à vista, não o estado que o abriu. *Task 130.7, `useFolhaDoEnvio`.*
 - **Diálogo que sobe no lugar do que acabou de fechar.** Com dois envios, a folha do segundo nascia com o Aceitar no mesmo
   ponto da tela, e o segundo toque aceitava um lead que ninguém leu. A trava do pedido em voo não pega: ele já voltou.
-  Quem sobe sozinho ignora o toque por um instante; o teste usa dois registros e 500–700 ms entre os toques. *#442.*
+  Quem sobe sozinho ignora o toque por um instante; o teste usa dois registros e 500–700 ms entre os toques. *#442.* Vale igual para a
+  linha de lista que sobe quando a de cima sai: o painel do computador tinha o mesmo defeito (`useAssentado`).
 - **Conferência de um registro pela busca por nome.** "Ana" casa com Mariana e Juliana, e a lista vem de 10 em 10: o
   registro certo fica na segunda página e a tela afirma que ele não existe. Confira pelo id. *#442, `comoOEnvioAcabou`.*
 - **Desfecho afirmado sem conferir.** "O prazo acabou, e o lead voltou ao Gerente" saía do relógio da tela com o lead já

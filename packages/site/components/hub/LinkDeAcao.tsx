@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 export function LinkDeAcao({
 	aoClicar,
 	carregando,
+	inerte,
 	desabilitado,
 	tom,
 	forma,
@@ -20,6 +21,8 @@ export function LinkDeAcao({
 }: {
 	aoClicar?: () => void
 	carregando?: boolean
+	/** O clique não passa por ora, sem girar e sem perder o foco: o `inerte` do `Botao`. */
+	inerte?: boolean
 	desabilitado?: boolean
 	tom?: 'danger' | 'info'
 	forma?: 'botao'
@@ -39,10 +42,10 @@ export function LinkDeAcao({
 			data-destaque={destaque || undefined}
 			aria-label={rotulo}
 			disabled={desabilitado}
-			aria-disabled={carregando || undefined}
+			aria-disabled={carregando || inerte || undefined}
 			aria-busy={carregando || undefined}
 			// como no `Botao carregando`: sem `disabled`, para o foco ficar no link durante a ação
-			onClick={carregando ? undefined : aoClicar}
+			onClick={carregando || inerte ? undefined : aoClicar}
 		>
 			{Icone ? <Icone size={14} aria-hidden /> : null}
 			{children}
