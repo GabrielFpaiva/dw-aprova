@@ -363,24 +363,50 @@ test('a 1440 px, as abas ficam no mesmo lugar nas duas telas', async ({ page }) 
 	expect(await lugarDasAbas(page)).toEqual(naEsteira)
 })
 
-test('a 390 px, as colunas rolam de lado, a página não, e os filtros se alinham às abas', async ({
-	page,
-}) => {
+test('a 390 px, uma etapa por vez, sem reler a API ao trocar nem passar da largura', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
-	await entrar(page, 'GERENTE')
+	const { esteira } = await entrar(page, 'GERENTE')
 	await page.goto('/dwhub/leads')
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
 
-	const esteira = page.getByRole('region', { name: 'Etapas dos leads' })
-	expect(await esteira.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
-	expect(
-		await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-	).toBe(0)
-	await cartoes(page, 'Contrato').first().scrollIntoViewIfNeeded()
-	expect(await esteira.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' })
+	const naVista = page.locator('.dwhub-esteira-coluna:visible')
+	const sobra = () =>
+		page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+	await expect(etapas.getByRole('button', { name: 'Triagem 40' })).toHaveAttribute('aria-current', 'true')
+	await expect(naVista).toHaveCount(1)
+	await expect(abas(page)).toBeHidden()
+	await expect(page.locator('[data-slot="barra-de-filtros"]')).toBeHidden()
+	expect(await sobra()).toBe(0)
 
-	const x = async (seletor: string) => (await page.locator(seletor).first().boundingBox())?.x
-	const dasAbas = await x('.dwhub-abas-de-leads')
-	expect(await x('.dwhub-esteira-resumo')).toBe(dasAbas)
-	expect(await x('.dwhub-cabecalho .dwhub-barra-de-filtros-linha > *')).toBe(dasAbas)
+	const lidas = esteira.length
+	const contrato = etapas.getByRole('button', { name: 'Contrato 5' })
+	await contrato.click()
+	await expect(contrato).toHaveAttribute('aria-current', 'true')
+	await expect(naVista).toHaveCount(1)
+	await expect(naVista).toHaveAttribute('aria-label', 'Contrato')
+	await expect(cartoes(page, 'Contrato')).toHaveCount(3)
+	expect(consulta(page)).toEqual({ etapa: 'contrato' })
+	expect(esteira).toHaveLength(lidas)
+	expect(await sobra()).toBe(0)
+
+	// a etapa da URL abre à vista, com a barra rolada até ela e a página parada
+	await page.reload()
+	await expect(cartoes(page, 'Contrato')).toHaveCount(3)
+	await expect(contrato).toBeInViewport({ ratio: 1 })
+	expect(await sobra()).toBe(0)
+	expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('a 390 px, "Limpar" tira os três filtros, fica na etapa e não perde o foco', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	const { esteira } = await entrar(page, 'GERENTE')
+	await page.goto(`/dwhub/leads?etapa=visita&corretor=${MARCOS}&canal=SITE&mes=2026-01`)
+	await expect(cartoes(page, 'Visita')).toHaveCount(3)
+	await page.getByRole('button', { name: 'Limpar', exact: true }).click()
+
+	await expect(page.getByText('Filtro ativo')).toHaveCount(0)
+	expect(consulta(page)).toEqual({ etapa: 'visita' })
+	await expect.poll(() => esteira.at(-1)?.toString()).toBe('')
+	await expect(page.getByRole('button', { name: 'Visita 5' })).toBeFocused()
 })

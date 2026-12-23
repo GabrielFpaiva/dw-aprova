@@ -131,6 +131,8 @@ it('hub · o esqueleto da esteira tem a forma do quadro', () => {
 	const html = renderToStaticMarkup(createElement(Esqueleto, { forma: ESQUELETO_DA_TELA.ESTEIRA }))
 	expect(html.match(/dwhub-esteira-resumo/g)).toHaveLength(1)
 	expect(html.match(/dwhub-esteira-coluna/g)).toHaveLength(5)
+	// no celular, a escolhida é a única à vista
+	expect(html.match(/data-escolhida/g)).toHaveLength(1)
 	expect(html).not.toContain('dwhub-cabecalho')
 })
 

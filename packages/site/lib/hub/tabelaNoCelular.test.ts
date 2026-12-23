@@ -100,7 +100,10 @@ describe('hub · tabela no celular · o cartão pelos papéis (125-C)', () => {
 	})
 
 	it('o toque de 44 px só vale no cartão com papéis', () => {
-		const de44 = celular.filter(r => /min-(height|width):\s*44px/.test(r.corpo))
+		// a esteira (task 130.2) não é tabela: os alvos dela têm classe própria
+		const de44 = celular.filter(
+			r => /min-(height|width):\s*44px/.test(r.corpo) && !r.seletor.includes('.dwhub-esteira'),
+		)
 		expect(de44.length).toBeGreaterThanOrEqual(3)
 		expect(de44.filter(r => !r.seletor.includes('.dwhub-tabela[data-com-papeis]'))).toEqual([])
 	})

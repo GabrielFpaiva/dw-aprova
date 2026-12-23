@@ -7,7 +7,7 @@ import type { EsteiraProps as Props } from './Esteira'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
 const { Cheia, Vazia, SemResultado } = await import('./Esteira.stories')
-const { ColunaNaTela, Esteira } = await import('./Esteira')
+const { ColunaNaTela, Esteira, EtapasNaTela } = await import('./Esteira')
 const { AbasDeLeads } = await import('./AbasDeLeads')
 
 const props = Cheia.args as Props
@@ -31,6 +31,63 @@ describe('hub · esteira de leads', () => {
 			'Crédito 14 26 processos no mês',
 			'Contrato 8 assinados no mês',
 		])
+	})
+
+	it('a barra tem as cinco etapas com o número, e só a escolhida é a atual', () => {
+		const barra = desenhar({ etapa: 'VISITA' }).match(
+			/<nav[^>]*aria-label="Etapa à vista"[\s\S]*?<\/nav>/,
+		)?.[0]
+		const botoes = (barra ?? '').match(/<button[\s\S]*?<\/button>/g) ?? []
+		expect(botoes.map(b => texto(b).trim())).toEqual([
+			'Triagem 7',
+			'Corretor 18',
+			'Visita 11',
+			'Crédito 14',
+			'Contrato 8',
+		])
+		expect(botoes.map(b => b.includes('aria-current="true"'))).toEqual([false, false, true, false, false])
+	})
+
+	it('só a coluna da etapa escolhida é marcada', () => {
+		const marcadas = colunas(desenhar({ etapa: 'CREDITO' })).filter(c =>
+			/^<section[^>]*data-escolhida/.test(c),
+		)
+		expect(marcadas).toHaveLength(1)
+		expect(marcadas[0]).toContain('aria-label="Crédito"')
+	})
+
+	it('clicar numa etapa a pede', () => {
+		const pedidas: string[] = []
+		const { arvore } = montarSemDom(EtapasNaTela, {
+			etapa: 'TRIAGEM',
+			colunas: props.colunas,
+			aoTrocar: coluna => pedidas.push(coluna),
+		})
+		for (const botao of elementos(arvore).filter(e => e.type === 'button')) clicar(botao)
+		expect(pedidas).toEqual(['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
+	})
+
+	it('sem leitura não há barra, mas o filtro ativo se limpa também na falha', () => {
+		const { colunas: _, contratosNoMes: __, meta: ___, parados: ____, ...moldura } = props
+		const falha = (filtroAtivo: boolean) =>
+			renderToStaticMarkup(<Esteira {...moldura} filtroAtivo={filtroAtivo} erro={new Error('caiu')} />)
+		expect(falha(true)).toMatch(/Filtro ativo[\s\S]*<button[^>]*>Limpar<\/button>/)
+		expect(falha(true)).not.toContain('Etapa à vista')
+		expect(falha(false)).not.toContain('Filtro ativo')
+	})
+
+	it('"Filtro ativo" só aparece com filtro, e "Limpar" chama aoLimparTudo', () => {
+		expect(html).not.toContain('Filtro ativo')
+		expect(desenhar({ filtroAtivo: true })).toContain('Filtro ativo')
+		let limpou = 0
+		const { arvore } = montarSemDom(Esteira, {
+			...props,
+			filtroAtivo: true,
+			aoLimparTudo: () => limpou++,
+		})
+		const limpar = elementos(arvore).find(e => e.type === 'button' && e.props.children === 'Limpar')
+		chamar(limpar?.props.onClick, { currentTarget: { closest: () => null } })
+		expect(limpou).toBe(1)
 	})
 
 	it('o cartão não é link nem botão', () => {

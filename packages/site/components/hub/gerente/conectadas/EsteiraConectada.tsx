@@ -11,7 +11,9 @@ import {
 	cartaoNaTela,
 	type EsteiraLida,
 	type FiltrosDaEsteira,
+	lerEtapa,
 	lerFiltrosDaEsteira,
+	mudancaDaEtapa,
 	noMesDaColuna,
 } from '@/lib/hub/esteira'
 import { motivoDaFalha } from '@/lib/hub/falhas'
@@ -28,7 +30,7 @@ export function molduraNaTela(
 	filtros: FiltrosDaEsteira,
 	agora: Date,
 	corretores: EsteiraLida['corretores'] | undefined,
-): Pick<MolduraDaEsteira, 'mes' | 'meses' | 'filtros'> {
+): Pick<MolduraDaEsteira, 'mes' | 'meses' | 'filtros' | 'filtroAtivo'> {
 	const corrente = mesDoInstante(agora)
 	const mes = filtros.mes ?? corrente
 	return {
@@ -39,6 +41,7 @@ export function molduraNaTela(
 			corretor: { escolhido: filtros.corretor, opcoes: opcoesDaLeitura(corretores) },
 			canal: { escolhido: filtros.canal, opcoes: ORIGENS_DA_FILA },
 		},
+		filtroAtivo: filtros.corretor !== null || filtros.canal !== null || mes !== corrente,
 	}
 }
 
@@ -92,6 +95,9 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 	const moldura: MolduraDaEsteira = {
 		...molduraNaTela(filtros, agora, ultima?.corretores),
 		iniciais,
+		etapa: lerEtapa(consulta),
+		aoTrocarEtapa: coluna => trocar(mudancaDaEtapa(coluna)),
+		aoLimparTudo: () => trocarQuadro({ corretor: null, canal: null, mes: null }),
 		aoTrocarMes: mes => trocarQuadro({ mes: mes === mesDoInstante(agora) ? null : mes }),
 		aoTrocarFiltros: trocarQuadro,
 		aoNovoLead: novoLead.abrir,

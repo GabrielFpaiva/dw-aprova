@@ -70,4 +70,12 @@ describe('gerente/conectadas/EsteiraConectada · a leitura na tela', () => {
 		})
 		expect(tela.filtros.canal.escolhido).toBe('SITE')
 	})
+
+	it.each([`corretor=${MARINA.id}`, 'canal=SITE', 'mes=2026-11'])('%s é filtro ativo', url =>
+		expect(naTela(url).filtroAtivo).toBe(true),
+	)
+	it.each(['', 'mes=dezembro', 'mes=2027-01', 'mes=2026-12', 'canal=ORKUT', 'etapa=visita'])(
+		'"%s" não é filtro ativo',
+		url => expect(naTela(url).filtroAtivo).toBe(false),
+	)
 })

@@ -115,6 +115,16 @@ export function lerFiltrosDaEsteira(
 	}
 }
 
+/** A etapa à vista no celular (task 130.2). Só da tela: não vai à API, que já manda as cinco colunas. */
+export function lerEtapa(consulta: { get(chave: string): string | null }): ColunaDaEsteira {
+	const naUrl = consulta.get('etapa')
+	return COLUNAS_DA_ESTEIRA.find(c => c.toLowerCase() === naUrl) ?? 'TRIAGEM'
+}
+
+export function mudancaDaEtapa(coluna: ColunaDaEsteira): MudancaDeFiltros {
+	return { etapa: coluna === 'TRIAGEM' ? null : coluna.toLowerCase() }
+}
+
 /** A leitura na API com o que a URL escolheu. */
 export function caminhoDaEsteira(f: FiltrosDaEsteira): string {
 	const quantos = COLUNAS_DA_ESTEIRA.map(c => [
@@ -153,13 +163,19 @@ const ETAPAS: Record<string, string> = {
 	CREDITO_NAO_APROVADO: 'Crédito não aprovado',
 }
 
-/** "Sexta, 18/12, às 10h", em Fortaleza. */
-function quandoEAVisita(inicio: Date): string {
+/** "sexta, 18/12", em Fortaleza. */
+function diaDaVisita(inicio: Date): string {
 	const semana = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'America/Fortaleza' })
 		.format(inicio)
 		.replace('-feira', '')
+	return `${semana}, ${diaMes(inicio)}`
+}
+
+/** "Sexta, 18/12, às 10h", em Fortaleza. */
+function quandoEAVisita(inicio: Date): string {
+	const dia = diaDaVisita(inicio)
 	const horas = hora(inicio).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')
-	return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${diaMes(inicio)}, às ${horas}`
+	return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, às ${horas}`
 }
 
 /** A linha de situação do cartão. O vencido sempre diz o atraso: a cor não é o único sinal. */
@@ -192,9 +208,11 @@ export function textoDoCartao(c: CartaoLido, agora: Date): string {
 		case 'VISITA_MARCADA':
 			return c.quando ? quandoEAVisita(new Date(c.quando)) : 'Em andamento'
 		case 'VISITA_SEM_RESULTADO':
-			return c.parado ? `Sem retorno ${espera}` : 'Falta o resultado da visita'
+			if (!c.quando) return c.parado ? `Sem retorno ${espera}` : 'Falta o resultado da visita'
+			return `${quandoEAVisita(new Date(c.quando))}. ${c.parado ? `Sem retorno ${espera}` : 'Falta o resultado'}`
 		case 'VISITOU':
-			return emContato('Visitou, falta negociar')
+			if (!c.quando) return emContato('Visitou, falta negociar')
+			return `Visitou ${diaDaVisita(new Date(c.quando))}. ${emContato('Falta negociar')}`
 		case 'FALTAM_DOCUMENTOS':
 			return emCredito(c.quantidade === 1 ? 'Falta 1 documento' : `Faltam ${c.quantidade} documentos`)
 		case 'PROCESSO':

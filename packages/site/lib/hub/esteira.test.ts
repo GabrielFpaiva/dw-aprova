@@ -4,11 +4,14 @@ import { join } from 'node:path'
 import {
 	abrirMais,
 	type CartaoLido,
+	COLUNAS_DA_ESTEIRA,
 	COLUNAS_FECHADAS,
 	caminhoDaEsteira,
 	cartaoNaTela,
 	ehLinkAntigoDaLista,
+	lerEtapa,
 	lerFiltrosDaEsteira,
+	mudancaDaEtapa,
 	noMesDaColuna,
 	origemDoCartao,
 	textoDoCartao,
@@ -22,6 +25,7 @@ const DIA = 24 * HORA
 const ha = (ms: number) => new Date(AGORA.getTime() - ms).toISOString()
 const daqui = (ms: number) => new Date(AGORA.getTime() + ms).toISOString()
 const BRUNO = { id: 'b', nome: 'Bruno' }
+const SEXTA_10H = '2026-12-18T13:00:00.000Z'
 
 const cartao = (motivo: string, mudancas: Partial<CartaoLido> = {}): CartaoLido => ({
 	id: 'c',
@@ -78,10 +82,26 @@ describe('textoDoCartao', () => {
 			cartao('VISITA_MARCADA', { quando: '2026-12-19T12:30:00.000Z' }),
 			'Sábado, 19/12, às 9h30',
 		],
-		['sem resultado', cartao('VISITA_SEM_RESULTADO'), 'Falta o resultado da visita'],
-		['sem retorno', vencido('VISITA_SEM_RESULTADO', 2), 'Sem retorno há 2 dias'],
-		['visitou', cartao('VISITOU'), 'Visitou, falta negociar'],
-		['visitou vencido', vencido('VISITOU', 8), 'Sem novidade há 8 dias'],
+		[
+			'sem resultado',
+			cartao('VISITA_SEM_RESULTADO', { quando: SEXTA_10H }),
+			'Sexta, 18/12, às 10h. Falta o resultado',
+		],
+		[
+			'sem retorno',
+			vencido('VISITA_SEM_RESULTADO', 3, { quando: SEXTA_10H }),
+			'Sexta, 18/12, às 10h. Sem retorno há 3 dias',
+		],
+		['visitou', cartao('VISITOU', { quando: SEXTA_10H }), 'Visitou sexta, 18/12. Falta negociar'],
+		[
+			'visitou vencido',
+			vencido('VISITOU', 8, { quando: SEXTA_10H }),
+			'Visitou sexta, 18/12. Sem novidade há 8 dias',
+		],
+		['sem resultado e sem data', cartao('VISITA_SEM_RESULTADO'), 'Falta o resultado da visita'],
+		['sem retorno e sem data', vencido('VISITA_SEM_RESULTADO', 2), 'Sem retorno há 2 dias'],
+		['visitou, sem data', cartao('VISITOU'), 'Visitou, falta negociar'],
+		['visitou vencido, sem data', vencido('VISITOU', 8), 'Sem novidade há 8 dias'],
 		['um documento', cartao('FALTAM_DOCUMENTOS', { quantidade: 1 }), 'Falta 1 documento'],
 		['dois documentos', cartao('FALTAM_DOCUMENTOS', { quantidade: 2 }), 'Faltam 2 documentos'],
 		[
@@ -249,10 +269,27 @@ describe('lerFiltrosDaEsteira', () => {
 		expect(ler('canal=ORKUT&corretor=abc')).toMatchObject({ canal: null, corretor: null }))
 })
 
+describe('a etapa à vista no celular', () => {
+	it('a etapa mora na URL; sem ela, ou desconhecida, é a Triagem', () => {
+		const ler = (url: string) => lerEtapa(consulta(url))
+		expect(ler('etapa=visita')).toBe('VISITA')
+		expect(ler('')).toBe('TRIAGEM')
+		expect(ler('etapa=duda')).toBe('TRIAGEM')
+		expect(mudancaDaEtapa('CREDITO')).toEqual({ etapa: 'credito' })
+		expect(mudancaDaEtapa('TRIAGEM')).toEqual({ etapa: null })
+	})
+	it('o que se escreve na URL se lê de volta', () => {
+		for (const coluna of COLUNAS_DA_ESTEIRA)
+			expect(lerEtapa(consulta(`etapa=${mudancaDaEtapa(coluna).etapa ?? ''}`))).toBe(coluna)
+	})
+	it('trocar o filtro ou o mês não mexe na etapa', () => expect(COLUNAS_FECHADAS).not.toHaveProperty('etapa'))
+})
+
 describe('caminhoDaEsteira', () => {
 	const caminho = (texto: string) => caminhoDaEsteira(lerFiltrosDaEsteira(consulta(texto), AGORA))
 
 	it('sem filtro, o caminho puro', () => expect(caminho('')).toBe('/hub/gerente/esteira'))
+	it('a etapa não vai à API', () => expect(caminho('etapa=visita')).toBe('/hub/gerente/esteira'))
 	it('leva o que foi escolhido, com o nome que a API espera', () =>
 		expect(caminho('mes=2026-11&canal=SITE&corretores=23')).toBe(
 			'/hub/gerente/esteira?mes=2026-11&canal=SITE&corretores=23',
@@ -302,7 +339,7 @@ describe('ehLinkAntigoDaLista', () => {
 		'triagem=NAO_TRIADO',
 		'credito=RECUSADO',
 	])('%s é da Lista', texto => expect(ehLinkAntigoDaLista(consulta(texto))).toBe(true))
-	it.each(['', 'mes=2026-11', 'canal=SITE', 'corretor=x', 'triagem=23', 'credito=23'])(
+	it.each(['', 'mes=2026-11', 'canal=SITE', 'corretor=x', 'triagem=23', 'credito=23', 'etapa=visita'])(
 		'"%s" é da esteira',
 		texto => expect(ehLinkAntigoDaLista(consulta(texto))).toBe(false),
 	)
