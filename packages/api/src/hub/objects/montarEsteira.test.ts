@@ -267,6 +267,9 @@ describe('montarEsteira', () => {
 			visita: { estado: 'NAO_COMPARECEU', criadaEm: dias(3), inicioEm: dias(2), fimEm: dias(2) },
 		})
 		expect(montar({ pessoas: [depoisDaRecusa] }).colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)
+		// Lead na fila: quem segura é só a negociação viva.
+		const comNegociacao = { ...depoisDaRecusa, fatos: { ...depoisDaRecusa.fatos, lead: lead(horas(1)) } }
+		expect(montar({ pessoas: [comNegociacao] }).colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)
 	})
 
 	it('o envio recusado ou expirado pode ser enviado de novo; o que espera o aceite, não', () => {
