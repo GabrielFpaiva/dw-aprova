@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { useCallback, useMemo, useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { mesDoInstante, mesesDoSeletor, rotuloDoMes } from '@/lib/hub/desempenho'
+import { temParaQuemEnviar } from '@/lib/hub/envioDoLead'
 import {
 	abrirMais,
 	COLUNAS_DA_ESTEIRA,
@@ -11,6 +13,7 @@ import {
 	cartaoNaTela,
 	type EsteiraLida,
 	type FiltrosDaEsteira,
+	leadsParaEnviar,
 	lerEtapa,
 	lerFiltrosDaEsteira,
 	mudancaDaEtapa,
@@ -21,9 +24,12 @@ import { type MudancaDeFiltros, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { ORIGENS_DA_FILA } from '@/lib/hub/leadsDoGerente'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
+import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { Esteira, type EsteiraProps, type MolduraDaEsteira } from '../Esteira'
+import { useEnvioDoLead } from './useEnvioDoLead'
 
 /** O mês e os filtros à vista são os da URL, mesmo com o quadro anterior na tela ou sem leitura. */
 export function molduraNaTela(
@@ -70,6 +76,11 @@ export function quadroNaTela(
 	}
 }
 
+/** Onde o foco cai depois do envio, que tira o botão: a coluna à vista ou, com o quadro vazio pelo filtro, o título. */
+const focoDepoisDoEnvio = () =>
+	document.querySelector<HTMLElement>('.dwhub-esteira-coluna[data-escolhida]') ??
+	document.querySelector<HTMLElement>('.dwhub-tela-conteudo h1')
+
 /**
  * A esteira de leads (task 130.1) ligada à API. O mês, os filtros e as colunas abertas moram na URL: a releitura de
  * 30 s pede o mesmo caminho, e o que a Gerente abriu continua aberto.
@@ -91,6 +102,33 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 	const erroSemRota = motivoDaFalha(erro) === 'nao-encontrado'
 	if (erro && erroSemRota !== semRota) setSemRota(erroSemRota)
 	const novoLead = useNovoLead(leitura.recarregar, true)
+
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const [erroNaTela, setErroNaTela] = useState<string>()
+	const limparAviso = useCallback(() => setAviso(null), [])
+	const dados = leitura.estado === 'pronta' ? leitura.dados : undefined
+	const { corretor, canal } = filtros
+	const { doCaminhoAnterior } = leitura
+	const lida = useMemo(() => {
+		if (!dados) return undefined
+		const leads = leadsParaEnviar(dados, { corretor, canal })
+		// o quadro do filtro anterior não diz se o lead saiu da fila
+		return { ...leads, inteira: leads.inteira && !doCaminhoAnterior }
+	}, [dados, corretor, canal, doCaminhoAnterior])
+	const envio = useEnvioDoLead({
+		lida,
+		agora,
+		recarregar: leitura.recarregar,
+		avisar: texto => setAviso({ texto, chave: Date.now() }),
+		falhar: setErroNaTela,
+	})
+	const abrirEnvio = (id: string) => {
+		const linha = lida?.linhas.find(l => l.id === id)
+		if (!linha || doCaminhoAnterior) return
+		setErroNaTela(undefined)
+		envio.abrir(linha)
+	}
+
 	const trocarQuadro = (mudancas: MudancaDeFiltros) => trocar({ ...COLUNAS_FECHADAS, ...mudancas })
 	const moldura: MolduraDaEsteira = {
 		...molduraNaTela(filtros, agora, ultima?.corretores),
@@ -101,7 +139,14 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 		aoTrocarMes: mes => trocarQuadro({ mes: mes === mesDoInstante(agora) ? null : mes }),
 		aoTrocarFiltros: trocarQuadro,
 		aoNovoLead: novoLead.abrir,
-		sobreposicao: novoLead.dialogo,
+		sobreposicao: (
+			<>
+				{novoLead.dialogo}
+				<AnimatePresence>
+					{envio.dialogo ? <DialogoDeEnvio {...envio.dialogo} focoDeRetorno={focoDepoisDoEnvio} /> : null}
+				</AnimatePresence>
+			</>
+		),
 	}
 
 	return (
@@ -112,6 +157,7 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 					{...quadroNaTela(leitura.dados, agora)}
 					aoAbrirMais={coluna => trocar(abrirMais(coluna, filtros))}
 					aoLimparFiltros={() => trocarQuadro({ corretor: null, canal: null })}
+					aoEnviar={lida && temParaQuemEnviar(lida.paraEnviar, lida.voce) ? abrirEnvio : undefined}
 				/>
 			) : (
 				<Esteira
@@ -119,6 +165,8 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 					erro={erroSemRota ? new Error('API sem a rota da esteira', { cause: erro }) : erro}
 				/>
 			)}
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
+			<ErroFlutuante texto={erroNaTela} />
 		</EsmaeceAoRecarregar>
 	)
 }

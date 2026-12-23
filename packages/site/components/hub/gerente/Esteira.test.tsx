@@ -7,7 +7,7 @@ import type { EsteiraProps as Props } from './Esteira'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
 const { Cheia, Vazia, SemResultado } = await import('./Esteira.stories')
-const { ColunaNaTela, Esteira, EtapasNaTela } = await import('./Esteira')
+const { Cartao, ColunaNaTela, Esteira, EtapasNaTela } = await import('./Esteira')
 const { AbasDeLeads } = await import('./AbasDeLeads')
 
 const props = Cheia.args as Props
@@ -93,6 +93,38 @@ describe('hub · esteira de leads', () => {
 	it('o cartão não é link nem botão', () => {
 		expect(cartoes(html)).toHaveLength(15)
 		for (const cartao of cartoes(html)) expect(cartao).not.toMatch(/<a |<button|tabindex|role="button"/)
+	})
+
+	it('o cartão da Triagem que pode ser enviado tem o botão com o nome da pessoa', () => {
+		const enviados: string[] = []
+		const triagem = props.colunas.TRIAGEM
+		const [jose, ...outros] = triagem.cartoes.map(c => ({ ...c, podeEnviar: false }))
+		const comUm = {
+			...props.colunas,
+			TRIAGEM: {
+				...triagem,
+				cartoes: [{ ...(jose as (typeof outros)[number]), podeEnviar: true }, ...outros],
+			},
+			CORRETOR: {
+				...props.colunas.CORRETOR,
+				cartoes: props.colunas.CORRETOR.cartoes.map(c => ({ ...c, podeEnviar: true })),
+			},
+		}
+		const comBotao = cartoes(desenhar({ colunas: comUm, aoEnviar: () => {} })).filter(c =>
+			c.includes('<button'),
+		)
+		expect(comBotao.map(c => texto(c.match(/<button[\s\S]*<\/button>/)?.[0] ?? '').trim())).toEqual([
+			'Enviar ao corretor o lead José Carlos Melo',
+		])
+		// sem a quem enviar, a tela não passa o `aoEnviar`
+		expect(cartoes(desenhar({ colunas: comUm })).join('')).not.toContain('<button')
+
+		const { arvore } = montarSemDom(Cartao, {
+			cartao: comUm.TRIAGEM.cartoes[0] as (typeof outros)[number],
+			aoEnviar: id => enviados.push(id),
+		})
+		chamar(doTipo(arvore, Botao)[0]?.props.aoClicar)
+		expect(enviados).toEqual(['José Carlos Melo'])
 	})
 
 	it('o vencido tem o texto do atraso, e não só a cor', () => {

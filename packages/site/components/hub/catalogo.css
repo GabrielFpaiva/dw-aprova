@@ -7505,7 +7505,8 @@ html:has(.dwhub-fundo-escurecido) {
 	outline-offset: -2px;
 }
 
-/* A barra de etapas e a linha do filtro são só do celular (task 130.2): acima, nem o leitor de tela as vê. */
+/* A barra de etapas, a linha do filtro e o "Enviar ao corretor" são só do celular (task 130.2): acima, nem o leitor de tela os vê. */
+.dwhub-esteira-cartao > .dwhub-botao,
 .dwhub-esteira-etapas,
 .dwhub-esteira-filtro {
 	display: none;
@@ -7587,6 +7588,11 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-esteira-cartoes {
 		margin-top: var(--espaco-2);
+	}
+
+	.dwhub-esteira-cartao > .dwhub-botao {
+		display: flex;
+		margin-top: var(--espaco-4);
 	}
 
 	/* o esqueleto fica com a altura da linha "N leads no mês", sem o trilho e o título */

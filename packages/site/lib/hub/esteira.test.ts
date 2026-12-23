@@ -181,6 +181,7 @@ describe('cartaoNaTela', () => {
 			origem: 'FGTS na entrada',
 			tipoDaOrigem: 'ANUNCIO',
 			corretor: 'Bruno',
+			podeEnviar: false,
 		}))
 
 	it.each(['ENVIO_RECUSADO', 'ENVIO_EXPIRADO'])(

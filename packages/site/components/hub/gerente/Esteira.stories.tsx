@@ -205,7 +205,21 @@ const celular: Partial<StoryObj<typeof Esteira>> = {
 	globals: { viewport: { value: 'celular' } },
 }
 
-export const Celular: StoryObj<typeof Esteira> = { ...celular, args: cheia }
+/** O cliente antigo sem lead na fila não tem o que enviar: o cartão dele fica sem o botão. */
+export const Celular: StoryObj<typeof Esteira> = {
+	...celular,
+	args: {
+		...cheia,
+		aoEnviar: () => {},
+		colunas: {
+			...cheia.colunas,
+			TRIAGEM: {
+				...cheia.colunas.TRIAGEM,
+				cartoes: cheia.colunas.TRIAGEM.cartoes.map((c, i) => ({ ...c, podeEnviar: i < 2 })),
+			},
+		},
+	},
+}
 
 /** A visita que passou sem resultado, a realizada e a marcada: toda visita diz a data. */
 export const CelularVisita: StoryObj<typeof Esteira> = {

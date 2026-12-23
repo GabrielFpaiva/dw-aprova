@@ -48,7 +48,10 @@ export function useEnvioDoLead<L extends LinhaDoEnvio>({
 	avisar,
 	falhar,
 }: {
-	/** `undefined` enquanto não há leitura pronta. */
+	/**
+	 * `undefined` enquanto não há leitura pronta. `linhas` e cada linha são os mesmos objetos entre renders (monte-as num
+	 * `useMemo` da leitura): linha nova a cada render é um laço com o diálogo aberto.
+	 */
 	lida:
 		| { linhas: readonly L[]; inteira: boolean; paraEnviar: CorretorParaEnviar[]; voce: VoceNoEnvio | null }
 		| undefined

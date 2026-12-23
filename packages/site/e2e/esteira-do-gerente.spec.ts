@@ -427,3 +427,185 @@ test('a 390 px, "Limpar" depois da leitura falhada leva o foco ao título, e nã
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
 	await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeFocused()
 })
+
+/** A esteira com os campos do envio (task 130.2); `naTriagem` muda os cartões da Triagem de cada leitura. */
+async function comEnvio(page: Page) {
+	const fila = {
+		pessoas: 40,
+		naTriagem: (cartoes: { id: string; nome: string }[]) => cartoes,
+	}
+	const pedidos: unknown[] = []
+	await page.setViewportSize({ width: 390, height: 844 })
+	const { esteira } = await entrar(page, 'GERENTE')
+	const corpo = (url: URL) => {
+		const lido = quadro(url)
+		const triagem = lido.colunas.TRIAGEM
+		return {
+			...lido,
+			colunas: {
+				...lido.colunas,
+				TRIAGEM: {
+					...triagem,
+					agora: fila.pessoas,
+					cartoes: fila.naTriagem(triagem.cartoes).map(c => ({ ...c, podeEnviar: true })),
+				},
+			},
+			paraEnviar: [{ id: MARCOS, nome: 'Marcos Andrade', email: 'marcos@dwaprova.com.br' }],
+			voce: { id: 'e2e', nome: 'Bia Costa', email: 'bia@dwaprova.com.br' },
+		}
+	}
+	await page.route(ROTA_DA_ESTEIRA, route => {
+		const url = new URL(route.request().url())
+		esteira.push(url.searchParams)
+		return json(route, corpo(url))
+	})
+	await page.route(`${API}/leads/TRIAGEM-0/envios`, route => {
+		pedidos.push(route.request().postDataJSON())
+		fila.pessoas = 39
+		fila.naTriagem = cartoes => cartoes.slice(1)
+		return json(route, { envioId: 'e1', expiraEm: new Date(Date.now() + 300_000).toISOString() }, 201)
+	})
+	return { fila, pedidos, esteira, corpo }
+}
+const botaoDeEnviar = (page: Page) =>
+	page.getByRole('button', { name: 'Enviar ao corretor o lead TRIAGEM 0', exact: true })
+const dialogoDeEnvio = (page: Page) => page.getByRole('dialog', { name: 'Enviar lead' })
+
+test('a 390 px, a Gerente envia o lead sem sair da esteira', async ({ page }) => {
+	const { pedidos } = await comEnvio(page)
+	await page.goto('/dwhub/leads')
+	expect((await botaoDeEnviar(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+	await botaoDeEnviar(page).click()
+
+	const dialogo = dialogoDeEnvio(page)
+	await expect(dialogo).toContainText('TRIAGEM 0 · sem corretor')
+	await dialogo.getByText('Marcos Andrade · marcos@dwaprova.com.br').click()
+	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
+
+	const aviso = page.getByText('Lead enviado a Marcos Andrade. Ele tem 5 minutos para aceitar.')
+	await expect(aviso).toBeVisible()
+	await expect(dialogo).toHaveCount(0)
+	expect(pedidos).toEqual([{ corretorId: MARCOS, responsavelEsperadoId: null }])
+	await expect(botaoDeEnviar(page)).toHaveCount(0)
+	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page.getByRole('button', { name: 'Triagem 39' })).toHaveAttribute('aria-current', 'true')
+	await expect(page.getByRole('region', { name: 'Triagem', exact: true })).toBeFocused()
+
+	// o aviso fica acima do "+", e não atrás dele
+	const mais = await page.getByRole('button', { name: 'Novo lead' }).boundingBox()
+	await expect
+		.poll(async () => {
+			const lugar = await aviso.boundingBox()
+			return lugar && mais ? lugar.y + lugar.height <= mais.y : null
+		})
+		.toBe(true)
+})
+
+test('o diálogo do envio segue aberto e usável nas releituras, também com o lead fora dos três primeiros', async ({
+	page,
+}) => {
+	const lacos: string[] = []
+	page.on('console', m => {
+		if (m.text().includes('Maximum update depth')) lacos.push(m.text())
+	})
+	const { fila, pedidos, esteira } = await comEnvio(page)
+	await page.clock.install()
+	await page.goto('/dwhub/leads')
+	await botaoDeEnviar(page).click()
+	const busca = dialogoDeEnvio(page).getByLabel('Buscar corretor')
+	await busca.fill('marcos')
+
+	const reler = async () => {
+		const antes = esteira.length
+		await page.clock.fastForward(31_000)
+		await expect.poll(() => esteira.length).toBeGreaterThan(antes)
+	}
+	// a primeira relê a pessoa ainda à vista; a segunda, já fora do corte
+	await reler()
+	fila.naTriagem = cartoes => cartoes.map((c, i) => ({ ...c, id: `outro-${i}`, nome: `Outra ${i}` }))
+	await reler()
+	await expect(cartoes(page, 'Triagem').first()).toContainText('Outra 0')
+	await expect(busca).toHaveValue('marcos')
+	await dialogoDeEnvio(page).getByText('Marcos Andrade · marcos@dwaprova.com.br').click()
+	await dialogoDeEnvio(page).getByRole('button', { name: 'Enviar lead' }).click()
+	await expect(dialogoDeEnvio(page)).toHaveCount(0)
+	expect(pedidos).toEqual([{ corretorId: MARCOS, responsavelEsperadoId: null }])
+	expect(lacos).toEqual([])
+})
+
+test('o quadro do filtro anterior, ainda à vista, não fecha o diálogo do envio', async ({ page }) => {
+	const { fila, esteira, corpo } = await comEnvio(page)
+	fila.pessoas = 3
+	await page.clock.install()
+	await page.goto('/dwhub/leads?canal=SITE')
+	await botaoDeEnviar(page).click()
+	// a pessoa sai da coluna filtrada, que não é a fila
+	fila.pessoas = 2
+	fila.naTriagem = cartoes => cartoes.slice(1)
+	const antes = esteira.length
+	await page.clock.fastForward(31_000)
+	await expect.poll(() => esteira.length).toBeGreaterThan(antes)
+	await expect(cartoes(page, 'Triagem')).toHaveCount(2)
+	await expect(dialogoDeEnvio(page)).toBeVisible()
+
+	// como o Voltar do navegador, com o diálogo aberto
+	await segurar(page, ROTA_DA_ESTEIRA, corpo)
+	await page.evaluate(() => history.pushState(null, '', '/dwhub/leads'))
+	await expect(page.getByText('Filtro ativo')).toHaveCount(0)
+	await expect(dialogoDeEnvio(page)).toBeVisible()
+	await expect(page.getByText('Este lead mudou')).toHaveCount(0)
+})
+
+test('na esteira, o lead que já foi enviado fecha o diálogo com o motivo, num só pedido', async ({
+	page,
+}) => {
+	const { esteira } = await comEnvio(page)
+	let pedidos = 0
+	await page.route(`${API}/leads/TRIAGEM-0/envios`, route => {
+		pedidos++
+		return json(route, { error: 'ENVIO_EM_ANDAMENTO' }, 409)
+	})
+	await page.goto('/dwhub/leads')
+	await botaoDeEnviar(page).click()
+	await dialogoDeEnvio(page).getByText('Marcos Andrade · marcos@dwaprova.com.br').click()
+	const antes = esteira.length
+	await dialogoDeEnvio(page).getByRole('button', { name: 'Enviar lead' }).dblclick()
+
+	await expect(
+		page.getByText('Este lead já foi enviado a um corretor, que ainda tem tempo para aceitar.'),
+	).toBeVisible()
+	await expect(dialogoDeEnvio(page)).toHaveCount(0)
+	expect(pedidos).toBe(1)
+	expect(esteira.length).toBeGreaterThan(antes)
+})
+
+test('com o quadro do filtro anterior à vista, "Enviar ao corretor" espera o novo', async ({ page }) => {
+	const { corpo } = await comEnvio(page)
+	await page.goto('/dwhub/leads?canal=SITE')
+	await expect(botaoDeEnviar(page)).toBeVisible()
+	const soltar = await segurar(page, ROTA_DA_ESTEIRA, corpo)
+	await page.getByRole('button', { name: 'Limpar', exact: true }).click()
+	await expect(page.getByText('Filtro ativo')).toHaveCount(0)
+	await botaoDeEnviar(page).click()
+	await expect(dialogoDeEnvio(page)).toHaveCount(0)
+
+	soltar()
+	await expect(page.locator('[data-recarregando]')).toHaveCount(0)
+	await botaoDeEnviar(page).click()
+	await expect(dialogoDeEnvio(page)).toBeVisible()
+})
+
+test('"Enviar ao corretor" não aparece com a API de antes nem acima de 900 px', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await entrar(page, 'GERENTE')
+	await page.goto('/dwhub/leads')
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	await expect(page.getByText('Enviar ao corretor')).toHaveCount(0)
+
+	await comEnvio(page)
+	await page.goto('/dwhub/leads')
+	await expect(botaoDeEnviar(page)).toBeVisible()
+	await page.setViewportSize({ width: 901, height: 844 })
+	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
+	await expect(botaoDeEnviar(page)).toBeHidden()
+})

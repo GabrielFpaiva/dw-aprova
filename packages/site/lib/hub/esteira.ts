@@ -1,6 +1,6 @@
 import { rotuloDaOrigem } from './cadastroDeLead'
 import { mesDoInstante } from './desempenho'
-import { prazoRestante } from './envioDoLead'
+import { type CorretorParaEnviar, prazoRestante, type VoceNoEnvio } from './envioDoLead'
 import { type ConsultaDaUrl, comFiltros, lerFiltro, lerId, type MudancaDeFiltros } from './filtrosNaUrl'
 import { diaMes, esperaDesde, hora } from './formatar'
 import { ORIGENS_DA_FILA, type OrigemNaFila } from './leadsDoGerente'
@@ -23,6 +23,9 @@ export interface EsteiraLida {
 	meta: number | null
 	parados: number
 	corretores: PessoaDaEquipe[]
+	/** Quem recebe lead (task 130.2) e a própria Gerente; a API de antes não manda. */
+	paraEnviar?: CorretorParaEnviar[]
+	voce?: VoceNoEnvio | null
 	colunas: Record<
 		ColunaDaEsteira,
 		{
@@ -40,6 +43,8 @@ export interface EsteiraLida {
 				etapa: string | null
 				corretor: PessoaDaEquipe | null
 				origem: { canal: string | null; campanha: string | null; anuncio: string | null }
+				/** Aí o `id` é o do lead. */
+				podeEnviar?: boolean
 			}[]
 		}
 	>
@@ -137,6 +142,23 @@ export function caminhoDaEsteira(f: FiltrosDaEsteira): string {
 		canal: f.canal,
 		...Object.fromEntries(quantos),
 	})
+}
+
+/** O que o `useEnvioDoLead` lê da esteira: a Triagem, onde ninguém é responsável (o `corretor` do cartão é quem não aceitou). */
+export function leadsParaEnviar(
+	lida: EsteiraLida,
+	{ corretor, canal }: Pick<FiltrosDaEsteira, 'corretor' | 'canal'>,
+) {
+	const { agora, cartoes } = lida.colunas.TRIAGEM
+	return {
+		linhas: cartoes
+			.filter(c => c.podeEnviar)
+			.map(c => ({ id: c.id, cliente: c.nome, corretor: null, corretorId: null, podeEnviar: true })),
+		/** Cortada ou filtrada, a coluna não prova que o lead saiu da fila. */
+		inteira: cartoes.length >= agora && corretor === null && canal === null,
+		paraEnviar: lida.paraEnviar ?? [],
+		voce: lida.voce ?? null,
+	}
 }
 
 /** O link de antes da esteira, com filtro da A02: `/dwhub/leads` o manda para a Lista. */
@@ -246,6 +268,8 @@ export interface CartaoNaTela {
 	tipoDaOrigem: 'ANUNCIO' | 'INDICACAO' | 'PLANTAO_LOJA' | 'OUTRA'
 	/** O nome inteiro; a tela mostra as iniciais. */
 	corretor: string | null
+	/** O "Enviar ao corretor", que só a Triagem mostra. */
+	podeEnviar: boolean
 }
 
 /** O `corretor` destes é quem não aceitou, e não o dono: o nome fica só na frase. */
@@ -273,5 +297,6 @@ export function cartaoNaTela(c: CartaoLido, agora: Date): CartaoNaTela {
 		origem,
 		tipoDaOrigem: !doCanal ? 'ANUNCIO' : canal === 'INDICACAO' || canal === 'PLANTAO_LOJA' ? canal : 'OUTRA',
 		corretor: SEM_DONO.includes(c.motivo) ? null : (c.corretor?.nome ?? null),
+		podeEnviar: c.podeEnviar ?? false,
 	}
 }

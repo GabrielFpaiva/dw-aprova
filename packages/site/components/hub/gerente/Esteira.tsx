@@ -63,6 +63,8 @@ export interface EsteiraProps extends MolduraDaEsteira {
 	colunas: Record<ColunaDaEsteira, ColunaDaTela>
 	aoAbrirMais?: (coluna: ColunaDaEsteira) => void
 	aoLimparFiltros?: () => void
+	/** Sem ele (ninguém a quem enviar), o botão não aparece. */
+	aoEnviar?: (id: string) => void
 }
 
 /** Sem leitura: a falha, ou `null` enquanto ela corre. */
@@ -90,6 +92,7 @@ const semTroca = () => {}
 /**
  * A esteira de leads da Gerente (task 130.1): em que etapa cada pessoa está e quem passou do prazo. O desenho é o
  * esboço aprovado na task, sem nó no pen. O cartão não abre nada até a folha do lead existir (130.3).
+ * No celular, o da Triagem tem o "Enviar ao corretor" (130.2).
  * Sem leitura, só o miolo muda: a barra não remonta, e o filtro que falhou se desfaz ali.
  * Até 900 px (task 130.2), o CSS mostra uma etapa por vez, com a barra de etapas no lugar das abas e dos filtros.
  */
@@ -212,6 +215,7 @@ function quadro(props: EsteiraProps) {
 							dados={props.colunas[coluna]}
 							escolhida={coluna === props.etapa}
 							aoAbrirMais={props.aoAbrirMais}
+							aoEnviar={coluna === 'TRIAGEM' ? props.aoEnviar : undefined}
 						/>
 					))}
 				</section>
@@ -266,11 +270,13 @@ export function ColunaNaTela({
 	dados,
 	escolhida,
 	aoAbrirMais,
+	aoEnviar,
 }: {
 	coluna: ColunaDaEsteira
 	dados: ColunaDaTela
 	escolhida?: boolean
 	aoAbrirMais?: (coluna: ColunaDaEsteira) => void
+	aoEnviar?: (id: string) => void
 }) {
 	const escondidos = dados.agora - dados.cartoes.length
 	return (
@@ -292,7 +298,7 @@ export function ColunaNaTela({
 			) : (
 				<ul className="dwhub-esteira-cartoes">
 					{dados.cartoes.map(cartao => (
-						<Cartao key={cartao.id} cartao={cartao} />
+						<Cartao key={cartao.id} cartao={cartao} aoEnviar={aoEnviar} />
 					))}
 				</ul>
 			)}
@@ -315,7 +321,7 @@ export function ColunaNaTela({
 	)
 }
 
-function Cartao({ cartao }: { cartao: CartaoNaTela }) {
+export function Cartao({ cartao, aoEnviar }: { cartao: CartaoNaTela; aoEnviar?: (id: string) => void }) {
 	const Icone = ICONE_DA_ORIGEM[cartao.tipoDaOrigem]
 	return (
 		<li className="dwhub-esteira-cartao" data-tom={cartao.tom}>
@@ -330,6 +336,12 @@ function Cartao({ cartao }: { cartao: CartaoNaTela }) {
 					</span>
 				) : null}
 			</div>
+			{cartao.podeEnviar && aoEnviar ? (
+				<Botao variante="primario" compacto aoClicar={() => aoEnviar(cartao.id)}>
+					Enviar ao corretor
+					<span className="dwhub-sr"> o lead {cartao.nome}</span>
+				</Botao>
+			) : null}
 		</li>
 	)
 }
