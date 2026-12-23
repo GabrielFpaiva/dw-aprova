@@ -48,6 +48,8 @@ export const TABELAS = [
 	'redistribuicao',
 	'acesso_negado',
 	'convite',
+	'distribuicao_do_lead',
+	'distribuicao_de_leads',
 	'envio_de_lead',
 	'lead',
 	'prova_de_vida',

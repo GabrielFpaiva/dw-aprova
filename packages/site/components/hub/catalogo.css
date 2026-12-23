@@ -3072,6 +3072,19 @@ a.dwhub-capa-mini:focus-visible {
 	height: 16px;
 }
 
+/* O "Desfazer" da pausa na distribuição (21/12): link no próprio aviso, sem caixa */
+.dwhub-aviso-flutuante-acao {
+	margin-left: var(--espaco-2);
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: var(--green-dark);
+	font: inherit;
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
 .dwhub-tela:has(.dwhub-aviso-flutuante) {
 	padding-bottom: 72px;
 }
@@ -7162,6 +7175,89 @@ html:has(.dwhub-fundo-escurecido) {
 		#000 calc(100% - var(--espaco-16)),
 		transparent
 	);
+}
+
+/*
+ * A distribuição automática (21/12), sem desenho no pen: o selo da barra do corretor (o Selo, como botão, com o menu do
+ * avatar) e o painel da equipe da gerente (as regras em lista de rótulo e valor). Só tokens: a régua compara quando o
+ * desenho existir.
+ */
+.dwhub-distribuicao {
+	position: relative;
+	z-index: 5;
+	display: flex;
+}
+
+.dwhub-distribuicao-selo {
+	border: 0;
+	font: inherit;
+	font-size: var(--texto-3);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.dwhub-distribuicao-menu {
+	min-width: 260px;
+}
+
+.dwhub-distribuicao-explicacao {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: var(--espaco-2) var(--espaco-4);
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	white-space: normal;
+}
+
+.dwhub-distribuicao-explicacao strong {
+	color: var(--navy);
+	font-size: var(--texto-4);
+}
+
+.dwhub-distribuicao-equipe {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-5);
+}
+
+.dwhub-distribuicao-marcados {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	font-weight: 600;
+}
+
+.dwhub-distribuicao-regras h3 {
+	margin: 0 0 var(--espaco-2);
+	color: var(--navy);
+	font-size: var(--texto-4);
+}
+
+.dwhub-distribuicao-regras dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: var(--espaco-2) var(--espaco-6);
+	margin: 0;
+}
+
+.dwhub-distribuicao-regras dt {
+	color: var(--text-muted);
+	font-size: var(--texto-1);
+	font-weight: 700;
+	text-transform: uppercase;
+}
+
+.dwhub-distribuicao-regras dd {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-distribuicao-regras p {
+	margin: var(--espaco-2) 0 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
 }
 
 /*

@@ -42,6 +42,7 @@ import { type AbaEquipe, type ContagemDaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 import { PassarCarga } from '../PassarCarga'
 import { TrocarPapel } from '../TrocarPapel'
+import { DistribuicaoDaEquipeConectada } from './DistribuicaoDaEquipeConectada'
 
 type AcaoDaEquipe = 'REDISTRIBUIR' | 'PERMISSOES' | 'DESATIVAR' | 'REATIVAR' | 'REENVIAR_CONVITE'
 type SituacaoPessoa = 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
@@ -506,6 +507,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
 				aoConvidar={abrirConvite}
+				distribuicao={<DistribuicaoDaEquipeConectada />}
 				pessoas={visiveis.map(p => ({
 					id: p.id,
 					nome: p.nome,

@@ -1,5 +1,6 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
+	DistribuicaoRepository,
 	DrizzleEnvioDoLeadRepository,
 	DrizzleLeadRepository,
 	EnvioDoLeadRepository,
@@ -12,18 +13,25 @@ import {
 	AbrirLead,
 	AceitarLead,
 	ApagarLeadSemContato,
+	AvisarGerenteSemContato,
 	CadastrarLeadPeloHub,
 	CapturarLead,
+	CobrarPrimeiroContato,
+	DefinirPausaNaDistribuicao,
 	DelegarTriagem,
+	DevolverLeadAGerente,
 	EncerrarSemPossibilidade,
 	EnviarLead,
+	EnviarLeadPelaDistribuicao,
 	LerLeadAberto,
 	LiberarContinuacao,
 	ListarLeads,
+	PausarPorFaltaDeResposta,
 	RecusarLead,
 	RegistrarContato,
 	RetomarTriagem,
 	TriarLead,
+	VerDistribuicao,
 	VincularLeadAoCliente,
 } from './usecases'
 
@@ -43,6 +51,15 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: RetomarTriagem, instance: RetomarTriagem },
 	{ token: TriarLead, instance: TriarLead },
 	{ token: VincularLeadAoCliente, instance: VincularLeadAoCliente },
+	// a distribuição automática (08/12/2026, refeita em 21/12): consulta sobre a fila, só Drizzle nos três modos, como as rotinas
+	{ token: DistribuicaoRepository, instance: DistribuicaoRepository },
+	{ token: VerDistribuicao, instance: VerDistribuicao },
+	{ token: DefinirPausaNaDistribuicao, instance: DefinirPausaNaDistribuicao },
+	{ token: PausarPorFaltaDeResposta, instance: PausarPorFaltaDeResposta },
+	{ token: EnviarLeadPelaDistribuicao, instance: EnviarLeadPelaDistribuicao },
+	{ token: DevolverLeadAGerente, instance: DevolverLeadAGerente },
+	{ token: CobrarPrimeiroContato, instance: CobrarPrimeiroContato },
+	{ token: AvisarGerenteSemContato, instance: AvisarGerenteSemContato },
 	// a folha do lead aberto (130.3): leitura de várias tabelas, só Drizzle nos três modos, como as do Hub
 	{ token: LeituraDoLeadAberto, instance: LeituraDoLeadAberto },
 	{ token: LerLeadAberto, instance: LerLeadAberto },

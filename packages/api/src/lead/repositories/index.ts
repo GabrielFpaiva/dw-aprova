@@ -1,3 +1,4 @@
+export * from './DistribuicaoRepository'
 export * from './DrizzleEnvioDoLeadRepository'
 export * from './DrizzleLeadRepository'
 export * from './EnvioDoLeadRepository'

@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Search, Send, Timer } from 'lucide-react'
+import { Check, Info, Search, Send, Timer } from 'lucide-react'
 import { notaDoEnvio } from '@/lib/hub/envioDoLead'
 import { Campo } from '../Campo'
 import { Dialogo } from '../Dialogo'
@@ -22,6 +22,11 @@ export interface DialogoDeEnvioProps {
 	semOpcoes: string
 	enviando?: boolean
 	erro?: string
+	/**
+	 * O lead está com um corretor pela distribuição automática (`avisoDaDistribuicao`): enviar tira o lead dele na hora
+	 * (decisão de 22/12). Ausente no envio da gerente e no lote.
+	 */
+	aviso?: string | null
 	/** Onde o foco cai ao fechar se o botão que abriu saiu da página (o "Enviar" some com o envio aguardando). */
 	focoDeRetorno?: () => HTMLElement | null
 	aoBuscar?: (texto: string) => void
@@ -65,6 +70,7 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				aoClicar: props.aoConfirmar,
 			}}
 		>
+			{props.aviso ? <Nota icone={Info}>{props.aviso}</Nota> : null}
 			<Campo
 				rotulo="Buscar corretor"
 				icone={Search}

@@ -75,7 +75,7 @@ describe('EnvioDoLead', () => {
 	it('a gerente que assume o lead: o envio nasce aceito, dela, com o prazo que o banco pede (task 118)', () => {
 		const envio = EnvioDoLead.assumir({ leadId: LEAD_ID, gerenteId: GERENTE_ID, agora: SAIDA })
 		expect(envio.corretorId.value).toBe(GERENTE_ID)
-		expect(envio.enviadoPor.value).toBe(GERENTE_ID)
+		expect(envio.enviadoPor?.value).toBe(GERENTE_ID)
 		expect(envio.enviadaEm).toEqual(SAIDA)
 		expect(envio.aceitaEm).toEqual(SAIDA)
 		expect(envio.recusadaEm).toBeNull()
@@ -99,7 +99,7 @@ describe('EnvioDoLead', () => {
 		})
 		expect(envio.situacao(depois(20))).toBe(SituacaoDoEnvio.RECUSADO)
 		expect(envio.corretorId.value).toBe(CORRETOR_ID)
-		expect(envio.enviadoPor.value).toBe(GERENTE_ID)
+		expect(envio.enviadoPor?.value).toBe(GERENTE_ID)
 		expect(envio.leadId.value).toBe(LEAD_ID)
 	})
 })

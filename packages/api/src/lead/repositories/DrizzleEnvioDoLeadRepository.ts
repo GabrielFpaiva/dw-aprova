@@ -2,7 +2,7 @@ import { EnvioDoLead } from '@lead/entities'
 import { db } from '@shared/db/drizzle'
 import { envioDeLead } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { desc, eq } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { EnvioDoLeadRepository } from './EnvioDoLeadRepository'
 
@@ -27,7 +27,7 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 			id: envio.id.value,
 			leadId: envio.leadId.value,
 			corretorId: envio.corretorId.value,
-			enviadoPor: envio.enviadoPor.value,
+			enviadoPor: envio.enviadoPor?.value ?? null,
 			enviadaEm: envio.enviadaEm,
 			expiraEm: envio.expiraEm,
 			aceitaEm: envio.aceitaEm,
@@ -38,7 +38,7 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 	async save(envio: EnvioDoLead, tx?: Transaction): Promise<void> {
 		await (tx ?? db)
 			.update(envioDeLead)
-			.set({ aceitaEm: envio.aceitaEm, recusadaEm: envio.recusadaEm })
+			.set({ aceitaEm: envio.aceitaEm, recusadaEm: envio.recusadaEm, expiraEm: envio.expiraEm })
 			.where(eq(envioDeLead.id, envio.id.value))
 	}
 
@@ -73,5 +73,20 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 			.orderBy(desc(envioDeLead.ordem))
 			.limit(1)
 		return row ? toEntity(row) : null
+	}
+
+	async retiradoPelaGerente(envio: EnvioDoLead, tx?: Transaction): Promise<boolean> {
+		if (!envio.automatico || envio.aceitaEm || envio.recusadaEm) return false
+		const { rows } = await (tx ?? db).execute<{ retirado: boolean }>(sql`
+			select exists (
+				select 1 from envio_de_lead e join envio_de_lead m on m.lead_id = e.lead_id and m.ordem > e.ordem
+				where e.id = ${envio.id.value} and m.enviado_por is not null and m.enviada_em <= e.expira_em
+			) or exists (
+				select 1 from evento_auditoria a
+				where a.entidade = 'lead' and a.entidade_id = ${envio.leadId.value}
+					and a.dados -> 'retirado' ->> 'envioId' = ${envio.id.value}
+			) as retirado
+		`)
+		return rows[0]?.retirado === true
 	}
 }

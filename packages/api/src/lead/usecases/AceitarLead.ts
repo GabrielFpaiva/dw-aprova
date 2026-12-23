@@ -14,6 +14,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { assumirOLead } from './assumirOLead'
+import { garantirQueNaoFoiRetirado } from './envioRetirado'
 import { garantirNaFilaDoGerente } from './filaDoGerente'
 
 export const AceitarLeadInputSchema = z.object({
@@ -91,7 +92,9 @@ export class AceitarLead extends Handler<typeof AceitarLeadInputSchema, typeof A
 			}
 
 			/** O prazo conferido com a hora de depois das travas: o aceite que esperou além dele não vale (review do Codex na #189). */
-			envio.aceitar(new Date())
+			const agora = new Date()
+			await garantirQueNaoFoiRetirado(envio, agora, this.envios, tx)
+			envio.aceitar(agora)
 			await garantirNaFilaDoGerente(lead, this.negociacoes, tx)
 			await this.envios.save(envio, tx)
 

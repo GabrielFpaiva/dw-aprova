@@ -155,7 +155,7 @@ describe('envio do lead ao corretor (task 63)', () => {
 			const envio = await envios.findById(envioId)
 			expect(envio?.situacao(AGORA)).toBe(SituacaoDoEnvio.AGUARDANDO)
 			expect(envio?.corretorId.value).toBe(CORRETOR_ID)
-			expect(envio?.enviadoPor.value).toBe(ADMIN_ID)
+			expect(envio?.enviadoPor?.value).toBe(ADMIN_ID)
 		})
 
 		it('audita com o nome do corretor e avisa o corretor com LEAD_ENVIADO', async () => {
@@ -423,7 +423,7 @@ describe('envio do lead ao corretor (task 63)', () => {
 				expect(envio?.situacao(AGORA)).toBe(SituacaoDoEnvio.ACEITO)
 				expect(envio?.aceitaEm).toEqual(AGORA)
 				expect(envio?.corretorId.value).toBe(ADMIN_ID)
-				expect(envio?.enviadoPor.value).toBe(ADMIN_ID)
+				expect(envio?.enviadoPor?.value).toBe(ADMIN_ID)
 			})
 
 			/** Pendência `118-envio-a-outra-gerente` (C-1): ela aceita no modo corretor, com os 5 minutos de sempre. */

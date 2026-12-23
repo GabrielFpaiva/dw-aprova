@@ -1,2 +1,5 @@
+export * from './distribuicao'
 export * from './filaDoGerente'
+export * from './horarioDaDistribuicao'
 export * from './OrigemComercial'
+export * from './RegrasDaDistribuicao'

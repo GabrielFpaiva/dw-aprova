@@ -7,6 +7,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { garantirQueNaoFoiRetirado } from './envioRetirado'
 
 export const RecusarLeadInputSchema = z.object({
 	/** O envio, pelo caminho (`/leads/envios/:id/recusa`). */
@@ -47,7 +48,9 @@ export class RecusarLead extends Handler<typeof RecusarLeadInputSchema, typeof R
 			if (!lead || !envio) throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
 
 			/** A hora de depois das travas, como no aceite (review do Codex na #189). */
-			envio.recusar(new Date())
+			const agora = new Date()
+			await garantirQueNaoFoiRetirado(envio, agora, this.envios, tx)
+			envio.recusar(agora)
 			await this.envios.save(envio, tx)
 
 			await this.auditar(tx, ctx, {

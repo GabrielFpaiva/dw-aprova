@@ -43,6 +43,10 @@ describe('o link do e-mail de notificação', () => {
 		// cliente na carteira, e a B16 não abriria.
 		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRETOR)).toBe('/dwhub/follow-ups')
 		expect(caminhoNoHub(alvo('follow_up'), Papel.GERENTE)).toBe('/dwhub/follow-ups')
+		// 21/12: a saída da distribuição automática leva à lista de leads, não à carteira (a outra mensagem do `usuario`)
+		const pausa = { entidade: 'usuario', entidadeId: ID, clienteId: null, tipo: 'DISTRIBUICAO_PAUSADA' }
+		expect(caminhoNoHub(pausa, Papel.CORRETOR)).toBe('/dwhub/leads')
+		expect(caminhoNoHub({ ...pausa, tipo: 'CARTEIRA_RECEBIDA' }, Papel.CORRETOR)).toBe('/dwhub/clientes')
 		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRESPONDENTE)).toBe('/dwhub')
 		// task 63: o envio do lead leva o corretor à B02 e o Gerente à Lista (task 130.1: /dwhub/leads dele é a esteira)
 		expect(caminhoNoHub(alvo('lead'), Papel.CORRETOR)).toBe('/dwhub/leads')

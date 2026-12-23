@@ -98,6 +98,11 @@ export interface EquipeProps {
 	doGerente?: boolean
 	/** O diálogo de desativar e o aviso de erro, por cima da tela. */
 	sobreposicao?: ReactNode
+	/**
+	 * O painel da distribuição automática dos leads (21/12), abaixo das pessoas. Mora aqui até a aba "Corretores" da
+	 * 130.4 existir; é um bloco solto, que muda de tela sem levar nada da Equipe.
+	 */
+	distribuicao?: ReactNode
 }
 
 /** A11 · Admin — equipe (JK41B); D03 · Gerente (Hznv4). */
@@ -245,6 +250,7 @@ export function Equipe(props: EquipeProps) {
 					/>
 				</section>
 			</Painel>
+			{props.distribuicao}
 			{props.sobreposicao}
 		</TelaHub>
 	)

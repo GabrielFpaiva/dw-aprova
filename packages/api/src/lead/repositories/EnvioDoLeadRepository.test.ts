@@ -47,7 +47,7 @@ describe('EnvioDoLeadRepository', () => {
 		const lido = await envios.findById(envio.id.value)
 		expect(lido?.expiraEm).toEqual(envio.expiraEm)
 		expect(lido?.corretorId.value).toBe(CORRETOR_ID)
-		expect(lido?.enviadoPor.value).toBe(ADMIN_ID)
+		expect(lido?.enviadoPor?.value).toBe(ADMIN_ID)
 		expect(lido?.situacao(SAIDA)).toBe(SituacaoDoEnvio.AGUARDANDO)
 	})
 

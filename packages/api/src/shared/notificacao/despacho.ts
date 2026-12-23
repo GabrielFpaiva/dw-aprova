@@ -21,6 +21,7 @@ const LINHA_DO_EMAIL = {
 	entidadeId: notificacao.entidadeId,
 	clienteId: notificacao.clienteId,
 	destinatarioId: notificacao.destinatarioId,
+	tipo: notificacao.tipo,
 }
 
 type LinhaDoEmail = {
