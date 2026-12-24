@@ -305,3 +305,52 @@ for (const [rotulo, acao] of [
 			await folha(page).getByRole('button', { name: rotulo }).click()
 			await expect.poll(() => respondidos.length).toBe(2)
 		})
+
+/**
+ * O mesmo defeito no painel do computador: a linha do segundo lead sobe para o lugar da primeira, com o Aceitar debaixo
+ * do cursor. O nome do arquivo é do celular, mas a API falsa e os envios são os mesmos.
+ */
+test.describe('no computador, a 1280 px', () => {
+	test.use({ viewport: { width: 1280, height: 800 } })
+
+	for (const [rotulo, acao] of [
+		['Aceitar', 'aceite'],
+		['Recusar', 'recusa'],
+	] as const)
+		for (const entreCliques of [500, 700])
+			test(`dois envios no painel: o segundo clique em ${rotulo}, ${entreCliques} ms depois, não responde pelo outro lead`, async ({
+				page,
+			}) => {
+				const lida = { enviados: [daJuliana(120_000), daCarla(240_000)] }
+				await abrirAB02(page, lida)
+				const respondidos: string[] = []
+				await page.route(/\/leads\/envios\/e\d\/(aceite|recusa)$/, async route => {
+					const caminho = new URL(route.request().url()).pathname
+					respondidos.push(caminho)
+					await new Promise(pronto => setTimeout(pronto, 150))
+					lida.enviados = caminho.includes('/e1/') ? [daCarla(200_000)] : []
+					await json(route, { leadId: JULIANA, clienteId: null })
+				})
+				await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+				const botao = painel(page).getByRole('button', { name: rotulo }).first()
+				await expect(botao).toBeEnabled()
+				const caixa = await botao.boundingBox()
+				if (!caixa) throw new Error('o botão não está na tela')
+				const [x, y] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]
+				await page.mouse.click(x, y)
+				await page.waitForTimeout(entreCliques)
+				// a linha da Carla já está debaixo do cursor: sem isto, o clique cairia no vazio e o teste não provaria nada
+				await expect(painel(page)).not.toContainText('Juliana Prado', { timeout: 200 })
+				expect(
+					await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, [x, y] as const),
+				).toBe(rotulo)
+				await page.mouse.click(x, y)
+
+				await expect(painel(page)).toContainText('Carla da Captura')
+				await page.waitForTimeout(600)
+				expect(respondidos).toEqual([`/leads/envios/e1/${acao}`])
+				// passado o instante, ela responde
+				await painel(page).getByRole('button', { name: rotulo }).click()
+				await expect.poll(() => respondidos.length).toBe(2)
+			})
+})
