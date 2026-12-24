@@ -215,6 +215,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   saía da distribuição sem envio, sem devolução e sem aviso. Antes de apagar o lado que some, liste toda tabela com FK em
   cascata para ele e decida o que passa ao lado que fica. *Review do Gabriel na #439, item 5,
   `VincularLeadAoCliente` → `DistribuicaoRepository.passarAoLead`.*
+- **Fusão que apaga um lado deixa a trilha no id que sumiu.** Passar as linhas com FK ao lado que fica não basta: os
+  eventos da auditoria do lado que some ficam com o id dele (a trilha não se reescreve), e toda leitura que pergunta
+  "a gerente tirou este envio?", "ela moveu este lead?", "já houve contato?" por `entidade_id = <lead>` perde o que
+  aconteceu antes da fusão (o aceite dizia `ENVIO_EXPIRADO`, o lead movido por ela voltava à distribuição, o contato
+  feito não encerrava a cobrança). E a linha de estado do lado que fica, reaberta pela fusão, apaga o que ela provava
+  (o `DEVOLVIDO` da N1). Siga a fusão na leitura pelo evento do vínculo, que guarda o id absorvido
+  (`leadsDaFusao`, recursivo), e procure com `grep entidade_id = ` todo leitor da regra, nos dois lados da fusão.
+  *Revisão 2 da #439 (N4–N6), `naoDavaParaAceitar`, `retiradoPelaGerente`, `matricular`, `cobranca`.*
 - **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*
@@ -1328,6 +1336,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   tirar o escape do `_` deixava o teste verde. Cada caso do título tem a sua asserção, e cada uma
   passa pela prova do vermelho. *Varredura do corretor, busca da B04.*
 
+- **`not.toBeNull()` sobre `x?.campo` passa sem a linha.** `expect((await passagemDo(id))?.cobrancaEncerradaEm)
+  .not.toBeNull()` é verde quando a passagem nem existe (`undefined` não é `null`): o teste do contato antes da fusão
+  passava com a passagem sumida em cascata. Afirme o valor (`toBeInstanceOf(Date)`) ou a linha antes do campo. *Revisão 2
+  da #439, N5.*
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*

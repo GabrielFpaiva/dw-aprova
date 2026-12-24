@@ -251,9 +251,14 @@ export const DADOS_POR_ACAO = {
 		envios: z.number(),
 		/**
 		 * A fusão no meio da distribuição automática (review da #439): a passagem do lead da captura passou ao lead que
-		 * ficou, e a distribuição segue com ele.
+		 * ficou, e a distribuição segue com ele; a aceita leva a cobrança do primeiro contato (N5, revisão 2 da #439).
 		 */
 		distribuicao: z.literal(true).optional(),
+		/**
+		 * A passagem do lead da captura acabou na fusão: o lead que ficou já tinha a passagem aceita, que segue com a
+		 * cobrança dela (N5, revisão 2 da #439).
+		 */
+		distribuicaoEncerrada: z.literal(true).optional(),
 	}),
 	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
 	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),

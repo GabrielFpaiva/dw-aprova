@@ -16,8 +16,9 @@ import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { distribuicaoDeLeads } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { sql } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import { leadsDaFusao } from './leadsDaFusao'
 
 type Executor = Transaction | typeof db
 
@@ -76,7 +77,7 @@ const semPausa = (agora: Date) =>
 /**
  * O envio que não dava para aceitar não é perdido (review da #439): a gerente o tirou ao mandar o lead à mão ou ao
  * movê-lo enquanto ele esperava (`retiradoPelaGerente`: o envio dela nascido até o fim do prazo, ou o evento dela com o
- * envio em `dados.retirado`), ou o lead saiu da fila ou ganhou
+ * envio em `dados.retirado`, no lead ou num lead da captura fundido nele: `leadsDaFusao`), ou o lead saiu da fila ou ganhou
  * corretor por outro caminho com ele ainda como a última tentativa (negociação aberta, encerrado, vínculo a cliente com
  * corretor). Se o lead tivesse continuado aceitável depois do prazo, a passada seguinte o teria mandado a outro, e este
  * não seria o último. O lead que saiu da fila depois de outro aceitar não salva quem perdeu antes: há envio depois. Nem o
@@ -93,19 +94,39 @@ const naoDavaParaAceitar = sql`(
 	)
 	or exists (
 		select 1 from evento_auditoria a
-		where a.entidade = 'lead' and a.entidade_id = e.lead_id and a.dados -> 'retirado' ->> 'envioId' = e.id::text
+		where a.entidade = 'lead' and a.entidade_id in ${leadsDaFusao(sql`e.lead_id`)}
+			and a.dados -> 'retirado' ->> 'envioId' = e.id::text
 	)
 	or (
 		not exists (select 1 from envio_de_lead d where d.lead_id = e.lead_id and d.ordem > e.ordem)
 		-- N1 (revisão 2 da #439): o lead que voltou à gerente (DEVOLVIDO) já tinha passado o prazo aceitável; o que
-		-- aconteceu com ele depois não perdoa o envio perdido
+		-- aconteceu com ele depois não perdoa o envio perdido. Pelo evento da devolução, que a fusão não apaga (a
+		-- passagem da captura some com o lead dela, e a do lead que fica se reabre: passarAoLead). Só a devolução
+		-- de depois deste envio: a de uma passagem anterior nada diz dele
 		and not exists (select 1 from distribuicao_do_lead p where p.lead_id = e.lead_id and p.desfecho = 'DEVOLVIDO')
+		and not exists (
+			select 1 from evento_auditoria a
+			where a.entidade = 'lead' and a.entidade_id in ${leadsDaFusao(sql`e.lead_id`)}
+				and a.acao = 'devolver_lead_a_gerente'
+				and a.em >= e.enviada_em
+		)
 		and exists (
 			select 1 from lead l left join cliente c on c.id = l.cliente_id
 			where l.id = e.lead_id
 				and (not ${LEAD_NA_FILA_DO_GERENTE} or l.responsavel_id is not null or c.corretor_id is not null)
 		)
 	)
+)`
+
+/**
+ * A gerente já mexeu no lead, ou num lead da captura fundido nele (N6, revisão 2 da #439): o "Avançar para…"/"Voltar
+ * para…" (`forcar_etapa`, junção com a #441) ou o contato registrado (`registrar_contato`, decisão de 22/12). O lead que
+ * ela moveu é dela: não entra na distribuição (`matricular`) nem segue nela depois da fusão (`leadNaDistribuicao`).
+ */
+const movidoPelaGerente = (leadId: SQL) => sql`exists (
+	select 1 from evento_auditoria a
+	where a.entidade = 'lead' and a.entidade_id in ${leadsDaFusao(leadId)}
+		and a.acao in ('forcar_etapa', 'registrar_contato')
 )`
 
 /**
@@ -128,6 +149,27 @@ const perdeuSeguidos = (agora: Date, perdidos: number) => sql`${perdidos} = (
 		limit ${perdidos}
 	) r
 )`
+
+/**
+ * O que a fusão fez com a passagem do lead da captura (`passarAoLead`): passou ao lead que fica (a distribuição ou a
+ * cobrança segue com ele), acabou ali (o lead que fica já tinha a passagem aceita), ou não havia o que passar.
+ */
+export type PassagemNaFusao = 'PASSOU' | 'ACABOU' | null
+
+/**
+ * As duas passagens aceitas na fusão: fica a do lead do cliente quando ela é a do responsável pelo lead que fica e a da
+ * captura não é, ou quando as duas são dele e a do cliente foi aceita antes (a cobrança conta do primeiro aceite, e o
+ * contato feito desde ele encerra). Senão fica a da captura: quem não é o responsável não é cobrado.
+ */
+function ficaADoCliente(
+	doCliente: { corretor_id: string | null; aceita_em: string | Date | null },
+	daCaptura: { corretor_id: string | null; aceita_em: string | Date | null },
+	responsavelId: string | null,
+): boolean {
+	const doResponsavel = (p: typeof doCliente) => responsavelId !== null && p.corretor_id === responsavelId
+	if (doResponsavel(doCliente) !== doResponsavel(daCaptura)) return doResponsavel(doCliente)
+	return new Date(doCliente.aceita_em ?? 0).getTime() <= new Date(daCaptura.aceita_em ?? 0).getTime()
+}
 
 /** A linha da distribuição de um lead, lida travada. */
 export interface PassagemTravada {
@@ -331,7 +373,8 @@ export class DistribuicaoRepository {
 	/**
 	 * Põe na distribuição os leads novos: nascidos depois de ela ser ligada, na fila da gerente, sem corretor e sem nenhum
 	 * envio (o que a gerente mandou à mão é dela) e sem o "Avançar para…"/"Voltar para…" dela (`forcar_etapa`, junção com a
-	 * #441) nem o contato que ela registrou (`registrar_contato`, decisão de 22/12): o lead que ela já moveu é dela. `on conflict do nothing`: duas passadas ao mesmo tempo matriculam uma
+	 * #441) nem o contato que ela registrou (`registrar_contato`, decisão de 22/12), nele ou num lead da captura fundido
+	 * nele (`movidoPelaGerente`): o lead que ela já moveu é dela. `on conflict do nothing`: duas passadas ao mesmo tempo matriculam uma
 	 * vez. Roda também fora do horário: o lead da noite entra e espera a abertura.
 	 */
 	async matricular(ligadaEm: Date, agora: Date): Promise<number> {
@@ -344,10 +387,7 @@ export class DistribuicaoRepository {
 				and ${LEAD_NA_FILA_DO_GERENTE}
 				and l.responsavel_id is null and c.corretor_id is null
 				and not exists (select 1 from envio_de_lead e where e.lead_id = l.id)
-				and not exists (
-					select 1 from evento_auditoria a
-					where a.entidade = 'lead' and a.entidade_id = l.id and a.acao in ('forcar_etapa', 'registrar_contato')
-				)
+				and not ${movidoPelaGerente(sql`l.id`)}
 			on conflict (lead_id) do nothing
 			returning lead_id
 		`)
@@ -384,7 +424,9 @@ export class DistribuicaoRepository {
 	/**
 	 * O lead como a distribuição o vê, com os envios desde que ele entrou nela, na ordem de nascimento, e a situação pelo
 	 * relógio de `agora`. Só os de desde a entrada: o lead que ficou numa fusão (`passarAoLead`) traz os envios de antes
-	 * dele, que não são tentativas desta passagem.
+	 * dele, que não são tentativas desta passagem. `movidoPelaGerente`: o envio à mão de qualquer época, ou o que a gerente
+	 * fez nele ou no lead da captura fundido nele (N6, revisão 2 da #439): a fusão traz a passagem de um lado e o que a
+	 * gerente fez do outro.
 	 */
 	async leadNaDistribuicao(leadId: string, agora: Date, tx: Transaction): Promise<LeadNaDistribuicao | null> {
 		const { rows } = await tx.execute<{
@@ -393,10 +435,15 @@ export class DistribuicaoRepository {
 			sem_responsavel: boolean
 			na_fila: boolean
 			entrou_em: string | Date
+			movido_pela_gerente: boolean
 		}>(sql`
 			select l.cliente_id, l.corretor_origem_id, p.entrou_em,
 				(l.responsavel_id is null and c.corretor_id is null) as sem_responsavel,
-				${LEAD_NA_FILA_DO_GERENTE} as na_fila
+				${LEAD_NA_FILA_DO_GERENTE} as na_fila,
+				(
+					${movidoPelaGerente(sql`l.id`)}
+					or exists (select 1 from envio_de_lead m where m.lead_id = l.id and m.enviado_por is not null)
+				) as movido_pela_gerente
 			from lead l
 				join distribuicao_do_lead p on p.lead_id = l.id
 				left join cliente c on c.id = l.cliente_id
@@ -422,6 +469,7 @@ export class DistribuicaoRepository {
 			entrouEm: new Date(lead.entrou_em),
 			naFila: lead.na_fila,
 			semResponsavel: lead.sem_responsavel,
+			movidoPelaGerente: lead.movido_pela_gerente,
 			corretorDoLinkId: lead.corretor_origem_id,
 			envios: envios.rows.map(e => ({
 				id: e.id,
@@ -507,37 +555,63 @@ export class DistribuicaoRepository {
 	}
 
 	/**
-	 * A fusão do lead da captura no lead do cliente (`VincularLeadAoCliente`, task 75) no meio das tentativas (review da
-	 * #439): a passagem aberta do lead da captura passa ao lead que fica, para a distribuição seguir com ele (os envios
-	 * já passaram, e contam como as tentativas feitas). Se o lead que fica já está na distribuição, vale a entrada mais
-	 * antiga; se a passagem dele já tinha acabado, a da captura toma o lugar, menos a aceita (a cobrança do primeiro
-	 * contato mora nela, e o lead já tem corretor): ali a da captura acaba com o lead dela. Sem passagem aberta na
-	 * captura, nada muda.
-	 * Os dois leads chegam travados (`FOR UPDATE`, na ordem do vínculo), como a passada da rotina os trava. Devolve se
-	 * passou.
+	 * A fusão do lead da captura no lead do cliente (`VincularLeadAoCliente`, task 75), antes de o da captura sumir (a
+	 * passagem dele iria junto, em cascata). Os dois leads chegam travados (`FOR UPDATE`, na ordem do vínculo), como a
+	 * passada da rotina os trava. `responsavelId`: quem fica com o lead depois do vínculo (o corretor do cliente).
+	 *
+	 * - A passagem aberta da captura passa ao lead que fica, para a distribuição seguir com ele (os envios já passaram, e
+	 *   contam como as tentativas feitas; review da #439): sem passagem no lead que fica, ela muda de lead; com uma
+	 *   aberta, vale a entrada mais antiga; com uma encerrada, a da captura toma o lugar.
+	 * - A aceita passa também (N5, revisão 2 da #439): a cobrança do primeiro contato mora nela e segue o corretor que
+	 *   aceitou, contando do aceite dele. Ela toma o lugar da passagem do lead que fica, menos se as duas foram aceitas e a
+	 *   do lead que fica é a do responsável (`ficaADoCliente`).
+	 * - Com o lead que fica já aceito, a aberta da captura acaba ali: o lead já tem corretor. Devolve `ACABOU`, e o
+	 *   vínculo registra (`distribuicaoEncerrada`), em vez de a passagem sumir sem rastro.
+	 * - A encerrada de outro jeito (devolvida, manual, fora da fila) some com o lead: o que ela dizia continua nos eventos,
+	 *   e a leitura segue a fusão (`leadsDaFusao`).
 	 */
-	async passarAoLead(deLeadId: string, paraLeadId: string, tx: Transaction): Promise<boolean> {
-		const de = await tx.execute<{ entrou_em: string | Date }>(sql`
-			select entrou_em from distribuicao_do_lead where lead_id = ${deLeadId} and desfecho is null for update
+	async passarAoLead(
+		deLeadId: string,
+		paraLeadId: string,
+		responsavelId: string | null,
+		tx: Transaction,
+	): Promise<PassagemNaFusao> {
+		const { rows } = await tx.execute<{
+			lead_id: string
+			entrou_em: string | Date
+			desfecho: DesfechoDaDistribuicao | null
+			corretor_id: string | null
+			aceita_em: string | Date | null
+		}>(sql`
+			select p.lead_id, p.entrou_em, p.desfecho, e.corretor_id, e.aceita_em
+			from distribuicao_do_lead p left join envio_de_lead e on e.id = p.envio_aceito_id
+			where p.lead_id in (${deLeadId}, ${paraLeadId})
+			order by p.lead_id
+			for update of p
 		`)
-		const daCaptura = de.rows[0]
-		if (!daCaptura) return false
-		const entrouEm = new Date(daCaptura.entrou_em).toISOString()
-		const para = await tx.execute<{ aberta: boolean; aceita: boolean }>(sql`
-			select desfecho is null as aberta, desfecho = 'ACEITO' as aceita
-			from distribuicao_do_lead where lead_id = ${paraLeadId} for update
-		`)
-		const doCliente = para.rows[0]
+		const daCaptura = rows.find(r => r.lead_id === deLeadId)
+		const doCliente = rows.find(r => r.lead_id === paraLeadId)
+		if (!daCaptura) return null
+		const capturaAceita = daCaptura.desfecho === 'ACEITO'
+		if (daCaptura.desfecho !== null && !capturaAceita) return null
+
+		const mudarDeLead = sql`update distribuicao_do_lead set lead_id = ${paraLeadId} where lead_id = ${deLeadId}`
 		if (!doCliente) {
-			await tx.execute(
-				sql`update distribuicao_do_lead set lead_id = ${paraLeadId} where lead_id = ${deLeadId}`,
-			)
-			return true
+			await tx.execute(mudarDeLead)
+			return 'PASSOU'
 		}
-		/** A passagem aceita guarda a cobrança do primeiro contato: não se reabre (o lead já tem corretor). */
-		if (doCliente.aceita) return false
+		const clienteAceita = doCliente.desfecho === 'ACEITO'
+		if (capturaAceita) {
+			if (clienteAceita && ficaADoCliente(doCliente, daCaptura, responsavelId)) return 'ACABOU'
+			await tx.execute(sql`delete from distribuicao_do_lead where lead_id = ${paraLeadId}`)
+			await tx.execute(mudarDeLead)
+			return 'PASSOU'
+		}
+		/** A passagem aceita do lead que fica guarda a cobrança dele: não se reabre (o lead já tem corretor). */
+		if (clienteAceita) return 'ACABOU'
+		const entrouEm = new Date(daCaptura.entrou_em).toISOString()
 		await tx.execute(
-			doCliente.aberta
+			doCliente.desfecho === null
 				? sql`
 					update distribuicao_do_lead set entrou_em = least(entrou_em, ${entrouEm}::timestamptz)
 					where lead_id = ${paraLeadId}
@@ -550,7 +624,7 @@ export class DistribuicaoRepository {
 				`,
 		)
 		await tx.execute(sql`delete from distribuicao_do_lead where lead_id = ${deLeadId}`)
-		return true
+		return 'PASSOU'
 	}
 
 	/** Os leads aceitos pela distribuição com a cobrança aberta: sem contato, sem o aviso à gerente. */
@@ -581,7 +655,7 @@ export class DistribuicaoRepository {
 				(
 					exists (
 						select 1 from evento_auditoria a
-						where a.entidade = 'lead' and a.entidade_id = l.id
+						where a.entidade = 'lead' and a.entidade_id in ${leadsDaFusao(sql`l.id`)}
 							and a.acao in (${listaSql(ACOES_DE_CONTATO_NO_LEAD)})
 							and a.autor_tipo = 'USUARIO' and a.em >= e.aceita_em
 					)

@@ -21,6 +21,7 @@ const lead = (dados: Partial<LeadNaDistribuicao> = {}): LeadNaDistribuicao => ({
 	entrouEm: DE_DIA,
 	naFila: true,
 	semResponsavel: true,
+	movidoPelaGerente: false,
 	corretorDoLinkId: null,
 	envios: [],
 	...dados,
@@ -226,6 +227,17 @@ describe('distribuição · quando sai', () => {
 			tipo: 'ENCERRAR',
 			desfecho: 'MANUAL',
 		})
+	})
+
+	it('a gerente já tinha mexido nele ou no lead fundido nele (N6, revisão 2 da #439): sai como MANUAL', () => {
+		expect(
+			proximoPassoDaDistribuicao(lead({ movidoPelaGerente: true }), livres('bia'), DE_DIA, REGRAS),
+		).toMatchObject({ tipo: 'ENCERRAR', desfecho: 'MANUAL' })
+	})
+
+	it('aceito antes de a gerente mexer: o aceite vale, e a cobrança segue', () => {
+		const l = lead({ movidoPelaGerente: true, envios: [envio('ana', SituacaoDoEnvio.ACEITO)] })
+		expect(proximoPassoDaDistribuicao(l, livres('bia'), DE_DIA, REGRAS)).toMatchObject({ desfecho: 'ACEITO' })
 	})
 
 	it('ganhou corretor por outro caminho: sai como MANUAL', () => {

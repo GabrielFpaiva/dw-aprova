@@ -5,6 +5,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 import { desc, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { EnvioDoLeadRepository } from './EnvioDoLeadRepository'
+import { leadsDaFusao } from './leadsDaFusao'
 
 type Row = typeof envioDeLead.$inferSelect
 
@@ -83,7 +84,7 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 				where e.id = ${envio.id.value} and m.enviado_por is not null and m.enviada_em <= e.expira_em
 			) or exists (
 				select 1 from evento_auditoria a
-				where a.entidade = 'lead' and a.entidade_id = ${envio.leadId.value}
+				where a.entidade = 'lead' and a.entidade_id in ${leadsDaFusao(sql`${envio.leadId.value}`)}
 					and a.dados -> 'retirado' ->> 'envioId' = ${envio.id.value}
 			) as retirado
 		`)
