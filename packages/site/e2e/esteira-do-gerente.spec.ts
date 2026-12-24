@@ -223,10 +223,10 @@ test('o aviso do envio aberto pela Lista no modo corretor leva só o lead à B02
 }) => {
 	const lead = '22222222-2222-4222-8222-222222222222'
 	await entrar(page, 'CORRETOR', { modoCorretor: true })
-	// sem resposta: lida a fila, a B02 atende o aviso e tira o `?lead=` da URL antes de o teste olhar
-	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, () => {})
+	// a B02 tira o `?lead=` da URL assim que atende o aviso: olhar depois do `goto` às vezes chegava tarde
+	const comOLead = page.waitForURL(new RegExp(`/dwhub/leads\\?lead=${lead}$`), { waitUntil: 'commit' })
 	await page.goto(`/dwhub/leads/lista?lead=${lead}&triagem=NAO_TRIADO`)
-	await expect(page).toHaveURL(new RegExp(`/dwhub/leads\\?lead=${lead}$`))
+	await comOLead
 })
 
 /** Segura a resposta da rota até soltar. */
