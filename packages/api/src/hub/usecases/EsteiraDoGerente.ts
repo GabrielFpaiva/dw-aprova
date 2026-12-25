@@ -12,9 +12,11 @@ import {
 import { FILTROS_DE_ORIGEM, LeiturasDoHub } from '@hub/repositories'
 import { Mes } from '@meta/objects'
 import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { ZodError, z } from 'zod'
+import { EnvioNaFilaSchema } from './LeadsDoGerente'
 
 /** Quantos cartões trazer de uma coluna; vem da URL como texto. */
 const quantos = z.coerce.number().int().min(CARTOES_DE_INICIO).max(TETO_DE_CARTOES).default(CARTOES_DE_INICIO)
@@ -50,7 +52,10 @@ const cartao = z.object({
 		campanha: z.string().nullable(),
 		anuncio: z.string().nullable(),
 	}),
+	podeEnviar: z.boolean(),
 })
+
+const destinatario = z.object({ id: z.string(), nome: z.string(), email: z.string() })
 
 const coluna = z.object({
 	agora: z.number(),
@@ -67,6 +72,18 @@ export const EsteiraDoGerenteOutputSchema = z.object({
 	meta: z.number().nullable(),
 	parados: z.number(),
 	corretores: z.array(pessoaDaEquipe),
+	/** A quem o "Enviar ao corretor" envia, e a própria gerente: os mesmos da A02. */
+	paraEnviar: z.array(destinatario),
+	voce: destinatario.nullable(),
+	/** Todo lead que está com a distribuição automática, com qualquer filtro, mês ou corte: ela também o envia. */
+	comADistribuicao: z.array(
+		z.object({
+			id: z.string(),
+			nome: z.string(),
+			responsavel: pessoaDaEquipe.nullable(),
+			envio: EnvioNaFilaSchema,
+		}),
+	),
 	colunas: z.object(
 		Object.fromEntries(COLUNAS_DA_ESTEIRA.map(c => [c, coluna])) as Record<ColunaDaEsteira, typeof coluna>,
 	),
@@ -91,7 +108,7 @@ export class EsteiraDoGerente extends Handler<
 		super()
 	}
 
-	protected async handle(input: this['input']): Promise<this['output']> {
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = this.relogio.agora()
 		const corrente = Mes.doInstante(agora)
 		const mes = input.mes ?? corrente.texto
@@ -100,8 +117,8 @@ export class EsteiraDoGerente extends Handler<
 			throw new ZodError([{ code: 'custom', path: ['mes'], message: 'mês no futuro', input: mes }])
 
 		const filtro = { corretor: input.corretor, canal: input.canal }
-		const lida = await this.leituras.esteira(agora, mes, filtro)
-		const { colunas, parados } = montarEsteira({
+		const lida = await this.leituras.esteira(agora, mes, filtro, ctx.usuario!.id)
+		const { colunas, parados, comADistribuicao } = montarEsteira({
 			pessoas: lida.pessoas,
 			contratos: lida.contratos,
 			prazos: lida.prazos,
@@ -123,6 +140,9 @@ export class EsteiraDoGerente extends Handler<
 			meta: lida.meta,
 			parados,
 			corretores: lida.corretores,
+			paraEnviar: lida.paraEnviar,
+			voce: lida.voce,
+			comADistribuicao,
 			colunas: Object.fromEntries(
 				COLUNAS_DA_ESTEIRA.map(c => [c, { ...colunas[c], noMes: lida.noMes[c] }]),
 			) as this['output']['colunas'],

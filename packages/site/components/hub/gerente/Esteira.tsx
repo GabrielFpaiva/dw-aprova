@@ -1,5 +1,5 @@
 import { CalendarDays, Handshake, type LucideIcon, Megaphone, Store, Tag, Users } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	CARTOES_DO_MAIS,
@@ -9,6 +9,7 @@ import {
 } from '@/lib/hub/esteira'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { iniciais } from '@/lib/hub/formatar'
+import { trazerAAbaAVista } from '../Abas'
 import { Avatar } from '../Avatar'
 import { BarraDeFiltros, type DimensaoDoFiltro } from '../BarraDeFiltros'
 import { Botao } from '../Botao'
@@ -41,6 +42,13 @@ export interface MolduraDaEsteira {
 	meses: readonly OpcaoDoSeletor[]
 	/** As chaves são as da URL. */
 	filtros: { corretor: FiltroDaEsteira; canal: FiltroDaEsteira }
+	/** A etapa à vista até 900 px; acima, as cinco aparecem. */
+	etapa: ColunaDaEsteira
+	/** Corretor, origem ou mês passado: no celular os filtros ficam escondidos, e a tela avisa. */
+	filtroAtivo: boolean
+	aoTrocarEtapa?: (coluna: ColunaDaEsteira) => void
+	/** Tira o corretor, a origem e o mês. */
+	aoLimparTudo?: () => void
 	aoTrocarMes?: (mes: string) => void
 	aoTrocarFiltros?: (mudancas: MudancaDeFiltros) => void
 	aoNovoLead?: () => void
@@ -55,6 +63,8 @@ export interface EsteiraProps extends MolduraDaEsteira {
 	colunas: Record<ColunaDaEsteira, ColunaDaTela>
 	aoAbrirMais?: (coluna: ColunaDaEsteira) => void
 	aoLimparFiltros?: () => void
+	/** Sem ele (ninguém a quem enviar), o botão não aparece. */
+	aoEnviar?: (id: string) => void
 }
 
 /** Sem leitura: a falha, ou `null` enquanto ela corre. */
@@ -82,7 +92,9 @@ const semTroca = () => {}
 /**
  * A esteira de leads da Gerente (task 130.1): em que etapa cada pessoa está e quem passou do prazo. O desenho é o
  * esboço aprovado na task, sem nó no pen. O cartão não abre nada até a folha do lead existir (130.3).
+ * No celular, o da Triagem e o que está com a distribuição automática têm o "Enviar ao corretor" (130.2).
  * Sem leitura, só o miolo muda: a barra não remonta, e o filtro que falhou se desfaz ali.
+ * Até 900 px (task 130.2), o CSS mostra uma etapa por vez, com a barra de etapas no lugar das abas e dos filtros.
  */
 export function Esteira(props: EsteiraProps | EsteiraSemLeituraProps) {
 	const { corretor, canal } = props.filtros
@@ -111,7 +123,7 @@ export function Esteira(props: EsteiraProps | EsteiraSemLeituraProps) {
 				acao: acao && semLeitura ? { ...acao, aoClicar: undefined, desabilitado: true } : acao,
 			}}
 		>
-			<Cabecalho titulo="Leads">
+			<Cabecalho titulo="Leads" tituloFocavel>
 				<AbasDeLeads ativa="esteira" />
 				<BarraDeFiltros
 					dimensoes={dimensoes}
@@ -127,6 +139,26 @@ export function Esteira(props: EsteiraProps | EsteiraSemLeituraProps) {
 					}
 				/>
 			</Cabecalho>
+			{props.filtroAtivo ? (
+				<div className="dwhub-esteira-filtro">
+					<p>Filtro ativo</p>
+					<button
+						type="button"
+						className="dwhub-link"
+						onClick={e => {
+							// a linha some com o foco nela, que cairia no `body`; sem leitura não há etapas, e vai ao título
+							const conteudo = e.currentTarget.closest('.dwhub-tela-conteudo')
+							const alvo =
+								conteudo?.querySelector<HTMLElement>('.dwhub-esteira-etapas > [aria-current]') ??
+								conteudo?.querySelector<HTMLElement>('h1')
+							alvo?.focus({ preventScroll: true })
+							props.aoLimparTudo?.()
+						}}
+					>
+						Limpar
+					</button>
+				</div>
+			) : null}
 			{!semLeitura ? (
 				quadro(props)
 			) : props.erro ? (
@@ -146,6 +178,7 @@ function quadro(props: EsteiraProps) {
 	const semResultado = filtrada && COLUNAS_DA_ESTEIRA.every(coluna => props.colunas[coluna].agora === 0)
 	return (
 		<>
+			<EtapasNaTela etapa={props.etapa} colunas={props.colunas} aoTrocar={props.aoTrocarEtapa} />
 			<dl className="dwhub-esteira-resumo">
 				<div>
 					<dt>Contratos no mês</dt>
@@ -162,7 +195,7 @@ function quadro(props: EsteiraProps) {
 				</div>
 			</dl>
 			{semResultado ? (
-				<div className="dwhub-estado-erro">
+				<div className="dwhub-estado-erro dwhub-esteira-ninguem">
 					<p className="dwhub-estado">Ninguém na esteira com esse filtro.</p>
 					<Botao variante="secundario" aoClicar={props.aoLimparFiltros}>
 						Limpar filtros
@@ -180,7 +213,9 @@ function quadro(props: EsteiraProps) {
 							key={coluna}
 							coluna={coluna}
 							dados={props.colunas[coluna]}
+							escolhida={coluna === props.etapa}
 							aoAbrirMais={props.aoAbrirMais}
+							aoEnviar={coluna === 'TRIAGEM' || coluna === 'CORRETOR' ? props.aoEnviar : undefined}
 						/>
 					))}
 				</section>
@@ -189,18 +224,68 @@ function quadro(props: EsteiraProps) {
 	)
 }
 
+/** A barra de etapas do celular: rola de lado dentro dela até a escolhida, sem rolar a página. */
+export function EtapasNaTela({
+	etapa,
+	colunas,
+	aoTrocar,
+}: {
+	etapa: ColunaDaEsteira
+	colunas: EsteiraProps['colunas']
+	aoTrocar?: (coluna: ColunaDaEsteira) => void
+}) {
+	const barra = useRef<HTMLElement>(null)
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a etapa nova muda o `aria-current`, que o efeito lê do DOM
+	useEffect(() => {
+		const el = barra.current
+		if (!el) return
+		// o observador avisa ao começar e quando a largura muda (o aparelho gira)
+		const observador = new ResizeObserver(() => {
+			const atual = el.querySelector<HTMLElement>('[aria-current]')
+			if (atual) trazerAAbaAVista(el, atual)
+		})
+		observador.observe(el)
+		return () => observador.disconnect()
+	}, [etapa])
+
+	return (
+		<nav ref={barra} className="dwhub-esteira-etapas" aria-label="Etapa à vista">
+			{COLUNAS_DA_ESTEIRA.map(coluna => (
+				<button
+					key={coluna}
+					type="button"
+					aria-current={coluna === etapa || undefined}
+					onClick={() => aoTrocar?.(coluna)}
+				>
+					{TITULO[coluna]} {colunas[coluna].agora}
+				</button>
+			))}
+		</nav>
+	)
+}
+
 export function ColunaNaTela({
 	coluna,
 	dados,
+	escolhida,
 	aoAbrirMais,
+	aoEnviar,
 }: {
 	coluna: ColunaDaEsteira
 	dados: ColunaDaTela
+	escolhida?: boolean
 	aoAbrirMais?: (coluna: ColunaDaEsteira) => void
+	aoEnviar?: (id: string) => void
 }) {
 	const escondidos = dados.agora - dados.cartoes.length
 	return (
-		<section className="dwhub-esteira-coluna" aria-label={TITULO[coluna]} tabIndex={-1}>
+		<section
+			className="dwhub-esteira-coluna"
+			aria-label={TITULO[coluna]}
+			tabIndex={-1}
+			data-escolhida={escolhida || undefined}
+		>
 			<div className="dwhub-esteira-trilho" aria-hidden="true">
 				{coluna === 'CONTRATO' ? <Telhado /> : <span className="dwhub-esteira-ponto" />}
 			</div>
@@ -213,7 +298,7 @@ export function ColunaNaTela({
 			) : (
 				<ul className="dwhub-esteira-cartoes">
 					{dados.cartoes.map(cartao => (
-						<Cartao key={cartao.id} cartao={cartao} />
+						<Cartao key={cartao.id} cartao={cartao} aoEnviar={aoEnviar} />
 					))}
 				</ul>
 			)}
@@ -236,7 +321,7 @@ export function ColunaNaTela({
 	)
 }
 
-function Cartao({ cartao }: { cartao: CartaoNaTela }) {
+export function Cartao({ cartao, aoEnviar }: { cartao: CartaoNaTela; aoEnviar?: (id: string) => void }) {
 	const Icone = ICONE_DA_ORIGEM[cartao.tipoDaOrigem]
 	return (
 		<li className="dwhub-esteira-cartao" data-tom={cartao.tom}>
@@ -251,6 +336,12 @@ function Cartao({ cartao }: { cartao: CartaoNaTela }) {
 					</span>
 				) : null}
 			</div>
+			{cartao.podeEnviar && aoEnviar ? (
+				<Botao variante="primario" compacto aoClicar={() => aoEnviar(cartao.id)}>
+					Enviar ao corretor
+					<span className="dwhub-sr"> o lead {cartao.nome}</span>
+				</Botao>
+			) : null}
 		</li>
 	)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { type EsteiraLida, lerFiltrosDaEsteira } from '@/lib/hub/esteira'
+import { type EsteiraLida, leadsParaEnviar, lerFiltrosDaEsteira } from '@/lib/hub/esteira'
 import { molduraNaTela, quadroNaTela } from './EsteiraConectada'
 
 /** Quinta, 17/12/2026, 12h em Fortaleza. */
@@ -69,5 +69,97 @@ describe('gerente/conectadas/EsteiraConectada · a leitura na tela', () => {
 			opcoes: [{ id: MARINA.id, rotulo: 'Marina Souza' }],
 		})
 		expect(tela.filtros.canal.escolhido).toBe('SITE')
+	})
+
+	it.each([`corretor=${MARINA.id}`, 'canal=SITE', 'mes=2026-11'])('%s é filtro ativo', url =>
+		expect(naTela(url).filtroAtivo).toBe(true),
+	)
+	it.each(['', 'mes=dezembro', 'mes=2027-01', 'mes=2026-12', 'canal=ORKUT', 'etapa=visita'])(
+		'"%s" não é filtro ativo',
+		url => expect(naTela(url).filtroAtivo).toBe(false),
+	)
+})
+
+/** Task 130.2: o que o hook do envio lê da esteira. */
+describe('gerente/conectadas/EsteiraConectada · os leads para enviar', () => {
+	const ana = lida.colunas.TRIAGEM.cartoes[0] as EsteiraLida['colunas']['TRIAGEM']['cartoes'][number]
+	const MARCOS = { id: 'm1', nome: 'Marcos Andrade', email: 'marcos@dwaprova.com.br' }
+	const BIA = { id: 'b1', nome: 'Bia Costa', email: 'bia@dwaprova.com.br' }
+	const comTres = (agora: number): EsteiraLida => ({
+		...lida,
+		paraEnviar: [MARCOS],
+		voce: BIA,
+		colunas: {
+			...lida.colunas,
+			TRIAGEM: {
+				...lida.colunas.TRIAGEM,
+				agora,
+				cartoes: [
+					{ ...ana, podeEnviar: true },
+					{ ...ana, id: 'l2', nome: 'Cliente antigo', podeEnviar: false },
+					// quem recusou o envio vem como `corretor` do cartão, e não é o responsável
+					{
+						...ana,
+						id: 'l3',
+						nome: 'Caio Reis',
+						motivo: 'ENVIO_RECUSADO',
+						corretor: MARINA,
+						podeEnviar: true,
+					},
+				],
+			},
+			CORRETOR: { ...vazia, agora: 1, cartoes: [{ ...ana, id: 'l4', podeEnviar: true }] },
+		},
+	})
+	const filtros = (url = '') => lerFiltrosDaEsteira(new URLSearchParams(url), AGORA)
+
+	it('só os cartões da Triagem que podem, todos sem corretor', () => {
+		expect(leadsParaEnviar(comTres(3), filtros())).toEqual({
+			linhas: [
+				{ id: 'l1', cliente: 'Ana Souza', corretor: null, corretorId: null, podeEnviar: true },
+				{ id: 'l3', cliente: 'Caio Reis', corretor: null, corretorId: null, podeEnviar: true },
+			],
+			inteira: true,
+			paraEnviar: [MARCOS],
+			voce: BIA,
+		})
+	})
+
+	it('a coluna cortada ou filtrada não é a fila inteira', () => {
+		expect(leadsParaEnviar(comTres(7), filtros()).inteira).toBe(false)
+		expect(leadsParaEnviar(comTres(3), filtros(`corretor=${MARINA.id}`)).inteira).toBe(false)
+		expect(leadsParaEnviar(comTres(3), filtros('canal=SITE')).inteira).toBe(false)
+		expect(leadsParaEnviar(comTres(3), filtros('mes=2026-11')).inteira).toBe(true)
+	})
+
+	it('o lead que está com a distribuição automática vem com o responsável e o envio de verdade, uma vez só', () => {
+		const envio = {
+			situacao: 'AGUARDANDO',
+			corretor: 'Bruno Lima',
+			expiraEm: new Date('2026-12-17T12:03:00-03:00'),
+			distribuicao: { tentativa: 1, de: 3 },
+		} as const
+		const comADistribuicao = [
+			{ id: 'l9', nome: 'Davi Luz', responsavel: MARINA, envio },
+			{ id: 'l1', nome: 'Ana Souza', responsavel: null, envio },
+		]
+		const leads = leadsParaEnviar({ ...comTres(7), comADistribuicao }, filtros('canal=SITE'))
+		expect(leads.linhas).toEqual([
+			{ id: 'l3', cliente: 'Caio Reis', corretor: null, corretorId: null, podeEnviar: true },
+			{
+				id: 'l9',
+				cliente: 'Davi Luz',
+				corretor: 'Marina Souza',
+				corretorId: MARINA.id,
+				podeEnviar: true,
+				envio,
+			},
+			{ id: 'l1', cliente: 'Ana Souza', corretor: null, corretorId: null, podeEnviar: true, envio },
+		])
+	})
+
+	it('a API de antes não oferece envio', () => {
+		expect(leadsParaEnviar(lida, filtros())).toMatchObject({ linhas: [], paraEnviar: [], voce: null })
+		expect(naTela().colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)
 	})
 })

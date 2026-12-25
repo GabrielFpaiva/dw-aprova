@@ -7452,13 +7452,6 @@ html:has(.dwhub-fundo-escurecido) {
 	}
 }
 
-/* No celular, o cabeçalho da esteira se alinha ao resumo, que vai até a borda; o da Lista, às linhas dela, com recuo. */
-@media (max-width: 900px) {
-	.dwhub-cabecalho:has(> .dwhub-abas-de-leads):not(:has(> .dwhub-cabecalho-abaixo)) {
-		padding-inline: 0;
-	}
-}
-
 /* Esteira de leads (task 130.1; esboço aprovado na task, sem nó no pen) */
 .dwhub-esteira-resumo {
 	display: grid;
@@ -7708,4 +7701,104 @@ html:has(.dwhub-fundo-escurecido) {
 .dwhub-esteira-coluna:focus-visible,
 .dwhub-esteira-mais:focus-visible {
 	outline-offset: -2px;
+}
+
+/* A barra de etapas, a linha do filtro e o "Enviar ao corretor" são só do celular (task 130.2): acima, nem o leitor de tela os vê. */
+.dwhub-esteira-cartao > .dwhub-botao,
+.dwhub-esteira-etapas,
+.dwhub-esteira-filtro {
+	display: none;
+}
+
+/* Até 900 px, uma etapa por vez (esboço aprovado na task, sem nó no pen). */
+@media (max-width: 900px) {
+	/* só o cabeçalho da esteira: o da Lista tem o subtítulo; a folha de filtros aberta fica até fecharem (o aparelho gira) */
+	.dwhub-cabecalho:not(:has(> .dwhub-cabecalho-abaixo)) > .dwhub-abas-de-leads,
+	.dwhub-cabecalho:has(> .dwhub-abas-de-leads):not(:has(> .dwhub-cabecalho-abaixo))
+		> .dwhub-barra-de-filtros:not(:has(.dwhub-folha-de-filtros)),
+	.dwhub-esteira-resumo,
+	.dwhub-esteira-trilho,
+	.dwhub-esteira-coluna > h2,
+	.dwhub-esteira-coluna:not([data-escolhida]),
+	/* o "Limpar" da linha do filtro já está à vista */
+	.dwhub-esteira-ninguem > .dwhub-botao {
+		display: none;
+	}
+
+	.dwhub-esteira-filtro {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 var(--espaco-8);
+		background: var(--navy-soft);
+		border-radius: var(--radius-ctrl);
+		color: var(--navy);
+		font-size: var(--texto-2);
+		font-weight: 600;
+	}
+
+	.dwhub-esteira-filtro > .dwhub-link {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	/* rola até a borda da tela; o respiro em volta é o do anel de foco, que a rolagem cortaria */
+	.dwhub-esteira-etapas {
+		display: flex;
+		gap: var(--espaco-1);
+		padding: var(--espaco-1) var(--espaco-12);
+		margin: calc(-1 * var(--espaco-1)) calc(-1 * var(--espaco-12));
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.dwhub-esteira-etapas > * {
+		flex-shrink: 0;
+		min-height: 44px;
+		border-radius: 999px;
+	}
+
+	.dwhub-esteira-etapas > .dwhub-osso {
+		width: 104px;
+	}
+
+	.dwhub-esteira-etapas > button {
+		padding: 0 var(--espaco-8);
+		background: var(--surface);
+		border: 0;
+		color: var(--text-secondary);
+		font: inherit;
+		font-size: var(--texto-2);
+		font-weight: 700;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.dwhub-esteira-etapas > button[aria-current] {
+		background: var(--navy);
+		color: var(--surface);
+	}
+
+	.dwhub-esteira {
+		grid-template-columns: minmax(0, 1fr);
+		overflow-x: visible;
+	}
+
+	.dwhub-esteira-cartoes {
+		margin-top: var(--espaco-2);
+	}
+
+	.dwhub-esteira-cartao > .dwhub-botao {
+		display: flex;
+		margin-top: var(--espaco-4);
+	}
+
+	/* o esqueleto fica com a altura da linha "N leads no mês", sem o trilho e o título */
+	.dwhub-esteira-coluna > .dwhub-esqueleto-texto {
+		max-height: 20px;
+	}
+
+	.dwhub-esteira-mais {
+		min-height: 44px;
+	}
 }

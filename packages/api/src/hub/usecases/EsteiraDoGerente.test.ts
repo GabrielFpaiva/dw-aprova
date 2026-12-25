@@ -6,7 +6,7 @@ import { INSTANCE_REGISTRY } from '@hub/registry'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { metaDeVenda } from '@shared/db/drizzle/schema'
+import { envioDeLead, metaDeVenda } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -210,6 +210,53 @@ describe('hub · esteira do gerente', () => {
 		expect((await ler({ corretor: OUTRO_CORRETOR })).colunas.CORRETOR.agora).toBe(0)
 		expect((await ler({ canal: 'ORKUT' })).colunas.CORRETOR.agora).toBe(1)
 		expect(await erroDe(ler({ corretor: 'abc' }))).toBeInstanceOf(ZodError)
+	})
+
+	it('diz quem pode ser enviado, a quem, e quem é a gerente que pede', async () => {
+		await criarLeadDaCaptura({})
+
+		const saida = await ler()
+
+		expect(saida.colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(true)
+		expect(saida.paraEnviar.map(u => u.id).sort()).toEqual([CORRETOR_ID, OUTRO_CORRETOR].sort())
+		expect(saida.voce?.id).toBe(ADMIN_ID)
+	})
+
+	it('traz todo lead que está com a distribuição automática, com qualquer filtro, mês ou corte', async () => {
+		const enviar = async (enviadoPor: string | null, expiraEm: Date, corretorDoLead?: string) => {
+			const l = await criarLeadDaCaptura({ createdAt: dias(1), responsavelId: corretorDoLead })
+			await db.insert(envioDeLead).values({
+				id: randomUUID(),
+				leadId: l.id,
+				corretorId: OUTRO_CORRETOR,
+				enviadoPor,
+				enviadaEm: new Date(expiraEm.getTime() - 300_000),
+				expiraEm,
+			})
+			return l.id
+		}
+		const emTresMinutos = new Date(AGORA.getTime() + 180_000)
+		const presos = [await enviar(null, emTresMinutos, CORRETOR_ID)]
+		for (let i = 0; i < 4; i++) presos.push(await enviar(null, emTresMinutos))
+		await enviar(ADMIN_ID, emTresMinutos)
+		await enviar(null, AGORA)
+
+		const saida = await ler()
+
+		expect(saida.colunas.CORRETOR.cartoes).toHaveLength(3)
+		expect(saida.comADistribuicao.map(l => l.id).sort()).toEqual([...presos].sort())
+		expect(saida.comADistribuicao.find(l => l.id === presos[0])).toMatchObject({
+			responsavel: { id: CORRETOR_ID },
+			envio: {
+				situacao: 'AGUARDANDO',
+				corretor: 'Outro Corretor',
+				expiraEm: emTresMinutos,
+				distribuicao: { tentativa: 1, de: 3 },
+			},
+		})
+		const recortada = await ler({ corretor: CORRETOR_ID, canal: 'SITE', mes: '2026-08' })
+		expect(recortada.colunas.CORRETOR.agora).toBe(0)
+		expect(recortada.comADistribuicao).toHaveLength(5)
 	})
 
 	it('corretor recebe NAO_AUTORIZADO', async () => {

@@ -2,7 +2,7 @@ import { avisoPendente } from '@conducao/repositories'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { destinosDoForcarDoLead, podeEncerrarSemPossibilidade } from '@lead/entities'
 import { type EstadoLead, type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
-import { ACOES_DA_DISTRIBUICAO_NO_LEAD, REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
+import { ACOES_DA_DISTRIBUICAO_NO_LEAD } from '@lead/objects'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
@@ -10,7 +10,16 @@ import { db } from '@shared/db/drizzle'
 import { avisadosPelaGerente } from '@shared/notificacao/regras'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { type SQL, sql } from 'drizzle-orm'
-import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
+import {
+	DISTRIBUICAO_DO_ENVIO,
+	distribuicaoDoEnvio,
+	ENVIO_NA_LINHA,
+	envioAguardando,
+	LEAD_NA_FILA_DO_GERENTE,
+	type LinhaDaDistribuicao,
+	quemRecebeOLead,
+	ULTIMO_ENVIO_DO_LEAD,
+} from './envioDoLead'
 import {
 	type DesempenhoDoCorretorLido,
 	type DesempenhoDosCorretoresLido,
@@ -170,7 +179,7 @@ export async function leadsDoGerente(
 		? ULTIMO_ENVIO_DO_LEAD(agora)
 		: sql``
 
-	type Linha = {
+	type Linha = LinhaDaDistribuicao & {
 		id: string
 		cliente_id: string | null
 		cliente: string | null
@@ -185,9 +194,6 @@ export async function leadsDoGerente(
 		envio_corretor: string | null
 		envio_expira_em: string | null
 		envio_na_linha: boolean
-		envio_automatico: boolean | null
-		envio_tentativa: number | string | null
-		tentativas_da_distribuicao: number
 		telefone: string | null
 		triagem: TriagemDoLead | null
 		triagem_descricao: string | null
@@ -203,8 +209,7 @@ export async function leadsDoGerente(
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
 			${ENVIO_NA_LINHA(agora, responsavel)} as envio_na_linha,
-			envio.automatico as envio_automatico, envio.tentativa as envio_tentativa,
-			coalesce((select d.tentativas from distribuicao_de_leads d), ${REGRAS_DA_DISTRIBUICAO_PADRAO.tentativas}) as tentativas_da_distribuicao,
+			${DISTRIBUICAO_DO_ENVIO},
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
 			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
@@ -297,29 +302,7 @@ export async function leadsDoGerente(
 		order by u.nome, u.id
 	`)
 
-	/** A gerente que pede, quando ativa (task 118). */
-	const {
-		rows: [voce],
-	} = await db.execute<{ id: string; nome: string; email: string }>(sql`
-		select u.id, u.nome, u.email from usuario u
-		where u.id = ${gerenteId} and u.papel in (${sql.join(
-			GERENTE_NO_BANCO.map(p => sql`${p}`),
-			sql`, `,
-		)}) and u.ativo
-	`)
-
-	/**
-	 * Para quem o Gerente envia (task 63): o corretor ativo e a outra gerente ativa, o que o `EnviarLead` aceita (a
-	 * outra aceita no modo corretor, pendência `118-envio-a-outra-gerente`). A própria é o `voce`.
-	 */
-	const { rows: paraEnviar } = await db.execute<{ id: string; nome: string; email: string }>(sql`
-		select u.id, u.nome, u.email from usuario u
-		where u.ativo and u.id <> ${gerenteId} and (u.papel = 'CORRETOR' or u.papel in (${sql.join(
-			GERENTE_NO_BANCO.map(p => sql`${p}`),
-			sql`, `,
-		)}))
-		order by u.nome, u.id
-	`)
+	const { paraEnviar, voce } = await quemRecebeOLead(gerenteId)
 
 	/** Os envios de outra gerente esperando o aceite dela, o que vence primeiro antes: a A02 diz onde aceitar. */
 	const { rows: paraVoce } = await db.execute<{ expira_em: Date | string }>(sql`
@@ -393,9 +376,7 @@ export async function leadsDoGerente(
 							situacao: l.envio_situacao,
 							corretor: l.envio_corretor,
 							expiraEm: new Date(l.envio_expira_em),
-							distribuicao: l.envio_automatico
-								? { tentativa: Number(l.envio_tentativa), de: Number(l.tentativas_da_distribuicao) }
-								: null,
+							distribuicao: distribuicaoDoEnvio(l),
 						}
 					: null,
 			// o envio da distribuição não barra: a gerente tira o lead dela na hora (decisão de 22/12, review da #439)
@@ -420,8 +401,8 @@ export async function leadsDoGerente(
 				? { id: l.delegada_a_id, nome: l.delegada_a ?? 'Correspondente' }
 				: null,
 		})),
-		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
-		voce: voce ? { id: voce.id, nome: voce.nome, email: voce.email } : null,
+		paraEnviar,
+		voce,
 		enviosParaVoce: paraVoce.map(e => new Date(e.expira_em)),
 	}
 }

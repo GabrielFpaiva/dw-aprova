@@ -2,6 +2,7 @@
  * O quadro da esteira: conta, filtra, ordena e corta (spec
  * `2026-12-22-task-130-1-esteira-no-computador-design.md`, "Totais, filtro e ordem").
  */
+import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
 import { CLIENTE_SEM_NOME } from '@shared/notificacao/textos'
 import {
 	classificar,
@@ -48,6 +49,26 @@ export interface CartaoDaEsteira {
 	etapa: string | null
 	corretor: PessoaDaEquipe | null
 	origem: OrigemDoCartao
+	/**
+	 * O "Enviar ao corretor": o lead na fila da gerente e sem negociação viva, na Triagem ou, em Corretor, com a
+	 * distribuição automática. Exceção conhecida: o contrato assinado e não entregue também segura o lead, e aqui não
+	 * conta; o botão pode aparecer, e o `EnviarLead` recusa.
+	 */
+	podeEnviar: boolean
+}
+
+/** O lead que está com um corretor pela distribuição automática: a gerente o tira dela na hora (decisão de 22/12). */
+export interface LeadComADistribuicao {
+	id: string
+	nome: string
+	responsavel: PessoaDaEquipe | null
+	/** Como na A02 (`EnvioNaFilaDoGerente`). */
+	envio: {
+		situacao: 'AGUARDANDO'
+		corretor: string
+		expiraEm: Date
+		distribuicao: { tentativa: number; de: number }
+	}
 }
 
 export interface ColunaMontada {
@@ -76,8 +97,14 @@ export function montarEsteira(dados: {
 	quantos: Record<ColunaDaEsteira, number>
 	prazos: PrazosDaEsteira
 	agora: Date
-}): { colunas: Record<ColunaDaEsteira, ColunaMontada>; parados: number } {
+}): {
+	colunas: Record<ColunaDaEsteira, ColunaMontada>
+	parados: number
+	/** Todos, sem o filtro nem o corte dos cartões. */
+	comADistribuicao: LeadComADistribuicao[]
+} {
 	const { filtro, prazos, agora } = dados
+	const comADistribuicao: LeadComADistribuicao[] = []
 	const itens: Record<ColunaDaEsteira, Item[]> = {
 		TRIAGEM: [],
 		CORRETOR: [],
@@ -90,15 +117,31 @@ export function montarEsteira(dados: {
 	const doCorretor = (id: string | undefined) => !filtro.corretor || id === filtro.corretor
 
 	for (const { id, nome, origem, fatos } of dados.pessoas) {
+		const { lead, envio, responsavel } = fatos
+		const naFila = ESTADOS_NA_FILA_DO_GERENTE.some(e => e === lead?.estado) && !fatos.negociacao?.viva
+		const distribuicao = naFila && envio?.situacao === 'AGUARDANDO' ? envio.distribuicao : null
+		if (envio && distribuicao)
+			comADistribuicao.push({
+				id,
+				nome: nome ?? CLIENTE_SEM_NOME,
+				responsavel,
+				envio: {
+					situacao: 'AGUARDANDO',
+					corretor: envio.corretor.nome,
+					expiraEm: envio.expiraEm,
+					distribuicao,
+				},
+			})
 		if (!doCanal(origem)) continue
 		const posicao = classificar(fatos, prazos, agora)
 		if (!posicao) continue
 		const { coluna, venceEm, ...resto } = posicao
 		// Na Triagem, `corretor` é quem recusou: não é o dono.
-		const dono = resto.motivo === 'ESPERA_ACEITE' ? resto.corretor : fatos.responsavel
+		const dono = resto.motivo === 'ESPERA_ACEITE' ? resto.corretor : responsavel
 		if (!doCorretor(dono?.id)) continue
+		const podeEnviar = naFila && (coluna === 'TRIAGEM' || (coluna === 'CORRETOR' && distribuicao !== null))
 		itens[coluna].push({
-			cartao: { id, nome: nome ?? CLIENTE_SEM_NOME, origem, ...resto },
+			cartao: { id, nome: nome ?? CLIENTE_SEM_NOME, origem, ...resto, podeEnviar },
 			venceEm: resto.parado && venceEm ? venceEm.getTime() : Number.POSITIVE_INFINITY,
 			// Na Visita vale a distância até agora: a de amanhã antes da feita há três semanas.
 			ordem:
@@ -122,6 +165,7 @@ export function montarEsteira(dados: {
 				etapa: null,
 				corretor: vendedor,
 				origem,
+				podeEnviar: false,
 			},
 			venceEm: Number.POSITIVE_INFINITY,
 			ordem: -assinadoEm.getTime(),
@@ -144,5 +188,9 @@ export function montarEsteira(dados: {
 		ColunaDaEsteira,
 		ColunaMontada
 	>
-	return { colunas, parados: COLUNAS_DA_ESTEIRA.reduce((n, c) => n + colunas[c].parados, 0) }
+	return {
+		colunas,
+		parados: COLUNAS_DA_ESTEIRA.reduce((n, c) => n + colunas[c].parados, 0),
+		comADistribuicao,
+	}
 }

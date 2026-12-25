@@ -63,6 +63,8 @@ const cheia: EsteiraProps = {
 		},
 		canal: { escolhido: null, opcoes: ORIGENS_DA_FILA },
 	},
+	etapa: 'TRIAGEM',
+	filtroAtivo: false,
 	contratosNoMes: 8,
 	meta: 15,
 	parados: 14,
@@ -93,6 +95,7 @@ const cheia: EsteiraProps = {
 				cartao('Tiago Barbosa', 'VISITA_SEM_RESULTADO', 'PLANTAO_LOJA', 'Diego Barros', {
 					desde: ha(2 * DIA),
 					parado: true,
+					quando: '2026-12-14T10:00:00-03:00',
 				}),
 				cartao('Marcos Dias', 'VISITA_MARCADA', TOUR, 'Marina Souza', {
 					quando: '2026-12-18T10:00:00-03:00',
@@ -147,6 +150,7 @@ export const SemResultado: StoryObj<typeof Esteira> = {
 	args: {
 		...vazia,
 		meta: null,
+		filtroAtivo: true,
 		filtros: {
 			corretor: { ...cheia.filtros.corretor, escolhido: 'Paulo Nunes' },
 			canal: { ...cheia.filtros.canal, escolhido: 'FACEBOOK' },
@@ -189,6 +193,87 @@ export const NomesLongos: StoryObj<typeof Esteira> = {
 					...cheia.colunas.CREDITO.cartoes.slice(1),
 				],
 			},
+		},
+	},
+}
+
+/** 390 px: uma etapa por vez, escolhida na barra (task 130.2). */
+const celular: Partial<StoryObj<typeof Esteira>> = {
+	parameters: {
+		viewport: { options: { celular: { name: 'Celular', styles: { width: '390px', height: '844px' } } } },
+	},
+	globals: { viewport: { value: 'celular' } },
+}
+
+/** O cliente antigo sem lead na fila não tem o que enviar: o cartão dele fica sem o botão. */
+export const Celular: StoryObj<typeof Esteira> = {
+	...celular,
+	args: {
+		...cheia,
+		aoEnviar: () => {},
+		colunas: {
+			...cheia.colunas,
+			TRIAGEM: {
+				...cheia.colunas.TRIAGEM,
+				cartoes: cheia.colunas.TRIAGEM.cartoes.map((c, i) => ({ ...c, podeEnviar: i < 2 })),
+			},
+		},
+	},
+}
+
+/** Os dois esperam o aceite: a Kelly está com a distribuição automática e tem o botão; o Breno, a gerente enviou. */
+export const CelularCorretor: StoryObj<typeof Esteira> = {
+	...celular,
+	args: {
+		...cheia,
+		etapa: 'CORRETOR',
+		aoEnviar: () => {},
+		colunas: {
+			...cheia.colunas,
+			CORRETOR: {
+				...cheia.colunas.CORRETOR,
+				agora: 2,
+				cartoes: [
+					cartao('Kelly Fernandes', 'ESPERA_ACEITE', TOUR, 'Paulo Nunes', {
+						quando: ha(-3 * MIN),
+						podeEnviar: true,
+					}),
+					cartao('Breno Farias', 'ESPERA_ACEITE', FGTS, 'Camila Rocha', { quando: ha(-4 * MIN) }),
+				],
+			},
+		},
+	},
+}
+
+/** A visita que passou sem resultado, a realizada e a marcada: toda visita diz a data. */
+export const CelularVisita: StoryObj<typeof Esteira> = {
+	...celular,
+	args: {
+		...cheia,
+		etapa: 'VISITA',
+		colunas: {
+			...cheia.colunas,
+			VISITA: {
+				...cheia.colunas.VISITA,
+				cartoes: [
+					...cheia.colunas.VISITA.cartoes.slice(0, 1),
+					cartao('Lúcia Andrade', 'VISITOU', ALUGUEL, 'Paulo Nunes', { quando: '2026-12-15T16:30:00-03:00' }),
+					...cheia.colunas.VISITA.cartoes.slice(1, 2),
+				],
+			},
+		},
+	},
+}
+
+export const CelularComFiltro: StoryObj<typeof Esteira> = {
+	...celular,
+	args: {
+		...cheia,
+		filtroAtivo: true,
+		filtros: { ...cheia.filtros, canal: { ...cheia.filtros.canal, escolhido: 'INDICACAO' } },
+		colunas: {
+			...cheia.colunas,
+			TRIAGEM: { agora: 1, noMes: '9 leads no mês', cartoes: cheia.colunas.TRIAGEM.cartoes.slice(0, 1) },
 		},
 	},
 }

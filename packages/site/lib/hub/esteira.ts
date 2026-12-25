@@ -1,6 +1,6 @@
 import { rotuloDaOrigem } from './cadastroDeLead'
 import { mesDoInstante } from './desempenho'
-import { prazoRestante } from './envioDoLead'
+import { type CorretorParaEnviar, type EnvioNaLinha, prazoRestante, type VoceNoEnvio } from './envioDoLead'
 import { type ConsultaDaUrl, comFiltros, lerFiltro, lerId, type MudancaDeFiltros } from './filtrosNaUrl'
 import { diaMes, esperaDesde, hora } from './formatar'
 import { ORIGENS_DA_FILA, type OrigemNaFila } from './leadsDoGerente'
@@ -23,6 +23,11 @@ export interface EsteiraLida {
 	meta: number | null
 	parados: number
 	corretores: PessoaDaEquipe[]
+	/** Quem recebe lead (task 130.2) e a própria Gerente; a API de antes não manda. */
+	paraEnviar?: CorretorParaEnviar[]
+	voce?: VoceNoEnvio | null
+	/** Todo lead que está com a distribuição automática, à vista ou não; a API de antes não manda. */
+	comADistribuicao?: { id: string; nome: string; responsavel: PessoaDaEquipe | null; envio: EnvioNaLinha }[]
 	colunas: Record<
 		ColunaDaEsteira,
 		{
@@ -40,6 +45,8 @@ export interface EsteiraLida {
 				etapa: string | null
 				corretor: PessoaDaEquipe | null
 				origem: { canal: string | null; campanha: string | null; anuncio: string | null }
+				/** Aí o `id` é o do lead. Em Corretor, só o que está com a distribuição automática. */
+				podeEnviar?: boolean
 			}[]
 		}
 	>
@@ -115,6 +122,16 @@ export function lerFiltrosDaEsteira(
 	}
 }
 
+/** A etapa à vista no celular (task 130.2). Só da tela: não vai à API, que já manda as cinco colunas. */
+export function lerEtapa(consulta: { get(chave: string): string | null }): ColunaDaEsteira {
+	const naUrl = consulta.get('etapa')
+	return COLUNAS_DA_ESTEIRA.find(c => c.toLowerCase() === naUrl) ?? 'TRIAGEM'
+}
+
+export function mudancaDaEtapa(coluna: ColunaDaEsteira): MudancaDeFiltros {
+	return { etapa: coluna === 'TRIAGEM' ? null : coluna.toLowerCase() }
+}
+
 /** A leitura na API com o que a URL escolheu. */
 export function caminhoDaEsteira(f: FiltrosDaEsteira): string {
 	const quantos = COLUNAS_DA_ESTEIRA.map(c => [
@@ -127,6 +144,37 @@ export function caminhoDaEsteira(f: FiltrosDaEsteira): string {
 		canal: f.canal,
 		...Object.fromEntries(quantos),
 	})
+}
+
+/**
+ * O que o `useEnvioDoLead` lê da esteira: a Triagem, onde ninguém é responsável (o `corretor` do cartão é quem não
+ * aceitou), e os leads que estão com a distribuição automática.
+ */
+export function leadsParaEnviar(
+	lida: EsteiraLida,
+	{ corretor, canal }: Pick<FiltrosDaEsteira, 'corretor' | 'canal'>,
+) {
+	const { agora, cartoes } = lida.colunas.TRIAGEM
+	const comADistribuicao = lida.comADistribuicao ?? []
+	return {
+		linhas: [
+			...cartoes
+				.filter(c => c.podeEnviar && !comADistribuicao.some(l => l.id === c.id))
+				.map(c => ({ id: c.id, cliente: c.nome, corretor: null, corretorId: null, podeEnviar: true })),
+			...comADistribuicao.map(({ id, nome, responsavel, envio }) => ({
+				id,
+				cliente: nome,
+				corretor: responsavel?.nome ?? null,
+				corretorId: responsavel?.id ?? null,
+				podeEnviar: true,
+				envio,
+			})),
+		],
+		/** Cortada ou filtrada, a coluna não prova que o lead saiu da fila. */
+		inteira: cartoes.length >= agora && corretor === null && canal === null,
+		paraEnviar: lida.paraEnviar ?? [],
+		voce: lida.voce ?? null,
+	}
 }
 
 /** O link de antes da esteira, com filtro da A02: `/dwhub/leads` o manda para a Lista. */
@@ -153,13 +201,19 @@ const ETAPAS: Record<string, string> = {
 	CREDITO_NAO_APROVADO: 'Crédito não aprovado',
 }
 
-/** "Sexta, 18/12, às 10h", em Fortaleza. */
-function quandoEAVisita(inicio: Date): string {
+/** "sexta, 18/12", em Fortaleza. */
+function diaDaVisita(inicio: Date): string {
 	const semana = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'America/Fortaleza' })
 		.format(inicio)
 		.replace('-feira', '')
+	return `${semana}, ${diaMes(inicio)}`
+}
+
+/** "Sexta, 18/12, às 10h", em Fortaleza. */
+function quandoEAVisita(inicio: Date): string {
+	const dia = diaDaVisita(inicio)
 	const horas = hora(inicio).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')
-	return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${diaMes(inicio)}, às ${horas}`
+	return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, às ${horas}`
 }
 
 /** A linha de situação do cartão. O vencido sempre diz o atraso: a cor não é o único sinal. */
@@ -192,9 +246,11 @@ export function textoDoCartao(c: CartaoLido, agora: Date): string {
 		case 'VISITA_MARCADA':
 			return c.quando ? quandoEAVisita(new Date(c.quando)) : 'Em andamento'
 		case 'VISITA_SEM_RESULTADO':
-			return c.parado ? `Sem retorno ${espera}` : 'Falta o resultado da visita'
+			if (!c.quando) return c.parado ? `Sem retorno ${espera}` : 'Falta o resultado da visita'
+			return `${quandoEAVisita(new Date(c.quando))}. ${c.parado ? `Sem retorno ${espera}` : 'Falta o resultado'}`
 		case 'VISITOU':
-			return emContato('Visitou, falta negociar')
+			if (!c.quando) return emContato('Visitou, falta negociar')
+			return `Visitou ${diaDaVisita(new Date(c.quando))}. ${emContato('Falta negociar')}`
 		case 'FALTAM_DOCUMENTOS':
 			return emCredito(c.quantidade === 1 ? 'Falta 1 documento' : `Faltam ${c.quantidade} documentos`)
 		case 'PROCESSO':
@@ -228,6 +284,8 @@ export interface CartaoNaTela {
 	tipoDaOrigem: 'ANUNCIO' | 'INDICACAO' | 'PLANTAO_LOJA' | 'OUTRA'
 	/** O nome inteiro; a tela mostra as iniciais. */
 	corretor: string | null
+	/** O "Enviar ao corretor", que só a Triagem e Corretor mostram. */
+	podeEnviar: boolean
 }
 
 /** O `corretor` destes é quem não aceitou, e não o dono: o nome fica só na frase. */
@@ -255,5 +313,6 @@ export function cartaoNaTela(c: CartaoLido, agora: Date): CartaoNaTela {
 		origem,
 		tipoDaOrigem: !doCanal ? 'ANUNCIO' : canal === 'INDICACAO' || canal === 'PLANTAO_LOJA' ? canal : 'OUTRA',
 		corretor: SEM_DONO.includes(c.motivo) ? null : (c.corretor?.nome ?? null),
+		podeEnviar: c.podeEnviar ?? false,
 	}
 }

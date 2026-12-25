@@ -123,6 +123,34 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 	await expect(page.getByRole('menuitem', { name: /^(Enviar ao corretor|Redistribuir)$/ })).toHaveCount(0)
 })
 
+/** Review da #439: o envio da distribuição não barra o da gerente, e o diálogo diz o que ele causa. */
+test('o lead que está com um corretor pela distribuição automática abre o "Enviar lead" com o aviso', async ({
+	page,
+}) => {
+	await entrar(page, 'GERENTE')
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
+		json(
+			route,
+			fila({
+				...LEAD,
+				envio: {
+					situacao: 'AGUARDANDO',
+					corretor: 'Márcia Souza',
+					expiraEm: daquiA(5 * 60_000),
+					distribuicao: { tentativa: 1, de: 3 },
+				},
+			}),
+		),
+	)
+
+	await page.goto('/dwhub/leads/lista')
+	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
+
+	await expect(page.getByRole('dialog', { name: 'Enviar lead' })).toContainText(
+		'Este lead está com Márcia Souza pela distribuição automática.',
+	)
+})
+
 /** Task 118 (C-14): a gerente se escolhe como destino. A leitura traz `voce`; o envio a si vale na hora. */
 test('a gerente se escolhe em "Você (Nome)", o lead passa a ser dela na hora, sem "Aguardando"', async ({
 	page,

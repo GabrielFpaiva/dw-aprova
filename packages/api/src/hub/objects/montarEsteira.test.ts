@@ -173,6 +173,7 @@ describe('montarEsteira', () => {
 				enviadoEm: horas(1),
 				expiraEm: horas(-1),
 				fim: horas(-1),
+				distribuicao: null,
 			},
 		})
 		const deB = pessoa('de B', { responsavel: B, lead: lead(horas(1)) })
@@ -185,6 +186,7 @@ describe('montarEsteira', () => {
 				enviadoEm: horas(2),
 				expiraEm: horas(1),
 				fim: horas(1),
+				distribuicao: null,
 			},
 		})
 		const { colunas } = montar({
@@ -228,6 +230,7 @@ describe('montarEsteira', () => {
 				etapa: null,
 				corretor: null,
 				origem: META,
+				podeEnviar: true,
 			},
 		])
 		expect(colunas.CONTRATO.cartoes).toEqual([
@@ -242,8 +245,137 @@ describe('montarEsteira', () => {
 				etapa: null,
 				corretor: A,
 				origem: SEM_ORIGEM,
+				podeEnviar: false,
 			},
 		])
+	})
+
+	const pode = (p: PessoaLida) => {
+		const { colunas } = montar({ pessoas: [p] })
+		return Object.values(colunas).flatMap(c => c.cartoes)[0]?.podeEnviar
+	}
+
+	it('só a Triagem com lead na fila pode ser enviada', () => {
+		expect(pode(novo('novo'))).toBe(true)
+		expect(pode(pessoa('sem-lead'))).toBe(false)
+		expect(pode(novo('com-dono', horas(1), { fatos: fatos({ lead: lead(horas(1)), responsavel: A }) }))).toBe(
+			false,
+		)
+		const fora = { ...lead(horas(1)), estado: 'SEM_POSSIBILIDADE' } as const
+		const depoisDaRecusa = pessoa('fora', {
+			lead: fora,
+			negociacao: { viva: true, criadaEm: dias(5), movimentoEm: dias(4) },
+			processo: { etapa: 'CREDITO_NAO_APROVADO', movimentoEm: dias(4), encerradoEm: dias(4) },
+			visita: { estado: 'NAO_COMPARECEU', criadaEm: dias(3), inicioEm: dias(2), fimEm: dias(2) },
+		})
+		expect(montar({ pessoas: [depoisDaRecusa] }).colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)
+		// Lead na fila: quem segura é só a negociação viva.
+		const comNegociacao = { ...depoisDaRecusa, fatos: { ...depoisDaRecusa.fatos, lead: lead(horas(1)) } }
+		expect(montar({ pessoas: [comNegociacao] }).colunas.TRIAGEM.cartoes[0]?.podeEnviar).toBe(false)
+	})
+
+	it('o envio recusado ou expirado pode ser enviado de novo; o que espera o aceite, não', () => {
+		const com = (situacao: 'RECUSADO' | 'EXPIRADO' | 'AGUARDANDO') =>
+			pessoa(situacao, {
+				lead: lead(horas(3)),
+				envio: {
+					situacao,
+					corretor: B,
+					enviadoEm: horas(2),
+					expiraEm: horas(1),
+					fim: horas(1),
+					distribuicao: null,
+				},
+			})
+		expect(pode(com('RECUSADO'))).toBe(true)
+		expect(pode(com('EXPIRADO'))).toBe(true)
+		expect(pode(com('AGUARDANDO'))).toBe(false)
+		expect(montar({ pessoas: [com('AGUARDANDO')] }).comADistribuicao).toEqual([])
+	})
+
+	describe('com a distribuição automática', () => {
+		const envio = {
+			situacao: 'AGUARDANDO',
+			corretor: B,
+			enviadoEm: horas(0.02),
+			expiraEm: horas(-0.05),
+			fim: horas(-0.05),
+			distribuicao: { tentativa: 1, de: 3 },
+		} as const
+		const com = (mudancas: Partial<FatosDaPessoa> = {}, resto: Partial<PessoaLida> = {}, id = 'lead') =>
+			pessoa(id, { lead: lead(horas(3)), envio, ...mudancas }, resto)
+
+		it('o cartão em Corretor pode ser enviado, e o lead vem na lista com o responsável e a tentativa', () => {
+			const { colunas, comADistribuicao } = montar({
+				pessoas: [com({ responsavel: A }), com({}, { nome: null }, 'sem nome')],
+			})
+			expect(colunas.CORRETOR.cartoes.map(c => c.podeEnviar)).toEqual([true, true])
+			const doLead = {
+				situacao: 'AGUARDANDO',
+				corretor: 'Bruno',
+				expiraEm: horas(-0.05),
+				distribuicao: { tentativa: 1, de: 3 },
+			} as const
+			expect(comADistribuicao).toEqual([
+				{ id: 'lead', nome: 'lead', responsavel: A, envio: doLead },
+				{ id: 'sem nome', nome: 'Cliente sem nome', responsavel: null, envio: doLead },
+			])
+		})
+
+		it('o envio que já acabou não está com ela', () => {
+			for (const situacao of ['EXPIRADO', 'RECUSADO', 'ACEITO'] as const)
+				expect(montar({ pessoas: [com({ envio: { ...envio, situacao } })] }).comADistribuicao).toEqual([])
+		})
+
+		it('fora da fila, por negociação viva ou estado, nem botão nem lista', () => {
+			const foraDaFila = [
+				com({ negociacao: { viva: true, criadaEm: dias(2), movimentoEm: dias(1) } }),
+				com({ lead: { ...lead(horas(3)), estado: 'SEM_POSSIBILIDADE' } }),
+			]
+			for (const p of foraDaFila) {
+				expect(pode(p)).not.toBe(true)
+				expect(montar({ pessoas: [p] }).comADistribuicao).toEqual([])
+			}
+			// crédito recusado e visita desmarcada depois: em Corretor, com a negociação ainda viva
+			const emCorretor = com({
+				negociacao: { viva: true, criadaEm: dias(5), movimentoEm: dias(4) },
+				processo: { etapa: 'CREDITO_NAO_APROVADO', movimentoEm: dias(4), encerradoEm: dias(4) },
+				visita: { estado: 'NAO_COMPARECEU', criadaEm: dias(3), inicioEm: dias(2), fimEm: dias(2) },
+			})
+			const { colunas, comADistribuicao } = montar({ pessoas: [emCorretor] })
+			expect(colunas.CORRETOR.cartoes.map(c => c.podeEnviar)).toEqual([false])
+			expect(comADistribuicao).toEqual([])
+		})
+
+		it('com visita marcada, o cartão da Visita segue sem botão, e o lead está na lista', () => {
+			const visita = {
+				estado: 'AGENDADA',
+				criadaEm: dias(1),
+				inicioEm: horas(-24),
+				fimEm: horas(-25),
+			} as const
+			const { colunas, comADistribuicao } = montar({ pessoas: [com({ visita })] })
+			expect(colunas.VISITA.cartoes.map(c => c.podeEnviar)).toEqual([false])
+			expect(ids(comADistribuicao)).toEqual(['lead'])
+		})
+
+		it('o filtro e o corte dos cartões não mexem na lista', () => {
+			const pessoas = ['1', '2', '3', '4', '5'].map(id => com({}, {}, id))
+			const { colunas, comADistribuicao } = montar({
+				pessoas,
+				quantos: TRES,
+				filtro: { corretor: A.id, canal: 'META' },
+			})
+			expect(colunas.CORRETOR.agora).toBe(0)
+			expect(ids(comADistribuicao)).toEqual(['1', '2', '3', '4', '5'])
+			const cortada = montar({ pessoas, quantos: TRES })
+			expect(cortada.colunas.CORRETOR.cartoes).toHaveLength(3)
+			expect(cortada.comADistribuicao).toHaveLength(5)
+		})
+	})
+
+	it('o contrato não pode ser enviado', () => {
+		expect(montar({ contratos: [contrato('k')] }).colunas.CONTRATO.cartoes[0]?.podeEnviar).toBe(false)
 	})
 
 	it('sem nome vira "Cliente sem nome"', () => {

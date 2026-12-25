@@ -1,4 +1,7 @@
 import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
+import { REGRAS_DA_DISTRIBUICAO_PADRAO } from '@lead/objects'
+import { GERENTE_NO_BANCO } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 
@@ -79,6 +82,22 @@ export const ULTIMO_ENVIO_DO_LEAD = (agora: Date): SQL => sql`left join lateral 
 	limit 1
 ) envio on true`
 
+/** As colunas de `distribuicaoDoEnvio`, sobre o alias `envio` (`ULTIMO_ENVIO_DO_LEAD`). */
+export const DISTRIBUICAO_DO_ENVIO = sql`envio.automatico as envio_automatico, envio.tentativa as envio_tentativa,
+	coalesce((select d.tentativas from distribuicao_de_leads d), ${REGRAS_DA_DISTRIBUICAO_PADRAO.tentativas}) as tentativas_da_distribuicao`
+
+export type LinhaDaDistribuicao = {
+	envio_automatico: boolean | null
+	envio_tentativa: number | string | null
+	tentativas_da_distribuicao: number
+}
+
+/** "2 de 3", no envio da distribuição automática; nulo no da gerente. */
+export const distribuicaoDoEnvio = (l: LinhaDaDistribuicao) =>
+	l.envio_automatico
+		? { tentativa: Number(l.envio_tentativa), de: Number(l.tentativas_da_distribuicao) }
+		: null
+
 /**
  * O último envio (alias `envio`, `ULTIMO_ENVIO_DO_LEAD`) fica na linha da A02 enquanto ainda diz algo sobre
  * o lead de hoje (review da #189; antes, o "Rafael recusou" ficava para sempre). O aceito nunca (o
@@ -94,6 +113,39 @@ export const ENVIO_NA_LINHA = (agora: Date, responsavel: SQL): SQL => sql`(case
 	when envio.corretor_id = ${responsavel} then false
 	else ${agora.toISOString()}::timestamptz - envio.fim < make_interval(hours => ${ENVIO_RESPONDIDO_NA_LINHA_HORAS})
 end)`
+
+type Destinatario = { id: string; nome: string; email: string }
+
+/** Quem o "Enviar lead" oferece: a mesma resposta na A02 e na esteira. */
+export async function quemRecebeOLead(
+	gerenteId: string,
+): Promise<{ paraEnviar: Destinatario[]; voce: Destinatario | null }> {
+	/** A gerente que pede, quando ativa (task 118). */
+	const {
+		rows: [voce],
+	} = await db.execute<Destinatario>(sql`
+		select u.id, u.nome, u.email from usuario u
+		where u.id = ${gerenteId} and u.papel in (${sql.join(
+			GERENTE_NO_BANCO.map(p => sql`${p}`),
+			sql`, `,
+		)}) and u.ativo
+	`)
+
+	/**
+	 * Para quem o Gerente envia (task 63): o corretor ativo e a outra gerente ativa, o que o `EnviarLead` aceita (a
+	 * outra aceita no modo corretor, pendência `118-envio-a-outra-gerente`). A própria é o `voce`.
+	 */
+	const { rows: paraEnviar } = await db.execute<Destinatario>(sql`
+		select u.id, u.nome, u.email from usuario u
+		where u.ativo and u.id <> ${gerenteId} and (u.papel = 'CORRETOR' or u.papel in (${sql.join(
+			GERENTE_NO_BANCO.map(p => sql`${p}`),
+			sql`, `,
+		)}))
+		order by u.nome, u.id
+	`)
+
+	return { paraEnviar, voce: voce ?? null }
+}
 
 /**
  * Quem enviou, na B02, quando quem enviou foi a distribuição automática (08/12/2026; o nome é de 21/12): o envio dela não
