@@ -139,10 +139,12 @@ for (const largura of [1440, 390]) {
 		await page.goto('/dwhub/leads/duda')
 		await expect(espera(page)).toBeVisible()
 		await expect(page.getByRole('navigation', { name: 'Telas de leads' })).toBeVisible()
-		// o interruptor na linha do mês; o nome dele só aparece no computador
+		// no computador, o interruptor com nome na linha do mês; no celular, sem nome na linha das abas
 		const doMes = await page.getByRole('button', { name: /^Escolher o mês/ }).boundingBox()
+		const dasAbas = await page.getByRole('navigation', { name: 'Telas de leads' }).boundingBox()
 		const daChave = await page.locator('.dwhub-duda-chave').boundingBox()
-		expect(daChave?.y).toBeCloseTo(doMes?.y ?? Number.NaN, 0)
+		const vizinho = largura === 390 ? dasAbas : doMes
+		expect(daChave?.y).toBeCloseTo(vizinho?.y ?? Number.NaN, 0)
 		const nome = await page.locator('.dwhub-duda-chave-nome').boundingBox()
 		if (largura === 390) expect(nome?.width).toBeLessThanOrEqual(1)
 		else expect(nome?.width).toBeGreaterThan(20)

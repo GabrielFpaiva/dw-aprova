@@ -8089,13 +8089,21 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 @media (max-width: 900px) {
-	.dwhub-duda-controles {
+	/* o interruptor na linha das abas, e o mês embaixo */
+	.dwhub-cabecalho:has(> .dwhub-duda-controles) > .dwhub-cabecalho-copy {
 		flex: 1 1 100%;
-		flex-wrap: wrap;
+	}
+
+	.dwhub-duda-controles {
+		display: contents;
 	}
 
 	.dwhub-duda-chave {
 		position: relative;
+		margin-left: auto;
+		padding: 0;
+		background: none;
+		border: 0;
 	}
 
 	.dwhub-duda-chave-nome {
