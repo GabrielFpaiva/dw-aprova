@@ -21,7 +21,14 @@ describe('promptDaDuda', () => {
 	it('D-40: o post compartilhado é o anúncio, e ela fala do imóvel em vez de perguntar qual é', () => {
 		expect(regras).toContain('[publicação]')
 		expect(regras).toContain('Nunca diga que não consegue ver a publicação')
-		expect(regras).toContain('nunca responda com "me conta qual imóvel"')
+	})
+
+	it('sem saber o imóvel da publicação, a frase exata do Gabriel (28/12), sem a lista de empreendimentos', () => {
+		expect(regras).toContain(
+			'"Oi, tudo bem? Aqui é a Duda, da DW Imóveis. Vi a publicação que você enviou, mas não consegui identificar o imóvel. Você pode me dizer o nome do empreendimento ou me mandar o link do anúncio?"',
+		)
+		expect(regras).toContain('não liste os empreendimentos')
+		expect(regras).not.toContain('pergunte qual deles a pessoa viu')
 	})
 
 	it('D-13 e D-19: é a Duda, não diz que é robô nem pessoa, e a frase exata quando perguntam', () => {
