@@ -1,3 +1,4 @@
+export * from './ChaveDaDuda'
 export * from './ClaudeLlm'
 export * from './ConversaRepository'
 export * from './DrizzleConversaRepository'

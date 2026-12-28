@@ -23,6 +23,7 @@ export const TABELAS = [
 	'anuncio_da_meta',
 	'campanha_de_anuncio',
 	'leitura_da_meta',
+	'chave_da_duda',
 	'mensagem',
 	'conversa',
 	'follow_up',

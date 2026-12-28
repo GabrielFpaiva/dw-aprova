@@ -7496,18 +7496,18 @@ html:has(.dwhub-fundo-escurecido) {
 .dwhub-esteira {
 	--esteira-vao: var(--espaco-8);
 	/* quanto do limão cada coluna perde: 100% dividido pelos trechos antes do telhado */
-	--trilho-passo: 25%;
+	--trilho-passo: 20%;
 
 	display: grid;
-	grid-template-columns: repeat(5, minmax(220px, 1fr));
+	grid-template-columns: repeat(6, minmax(190px, 1fr));
 	gap: var(--esteira-vao);
 	overflow-x: auto;
 }
 
 .dwhub-esteira[data-com-trafego] {
-	--trilho-passo: 20%;
+	--trilho-passo: calc(100% / 6);
 
-	grid-template-columns: repeat(6, minmax(200px, 1fr));
+	grid-template-columns: repeat(7, minmax(190px, 1fr));
 }
 
 /* `relative`: o texto só do leitor de tela é absoluto, e sem isto alargaria a página fora da rolagem */
@@ -7542,6 +7542,10 @@ html:has(.dwhub-fundo-escurecido) {
 
 .dwhub-esteira-coluna:nth-child(5) > .dwhub-esteira-trilho {
 	--limao: calc(100% - 4 * var(--trilho-passo));
+}
+
+.dwhub-esteira-coluna:nth-child(6) > .dwhub-esteira-trilho {
+	--limao: calc(100% - 5 * var(--trilho-passo));
 }
 
 .dwhub-esteira-coluna:last-child > .dwhub-esteira-trilho {
@@ -7660,6 +7664,24 @@ html:has(.dwhub-fundo-escurecido) {
 	color: var(--green-dark);
 }
 
+/* As seis respostas que a Duda pergunta (task 130.5) */
+.dwhub-esteira-respostas {
+	display: flex;
+	gap: 4px;
+	margin-top: var(--espaco-4);
+}
+
+.dwhub-esteira-respostas > span {
+	flex: 1;
+	height: 5px;
+	background: var(--green-soft);
+	border-radius: 3px;
+}
+
+.dwhub-esteira-respostas > span[data-dada] {
+	background: var(--green);
+}
+
 .dwhub-esteira-rodape {
 	display: flex;
 	gap: var(--espaco-1);
@@ -7718,6 +7740,7 @@ html:has(.dwhub-fundo-escurecido) {
 
 /* A barra de etapas, a linha do filtro e o "Enviar ao corretor" são só do celular (task 130.2): acima, nem o leitor de tela os vê. */
 .dwhub-esteira-cartao > .dwhub-botao,
+.dwhub-esteira-ver-aba,
 .dwhub-esteira-etapas,
 .dwhub-esteira-filtro {
 	display: none;
@@ -7725,9 +7748,14 @@ html:has(.dwhub-fundo-escurecido) {
 
 /* Até 900 px, uma etapa por vez (esboço aprovado na task, sem nó no pen). */
 @media (max-width: 900px) {
-	/* só o cabeçalho da esteira: o da Lista tem o subtítulo; a folha de filtros aberta fica até fecharem (o aparelho gira) */
-	.dwhub-cabecalho:not(:has(> .dwhub-cabecalho-abaixo, > .dwhub-trafego-filtros)) > .dwhub-abas-de-leads,
-	.dwhub-cabecalho:has(> .dwhub-abas-de-leads):not(:has(> .dwhub-cabecalho-abaixo))
+	/* as quatro abas e o interruptor da Duda na mesma linha, desde 360 px */
+	.dwhub-abas-de-leads > a {
+		padding: 0 var(--espaco-1);
+	}
+
+	/* só o cabeçalho da esteira; a folha de filtros aberta fica até fecharem (o aparelho gira) */
+	.dwhub-cabecalho > .dwhub-abas-de-leads[data-ativa="esteira"],
+	.dwhub-cabecalho:has(> .dwhub-abas-de-leads[data-ativa="esteira"])
 		> .dwhub-barra-de-filtros:not(:has(.dwhub-folha-de-filtros)),
 	.dwhub-esteira-resumo,
 	.dwhub-esteira-trilho,
@@ -7814,6 +7842,308 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-esteira-mais {
 		min-height: 44px;
+	}
+
+	.dwhub-esteira-ver-aba {
+		display: flex;
+		align-items: center;
+		align-self: flex-start;
+		min-height: 44px;
+		padding: 0 4px;
+	}
+}
+
+/* A aba Duda (task 130.5; esboço aprovado na task, sem nó no pen) */
+.dwhub-duda-controles {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--espaco-4);
+}
+
+.dwhub-duda-chave {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	height: 48px;
+	padding: 0 var(--espaco-8);
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-ctrl);
+	font-size: var(--texto-3);
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.dwhub-duda-chave[data-desabilitado] {
+	color: var(--text-secondary);
+	cursor: not-allowed;
+}
+
+.dwhub-duda-numeros {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--espaco-8);
+	margin: 0;
+}
+
+.dwhub-duda-numeros > div {
+	padding: var(--espaco-8) var(--espaco-10);
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-duda-numeros dt,
+.dwhub-duda-numeros dd {
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+.dwhub-duda-numeros strong {
+	display: block;
+	color: var(--text-primary);
+	font-size: var(--texto-12);
+	font-weight: 800;
+	line-height: 1.3;
+}
+
+/* Os dois gráficos empilhados e a espera ao lado, na altura dos dois. */
+.dwhub-duda-quadro {
+	display: grid;
+	grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+	grid-template-rows: auto 1fr;
+	gap: var(--espaco-8);
+}
+
+.dwhub-duda-quadro > :last-child {
+	grid-row: 1 / span 2;
+	grid-column: 2;
+}
+
+.dwhub-duda-horas,
+.dwhub-duda-desfechos,
+.dwhub-duda-espera {
+	padding: var(--espaco-8) var(--espaco-10);
+}
+
+.dwhub-duda-quadro ul,
+.dwhub-duda-quadro ol {
+	margin: 0;
+	list-style: none;
+}
+
+.dwhub-duda-legenda {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2) var(--espaco-8);
+	justify-content: flex-end;
+	padding: 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+.dwhub-duda-legenda > li {
+	display: flex;
+	gap: var(--espaco-2);
+	align-items: center;
+}
+
+.dwhub-duda-legenda > li::before {
+	width: 10px;
+	height: 10px;
+	background: color-mix(in srgb, var(--navy) 30%, var(--surface));
+	border-radius: 3px;
+	content: "";
+}
+
+.dwhub-duda-legenda > li[data-fora]::before {
+	background: var(--green);
+}
+
+.dwhub-duda-grafico {
+	display: flex;
+	gap: var(--espaco-4);
+	/* o rótulo da hora fica fora da área das colunas */
+	padding: var(--espaco-8) 0 26px;
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+}
+
+/* cada marca centrada na linha dela */
+.dwhub-duda-eixo {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	height: 160px;
+	text-align: right;
+	line-height: 0;
+}
+
+.dwhub-duda-grafico > ol {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	height: 160px;
+	padding: 0;
+	background: repeating-linear-gradient(to bottom, var(--border-soft) 0 1px, transparent 1px calc(100% / 3));
+	border-bottom: 1px solid var(--border);
+}
+
+.dwhub-duda-grafico li {
+	position: relative;
+	display: flex;
+	flex: 1;
+	align-items: flex-end;
+	justify-content: center;
+	min-width: 0;
+}
+
+.dwhub-duda-coluna {
+	width: 64%;
+	background: color-mix(in srgb, var(--navy) 30%, var(--surface));
+	border-radius: 4px 4px 0 0;
+}
+
+.dwhub-duda-coluna[data-fora] {
+	background: var(--green);
+}
+
+.dwhub-duda-hora {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.dwhub-duda-desfechos {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-5);
+	font-size: var(--texto-3);
+}
+
+.dwhub-duda-desfechos > li {
+	display: grid;
+	grid-template-columns: 160px minmax(0, 1fr);
+	align-items: center;
+}
+
+/* o número fica depois da barra: a maior deixa o lugar dele */
+.dwhub-duda-trilho {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding-right: 48px;
+}
+
+.dwhub-duda-barra {
+	flex-shrink: 0;
+	height: 18px;
+	background: var(--green);
+	border-radius: 0 4px 4px 0;
+}
+
+.dwhub-duda-espera {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-8);
+	padding-top: 0;
+}
+
+.dwhub-duda-espera > ul {
+	padding: 0;
+}
+
+.dwhub-duda-espera li {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--espaco-5) 0;
+	border-bottom: 1px solid var(--border-soft);
+}
+
+.dwhub-duda-espera li > :first-child {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.dwhub-duda-espera h3 {
+	font-size: var(--texto-3);
+	font-weight: 700;
+}
+
+.dwhub-duda-espera p,
+.dwhub-duda-espera-lado {
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+.dwhub-duda-espera-lado {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--espaco-4);
+	align-items: center;
+}
+
+.dwhub-duda-aviso {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+@media (max-width: 1100px) {
+	.dwhub-duda-quadro {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: none;
+	}
+
+	/* quem espera vem antes dos gráficos: é o que pede ação */
+	.dwhub-duda-quadro > :last-child {
+		grid-row: 1;
+		grid-column: 1;
+	}
+}
+
+@media (max-width: 900px) {
+	/* o interruptor na linha das abas, e o mês embaixo */
+	.dwhub-cabecalho:has(> .dwhub-duda-controles) > .dwhub-cabecalho-copy {
+		flex: 1 1 100%;
+	}
+
+	.dwhub-duda-controles {
+		display: contents;
+	}
+
+	.dwhub-duda-chave {
+		position: relative;
+		margin-left: auto;
+		padding: 0;
+		background: none;
+		border: 0;
+	}
+
+	.dwhub-duda-chave-nome {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.dwhub-duda-numeros {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.dwhub-duda-espera .dwhub-botao {
+		min-height: 44px;
+	}
+
+	.dwhub-duda-desfechos > li {
+		grid-template-columns: 1fr;
+		gap: var(--espaco-1);
 	}
 }
 

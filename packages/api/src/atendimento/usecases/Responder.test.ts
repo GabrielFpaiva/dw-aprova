@@ -25,10 +25,10 @@ import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
-import { lead, mensagem } from '@shared/db/drizzle/schema'
+import { chaveDaDuda, lead, mensagem, notificacao } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
-import { eventosDe, TABELAS, TestBed } from '@test/support'
+import { ADMIN_ID, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { criarEmpreendimento } from '@test/support/hub'
 import { asc } from 'drizzle-orm'
@@ -626,7 +626,83 @@ describe('Responder', () => {
 		})
 	})
 
+	describe('quem espera a equipe (130.5)', () => {
+		const pedirUmaPessoa = async (motivo = 'Quis negociar o valor da entrada') => {
+			const conversaId = await pessoaEscreve('dá pra baixar a entrada?')
+			llm.roteiro(
+				{ ferramentas: [{ nome: 'chamar_pessoa', entrada: { motivo } }] },
+				{ texto: 'Chamei alguém da equipe.' },
+			)
+			await usecase.execute({ conversaId })
+		}
+
+		it('guarda a hora e a frase da Duda, que não vai à auditoria nem ao aviso', async () => {
+			await semearEquipeCompleta()
+			await pedirUmaPessoa()
+			const lida = await conversa()
+			expect(lida?.chamadoMotivo).toBe('Quis negociar o valor da entrada')
+			expect(lida?.chamadoEm).toEqual(lida?.comPessoaDesde ?? null)
+			const avisos = await db.select().from(notificacao)
+			expect(avisos.map(a => a.tipo)).toContain('CONVERSA_PARA_A_EQUIPE')
+			expect(avisos.map(a => a.destinatarioId)).toContain(ADMIN_ID)
+			expect(JSON.stringify([avisos, await eventosDe('responder')])).not.toContain('negociar')
+		})
+
+		it('a rodada sem passagem não avisa as gerentes', async () => {
+			await semearEquipeCompleta()
+			await usecase.execute({ conversaId: await pessoaEscreve() })
+			expect(await db.select().from(notificacao)).toEqual([])
+		})
+
+		it('a falha da IA também espera, com um motivo que a gerente entende', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ falha: 'sem_credito' })
+			await usecase.execute({ conversaId })
+			expect((await conversa())?.chamadoMotivo).toBe('A Duda não conseguiu responder')
+		})
+
+		it('a equipe responde no Direct, e a pessoa sai da espera', async () => {
+			await pedirUmaPessoa()
+			await equipeEscreve()
+			expect((await conversa())?.chamadoEm).toBeNull()
+		})
+	})
+
+	describe('o perfil do Instagram (130.5)', () => {
+		it('guarda o nome e o @ depois da resposta, uma vez', async () => {
+			const conversaId = await pessoaEscreve()
+			await usecase.execute({ conversaId })
+			expect((await conversa())?.perfilUsername).toBe('carla.m')
+			messenger.perfilDoGraph = { nome: 'Outra', username: 'outra' }
+			await pessoaEscreve('e aí?')
+			await usecase.execute({ conversaId })
+			expect((await conversa())?.perfilUsername).toBe('carla.m')
+		})
+
+		it('sem perfil da Meta, a rodada segue', async () => {
+			messenger.perfilDoGraph = null
+			const conversaId = await pessoaEscreve()
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 1 })
+			expect((await conversa())?.perfilUsername).toBeNull()
+		})
+	})
+
 	describe('quando não responde', () => {
+		it('a chave da gerente desligada: não chama a IA (130.5)', async () => {
+			const conversaId = await pessoaEscreve()
+			await db.insert(chaveDaDuda).values({ id: 1, ligada: false })
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(llm.pedidos).toEqual([])
+		})
+
+		it('a chave desligada enquanto a IA pensa: a resposta não sai (130.5)', async () => {
+			const conversaId = await pessoaEscreve()
+			llm.roteiro({ texto: 'Oi!', antes: () => db.insert(chaveDaDuda).values({ id: 1, ligada: false }) })
+			expect(await usecase.execute({ conversaId })).toEqual({ enviadas: 0 })
+			expect(messenger.enviadas).toEqual([])
+			expect(await ultimoEvento()).toMatchObject({ resultado: 'desistiu' })
+		})
+
 		it('chave desligada: não chama a IA', async () => {
 			const conversaId = await pessoaEscreve()
 			delete process.env.ATENDIMENTO_LIGADO

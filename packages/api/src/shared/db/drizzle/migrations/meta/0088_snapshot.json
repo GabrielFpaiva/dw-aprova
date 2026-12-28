@@ -1,5 +1,5 @@
 {
-  "id": "dca9553d-f94d-4bdf-9de5-4aacf78c8330",
+  "id": "72ff7c4a-17df-4414-8339-58521f73b1c6",
   "prevId": "96ca808a-d412-4113-80f3-f334e6485910",
   "version": "7",
   "dialect": "postgresql",
@@ -172,6 +172,64 @@
       },
       "isRLSEnabled": true
     },
+    "public.chave_da_duda": {
+      "name": "chave_da_duda",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "ligada": {
+          "name": "ligada",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "atualizada_em": {
+          "name": "atualizada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizada_por": {
+          "name": "atualizada_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "chave_da_duda_atualizada_por_usuario_id_fk": {
+          "name": "chave_da_duda_atualizada_por_usuario_id_fk",
+          "tableFrom": "chave_da_duda",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "atualizada_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chave_da_duda_linha_unica": {
+          "name": "chave_da_duda_linha_unica",
+          "value": "\"chave_da_duda\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.conversa": {
       "name": "conversa",
       "schema": "",
@@ -270,6 +328,30 @@
         "lead_id": {
           "name": "lead_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chamado_em": {
+          "name": "chamado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chamado_motivo": {
+          "name": "chamado_motivo",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_nome": {
+          "name": "perfil_nome",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "perfil_username": {
+          "name": "perfil_username",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false
         },
@@ -6709,187 +6791,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.anuncio_da_meta": {
-      "name": "anuncio_da_meta",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(32)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "campanha_id": {
-          "name": "campanha_id",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "anuncio_da_meta_campanha_id_campanha_de_anuncio_id_fk": {
-          "name": "anuncio_da_meta_campanha_id_campanha_de_anuncio_id_fk",
-          "tableFrom": "anuncio_da_meta",
-          "tableTo": "campanha_de_anuncio",
-          "columnsFrom": [
-            "campanha_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.campanha_de_anuncio": {
-      "name": "campanha_de_anuncio",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(32)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "nome": {
-          "name": "nome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "no_ar": {
-          "name": "no_ar",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "imagem": {
-          "name": "imagem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.gasto_diario": {
-      "name": "gasto_diario",
-      "schema": "",
-      "columns": {
-        "campanha_id": {
-          "name": "campanha_id",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dia": {
-          "name": "dia",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "centavos": {
-          "name": "centavos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "gasto_diario_dia_idx": {
-          "name": "gasto_diario_dia_idx",
-          "columns": [
-            {
-              "expression": "dia",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gasto_diario_campanha_id_campanha_de_anuncio_id_fk": {
-          "name": "gasto_diario_campanha_id_campanha_de_anuncio_id_fk",
-          "tableFrom": "gasto_diario",
-          "tableTo": "campanha_de_anuncio",
-          "columnsFrom": [
-            "campanha_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "gasto_diario_campanha_id_dia_pk": {
-          "name": "gasto_diario_campanha_id_dia_pk",
-          "columns": [
-            "campanha_id",
-            "dia"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "gasto_diario_nao_negativo": {
-          "name": "gasto_diario_nao_negativo",
-          "value": "\"gasto_diario\".\"centavos\" >= 0"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.leitura_da_meta": {
-      "name": "leitura_da_meta",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "em": {
-          "name": "em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "leitura_da_meta_linha_unica": {
-          "name": "leitura_da_meta_linha_unica",
-          "value": "\"leitura_da_meta\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.usuario": {
       "name": "usuario",
       "schema": "",
@@ -7764,7 +7665,8 @@
         "ACAO_DA_GERENTE",
         "LEAD_SEM_CONTATO",
         "LEAD_DEVOLVIDO",
-        "DISTRIBUICAO_PAUSADA"
+        "DISTRIBUICAO_PAUSADA",
+        "CONVERSA_PARA_A_EQUIPE"
       ]
     },
     "public.estado_solicitacao": {

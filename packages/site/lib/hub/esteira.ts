@@ -8,7 +8,7 @@ import { custoNaTela, nomeDaCampanha } from './trafego'
 
 /** A esteira de leads da Gerente (task 130.1): o que a tela deriva de `GET /hub/gerente/esteira` e da URL. */
 
-export const COLUNAS_DA_ESTEIRA = ['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'] as const
+export const COLUNAS_DA_ESTEIRA = ['DUDA', 'TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'] as const
 export type ColunaDaEsteira = (typeof COLUNAS_DA_ESTEIRA)[number]
 /** As colunas de pessoas e a das campanhas (task 130.6), que nem toda leitura traz. */
 export type EtapaDaEsteira = 'TRAFEGO' | ColunaDaEsteira
@@ -18,6 +18,32 @@ interface PessoaDaEquipe {
 	nome: string
 }
 
+interface ColunaLida {
+	agora: number
+	noMes: number
+	parados: number
+	cartoes: {
+		id: string
+		nome: string
+		motivo: string
+		desde: string
+		parado: boolean
+		quando: string | null
+		quantidade: number | null
+		etapa: string | null
+		corretor: PessoaDaEquipe | null
+		origem: {
+			canal: string | null
+			campanha: string | null
+			anuncio: string | null
+			/** O nome na Meta da campanha ligada (task 130.6); a API de antes não manda. */
+			nomeDaCampanha?: string | null
+		}
+		/** Aí o `id` é o do lead. Em Corretor, só o que está com a distribuição automática. */
+		podeEnviar?: boolean
+	}[]
+}
+
 /** `EsteiraDoGerenteOutputSchema`, na API. As datas ficam em texto: `reviverDatas` não pega `agora`, `desde` nem `quando`. */
 export interface EsteiraLida {
 	agora: string
@@ -25,6 +51,8 @@ export interface EsteiraLida {
 	contratosNoMes: number
 	meta: number | null
 	parados: number
+	/** A primeira resposta da Duda no mês, em segundos (task 130.5); a API de antes não manda. */
+	dudaRespondeEm?: number | null
 	corretores: PessoaDaEquipe[]
 	/** As campanhas no ar (task 130.6), em centavos. Nulo sem leitura da Meta ou com filtro; a API de antes não manda. */
 	trafego?: {
@@ -45,34 +73,8 @@ export interface EsteiraLida {
 	voce?: VoceNoEnvio | null
 	/** Todo lead que está com a distribuição automática, à vista ou não; a API de antes não manda. */
 	comADistribuicao?: { id: string; nome: string; responsavel: PessoaDaEquipe | null; envio: EnvioNaLinha }[]
-	colunas: Record<
-		ColunaDaEsteira,
-		{
-			agora: number
-			noMes: number
-			parados: number
-			cartoes: {
-				id: string
-				nome: string
-				motivo: string
-				desde: string
-				parado: boolean
-				quando: string | null
-				quantidade: number | null
-				etapa: string | null
-				corretor: PessoaDaEquipe | null
-				origem: {
-					canal: string | null
-					campanha: string | null
-					anuncio: string | null
-					/** O nome na Meta da campanha ligada (task 130.6); a API de antes não manda. */
-					nomeDaCampanha?: string | null
-				}
-				/** Aí o `id` é o do lead. Em Corretor, só o que está com a distribuição automática. */
-				podeEnviar?: boolean
-			}[]
-		}
-	>
+	/** `DUDA` pode faltar: a API de antes não a manda (task 130.5). */
+	colunas: Record<Exclude<ColunaDaEsteira, 'DUDA'>, ColunaLida> & { DUDA?: ColunaLida }
 }
 export type CartaoLido = EsteiraLida['colunas']['TRIAGEM']['cartoes'][number]
 
@@ -86,6 +88,7 @@ export interface FiltrosDaEsteira {
 
 /** O nome da quantidade na URL e na API; `corretor` já é o filtro. */
 const CHAVE_DOS_CARTOES: Record<ColunaDaEsteira, string> = {
+	DUDA: 'duda',
 	TRIAGEM: 'triagem',
 	CORRETOR: 'corretores',
 	VISITA: 'visita',
@@ -104,12 +107,13 @@ export function abrirMais(coluna: ColunaDaEsteira, { quantos }: FiltrosDaEsteira
 	}
 }
 
-/** Trocar o mês ou o filtro volta as cinco colunas ao começo. */
+/** Trocar o mês ou o filtro volta as colunas ao começo. */
 export const COLUNAS_FECHADAS: MudancaDeFiltros = Object.fromEntries(
 	COLUNAS_DA_ESTEIRA.map(c => [CHAVE_DOS_CARTOES[c], null]),
 )
 
 const NO_MES: Record<ColunaDaEsteira, readonly [string, string]> = {
+	DUDA: ['conversa', 'conversas'],
 	TRIAGEM: ['lead', 'leads'],
 	CORRETOR: ['lead', 'leads'],
 	VISITA: ['visita', 'visitas'],
@@ -145,7 +149,7 @@ export function lerFiltrosDaEsteira(
 	}
 }
 
-/** A etapa à vista no celular (task 130.2). Só da tela: não vai à API, que já manda as cinco colunas. */
+/** A etapa à vista no celular (task 130.2). Só da tela: não vai à API, que já manda todas. */
 export function lerEtapa(
 	consulta: { get(chave: string): string | null },
 	comTrafego = false,
@@ -284,6 +288,12 @@ export function textoDoCartao(c: CartaoLido, agora: Date): string {
 			return emCredito(c.etapa ? (ETAPAS[c.etapa] ?? 'Em andamento') : 'Falta abrir o processo')
 		case 'RETOMOU':
 			return emCredito('Retomou, falta nova análise')
+		case 'PEDIU_PESSOA':
+			return 'Pediu uma pessoa'
+		case 'FALTA_O_WHATSAPP':
+			return 'Falta o WhatsApp'
+		case 'CONVERSANDO':
+			return 'Conversando'
 		case 'ASSINOU':
 			return `Assinou em ${diaMes(desde)}`
 		default:
@@ -335,14 +345,21 @@ export interface CartaoNaTela {
 	nome: string
 	situacao: string
 	tom?: TomDoCartao
+	/** De onde veio; na coluna Duda, quando a pessoa escreveu ou pediu alguém. */
 	origem: string
 	/** Escolhe o ícone. */
-	tipoDaOrigem: 'ANUNCIO' | 'INDICACAO' | 'PLANTAO_LOJA' | 'OUTRA'
+	tipoDaOrigem: 'CONVERSA' | 'ANUNCIO' | 'INDICACAO' | 'PLANTAO_LOJA' | 'OUTRA'
 	/** O nome inteiro; a tela mostra as iniciais. */
 	corretor: string | null
 	/** O "Enviar ao corretor", que só a Triagem e Corretor mostram. */
 	podeEnviar: boolean
+	/** As respostas que a pessoa já deu à Duda, de `RESPOSTAS_DA_DUDA`. */
+	respostas?: number
 }
+
+/** Renda, FGTS, carteira, restrição, nome e WhatsApp. */
+export const RESPOSTAS_DA_DUDA = 6
+const MOTIVOS_DA_DUDA = ['PEDIU_PESSOA', 'FALTA_O_WHATSAPP', 'CONVERSANDO']
 
 /** O `corretor` destes é quem não aceitou, e não o dono: o nome fica só na frase. */
 const SEM_DONO = ['ENVIO_RECUSADO', 'ENVIO_EXPIRADO']
@@ -351,13 +368,27 @@ const ETAPAS_QUE_ESPERAM = ['SIMULACAO', 'AGUARDANDO_ASSINATURA', 'INCONFORME']
 function tomDoCartao({ parado, motivo, etapa }: CartaoLido): TomDoCartao | undefined {
 	if (parado) return 'danger'
 	if (motivo === 'ASSINOU') return 'green'
-	if (motivo === 'ESPERA_ACEITE' || motivo === 'FALTAM_DOCUMENTOS') return 'warn'
+	if (motivo === 'ESPERA_ACEITE' || motivo === 'PEDIU_PESSOA' || motivo === 'FALTAM_DOCUMENTOS') return 'warn'
 	if (motivo !== 'PROCESSO' || !etapa) return undefined
 	if (etapa === 'CONFORME') return 'green'
 	return ETAPAS_QUE_ESPERAM.includes(etapa) ? 'warn' : undefined
 }
 
 export function cartaoNaTela(c: CartaoLido, agora: Date): CartaoNaTela {
+	if (MOTIVOS_DA_DUDA.includes(c.motivo)) {
+		const espera = esperaDesde(new Date(c.desde), agora)
+		return {
+			id: c.id,
+			nome: c.nome,
+			situacao: textoDoCartao(c, agora),
+			tom: tomDoCartao(c),
+			origem: espera === 'agora' && c.motivo !== 'PEDIU_PESSOA' ? 'respondendo agora' : espera,
+			tipoDaOrigem: 'CONVERSA',
+			corretor: null,
+			podeEnviar: false,
+			respostas: c.quantidade ?? 0,
+		}
+	}
 	const { canal } = c.origem
 	const origem = origemDoCartao(c.origem)
 	const doCanal = origem === origemDoCartao({ canal, campanha: null, anuncio: null })

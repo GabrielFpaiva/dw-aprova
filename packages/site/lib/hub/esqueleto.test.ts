@@ -21,8 +21,9 @@ describe('hub · a forma do esqueleto de cada tela', () => {
 		}
 	})
 
-	it('nenhuma tela desenha 4 indicadores: o Hub não tem tela com 4', () => {
-		for (const desenho of Object.values(ESQUELETO_DA_TELA)) expect([0, 3]).toContain(desenho.indicadores)
+	it('só a aba Duda desenha 4 indicadores (task 130.5)', () => {
+		for (const [tela, desenho] of Object.entries(ESQUELETO_DA_TELA))
+			expect(tela === 'DUDA' ? [4] : [0, 3]).toContain(desenho.indicadores)
 	})
 
 	it('as listas do percurso são cabeçalho, abas e tabela', () => {
@@ -126,11 +127,11 @@ describe('hub · o esqueleto das quatro listas sem o painel interno (125-D3)', (
 	})
 })
 
-/** Task 130.1: o esqueleto da esteira tem a faixa do resumo e as cinco colunas, sem um segundo título. */
+/** Task 130.1: o esqueleto da esteira tem a faixa do resumo e as seis colunas, sem um segundo título. */
 it('hub · o esqueleto da esteira tem a forma do quadro', () => {
 	const html = renderToStaticMarkup(createElement(Esqueleto, { forma: ESQUELETO_DA_TELA.ESTEIRA }))
 	expect(html.match(/dwhub-esteira-resumo/g)).toHaveLength(1)
-	expect(html.match(/dwhub-esteira-coluna/g)).toHaveLength(5)
+	expect(html.match(/dwhub-esteira-coluna/g)).toHaveLength(6)
 	// no celular, a escolhida é a única à vista
 	expect(html.match(/data-escolhida/g)).toHaveLength(1)
 	expect(html).not.toContain('dwhub-cabecalho')

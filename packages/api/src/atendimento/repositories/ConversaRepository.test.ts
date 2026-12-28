@@ -84,6 +84,16 @@ describe('ConversaRepository', () => {
 		expect((await repository.findById(conversa.id.value))?.estado).toBe(EstadoConversa.COM_PESSOA)
 	})
 
+	it('salva e lê de volta o chamado e o perfil', async () => {
+		const conversa = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: '1784' })
+		conversa.chamouPessoa(T, { motivo: 'Perguntou de um imóvel usado' })
+		conversa.guardarPerfil({ nome: 'Carla Mendes', username: 'carla.m' })
+		await repository.save(conversa)
+		const lida = await repository.findById(conversa.id.value)
+		expect(lida?.props()).toEqual(conversa.props())
+		expect(lida?.chamadoMotivo).toBe('Perguntou de um imóvel usado')
+	})
+
 	it('save de novo atualiza o estado', async () => {
 		const conversa = Conversa.abrir({ canal: Canal.INSTAGRAM, contato: '1784' })
 		await repository.save(conversa)

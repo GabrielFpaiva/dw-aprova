@@ -593,6 +593,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   (`bloqueio`). Procure as recusas do usecase (`throw new BaseError`) e confira que cada uma tem o espelho na leitura,
   nas telas irmãs (C02, A06). *Segunda revisão da #441.*
 
+- **Lista de trabalho presa ao sinal das métricas.** A leitura da aba Duda partia de "a Duda respondeu ao menos uma vez", que
+  serve para contar conversas, e a lista de quem espera a equipe saía dela: o envio que a Meta recusa apaga a mensagem, o
+  chamado fica, e a pessoa sumia da lista com a gerente avisada. Quem espera alguém é lido pelo próprio chamado; o critério
+  dos números não decide quem aparece. *Codex na #448, `conversasDaDuda`.*
+- **Chave que liga e desliga, conferida só pelo valor de agora.** A retomada ao subir a API respondia a mensagem escrita com
+  a chave desligada, se ela já tivesse sido religada. Toda rotina que olha para trás confere desde quando a chave está
+  ligada, e gravar o mesmo valor não mexe nessa hora. *Codex na #448, `Atendente.retomar` e `ligadaDesde`.*
+
 ### 3. Estado assíncrono na tela
 
 - **Releitura que falha dentro do catch deixa o diálogo bloqueado.** A recusa terminal do DELETE

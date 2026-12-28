@@ -330,6 +330,8 @@ describe('titular · a contagem de seções da cópia', () => {
 		fgts: null,
 		restricaoNoNome: null,
 		interesse: null,
+		perfil: null,
+		motivoDoChamado: null,
 		mensagens: [],
 	}
 	const umFollowUp: DadosDoTitular['followUps'][number] = {

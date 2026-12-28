@@ -14,6 +14,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/gerente/desempenho', leituras.DesempenhoDosCorretores)
 	// Task 130.1: a esteira de leads.
 	rota.get('/hub/gerente/esteira', leituras.EsteiraDoGerente)
+	// Task 130.5: a aba Duda. As ações dela são do `atendimento`.
+	rota.get('/hub/gerente/duda', leituras.DudaDoGerente)
 	// Task 59: os caminhos de antes de `DONO` virar `GERENTE`, só pelo deploy em que a Vercel e o Render
 	// sobem em momentos diferentes (o site velho contra a API nova). Saem na PR seguinte.
 	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralGerente)

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { Mensagem } from '@atendimento/entities'
 import { AutorMensagem } from '@atendimento/enums'
-import { MockMensagemRepository } from '@atendimento/repositories'
+import { MockChaveDaDuda, MockMensagemRepository } from '@atendimento/repositories'
 import type { Responder } from '@atendimento/usecases'
 import { Atendente } from './Atendente'
 
@@ -44,7 +44,7 @@ describe('Atendente', () => {
 
 	it('mensagens seguidas da mesma conversa viram uma rodada só, depois da espera', async () => {
 		const { rodadas, responder } = responderFalso()
-		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository())
+		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository(), new MockChaveDaDuda())
 
 		atendente.agendar('a')
 		await dormir(10)
@@ -58,7 +58,7 @@ describe('Atendente', () => {
 
 	it('conversas diferentes rodam cada uma a sua, em paralelo', async () => {
 		const { rodadas, responder } = responderFalso({ demora: 40 })
-		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository())
+		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository(), new MockChaveDaDuda())
 
 		atendente.agendar('a')
 		atendente.agendar('b')
@@ -71,7 +71,7 @@ describe('Atendente', () => {
 
 	it('mensagem nova durante a rodada: outra rodada depois, nunca duas ao mesmo tempo', async () => {
 		const { rodadas, responder } = responderFalso({ demora: 60 })
-		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository())
+		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository(), new MockChaveDaDuda())
 
 		atendente.agendar('a')
 		await dormir(45)
@@ -85,7 +85,7 @@ describe('Atendente', () => {
 
 	it('a rodada que falha vai ao log sem conteúdo e não trava a próxima', async () => {
 		const { rodadas, responder } = responderFalso({ falhaEm: 'a' })
-		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository())
+		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository(), new MockChaveDaDuda())
 
 		atendente.agendar('a')
 		await atendente.ocioso()
@@ -101,7 +101,7 @@ describe('Atendente', () => {
 		const responder = {
 			execute: async () => (++rodadas === 1 ? { enviadas: 1, responderDeNovo: true } : { enviadas: 1 }),
 		} as unknown as Responder
-		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository())
+		const atendente = new AtendenteDeTeste(responder, new MockMensagemRepository(), new MockChaveDaDuda())
 
 		atendente.agendar('a')
 		await atendente.ocioso()
@@ -120,11 +120,29 @@ describe('Atendente', () => {
 		await escreve(antiga, AutorMensagem.PESSOA, 2 * UMA_HORA)
 		await escreve(respondida, AutorMensagem.PESSOA, 10 * 60_000)
 		await escreve(respondida, AutorMensagem.BOT, 9 * 60_000)
-		const atendente = new AtendenteDeTeste(responder, mensagens)
+		const atendente = new AtendenteDeTeste(responder, mensagens, new MockChaveDaDuda())
 
 		expect(await atendente.retomar()).toBe(1)
 		await atendente.ocioso()
 
 		expect(rodadas.map(r => r.conversaId)).toEqual([recente])
+	})
+
+	it('religada há pouco, a retomada só olha o que chegou depois disso', async () => {
+		const chave = new MockChaveDaDuda()
+		const mensagens = new MockMensagemRepository()
+		const lidas = spyOn(mensagens, 'aguardandoResposta').mockResolvedValue([])
+		const { responder } = responderFalso()
+		const atendente = new AtendenteDeTeste(responder, mensagens, chave)
+		const religada = new Date(Date.now() - 5 * 60_000)
+
+		chave.desde = religada
+		await atendente.retomar()
+		expect(lidas.mock.calls[0]?.[0]).toEqual(religada)
+
+		// religada antes da janela de uma hora, vale a janela
+		chave.desde = new Date(Date.now() - 48 * 60 * 60_000)
+		await atendente.retomar()
+		expect(lidas.mock.calls[1]?.[0].getTime()).toBeGreaterThan(Date.now() - 61 * 60_000)
 	})
 })

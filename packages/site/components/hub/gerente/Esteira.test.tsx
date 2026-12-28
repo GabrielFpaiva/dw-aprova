@@ -23,8 +23,9 @@ const texto = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g
 
 /** Task 130.1: a esteira de leads da Gerente. */
 describe('hub · esteira de leads', () => {
-	it('mostra as cinco colunas com o número e o total do mês', () => {
+	it('mostra as seis colunas com o número e o total do mês', () => {
 		expect(colunas(html).map(c => texto(c.match(/<h2[\s\S]*?<\/p>/)?.[0] ?? '').trim())).toEqual([
+			'Duda 9 142 conversas no mês',
 			'Triagem 7 148 leads no mês',
 			'Corretor 18 110 leads no mês',
 			'Visita 11 47 visitas no mês',
@@ -33,19 +34,27 @@ describe('hub · esteira de leads', () => {
 		])
 	})
 
-	it('a barra tem as cinco etapas com o número, e só a escolhida é a atual', () => {
+	it('a barra tem as seis etapas com o número, e só a escolhida é a atual', () => {
 		const barra = desenhar({ etapa: 'VISITA' }).match(
 			/<nav[^>]*aria-label="Etapa à vista"[\s\S]*?<\/nav>/,
 		)?.[0]
 		const botoes = (barra ?? '').match(/<button[\s\S]*?<\/button>/g) ?? []
 		expect(botoes.map(b => texto(b).trim())).toEqual([
+			'Duda 9',
 			'Triagem 7',
 			'Corretor 18',
 			'Visita 11',
 			'Crédito 14',
 			'Contrato 8',
 		])
-		expect(botoes.map(b => b.includes('aria-current="true"'))).toEqual([false, false, true, false, false])
+		expect(botoes.map(b => b.includes('aria-current="true"'))).toEqual([
+			false,
+			false,
+			false,
+			true,
+			false,
+			false,
+		])
 	})
 
 	it('só a coluna da etapa escolhida é marcada', () => {
@@ -64,7 +73,7 @@ describe('hub · esteira de leads', () => {
 			aoTrocar: coluna => pedidas.push(coluna),
 		})
 		for (const botao of elementos(arvore).filter(e => e.type === 'button')) clicar(botao)
-		expect(pedidas).toEqual(['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
+		expect(pedidas).toEqual(['DUDA', 'TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
 	})
 
 	it('sem leitura não há barra, mas o filtro ativo se limpa também na falha', () => {
@@ -91,7 +100,7 @@ describe('hub · esteira de leads', () => {
 	})
 
 	it('o cartão não é link nem botão', () => {
-		expect(cartoes(html)).toHaveLength(15)
+		expect(cartoes(html)).toHaveLength(18)
 		for (const cartao of cartoes(html)) expect(cartao).not.toMatch(/<a |<button|tabindex|role="button"/)
 	})
 
@@ -143,13 +152,13 @@ describe('hub · esteira de leads', () => {
 
 	it('as iniciais do corretor têm o nome inteiro', () => {
 		expect(html).toMatch(/role="img" aria-label="Corretor: Marina Souza"[^>]*>[\s\S]*?MS/)
-		expect(cartoes(colunas(html)[0] as string).join('')).not.toContain('Corretor:')
+		expect(cartoes(colunas(html)[1] as string).join('')).not.toContain('Corretor:')
 	})
 
 	it('"mais 4" aparece com 7 pessoas e 3 cartões, e some com a coluna inteira', () => {
-		expect(texto(colunas(html)[0] as string)).toContain('mais 4')
+		expect(texto(colunas(html)[1] as string)).toContain('mais 4')
 		const inteira = { ...props.colunas, TRIAGEM: { ...props.colunas.TRIAGEM, agora: 3 } }
-		expect(texto(colunas(desenhar({ colunas: inteira }))[0] as string)).not.toMatch(/mais \d/)
+		expect(texto(colunas(desenhar({ colunas: inteira }))[1] as string)).not.toMatch(/mais \d/)
 	})
 
 	it('clicar em "mais N" pede mais daquela coluna', () => {
@@ -162,7 +171,7 @@ describe('hub · esteira de leads', () => {
 			)
 			clicar(elementos(daColuna.arvore).find(e => e.type === 'button'))
 		}
-		expect(pedidas).toEqual(['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
+		expect(pedidas).toEqual(['DUDA', 'TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'])
 	})
 
 	it('só o "mais N" que abre o resto da coluna leva o foco a ela', () => {
@@ -196,7 +205,7 @@ describe('hub · esteira de leads', () => {
 
 	it('coluna vazia diz "Ninguém aqui agora"', () => {
 		const vazia = renderToStaticMarkup(<Esteira {...(Vazia.args as Props)} />)
-		expect(vazia.match(/Ninguém aqui agora/g)).toHaveLength(5)
+		expect(vazia.match(/Ninguém aqui agora/g)).toHaveLength(6)
 		expect(vazia).not.toContain('Limpar filtros')
 	})
 
@@ -205,6 +214,24 @@ describe('hub · esteira de leads', () => {
 		expect(filtrada).toContain('Limpar filtros')
 		expect(filtrada).not.toContain('Ninguém aqui agora')
 		expect(html).not.toContain('Limpar filtros')
+	})
+
+	it('a coluna Duda mostra as respostas, quando a pessoa escreveu e o caminho da aba (130.5)', () => {
+		const duda = colunas(html)[0] as string
+		expect(cartoes(duda).map(c => texto(c).trim())).toEqual([
+			'Edson Ramos Pediu uma pessoa há 11 min',
+			'Larissa Gomes Conversando respondendo agora',
+			'Wellington Souza Falta o WhatsApp há 4 min',
+		])
+		expect(cartoes(duda).map(c => c.match(/data-dada/g)?.length)).toEqual([3, 2, 5])
+		expect(duda).toContain('aria-label="5 de 6 respostas"')
+		expect(cartoes(duda)[0]).toContain('data-tom="warn"')
+		expect(duda).toContain('href="/dwhub/leads/duda"')
+	})
+
+	it('o resumo diz em quanto tempo a Duda responde, e um traço sem resposta no mês', () => {
+		expect(texto(html)).toContain('Duda responde em 41 s')
+		expect(texto(desenhar({ dudaRespondeEm: null }))).toContain('Duda responde em —')
 	})
 
 	it('sem meta, o resumo não mostra "meta de"', () => {
@@ -217,10 +244,10 @@ describe('hub · esteira de leads', () => {
 		expect(desenhar({ parados: 0 })).not.toContain('data-urgente')
 	})
 
-	it('as abas mostram as três telas, com a atual marcada', () => {
+	it('as abas mostram as quatro telas, com a atual marcada', () => {
 		const abas = renderToStaticMarkup(<AbasDeLeads ativa="lista" />)
 		const links = [...abas.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)]
-		expect(links.map(l => l[2])).toEqual(['Esteira', 'Lista', 'Tráfego'])
+		expect(links.map(l => l[2])).toEqual(['Esteira', 'Lista', 'Tráfego', 'Duda'])
 		expect(links[0]?.[1]).toContain('href="/dwhub/leads"')
 		expect(links[0]?.[1]).not.toContain('aria-current')
 		expect(links[1]?.[1]).toContain('href="/dwhub/leads/lista"')
@@ -229,7 +256,7 @@ describe('hub · esteira de leads', () => {
 	})
 })
 
-/** Task 130.6: as campanhas antes da Triagem. */
+/** Task 130.6: as campanhas antes da Duda. */
 describe('hub · a coluna Tráfego', () => {
 	const comTrafego = ComTrafego.args as Props
 	const comEle = renderToStaticMarkup(<Esteira {...comTrafego} />)
@@ -240,20 +267,20 @@ describe('hub · a coluna Tráfego', () => {
 	})
 
 	it('vem primeiro, com as campanhas no ar, e a etapa escolhida continua a Triagem', () => {
-		const [primeira, segunda] = colunas(comEle)
-		expect(colunas(comEle)).toHaveLength(6)
+		const [primeira, , triagem] = colunas(comEle)
+		expect(colunas(comEle)).toHaveLength(7)
 		expect(texto(primeira as string)).toContain('Tráfego 3 R$ 2.480 no mês')
 		expect(texto(primeira as string)).toContain(
 			'Use seu FGTS na entrada R$ 1.120, 66 leads R$ 16,97 por lead',
 		)
 		expect(primeira).not.toMatch(/data-escolhida|<a |<button/)
-		expect(segunda).toMatch(/^<section[^>]*data-escolhida/)
+		expect(triagem).toMatch(/^<section[^>]*data-escolhida/)
 	})
 
 	it('o resumo ganha os dois números', () => {
 		const resumo = texto(comEle.match(/<dl[\s\S]*?<\/dl>/)?.[0] ?? '')
 		expect(resumo.trim()).toStartWith(
-			'Investido em anúncios R$ 2.480 Custo por lead R$ 19,08 Contratos no mês',
+			'Investido em anúncios R$ 2.480 Custo por lead R$ 19,08 Duda responde em 41 s',
 		)
 	})
 

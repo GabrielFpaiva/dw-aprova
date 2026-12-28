@@ -2,7 +2,7 @@ import { WHATSAPP } from '@/lib/conteudo'
 import { MESES_DE_GUARDA } from '../../../api/src/atendimento/objects/guarda'
 
 /** Mudou o texto, muda a versão e a data no fim da página. Sem aceite: ninguém assina esta página, ao contrário dos termos. */
-export const PRIVACIDADE_VIGENTE = '2026-12.6'
+export const PRIVACIDADE_VIGENTE = '2026-12.7'
 
 /** D-34: só o canal. Se um dia houver nome, ele entra na linha do contato, abaixo da empresa. */
 const CONTATO_DE_PRIVACIDADE = 'suporte@dwimoveisjp.com.br'
@@ -68,7 +68,11 @@ export function Privacidade() {
 					Se você mandar foto, áudio ou vídeo, guardamos só a informação de que mandou. O arquivo não é
 					copiado para o sistema da DW.
 				</li>
-				<li>O número que o Instagram usa para identificar a sua conta na conversa com a DW.</li>
+				<li>
+					O número que o Instagram usa para identificar a sua conta na conversa com a DW, e o nome e o @ do
+					seu perfil.
+				</li>
+				<li>Se a Duda chamar uma pessoa da equipe, o motivo, em poucas palavras.</li>
 				<li>O anúncio que trouxe você, se você veio por um.</li>
 				<li>
 					O que você contar sobre a compra: a renda da família, se tem carteira assinada, se tem FGTS, se tem
@@ -113,7 +117,8 @@ export function Privacidade() {
 					A equipe da DW. Quando a Duda passa você a um corretor, ou à equipe depois de você dar o nome e o
 					WhatsApp, a equipe recebe o seu nome, o seu WhatsApp, o anúncio e um resumo do que você contou.
 					Quando ela chama uma pessoa da equipe, o responsável pelo atendimento recebe um e-mail com o seu
-					nome e o seu perfil no Instagram.
+					nome e o seu perfil no Instagram, e as gerentes veem no sistema da DW o seu nome, o seu @ e o
+					motivo.
 				</li>
 				<li>A Meta, dona do Instagram, por onde as mensagens passam.</li>
 				<li>
@@ -177,8 +182,8 @@ export function Privacidade() {
 			</p>
 			<p>
 				A cópia traz o cadastro que a equipe usa, com o resumo do que você contou, e a conversa ligada a ele:
-				as mensagens que ainda estão guardadas, o que a Duda anotou, o anúncio e o número da sua conta no
-				Instagram. No arquivo, os emojis aparecem como [emoji].
+				as mensagens que ainda estão guardadas, o que a Duda anotou, o anúncio, o número da sua conta no
+				Instagram e o nome e o @ do seu perfil. No arquivo, os emojis aparecem como [emoji].
 			</p>
 			<p>
 				{/* o `GUARDA_DA_COPIA_DIAS` da API: o enum importa aliases que o site não resolve, e o teste confere o número */}
@@ -203,7 +208,7 @@ export function Privacidade() {
 				equipe diz o que mais ficou e por quê. As mensagens que estão no Instagram seguem as regras da Meta.
 			</p>
 
-			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 19 de dezembro de 2026</p>
+			<p className="termos-versao">Versão {PRIVACIDADE_VIGENTE}, de 28 de dezembro de 2026</p>
 		</article>
 	)
 }

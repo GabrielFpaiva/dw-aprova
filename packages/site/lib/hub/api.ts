@@ -418,6 +418,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/gerente\/esteira(\?.*)?$/,
 	// a aba Tráfego (task 130.6): o lead de anúncio chega a toda hora
 	/^\/hub\/gerente\/trafego(\?.*)?$/,
+	// a aba Duda (task 130.5): quem espera a equipe chega pelo Direct
+	/^\/hub\/gerente\/duda(\?.*)?$/,
 	// a B02 (task 63): o envio do Gerente chega com 5 minutos para aceitar, e não pode esperar um F5
 	/^\/hub\/corretor\/leads(\?.*)?$/,
 	// o selo da distribuição automática (21/12): a pausa automática e a da gerente chegam sem F5

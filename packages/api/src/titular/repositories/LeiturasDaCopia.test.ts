@@ -919,6 +919,10 @@ describe('LeiturasDaCopia · a conversa com a Duda (D-33)', () => {
 				interesse: '2 quartos em Mangabeira',
 				anuncioId: '120210',
 				anuncioTitulo: 'Mangabeira 2 quartos',
+				perfilNome: 'Carla',
+				perfilUsername: 'carla.m',
+				chamadoEm: new Date('2026-11-03T12:00:00Z'),
+				chamadoMotivo: 'Quis negociar o valor da entrada',
 			},
 		)
 		// a segunda começou depois: sai depois
@@ -943,13 +947,21 @@ describe('LeiturasDaCopia · a conversa com a Duda (D-33)', () => {
 				fgts: false,
 				restricaoNoNome: false,
 				interesse: '2 quartos em Mangabeira',
+				perfil: 'Carla (@carla.m)',
+				motivoDoChamado: 'Quis negociar o valor da entrada',
 				mensagens: [
 					{ autor: 'PESSOA', texto: 'quero um apê', em: new Date('2026-11-01T12:00:00Z') },
 					{ autor: 'BOT', texto: 'Qual a renda da família?', em: new Date('2026-11-02T12:00:00Z') },
 					{ autor: 'EQUIPE', texto: 'Oi, sou o corretor', em: new Date('2026-11-03T12:00:00Z') },
 				],
 			},
-			expect.objectContaining({ canal: 'WHATSAPP', contato: 'igsid-carla-whats', anuncio: null, fgts: null }),
+			expect.objectContaining({
+				canal: 'WHATSAPP',
+				contato: 'igsid-carla-whats',
+				anuncio: null,
+				fgts: null,
+				perfil: null,
+			}),
 		])
 		const texto = JSON.stringify(dados)
 		for (const interno of ['mid-carla', 'eco-carla']) expect(texto).not.toContain(interno)

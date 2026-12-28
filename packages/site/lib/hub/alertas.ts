@@ -26,6 +26,7 @@ export const TIPOS_DA_G04 = [
 	'LEAD_SEM_CONTATO',
 	'LEAD_DEVOLVIDO',
 	'DISTRIBUICAO_PAUSADA',
+	'CONVERSA_PARA_A_EQUIPE',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -117,6 +118,11 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Saída da distribuição',
 		detalhe: 'Você deixou de responder leads seguidos e saiu da distribuição; sempre na hora',
 	},
+	/** Task 130.5, fora do pen. */
+	CONVERSA_PARA_A_EQUIPE: {
+		titulo: 'Alguém espera resposta no Direct',
+		detalhe: 'A Duda passou a conversa para a equipe; sempre na hora',
+	},
 }
 
 /**
@@ -138,6 +144,8 @@ const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	LEAD_SEM_CONTATO: ['CORRETOR', 'GERENTE'],
 	LEAD_DEVOLVIDO: ['GERENTE'],
 	DISTRIBUICAO_PAUSADA: ['CORRETOR'],
+	// a Duda passou a conversa (task 130.5): todas as gerentes
+	CONVERSA_PARA_A_EQUIPE: ['GERENTE'],
 }
 
 /**

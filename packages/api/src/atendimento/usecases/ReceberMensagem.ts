@@ -1,8 +1,7 @@
 import { Conversa, Mensagem } from '@atendimento/entities'
 import { AutorMensagem, Canal } from '@atendimento/enums'
-import { dudaAtende } from '@atendimento/ligado'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConversaRepository, MensagemRepository } from '@atendimento/repositories'
+import { ChaveDaDuda, ConversaRepository, MensagemRepository } from '@atendimento/repositories'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -50,6 +49,7 @@ export class ReceberMensagem extends Handler<
 	constructor(
 		private readonly conversas: ConversaRepository,
 		private readonly mensagens: MensagemRepository,
+		private readonly chave: ChaveDaDuda,
 	) {
 		super()
 	}
@@ -70,7 +70,11 @@ export class ReceberMensagem extends Handler<
 			})
 			return {
 				conversaId: conversa.id.value,
-				responder: nova && autor === AutorMensagem.PESSOA && conversa.botFala && dudaAtende(conversa),
+				responder:
+					nova &&
+					autor === AutorMensagem.PESSOA &&
+					conversa.botFala &&
+					(await this.chave.atende(conversa, tx)),
 			}
 		})
 	}

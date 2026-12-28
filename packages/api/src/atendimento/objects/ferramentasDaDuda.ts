@@ -66,7 +66,13 @@ export const FERRAMENTAS_DA_DUDA: Anthropic.Beta.BetaTool[] = [
 	ferramenta(
 		'chamar_pessoa',
 		'Passa a conversa para alguém da equipe da DW, que responde por aqui. Depois disso você não responde mais.',
-		{ motivo: { type: 'string', description: 'por que, numa frase, para a equipe' } },
+		{
+			motivo: {
+				type: 'string',
+				description:
+					'por que, para a equipe, em até 8 palavras, no passado e sem o nome da pessoa: "Pediu para falar com uma pessoa", "Quis negociar o valor da entrada", "Perguntou de um imóvel usado"',
+			},
+		},
 	),
 	ferramenta('sem_interesse', 'A pessoa disse com clareza que não tem interesse. Encerra a conversa.'),
 ]

@@ -67,6 +67,7 @@ function esteira(url: URL) {
 				}
 			: null,
 		colunas: {
+			DUDA: VAZIA,
 			TRIAGEM: VAZIA,
 			CORRETOR: VAZIA,
 			VISITA: VAZIA,
@@ -183,8 +184,8 @@ test('a 390 px, a esteira abre na Triagem, e Tráfego é a primeira etapa', asyn
 	await entrar(page, 'GERENTE')
 	await page.goto('/dwhub/leads')
 	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' }).getByRole('button')
-	await expect(etapas).toHaveCount(6)
-	await expect(etapas.nth(1)).toHaveAttribute('aria-current', 'true')
+	await expect(etapas).toHaveCount(7)
+	await expect(etapas.nth(2)).toHaveAttribute('aria-current', 'true')
 
 	await etapas.first().click()
 	await expect(page.getByText('R$ 16,97 por lead')).toBeVisible()

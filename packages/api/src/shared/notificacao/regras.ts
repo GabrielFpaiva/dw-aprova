@@ -1011,6 +1011,20 @@ const distribuicaoPausada: Regra = async evento => {
 	}
 }
 
+/**
+ * A Duda passou uma conversa do Direct para a equipe (task 130.5, decisão do Gabriel em 27/12): todas as gerentes. Sem o
+ * nome e sem o motivo, que são da pessoa e ficam só na conversa: a notificação sobrevive à eliminação dela.
+ */
+const conversaParaAEquipe: Regra = async (evento, _autor, tx) => {
+	if (!(evento.dados as { passagem?: unknown }).passagem) return null
+	return {
+		tipo: 'CONVERSA_PARA_A_EQUIPE',
+		titulo: 'Alguém espera resposta no Direct',
+		descricao: 'A Duda passou a conversa para a equipe. Veja quem é na aba Duda e responda no Instagram',
+		destinatarios: await gerentesAtivos(tx),
+	}
+}
+
 /** A cobrança do primeiro contato, ao corretor que aceitou o lead da distribuição. */
 const primeiroContatoCobrado: Regra = async (evento, _autor, tx) => {
 	const { corretorId, minutos } = evento.dados as { corretorId: string; minutos: number }
@@ -1444,6 +1458,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	enviar_lead: leadEnviado,
 	enviar_lead_pela_distribuicao: leadEnviadoPelaDistribuicao,
 	devolver_lead_a_gerente: leadDevolvido,
+	responder: conversaParaAEquipe,
 	cobrar_primeiro_contato: primeiroContatoCobrado,
 	avisar_gerente_sem_contato: gerenteAvisadaSemContato,
 	pausar_por_falta_de_resposta: distribuicaoPausada,

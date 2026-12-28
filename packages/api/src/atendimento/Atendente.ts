@@ -1,5 +1,5 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { MensagemRepository } from '@atendimento/repositories'
+import { ChaveDaDuda, MensagemRepository } from '@atendimento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Responder } from '@atendimento/usecases'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
@@ -29,6 +29,7 @@ export class Atendente {
 	constructor(
 		private readonly responder: Responder,
 		private readonly mensagens: MensagemRepository,
+		private readonly chave: ChaveDaDuda,
 	) {}
 
 	/** Responde a conversa depois da espera; outra mensagem antes do fim dela recomeça a conta. */
@@ -49,9 +50,13 @@ export class Atendente {
 		)
 	}
 
-	/** Agenda quem escreveu na última hora e ficou sem resposta. O `Responder` decide se fala. */
+	/**
+	 * Agenda quem escreveu na última hora e ficou sem resposta. O `Responder` decide se fala. O que chegou com a chave da
+	 * gerente desligada fica de fora: religada, a Duda responde só à próxima mensagem (Codex na #448).
+	 */
 	async retomar(): Promise<number> {
-		const desde = new Date(Date.now() - JANELA_DE_RETOMADA_MS)
+		const religada = (await this.chave.ligadaDesde())?.getTime() ?? 0
+		const desde = new Date(Math.max(Date.now() - JANELA_DE_RETOMADA_MS, religada))
 		const conversas = await this.mensagens.aguardandoResposta(desde)
 		for (const conversaId of conversas) this.agendar(conversaId)
 		return conversas.length

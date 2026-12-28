@@ -10,8 +10,8 @@ export interface DesenhoDoEsqueleto {
 	forma: FormaDaTela
 	/** O que abre a tela: título e subtítulo, o cabeçalho de entidade (avatar e nome) ou a capa de 180; `nenhum` com o cabeçalho de verdade à vista. */
 	topo: 'cabecalho' | 'entidade' | 'capa' | 'nenhum'
-	/** A fileira de indicadores. O Hub só tem fileiras de 3 (anexo B, item 58). */
-	indicadores: 0 | 3
+	/** A fileira de indicadores: de 3 (anexo B, item 58), e a de 4 da aba Duda (task 130.5). */
+	indicadores: 0 | 3 | 4
 	abas: boolean
 	/** O conteúdo da coluna principal. */
 	principal: 'tabela' | 'linhas' | 'grade' | 'campos' | 'folha' | 'esteira'
@@ -102,6 +102,8 @@ export const ESQUELETO_DA_TELA = {
 	ESTEIRA: com('lista', { topo: 'nenhum', abas: false, principal: 'esteira' }),
 	// a aba Tráfego (task 130.6): o título, as abas e os filtros à vista, os números e a tabela
 	TRAFEGO: com('lista', { topo: 'nenhum', abas: false, indicadores: 3 }),
+	// fora do pen (task 130.5): quatro números e o quadro
+	DUDA: com('lista', { topo: 'nenhum', indicadores: 4, abas: false }),
 	A03: com('lista', { semPainel: true }),
 	B04: com('lista', { semPainel: true }),
 	B02: com('lista', { semPainel: true }),

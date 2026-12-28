@@ -3,8 +3,10 @@ import {
 	CARTOES_DE_INICIO,
 	COLUNAS_DA_ESTEIRA,
 	type ColunaDaEsteira,
+	MOTIVOS_DA_DUDA,
 	MOTIVOS_DO_CARTAO,
 	montarEsteira,
+	painelDaDuda,
 	Relogio,
 	TETO_DE_CARTOES,
 } from '@hub/objects'
@@ -30,6 +32,7 @@ export const EsteiraDoGerenteInputSchema = z.object({
 	corretor: z.uuid().optional(),
 	/** O canal; o que esta API não conhece é ignorado, como os filtros da A02. */
 	canal: z.enum(FILTROS_DE_ORIGEM).optional().catch(undefined),
+	duda: quantos,
 	triagem: quantos,
 	/** Os cartões da coluna Corretor; `corretor` é o filtro. */
 	corretores: quantos,
@@ -43,7 +46,7 @@ const pessoaDaEquipe = z.object({ id: z.string(), nome: z.string() })
 const cartao = z.object({
 	id: z.string(),
 	nome: z.string(),
-	motivo: z.enum([...MOTIVOS_DO_CARTAO, 'ASSINOU']),
+	motivo: z.enum([...MOTIVOS_DO_CARTAO, ...MOTIVOS_DA_DUDA, 'ASSINOU']),
 	desde: z.date(),
 	parado: z.boolean(),
 	quando: z.date().nullable(),
@@ -83,6 +86,8 @@ export const EsteiraDoGerenteOutputSchema = z.object({
 	contratosNoMes: z.number(),
 	meta: z.number().nullable(),
 	parados: z.number(),
+	/** A mediana da primeira resposta no mês, em segundos: a da aba Duda. Os filtros não mexem nela. */
+	dudaRespondeEm: z.number().nullable(),
 	corretores: z.array(pessoaDaEquipe),
 	/** A quem o "Enviar ao corretor" envia, e a própria gerente: os mesmos da A02. */
 	paraEnviar: z.array(destinatario),
@@ -150,9 +155,11 @@ export class EsteiraDoGerente extends Handler<
 		const { colunas, parados, comADistribuicao } = montarEsteira({
 			pessoas: lida.pessoas,
 			contratos: lida.contratos,
+			duda: lida.duda,
 			prazos: lida.prazos,
 			filtro,
 			quantos: {
+				DUDA: input.duda,
 				TRIAGEM: input.triagem,
 				CORRETOR: input.corretores,
 				VISITA: input.visita,
@@ -162,12 +169,18 @@ export class EsteiraDoGerente extends Handler<
 			agora,
 		})
 
+		const duda = painelDaDuda(lida.duda, Mes.de(mes), agora)
+		// a conversa é sempre do Instagram e não tem corretor
+		const dudaNoFiltro = !filtro.corretor && (!filtro.canal || filtro.canal === 'INSTAGRAM')
+		const noMes = { ...lida.noMes, DUDA: dudaNoFiltro ? duda.conversas : 0 }
+
 		return {
 			agora,
 			mes,
 			contratosNoMes: colunas.CONTRATO.agora,
 			meta: lida.meta,
 			parados,
+			dudaRespondeEm: duda.primeiraRespostaSegundos,
 			corretores: lida.corretores,
 			paraEnviar: lida.paraEnviar,
 			voce: lida.voce,
@@ -180,7 +193,7 @@ export class EsteiraDoGerente extends Handler<
 						c,
 						{
 							...numeros,
-							noMes: lida.noMes[c],
+							noMes: noMes[c],
 							cartoes: cartoes.map(({ origem, ...cartao }) => ({
 								...cartao,
 								origem: {

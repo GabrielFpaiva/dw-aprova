@@ -4,7 +4,12 @@ import type { ApplicationErrors } from '@atendimento/errors'
 import { atendimentoLigado } from '@atendimento/ligado'
 import { partesDaMensagem } from '@atendimento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConversaRepository, InstagramMessenger, MensagemRepository } from '@atendimento/repositories'
+import {
+	ChaveDaDuda,
+	ConversaRepository,
+	InstagramMessenger,
+	MensagemRepository,
+} from '@atendimento/repositories'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -51,6 +56,7 @@ export class EnviarMensagem extends Handler<
 		private readonly conversas: ConversaRepository,
 		private readonly mensagens: MensagemRepository,
 		private readonly messenger: InstagramMessenger,
+		private readonly chave: ChaveDaDuda,
 	) {
 		super()
 	}
@@ -58,7 +64,7 @@ export class EnviarMensagem extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		// com a transação de quem chama, o envio sairia antes do commit dela, e um rollback apagaria o que já foi à pessoa
 		if (ctx.tx) recusar('ENVIO_DENTRO_DE_TRANSACAO')
-		if (!atendimentoLigado()) recusar('ATENDIMENTO_DESLIGADO')
+		if (!atendimentoLigado() || !(await this.chave.ligada())) recusar('ATENDIMENTO_DESLIGADO')
 
 		const { conversa, partes } = await this.withTransaction(ctx, async tx => {
 			const lida = await this.conversas.findById(input.conversaId, tx)

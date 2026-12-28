@@ -43,6 +43,10 @@ describe('o link do e-mail de notificação', () => {
 		// cliente na carteira, e a B16 não abriria.
 		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRETOR)).toBe('/dwhub/follow-ups')
 		expect(caminhoNoHub(alvo('follow_up'), Papel.GERENTE)).toBe('/dwhub/follow-ups')
+		// 130.5: quem espera no Direct está na aba Duda, que é só da Gerente
+		expect(caminhoNoHub(alvo('conversa'), Papel.GERENTE)).toBe('/dwhub/leads/duda')
+		expect(caminhoNoHub(alvo('conversa'), 'DONO')).toBe('/dwhub/leads/duda')
+		expect(caminhoNoHub(alvo('conversa'), Papel.CORRETOR)).toBe('/dwhub')
 		// 21/12: a saída da distribuição automática leva à lista de leads, não à carteira (a outra mensagem do `usuario`)
 		const pausa = { entidade: 'usuario', entidadeId: ID, clienteId: null, tipo: 'DISTRIBUICAO_PAUSADA' }
 		expect(caminhoNoHub(pausa, Papel.CORRETOR)).toBe('/dwhub/leads')
