@@ -73,6 +73,8 @@ import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
 import { rotasExternas as titularExterno, rotasInternas as titularInterno } from '@titular/handlers'
 import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
+import { rotasInternas as trafegoInterno } from '@trafego/handlers'
+import { INSTANCE_REGISTRY as TRAFEGO_REGISTRY } from '@trafego/registry'
 import { rotasInternas as visitaInterno } from '@visita/handlers'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
 import { container } from 'tsyringe-neo'
@@ -101,6 +103,7 @@ registerAll(container, FINANCEIRO_REGISTRY.real)
 registerAll(container, FOLLOWUP_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
+registerAll(container, TRAFEGO_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
 registerAll(container, REGRA_REGISTRY.real)
 registerAll(container, ROTINA_REGISTRY.real)
@@ -145,6 +148,7 @@ const app = createApp(
 		financiamentoExterno,
 		visitaInterno,
 		hubInterno,
+		trafegoInterno,
 		notificacaoInterno,
 		regraInterno,
 		rotinaInterno,

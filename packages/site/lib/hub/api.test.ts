@@ -255,6 +255,8 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/gerente/leads')).toBe(true)
 		expect(releSozinha('/hub/dono/leads')).toBe(true)
 		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		// a aba Tráfego (task 130.6)
+		expect(releSozinha('/hub/gerente/trafego?mes=2026-11')).toBe(true)
 		// a esteira (task 130.1), com o que a URL escolheu
 		expect(releSozinha('/hub/gerente/esteira')).toBe(true)
 		expect(releSozinha('/hub/gerente/esteira?mes=2026-11&corretores=23')).toBe(true)

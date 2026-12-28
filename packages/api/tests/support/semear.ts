@@ -19,6 +19,10 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * `cliente` e `usuario`.
  */
 export const TABELAS = [
+	'gasto_diario',
+	'anuncio_da_meta',
+	'campanha_de_anuncio',
+	'leitura_da_meta',
 	'chave_da_duda',
 	'mensagem',
 	'conversa',

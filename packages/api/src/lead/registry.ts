@@ -1,4 +1,5 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
+import { DrizzleTrafegoRepository, TrafegoRepository } from '@trafego/repositories'
 import {
 	DistribuicaoRepository,
 	DrizzleEnvioDoLeadRepository,
@@ -36,6 +37,8 @@ import {
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
+	// a campanha do lead aberto (task 130.6): só leitura, Drizzle nos três modos
+	{ token: TrafegoRepository, instance: DrizzleTrafegoRepository },
 	{ token: AbrirLead, instance: AbrirLead },
 	{ token: AceitarLead, instance: AceitarLead },
 	{ token: ApagarLeadSemContato, instance: ApagarLeadSemContato },

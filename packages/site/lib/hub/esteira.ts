@@ -4,11 +4,14 @@ import { type CorretorParaEnviar, type EnvioNaLinha, prazoRestante, type VoceNoE
 import { type ConsultaDaUrl, comFiltros, lerFiltro, lerId, type MudancaDeFiltros } from './filtrosNaUrl'
 import { diaMes, esperaDesde, hora } from './formatar'
 import { ORIGENS_DA_FILA, type OrigemNaFila } from './leadsDoGerente'
+import { custoNaTela, nomeDaCampanha } from './trafego'
 
 /** A esteira de leads da Gerente (task 130.1): o que a tela deriva de `GET /hub/gerente/esteira` e da URL. */
 
 export const COLUNAS_DA_ESTEIRA = ['DUDA', 'TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'] as const
 export type ColunaDaEsteira = (typeof COLUNAS_DA_ESTEIRA)[number]
+/** As colunas de pessoas e a das campanhas (task 130.6), que nem toda leitura traz. */
+export type EtapaDaEsteira = 'TRAFEGO' | ColunaDaEsteira
 
 interface PessoaDaEquipe {
 	id: string
@@ -29,7 +32,13 @@ interface ColunaLida {
 		quantidade: number | null
 		etapa: string | null
 		corretor: PessoaDaEquipe | null
-		origem: { canal: string | null; campanha: string | null; anuncio: string | null }
+		origem: {
+			canal: string | null
+			campanha: string | null
+			anuncio: string | null
+			/** O nome na Meta da campanha ligada (task 130.6); a API de antes não manda. */
+			nomeDaCampanha?: string | null
+		}
 		/** Aí o `id` é o do lead. Em Corretor, só o que está com a distribuição automática. */
 		podeEnviar?: boolean
 	}[]
@@ -45,6 +54,20 @@ export interface EsteiraLida {
 	/** A primeira resposta da Duda no mês, em segundos (task 130.5); a API de antes não manda. */
 	dudaRespondeEm?: number | null
 	corretores: PessoaDaEquipe[]
+	/** As campanhas no ar (task 130.6), em centavos. Nulo sem leitura da Meta ou com filtro; a API de antes não manda. */
+	trafego?: {
+		investido: number | null
+		leads: number
+		custoPorLead: number | null
+		campanhas: {
+			id: string
+			nome: string
+			imagem: string | null
+			investido: number | null
+			leads: number
+			custoPorLead: number | null
+		}[]
+	} | null
 	/** Quem recebe lead (task 130.2) e a própria Gerente; a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
 	voce?: VoceNoEnvio | null
@@ -127,12 +150,16 @@ export function lerFiltrosDaEsteira(
 }
 
 /** A etapa à vista no celular (task 130.2). Só da tela: não vai à API, que já manda todas. */
-export function lerEtapa(consulta: { get(chave: string): string | null }): ColunaDaEsteira {
+export function lerEtapa(
+	consulta: { get(chave: string): string | null },
+	comTrafego = false,
+): EtapaDaEsteira {
 	const naUrl = consulta.get('etapa')
+	if (comTrafego && naUrl === 'trafego') return 'TRAFEGO'
 	return COLUNAS_DA_ESTEIRA.find(c => c.toLowerCase() === naUrl) ?? 'TRIAGEM'
 }
 
-export function mudancaDaEtapa(coluna: ColunaDaEsteira): MudancaDeFiltros {
+export function mudancaDaEtapa(coluna: EtapaDaEsteira): MudancaDeFiltros {
 	return { etapa: coluna === 'TRIAGEM' ? null : coluna.toLowerCase() }
 }
 
@@ -274,8 +301,37 @@ export function textoDoCartao(c: CartaoLido, agora: Date): string {
 	}
 }
 
-/** De onde a pessoa veio: o anúncio (a Duda grava `id · título`), a campanha ou o canal. */
-export function origemDoCartao({ anuncio, campanha, canal }: CartaoLido['origem']): string {
+/** A coluna Tráfego, escrita. */
+export interface TrafegoDaEsteira {
+	investido: string
+	custoPorLead: string
+	campanhas: { id: string; nome: string; imagem: string | null; gasto: string; custo: string }[]
+}
+
+export function trafegoDaEsteira(lido: EsteiraLida['trafego']): TrafegoDaEsteira | null {
+	if (!lido) return null
+	return {
+		investido: custoNaTela(lido.investido, lido.investido, '—'),
+		custoPorLead: custoNaTela(lido.investido, lido.custoPorLead, 'sem lead'),
+		campanhas: lido.campanhas.map(c => ({
+			id: c.id,
+			nome: nomeDaCampanha(c.nome),
+			imagem: c.imagem,
+			gasto: `${custoNaTela(c.investido, c.investido, '—')}, ${c.leads} ${c.leads === 1 ? 'lead' : 'leads'}`,
+			custo:
+				c.custoPorLead === null ? 'sem lead' : `${custoNaTela(c.investido, c.custoPorLead, '')} por lead`,
+		})),
+	}
+}
+
+/** De onde a pessoa veio: a campanha ligada, o anúncio (a Duda grava `id · título`), a campanha escrita ou o canal. */
+export function origemDoCartao({
+	anuncio,
+	campanha,
+	canal,
+	nomeDaCampanha: ligada,
+}: CartaoLido['origem']): string {
+	if (ligada) return nomeDaCampanha(ligada)
 	const titulo = anuncio?.replace(/^\d+\s*(·\s*|$)/, '')
 	return titulo || campanha || rotuloDaOrigem(canal) || 'Origem não informada'
 }

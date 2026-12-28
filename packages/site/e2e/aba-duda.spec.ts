@@ -132,7 +132,7 @@ test('o corretor não abre a aba', async ({ page }) => {
 	expect(api.meses).toEqual([])
 })
 
-for (const largura of [1440, 390]) {
+for (const largura of [1440, 390, 360]) {
 	test(`a ${largura} px cabe na largura, com as abas à vista`, async ({ page }) => {
 		await page.setViewportSize({ width: largura, height: 900 })
 		await entrar(page)
@@ -143,10 +143,10 @@ for (const largura of [1440, 390]) {
 		const doMes = await page.getByRole('button', { name: /^Escolher o mês/ }).boundingBox()
 		const dasAbas = await page.getByRole('navigation', { name: 'Telas de leads' }).boundingBox()
 		const daChave = await page.locator('.dwhub-duda-chave').boundingBox()
-		const vizinho = largura === 390 ? dasAbas : doMes
+		const vizinho = largura <= 390 ? dasAbas : doMes
 		expect(daChave?.y).toBeCloseTo(vizinho?.y ?? Number.NaN, 0)
 		const nome = await page.locator('.dwhub-duda-chave-nome').boundingBox()
-		if (largura === 390) expect(nome?.width).toBeLessThanOrEqual(1)
+		if (largura <= 390) expect(nome?.width).toBeLessThanOrEqual(1)
 		else expect(nome?.width).toBeGreaterThan(20)
 		// 20h, com 11 pessoas num eixo de 12: a coluna aparece, e na altura certa
 		const coluna = await page.getByTitle('20h: 11').locator('.dwhub-duda-coluna').boundingBox()

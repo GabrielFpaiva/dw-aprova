@@ -25,6 +25,8 @@ export interface OrigemDoCartao {
 	canal: string | null
 	campanha: string | null
 	anuncio: string | null
+	/** Só para achar a campanha (task 130.6): não sai na resposta. */
+	link: string | null
 }
 
 export interface PessoaLida {
@@ -159,7 +161,7 @@ export function montarEsteira(dados: {
 	}
 
 	for (const c of dados.duda) {
-		const origem = { canal: 'INSTAGRAM', campanha: null, anuncio: c.anuncio }
+		const origem = { canal: 'INSTAGRAM', campanha: null, anuncio: c.anuncio, link: null }
 		// a conversa não tem corretor
 		if (filtro.corretor || !doCanal(origem) || !naColunaDaDuda(c, agora)) continue
 		const desde = c.chamadoEm ?? c.ultimaDaPessoaEm

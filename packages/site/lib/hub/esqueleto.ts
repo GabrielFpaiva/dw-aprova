@@ -100,6 +100,8 @@ export const ESQUELETO_DA_TELA = {
 	// nas duas telas de leads da Gerente, o título e as abas de verdade ficam à vista, fora do esqueleto (task 130.1)
 	A02: com('lista', { topo: 'nenhum', semPainel: true }),
 	ESTEIRA: com('lista', { topo: 'nenhum', abas: false, principal: 'esteira' }),
+	// a aba Tráfego (task 130.6): o título, as abas e os filtros à vista, os números e a tabela
+	TRAFEGO: com('lista', { topo: 'nenhum', abas: false, indicadores: 3 }),
 	// fora do pen (task 130.5): quatro números e o quadro
 	DUDA: com('lista', { topo: 'nenhum', indicadores: 4, abas: false }),
 	A03: com('lista', { semPainel: true }),

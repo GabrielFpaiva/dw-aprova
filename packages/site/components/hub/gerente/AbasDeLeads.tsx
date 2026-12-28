@@ -3,6 +3,7 @@ import Link from 'next/link'
 const ABAS = [
 	{ id: 'esteira', rotulo: 'Esteira', href: '/dwhub/leads' },
 	{ id: 'lista', rotulo: 'Lista', href: '/dwhub/leads/lista' },
+	{ id: 'trafego', rotulo: 'Tráfego', href: '/dwhub/leads/trafego' },
 	{ id: 'duda', rotulo: 'Duda', href: '/dwhub/leads/duda' },
 ] as const
 

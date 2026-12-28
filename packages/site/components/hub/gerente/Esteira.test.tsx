@@ -6,7 +6,7 @@ import { Botao } from '../Botao'
 import type { EsteiraProps as Props } from './Esteira'
 
 mockarNavegacao({ pathname: '/dwhub/leads' })
-const { Cheia, Vazia, SemResultado } = await import('./Esteira.stories')
+const { Cheia, ComTrafego, Vazia, SemResultado } = await import('./Esteira.stories')
 const { Cartao, ColunaNaTela, Esteira, EtapasNaTela } = await import('./Esteira')
 const { AbasDeLeads } = await import('./AbasDeLeads')
 
@@ -244,13 +244,64 @@ describe('hub · esteira de leads', () => {
 		expect(desenhar({ parados: 0 })).not.toContain('data-urgente')
 	})
 
-	it('as abas mostram Esteira, Lista e Duda, com a atual marcada', () => {
+	it('as abas mostram as quatro telas, com a atual marcada', () => {
 		const abas = renderToStaticMarkup(<AbasDeLeads ativa="lista" />)
 		const links = [...abas.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)]
-		expect(links.map(l => l[2])).toEqual(['Esteira', 'Lista', 'Duda'])
+		expect(links.map(l => l[2])).toEqual(['Esteira', 'Lista', 'Tráfego', 'Duda'])
 		expect(links[0]?.[1]).toContain('href="/dwhub/leads"')
 		expect(links[0]?.[1]).not.toContain('aria-current')
 		expect(links[1]?.[1]).toContain('href="/dwhub/leads/lista"')
 		expect(links[1]?.[1]).toContain('aria-current="page"')
+		expect(links[2]?.[1]).toContain('href="/dwhub/leads/trafego"')
+	})
+})
+
+/** Task 130.6: as campanhas antes da Duda. */
+describe('hub · a coluna Tráfego', () => {
+	const comTrafego = ComTrafego.args as Props
+	const comEle = renderToStaticMarkup(<Esteira {...comTrafego} />)
+
+	it('sem ela, a tela é a de sempre', () => {
+		expect(texto(html)).not.toMatch(/Tráfego \d|Investido/)
+		expect(html).not.toContain('data-com-trafego')
+	})
+
+	it('vem primeiro, com as campanhas no ar, e a etapa escolhida continua a Triagem', () => {
+		const [primeira, , triagem] = colunas(comEle)
+		expect(colunas(comEle)).toHaveLength(7)
+		expect(texto(primeira as string)).toContain('Tráfego 3 R$ 2.480 no mês')
+		expect(texto(primeira as string)).toContain(
+			'Use seu FGTS na entrada R$ 1.120, 66 leads R$ 16,97 por lead',
+		)
+		expect(primeira).not.toMatch(/data-escolhida|<a |<button/)
+		expect(triagem).toMatch(/^<section[^>]*data-escolhida/)
+	})
+
+	it('o resumo ganha os dois números', () => {
+		const resumo = texto(comEle.match(/<dl[\s\S]*?<\/dl>/)?.[0] ?? '')
+		expect(resumo.trim()).toStartWith(
+			'Investido em anúncios R$ 2.480 Custo por lead R$ 19,08 Duda responde em 41 s',
+		)
+	})
+
+	it('no celular é a primeira etapa, e pode ser a escolhida', () => {
+		const pedidas: string[] = []
+		const { arvore } = montarSemDom(EtapasNaTela, {
+			etapa: 'TRAFEGO',
+			colunas: comTrafego.colunas,
+			trafego: comTrafego.trafego,
+			aoTrocar: etapa => pedidas.push(etapa),
+		})
+		clicar(elementos(arvore).find(e => e.type === 'button'))
+		expect(pedidas).toEqual(['TRAFEGO'])
+		const escolhida = renderToStaticMarkup(<Esteira {...comTrafego} etapa="TRAFEGO" />)
+		expect(colunas(escolhida)[0]).toMatch(/^<section[^>]*data-escolhida/)
+	})
+
+	it('nenhuma campanha no ar diz isso', () => {
+		const trafego = { ...(comTrafego.trafego as NonNullable<Props['trafego']>), campanhas: [] }
+		expect(texto(renderToStaticMarkup(<Esteira {...comTrafego} trafego={trafego} />))).toContain(
+			'Nenhuma campanha no ar',
+		)
 	})
 })

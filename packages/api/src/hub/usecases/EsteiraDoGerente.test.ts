@@ -6,7 +6,7 @@ import { INSTANCE_REGISTRY } from '@hub/registry'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { envioDeLead, metaDeVenda } from '@shared/db/drizzle/schema'
+import { campanhaDeAnuncio, envioDeLead, gastoDiario, metaDeVenda } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -19,6 +19,7 @@ import {
 	criarUnidade,
 	criarVisita,
 	OUTRO_CORRETOR,
+	semearCampanha,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
@@ -173,7 +174,12 @@ describe('hub · esteira do gerente', () => {
 
 		const [cartao] = (await ler()).colunas.TRIAGEM.cartoes
 
-		expect(cartao?.origem).toEqual({ canal: 'INSTAGRAM', campanha: 'Porto', anuncio: '12 · Vale' })
+		expect(cartao?.origem).toEqual({
+			canal: 'INSTAGRAM',
+			campanha: 'Porto',
+			anuncio: '12 · Vale',
+			nomeDaCampanha: null,
+		})
 	})
 
 	it('a venda do mês conta nos contratos e a meta vem junto', async () => {
@@ -257,6 +263,64 @@ describe('hub · esteira do gerente', () => {
 		const recortada = await ler({ corretor: CORRETOR_ID, canal: 'SITE', mes: '2026-08' })
 		expect(recortada.colunas.CORRETOR.agora).toBe(0)
 		expect(recortada.comADistribuicao).toHaveLength(5)
+	})
+
+	describe('os números de anúncio (task 130.6)', () => {
+		const DO_FGTS = { anuncio: '120001 · Use seu FGTS', origem: 'INSTAGRAM' as const, createdAt: dias(1) }
+
+		it('traz as campanhas no ar, o total do mês e o nome da campanha no cartão', async () => {
+			await semearCampanha({ gasto: { dia: '2026-09-10', centavos: 5000 } })
+			await db.insert(campanhaDeAnuncio).values({ id: '900002', nome: 'Pausada', noAr: false, imagem: null })
+			await db.insert(gastoDiario).values({ campanhaId: '900002', dia: '2026-09-11', centavos: 1000 })
+			await criarLeadDaCaptura(DO_FGTS)
+			await criarLeadDaCaptura({
+				campanha: '900001',
+				link: 'https://dw/x?utm_campaign=900001',
+				createdAt: dias(1),
+			})
+
+			const { trafego, colunas } = await ler()
+
+			expect(trafego).toEqual({
+				investido: 6000,
+				leads: 2,
+				custoPorLead: 3000,
+				campanhas: [
+					{
+						id: '900001',
+						nome: '[IA] FGTS na entrada',
+						imagem: null,
+						investido: 5000,
+						leads: 2,
+						custoPorLead: 2500,
+					},
+				],
+			})
+			expect(colunas.TRIAGEM.cartoes.map(c => c.origem.nomeDaCampanha)).toEqual([
+				'[IA] FGTS na entrada',
+				'[IA] FGTS na entrada',
+			])
+			expect(JSON.stringify(colunas)).not.toContain('https://dw/x')
+		})
+
+		it('some com filtro de corretor ou de origem, e o cartão continua com o nome', async () => {
+			await semearCampanha({ gasto: { dia: '2026-09-10', centavos: 5000 } })
+			await criarLeadDaCaptura(DO_FGTS)
+			const filtrada = await ler({ canal: 'INSTAGRAM' })
+			expect(filtrada.trafego).toBeNull()
+			expect(filtrada.colunas.TRIAGEM.cartoes[0]?.origem.nomeDaCampanha).toBe('[IA] FGTS na entrada')
+			expect((await ler({ corretor: CORRETOR_ID })).trafego).toBeNull()
+		})
+
+		it('antes da primeira leitura da Meta, não há números nem nome', async () => {
+			await criarLeadDaCaptura(DO_FGTS)
+			const { trafego, colunas } = await ler()
+			expect(trafego).toBeNull()
+			expect(colunas.TRIAGEM.cartoes[0]?.origem).toMatchObject({
+				anuncio: DO_FGTS.anuncio,
+				nomeDaCampanha: null,
+			})
+		})
 	})
 
 	it('corretor recebe NAO_AUTORIZADO', async () => {

@@ -15,6 +15,7 @@ import {
 	noMesDaColuna,
 	origemDoCartao,
 	textoDoCartao,
+	trafegoDaEsteira,
 } from './esteira'
 
 /** Quinta, 17/12/2026, 12h em Fortaleza. */
@@ -221,7 +222,45 @@ describe('cartaoNaTela', () => {
 	)
 })
 
+describe('trafegoDaEsteira', () => {
+	const campanha = {
+		id: '900001',
+		nome: '[IA] FGTS - 16/12/2026',
+		imagem: null,
+		investido: 112_000,
+		leads: 66,
+		custoPorLead: 1697,
+	}
+	it('sem o campo (API de antes) ou nulo, não há coluna', () => {
+		expect(trafegoDaEsteira(undefined)).toBeNull()
+		expect(trafegoDaEsteira(null)).toBeNull()
+	})
+	it('escreve o gasto e o custo, e um lead só no singular', () => {
+		const um = { ...campanha, id: '2', leads: 1, custoPorLead: null }
+		expect(
+			trafegoDaEsteira({ investido: 248_000, leads: 130, custoPorLead: 1908, campanhas: [campanha, um] }),
+		).toMatchObject({
+			investido: 'R$ 2.480',
+			custoPorLead: 'R$ 19,08',
+			campanhas: [
+				{ nome: 'FGTS', gasto: 'R$ 1.120, 66 leads', custo: 'R$ 16,97 por lead' },
+				{ gasto: 'R$ 1.120, 1 lead', custo: 'sem lead' },
+			],
+		})
+	})
+})
+
 describe('origemDoCartao', () => {
+	it('a campanha ligada vence o título do anúncio', () =>
+		expect(
+			origemDoCartao({
+				canal: 'INSTAGRAM',
+				campanha: null,
+				anuncio: '1203 · Olhe isto',
+				nomeDaCampanha: '[IA] FGTS - 16/12/2026',
+			}),
+		).toBe('FGTS'))
+
 	const origem = (
 		anuncio: string | null,
 		campanha: string | null = null,
@@ -279,6 +318,12 @@ describe('a etapa à vista no celular', () => {
 		expect(ler('etapa=trafego')).toBe('TRIAGEM')
 		expect(mudancaDaEtapa('CREDITO')).toEqual({ etapa: 'credito' })
 		expect(mudancaDaEtapa('TRIAGEM')).toEqual({ etapa: null })
+	})
+	it('Tráfego só vale quando a leitura traz a coluna', () => {
+		expect(mudancaDaEtapa('TRAFEGO')).toEqual({ etapa: 'trafego' })
+		expect(lerEtapa(consulta('etapa=trafego'), true)).toBe('TRAFEGO')
+		expect(lerEtapa(consulta('etapa=trafego'))).toBe('TRIAGEM')
+		expect(lerEtapa(consulta(''), true)).toBe('TRIAGEM')
 	})
 	it('o que se escreve na URL se lê de volta', () => {
 		for (const coluna of COLUNAS_DA_ESTEIRA)

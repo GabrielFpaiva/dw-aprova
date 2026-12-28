@@ -1,10 +1,14 @@
 import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeituraDoLeadAberto } from '@lead/repositories'
+import { Mes } from '@meta/objects'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { indexar, ligar, montarTrafego, type OrigemGravada, sinalDeAnuncio } from '@trafego/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { TrafegoRepository } from '@trafego/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -21,12 +25,16 @@ export const LerLeadAbertoOutputSchema = z.object({
 	nome: z.string().nullable(),
 	estado: z.string(),
 	responsavel: PessoaSchema.nullable(),
-	/** De onde veio. O custo por lead fica de fora até a 130.6. */
+	/** De onde veio. */
 	origem: z.object({
 		canal: z.string().nullable(),
 		anuncio: z.string().nullable(),
 		campanha: z.string().nullable(),
 		link: z.string().nullable(),
+		/** O nome na Meta, quando o lead se liga a uma campanha (task 130.6). */
+		nomeDaCampanha: z.string().nullable(),
+		/** O da campanha no mês em que o lead chegou. Só para a gerente: ao corretor vem nulo. */
+		custoPorLeadCentavos: z.number().nullable(),
 		corretorDoLink: PessoaSchema.nullable(),
 	}),
 	/**
@@ -92,7 +100,10 @@ export class LerLeadAberto extends Handler<
 	readonly inputSchema = LerLeadAbertoInputSchema
 	readonly outputSchema = LerLeadAbertoOutputSchema
 
-	constructor(private readonly leitura: LeituraDoLeadAberto) {
+	constructor(
+		private readonly leitura: LeituraDoLeadAberto,
+		private readonly trafego: TrafegoRepository,
+	) {
 		super()
 	}
 
@@ -112,7 +123,23 @@ export class LerLeadAberto extends Handler<
 				dados: { comConversa: lido.conversas.length > 0 },
 			})
 		})
-		const { conversas, clienteId: _clienteId, ...resto } = lido
-		return conversas.length ? { ...resto, conversas } : resto
+		const { conversas, clienteId: _clienteId, chegouEm, ...resto } = lido
+		const origem = {
+			...resto.origem,
+			...(await this.campanha(resto.origem, chegouEm, usuario.papel === Papel.GERENTE)),
+		}
+		return { ...resto, origem, ...(conversas.length ? { conversas } : {}) }
+	}
+
+	private async campanha(origem: OrigemGravada, chegouEm: Date, comCusto: boolean) {
+		const sinal = sinalDeAnuncio(origem)
+		if (!sinal) return { nomeDaCampanha: null, custoPorLeadCentavos: null }
+		const fatos = await this.trafego.fatos(Mes.doInstante(chegouEm))
+		const indice = indexar(fatos.catalogo)
+		const id = ligar(sinal, indice)
+		return {
+			nomeDaCampanha: (id && indice.campanhas.get(id)?.nome) || null,
+			custoPorLeadCentavos: id && comCusto ? montarTrafego(fatos, [], id).total.custoPorLead : null,
+		}
 	}
 }

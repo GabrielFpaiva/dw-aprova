@@ -17,7 +17,9 @@ import {
 	type CartaoNaTela,
 	COLUNAS_DA_ESTEIRA,
 	type ColunaDaEsteira,
+	type EtapaDaEsteira,
 	RESPOSTAS_DA_DUDA,
+	type TrafegoDaEsteira,
 } from '@/lib/hub/esteira'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { iniciais } from '@/lib/hub/formatar'
@@ -31,6 +33,7 @@ import { FalhaDaLeitura } from '../EstadoDaTela'
 import { type OpcaoDoSeletor, Seletor } from '../Seletor'
 import { TelaHub } from '../TelaHub'
 import { AbasDeLeads } from './AbasDeLeads'
+import { ImagemDaCampanha } from './ImagemDaCampanha'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 
 export interface ColunaDaTela {
@@ -55,10 +58,10 @@ export interface MolduraDaEsteira {
 	/** As chaves são as da URL. */
 	filtros: { corretor: FiltroDaEsteira; canal: FiltroDaEsteira }
 	/** A etapa à vista até 900 px; acima, todas aparecem. */
-	etapa: ColunaDaEsteira
+	etapa: EtapaDaEsteira
 	/** Corretor, origem ou mês passado: no celular os filtros ficam escondidos, e a tela avisa. */
 	filtroAtivo: boolean
-	aoTrocarEtapa?: (coluna: ColunaDaEsteira) => void
+	aoTrocarEtapa?: (etapa: EtapaDaEsteira) => void
 	/** Tira o corretor, a origem e o mês. */
 	aoLimparTudo?: () => void
 	aoTrocarMes?: (mes: string) => void
@@ -74,6 +77,8 @@ export interface EsteiraProps extends MolduraDaEsteira {
 	contratosNoMes: number
 	meta: number | null
 	parados: number
+	/** As campanhas no ar (task 130.6); sem elas, a tela é só a das pessoas. */
+	trafego?: TrafegoDaEsteira | null
 	colunas: Record<ColunaDaEsteira, ColunaDaTela>
 	aoAbrirMais?: (coluna: ColunaDaEsteira) => void
 	aoLimparFiltros?: () => void
@@ -86,7 +91,8 @@ export interface EsteiraSemLeituraProps extends MolduraDaEsteira {
 	erro: Error | null
 }
 
-const TITULO: Record<ColunaDaEsteira, string> = {
+const TITULO: Record<EtapaDaEsteira, string> = {
+	TRAFEGO: 'Tráfego',
 	DUDA: 'Duda',
 	TRIAGEM: 'Triagem',
 	CORRETOR: 'Corretor',
@@ -194,8 +200,29 @@ function quadro(props: EsteiraProps) {
 	const semResultado = filtrada && COLUNAS_DA_ESTEIRA.every(coluna => props.colunas[coluna].agora === 0)
 	return (
 		<>
-			<EtapasNaTela etapa={props.etapa} colunas={props.colunas} aoTrocar={props.aoTrocarEtapa} />
+			<EtapasNaTela
+				etapa={props.etapa}
+				colunas={props.colunas}
+				trafego={props.trafego}
+				aoTrocar={props.aoTrocarEtapa}
+			/>
 			<dl className="dwhub-esteira-resumo">
+				{props.trafego ? (
+					<>
+						<div>
+							<dt>Investido em anúncios</dt>
+							<dd>
+								<strong>{props.trafego.investido}</strong>
+							</dd>
+						</div>
+						<div>
+							<dt>Custo por lead</dt>
+							<dd>
+								<strong>{props.trafego.custoPorLead}</strong>
+							</dd>
+						</div>
+					</>
+				) : null}
 				<div>
 					<dt>Duda responde em</dt>
 					<dd>
@@ -227,9 +254,13 @@ function quadro(props: EsteiraProps) {
 				<section
 					className="dwhub-esteira"
 					aria-label="Etapas dos leads"
+					data-com-trafego={props.trafego ? '' : undefined}
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa receber foco para as setas do teclado
 					tabIndex={0}
 				>
+					{props.trafego ? (
+						<ColunaDoTrafego trafego={props.trafego} escolhida={props.etapa === 'TRAFEGO'} />
+					) : null}
 					{COLUNAS_DA_ESTEIRA.map(coluna => (
 						<ColunaNaTela
 							key={coluna}
@@ -250,11 +281,13 @@ function quadro(props: EsteiraProps) {
 export function EtapasNaTela({
 	etapa,
 	colunas,
+	trafego,
 	aoTrocar,
 }: {
-	etapa: ColunaDaEsteira
+	etapa: EtapaDaEsteira
 	colunas: EsteiraProps['colunas']
-	aoTrocar?: (coluna: ColunaDaEsteira) => void
+	trafego?: EsteiraProps['trafego']
+	aoTrocar?: (etapa: EtapaDaEsteira) => void
 }) {
 	const barra = useRef<HTMLElement>(null)
 
@@ -273,17 +306,52 @@ export function EtapasNaTela({
 
 	return (
 		<nav ref={barra} className="dwhub-esteira-etapas" aria-label="Etapa à vista">
-			{COLUNAS_DA_ESTEIRA.map(coluna => (
+			{[...(trafego ? (['TRAFEGO'] as const) : []), ...COLUNAS_DA_ESTEIRA].map(coluna => (
 				<button
 					key={coluna}
 					type="button"
 					aria-current={coluna === etapa || undefined}
 					onClick={() => aoTrocar?.(coluna)}
 				>
-					{TITULO[coluna]} {colunas[coluna].agora}
+					{TITULO[coluna]} {coluna === 'TRAFEGO' ? trafego?.campanhas.length : colunas[coluna].agora}
 				</button>
 			))}
 		</nav>
+	)
+}
+
+/** As campanhas no ar (task 130.6). Não são pessoas: não contam nos parados e não abrem nada. */
+function ColunaDoTrafego({ trafego, escolhida }: { trafego: TrafegoDaEsteira; escolhida: boolean }) {
+	return (
+		<section
+			className="dwhub-esteira-coluna"
+			aria-label={TITULO.TRAFEGO}
+			data-escolhida={escolhida || undefined}
+		>
+			<div className="dwhub-esteira-trilho" aria-hidden="true">
+				<span className="dwhub-esteira-ponto" />
+			</div>
+			<h2>
+				{TITULO.TRAFEGO} <strong>{trafego.campanhas.length}</strong>
+			</h2>
+			<p className="dwhub-esteira-no-mes">{trafego.investido} no mês</p>
+			{trafego.campanhas.length === 0 ? (
+				<p className="dwhub-esteira-vazia">Nenhuma campanha no ar</p>
+			) : (
+				<ul className="dwhub-esteira-cartoes">
+					{trafego.campanhas.map(campanha => (
+						<li key={campanha.id} className="dwhub-esteira-campanha">
+							<ImagemDaCampanha src={campanha.imagem} />
+							<h3>{campanha.nome}</h3>
+							<p>{campanha.gasto}</p>
+							<p>
+								<strong>{campanha.custo}</strong>
+							</p>
+						</li>
+					))}
+				</ul>
+			)}
+		</section>
 	)
 }
 

@@ -2,14 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
 	anotacaoDaNegociacao,
+	anuncioDaMeta,
+	campanhaDeAnuncio,
 	cliente,
 	convite,
 	documento,
 	empreendimento,
 	eventoAuditoria,
 	financeiro,
+	gastoDiario,
 	interesse,
 	lead,
+	leituraDaMeta,
 	negociacao,
 	pedidoTitular,
 	processoCaixa,
@@ -458,4 +462,14 @@ export async function criarAnotacao(
 		.values({ id: randomUUID(), texto: 'Anotação de teste', autorPapel: 'CORRETOR', ...dados })
 		.returning()
 	return linha as typeof anotacaoDaNegociacao.$inferSelect
+}
+
+/** A Meta já lida (task 130.6): uma campanha no ar, um anúncio dela e o gasto de um dia. */
+export async function semearCampanha({ gasto }: { gasto: { dia: string; centavos: number } }) {
+	await db
+		.insert(campanhaDeAnuncio)
+		.values({ id: '900001', nome: '[IA] FGTS na entrada', noAr: true, imagem: null })
+	await db.insert(anuncioDaMeta).values({ id: '120001', campanhaId: '900001' })
+	await db.insert(gastoDiario).values({ campanhaId: '900001', ...gasto })
+	await db.insert(leituraDaMeta).values({ em: new Date(`${gasto.dia}T12:00:00-03:00`) })
 }

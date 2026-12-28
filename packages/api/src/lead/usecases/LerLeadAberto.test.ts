@@ -20,6 +20,7 @@ import {
 	criarVisita,
 	eventosDe,
 	OUTRO_CORRETOR,
+	semearCampanha,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
@@ -172,6 +173,8 @@ describe('lead aberto (130.3) · a leitura da API', () => {
 			anuncio: 'lp-reserva',
 			campanha: 'dezembro',
 			link: null,
+			nomeDaCampanha: null,
+			custoPorLeadCentavos: null,
 			corretorDoLink: { id: OUTRO_CORRETOR, nome: 'Outro Corretor' },
 		})
 		expect(lido.caminho.map(p => p.passo)).toEqual(['CHEGOU'])
@@ -256,5 +259,27 @@ describe('lead aberto (130.3) · a leitura da API', () => {
 		const visita = lido.caminho.find(p => p.passo === 'VISITA')
 		expect(visita).toMatchObject({ autor: 'Corretor de Teste', visitaEm: em('2026-12-12T10:00:00') })
 		expect((await erroDe(ler.execute({ id: l.id }, como(outro)))).code).toBe('LEAD_NAO_ENCONTRADO')
+	})
+
+	it('a campanha: a gerente vê o nome e o custo do mês da chegada; o corretor, só o nome', async () => {
+		await semearCampanha({ gasto: { dia: '2026-12-05', centavos: 9000 } })
+		const l = await criarLeadDaCaptura({
+			anuncio: '120001 · Use seu FGTS',
+			origem: 'INSTAGRAM',
+			responsavelId: CORRETOR_ID,
+			createdAt: em('2026-12-10T09:10:00'),
+		})
+		await criarLeadDaCaptura({ anuncio: '120001', createdAt: em('2026-12-11T09:00:00') })
+
+		const doGerente = await ler.execute({ id: l.id }, como(gerente))
+		expect(doGerente.origem).toMatchObject({
+			nomeDaCampanha: '[IA] FGTS na entrada',
+			custoPorLeadCentavos: 4500,
+		})
+		expect(doGerente).not.toHaveProperty('chegouEm')
+		expect((await ler.execute({ id: l.id }, como(corretor))).origem).toMatchObject({
+			nomeDaCampanha: '[IA] FGTS na entrada',
+			custoPorLeadCentavos: null,
+		})
 	})
 })
