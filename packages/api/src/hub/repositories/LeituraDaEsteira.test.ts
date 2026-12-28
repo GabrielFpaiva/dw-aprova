@@ -177,7 +177,7 @@ describe('hub · leitura da esteira', () => {
 		expect(resto).toEqual({
 			id: l.id,
 			nome: 'Maria',
-			origem: { canal: 'INSTAGRAM', campanha: 'camp', anuncio: '12 · Vale' },
+			origem: { canal: 'INSTAGRAM', campanha: 'camp', anuncio: '12 · Vale', link: null },
 		})
 		expect(fatos).toEqual({
 			lead: { estado: 'CONTATO_REALIZADO', criadoEm: dias(40), atualizadoEm: dias(30), voltouEm: null },
@@ -210,7 +210,7 @@ describe('hub · leitura da esteira', () => {
 		const l = await criarLeadDaCaptura({ nome: 'João', responsavelId: OUTRO_CORRETOR, createdAt: dias(1) })
 		const { nome, origem, fatos } = await pessoa(l.id)
 		expect(nome).toBe('João')
-		expect(origem).toEqual({ canal: null, campanha: null, anuncio: null })
+		expect(origem).toEqual({ canal: null, campanha: null, anuncio: null, link: null })
 		expect(fatos.responsavel).toEqual(OUTRO)
 		expect([fatos.envio, fatos.visita, fatos.negociacao, fatos.processo, fatos.followUp]).toEqual([
 			null,
@@ -268,7 +268,7 @@ describe('hub · leitura da esteira', () => {
 			for (const c of [agendada, realizada, negociando]) {
 				const p = await pessoa(c.id)
 				expect(p.fatos.lead).toBeNull()
-				expect(p.origem).toEqual({ canal: null, campanha: null, anuncio: null })
+				expect(p.origem).toEqual({ canal: null, campanha: null, anuncio: null, link: null })
 			}
 		})
 
@@ -696,7 +696,7 @@ describe('hub · leitura da esteira', () => {
 			expect(lida.contratos.find(k => k.id === venda.id)).toEqual({
 				id: venda.id,
 				nome: 'Compradora',
-				origem: { canal: 'SITE', campanha: null, anuncio: null },
+				origem: { canal: 'SITE', campanha: null, anuncio: null, link: null },
 				vendedor: CORRETOR,
 				assinadoEm: ultimoDia,
 			})

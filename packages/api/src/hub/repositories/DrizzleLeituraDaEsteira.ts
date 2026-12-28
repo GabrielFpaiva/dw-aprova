@@ -49,12 +49,18 @@ const VIVA = sql`n.etapa in ('INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO')`
 type Data = string | Date
 const data = (valor: Data | null): Date | null => (valor === null ? null : new Date(valor))
 
-type LinhaDaOrigem = { canal: string | null; campanha: string | null; anuncio: string | null }
-const ORIGEM = sql`l.origem as canal, l.campanha, l.anuncio`
-const origemDe = ({ canal, campanha, anuncio }: LinhaDaOrigem): OrigemDoCartao => ({
+type LinhaDaOrigem = {
+	canal: string | null
+	campanha: string | null
+	anuncio: string | null
+	link: string | null
+}
+const ORIGEM = sql`l.origem as canal, l.campanha, l.anuncio, l.link`
+const origemDe = ({ canal, campanha, anuncio, link }: LinhaDaOrigem): OrigemDoCartao => ({
 	canal,
 	campanha,
 	anuncio,
+	link,
 })
 
 type Linha = LinhaDaOrigem & {

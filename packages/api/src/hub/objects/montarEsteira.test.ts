@@ -19,8 +19,8 @@ const PRAZOS: PrazosDaEsteira = {
 }
 const A = { id: 'a', nome: 'Ana' }
 const B = { id: 'b', nome: 'Bruno' }
-const SEM_ORIGEM: OrigemDoCartao = { canal: null, campanha: null, anuncio: null }
-const META: OrigemDoCartao = { canal: 'META', campanha: 'c', anuncio: 'x' }
+const SEM_ORIGEM: OrigemDoCartao = { canal: null, campanha: null, anuncio: null, link: null }
+const META: OrigemDoCartao = { canal: 'META', campanha: 'c', anuncio: 'x', link: null }
 
 const fatos = (mudancas: Partial<FatosDaPessoa> = {}): FatosDaPessoa => ({
 	lead: null,

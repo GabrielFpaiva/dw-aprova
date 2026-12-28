@@ -14,6 +14,9 @@ import { Mes } from '@meta/objects'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { type FatosDoTrafego, indexar, montarTrafego, nomeDaCampanha } from '@trafego/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { TrafegoRepository } from '@trafego/repositories'
 import { injectable } from 'tsyringe-neo'
 import { ZodError, z } from 'zod'
 import { EnvioNaFilaSchema } from './LeadsDoGerente'
@@ -51,6 +54,8 @@ const cartao = z.object({
 		canal: z.string().nullable(),
 		campanha: z.string().nullable(),
 		anuncio: z.string().nullable(),
+		/** O nome na Meta, quando a pessoa se liga a uma campanha. */
+		nomeDaCampanha: z.string().nullable(),
 	}),
 	podeEnviar: z.boolean(),
 })
@@ -63,6 +68,13 @@ const coluna = z.object({
 	parados: z.number(),
 	cartoes: z.array(cartao),
 })
+
+const doAnuncio = {
+	/** Centavos. */
+	investido: z.number(),
+	leads: z.number(),
+	custoPorLead: z.number().nullable(),
+}
 
 export const EsteiraDoGerenteOutputSchema = z.object({
 	/** O instante da leitura: a tela conta os prazos por ele, e não pelo relógio do aparelho. */
@@ -84,6 +96,18 @@ export const EsteiraDoGerenteOutputSchema = z.object({
 			envio: EnvioNaFilaSchema,
 		}),
 	),
+	/**
+	 * As campanhas no ar e os números de anúncio do mês (task 130.6). Nulo antes da primeira leitura da Meta e com
+	 * filtro de corretor ou de origem: o gasto não se divide por eles.
+	 */
+	trafego: z
+		.object({
+			...doAnuncio,
+			campanhas: z.array(
+				z.object({ id: z.string(), nome: z.string(), imagem: z.string().nullable(), ...doAnuncio }),
+			),
+		})
+		.nullable(),
 	colunas: z.object(
 		Object.fromEntries(COLUNAS_DA_ESTEIRA.map(c => [c, coluna])) as Record<ColunaDaEsteira, typeof coluna>,
 	),
@@ -103,6 +127,7 @@ export class EsteiraDoGerente extends Handler<
 
 	constructor(
 		private readonly leituras: LeiturasDoHub,
+		private readonly trafego: TrafegoRepository,
 		private readonly relogio: Relogio,
 	) {
 		super()
@@ -117,7 +142,11 @@ export class EsteiraDoGerente extends Handler<
 			throw new ZodError([{ code: 'custom', path: ['mes'], message: 'mês no futuro', input: mes }])
 
 		const filtro = { corretor: input.corretor, canal: input.canal }
-		const lida = await this.leituras.esteira(agora, mes, filtro, ctx.usuario!.id)
+		const [lida, fatos] = await Promise.all([
+			this.leituras.esteira(agora, mes, filtro, ctx.usuario!.id),
+			this.trafego.fatos(Mes.de(mes)),
+		])
+		const indice = indexar(fatos.catalogo)
 		const { colunas, parados, comADistribuicao } = montarEsteira({
 			pessoas: lida.pessoas,
 			contratos: lida.contratos,
@@ -143,9 +172,48 @@ export class EsteiraDoGerente extends Handler<
 			paraEnviar: lida.paraEnviar,
 			voce: lida.voce,
 			comADistribuicao,
+			trafego: filtro.corretor || filtro.canal ? null : doTrafego(fatos),
 			colunas: Object.fromEntries(
-				COLUNAS_DA_ESTEIRA.map(c => [c, { ...colunas[c], noMes: lida.noMes[c] }]),
+				COLUNAS_DA_ESTEIRA.map(c => {
+					const { cartoes, ...numeros } = colunas[c]
+					return [
+						c,
+						{
+							...numeros,
+							noMes: lida.noMes[c],
+							cartoes: cartoes.map(({ origem, ...cartao }) => ({
+								...cartao,
+								origem: {
+									canal: origem.canal,
+									campanha: origem.campanha,
+									anuncio: origem.anuncio,
+									nomeDaCampanha: nomeDaCampanha(origem, indice),
+								},
+							})),
+						},
+					]
+				}),
 			) as this['output']['colunas'],
 		}
+	}
+}
+
+function doTrafego(fatos: FatosDoTrafego): EsteiraDoGerente['output']['trafego'] {
+	const { total, campanhas } = montarTrafego(fatos, [])
+	if (total.investido === null) return null
+	return {
+		investido: total.investido,
+		leads: total.leads,
+		custoPorLead: total.custoPorLead,
+		campanhas: campanhas
+			.filter(c => c.noAr)
+			.map(({ id, nome, imagem, investido, leads, custoPorLead }) => ({
+				id,
+				nome,
+				imagem,
+				investido: investido ?? 0,
+				leads,
+				custoPorLead,
+			})),
 	}
 }

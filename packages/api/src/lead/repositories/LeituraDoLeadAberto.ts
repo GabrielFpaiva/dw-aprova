@@ -38,6 +38,8 @@ export interface LeadAbertoLido {
 	id: string
 	/** O cliente do lead (nulo no da captura), para o evento da leitura na trilha. Fica fora da saída da API. */
 	clienteId: string | null
+	/** Quando o lead nasceu; o mês dele é o do custo da campanha. Também fica fora da saída. */
+	chegouEm: Date
 	nome: string | null
 	estado: string
 	responsavel: { id: string; nome: string } | null
@@ -154,6 +156,7 @@ export class LeituraDoLeadAberto {
 		return {
 			id: lead.id,
 			clienteId: lead.cliente_id,
+			chegouEm: new Date(lead.criado_em),
 			nome: lead.nome,
 			estado: lead.estado,
 			responsavel:

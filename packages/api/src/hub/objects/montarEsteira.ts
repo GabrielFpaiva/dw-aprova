@@ -21,6 +21,8 @@ export interface OrigemDoCartao {
 	canal: string | null
 	campanha: string | null
 	anuncio: string | null
+	/** Só para achar a campanha (task 130.6): não sai na resposta. */
+	link: string | null
 }
 
 export interface PessoaLida {
