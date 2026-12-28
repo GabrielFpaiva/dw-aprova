@@ -61,7 +61,9 @@ export function DudaConectada({ iniciais }: { iniciais: string }) {
 	const mudarChave = async (ligada: boolean) => {
 		const mudou = await acao.executar(CHAVE, async () => {
 			await chamarApi('/atendimento/duda/chave', { metodo: 'PUT', corpo: { ligada } })
-			await leitura.recarregar()
+			// o que a API confirmou vale já: a releitura pode falhar, e esperar por ela engoliria o próximo toque
+			await leitura.atualizarCache(d => d && { ...d, ligada })
+			void leitura.recarregar()
 		})
 		if (!mudou) return
 		setDesligando(false)
@@ -73,7 +75,8 @@ export function DudaConectada({ iniciais }: { iniciais: string }) {
 			await chamarApi(`/atendimento/conversas/${id}/resolver`, { metodo: 'POST' })
 			// a linha some com o foco no botão dela, que cairia no `body`
 			espera.current?.focus({ preventScroll: true })
-			await leitura.recarregar()
+			await leitura.atualizarCache(d => d && { ...d, esperando: d.esperando.filter(p => p.id !== id) })
+			void leitura.recarregar()
 		})
 		if (resolveu) setAviso({ texto: `${nome} saiu da lista`, chave: Date.now() })
 	}

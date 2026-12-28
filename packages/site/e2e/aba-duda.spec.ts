@@ -158,3 +158,16 @@ for (const largura of [1440, 390]) {
 		expect(sobra).toBeLessThanOrEqual(0)
 	})
 }
+
+test('a releitura que falha depois da ação não desfaz o que a API confirmou', async ({ page }) => {
+	await entrar(page)
+	await page.goto('/dwhub/leads/duda')
+	await expect(espera(page)).toContainText('Edson Ramos')
+	await page.route(/\/hub\/gerente\/duda(\?.*)?$/, route => route.fulfill({ status: 500, body: '' }))
+	await page.getByRole('button', { name: 'Já resolvi o atendimento de Edson Ramos' }).click()
+	await expect(espera(page)).not.toContainText('Edson Ramos')
+	await chave(page).click()
+	await page.getByRole('dialog').getByRole('button', { name: 'Desligar' }).click()
+	await expect(page.getByRole('dialog')).toHaveCount(0)
+	await expect(chave(page)).not.toBeChecked()
+})
