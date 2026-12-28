@@ -50,6 +50,18 @@ conta ou porque o gasto está velho e a tela não diz.
    mexe no agendador e espera o ok do Gabriel. Aí se conferem o gasto com o Gerenciador, o fuso da conta e os links dos
    anúncios no ar.
 
+**O que a conta mostrou na segunda entrega (28/12):**
+
+- Conta em real, fuso de São Paulo. A soma por campanha é igual ao total da conta: R$ 3.240,22 desde novembro e
+  R$ 2.010,26 em dezembro, até o dia 28.
+- **"No ar"** é a campanha ativa com pelo menos um anúncio ativo num conjunto que não acabou. A Meta mantém a campanha
+  ativa depois do fim dos conjuntos.
+- A Meta esconde o que foi arquivado se a leitura não o pedir. A rotina pede, nas campanhas, nos anúncios e no gasto. No
+  gasto pede também o das apagadas; nenhuma teve gasto até agora, então esse caso não foi visto na prática.
+- A rotina roda no minuto 5 de cada hora (`POST /rotinas/leitura-da-meta`, migration `0090`), com `META_ADS_TOKEN` na API.
+- **88% do gasto de dezembro (R$ 1.769,13) é de campanhas de WhatsApp**, e o contato que chega por elas não deixa sinal de
+  anúncio no Hub. O gasto entra na conta e o lead não: o custo por lead sai bem maior do que o real.
+
 A task só fecha com as duas. Até a segunda, a aba mostra contatos, leads, visitas e contratos; no lugar do dinheiro, um
 traço e o aviso "Ainda sem os dados da Meta". Todo lead de anúncio aparece em "Campanha não identificada".
 

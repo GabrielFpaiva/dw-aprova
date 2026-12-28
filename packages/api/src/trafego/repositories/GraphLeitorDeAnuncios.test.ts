@@ -4,6 +4,7 @@ import { GraphLeitorDeAnuncios } from './GraphLeitorDeAnuncios'
 
 const CONTA = 'https://graph.facebook.com/v27.0/act_1635450838219289'
 const TOKEN = 'token-de-teste'
+const AGORA = new Date('2026-12-28T17:00:00-03:00')
 
 type Pagina = { data: object[]; paging?: object }
 
@@ -17,7 +18,7 @@ describe('GraphLeitorDeAnuncios', () => {
 			.map(([url]) => new URL(String(url)))
 			.filter(url => `${url.origin}${url.pathname}` === `${CONTA}/${lista}`)
 	const ler = async () => {
-		const leitura = await new GraphLeitorDeAnuncios().ler('2026-12-01')
+		const leitura = await new GraphLeitorDeAnuncios({ agora: () => AGORA }).ler('2026-12-01')
 		return { ...leitura, campanhas: leitura.campanhas.sort((a, b) => a.id.localeCompare(b.id)) }
 	}
 	const falha = async () => {
@@ -117,7 +118,32 @@ describe('GraphLeitorDeAnuncios', () => {
 		const q = pedidos('insights')[0]?.searchParams
 		expect(q?.get('level')).toBe('campaign')
 		expect(q?.get('time_increment')).toBe('1')
-		expect(JSON.parse(q?.get('time_range') ?? '{}').since).toBe('2026-12-01')
+		expect(JSON.parse(q?.get('time_range') ?? '{}')).toEqual({ since: '2026-12-01', until: '2026-12-28' })
+	})
+
+	it('a campanha ativa só está no ar com um anúncio ativo num conjunto que não acabou', async () => {
+		const noAr = async (...anuncios: object[]) => {
+			conta.ads = [{ data: anuncios.map((a, i) => ({ id: String(i), campaign_id: '1', ...a })) }]
+			return (await ler()).campanhas[0]?.noAr
+		}
+		const ativo = { effective_status: 'ACTIVE' }
+		// a Meta segue dizendo ACTIVE depois do fim do conjunto
+		const acabou = { ...ativo, adset: { end_time: '2026-12-28T16:59:00-0300' } }
+		expect(await noAr(acabou)).toBe(false)
+		expect(await noAr(acabou, { ...ativo, adset: { end_time: '2026-12-29T23:59:00-0300' } })).toBe(true)
+		expect(await noAr({ ...ativo, adset: { id: '5' } })).toBe(true)
+		expect(await noAr({ effective_status: 'PAUSED' })).toBe(false)
+		expect(await noAr()).toBe(false)
+		// a pausada não volta ao ar por um anúncio ativo
+		conta.ads = [{ data: [{ id: '1', campaign_id: '2', ...ativo }] }]
+		expect((await ler()).campanhas[1]?.noAr).toBe(false)
+	})
+
+	it('pede também o que foi arquivado: a Meta o esconde sem o filtro, e o gasto dele é da conta', async () => {
+		await ler()
+		for (const lista of ['campaigns', 'ads'])
+			expect(pedidos(lista)[0]?.searchParams.get('effective_status')).toContain('"ARCHIVED"')
+		expect(pedidos('insights')[0]?.searchParams.get('filtering')).toContain('"ARCHIVED","DELETED"')
 	})
 
 	it('segue todas as páginas, pelo cursor', async () => {
