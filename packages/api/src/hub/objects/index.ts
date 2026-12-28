@@ -1,4 +1,5 @@
 export * from './etapaDaEsteira'
 export * from './mascaras'
 export * from './montarEsteira'
+export * from './painelDaDuda'
 export * from './Relogio'

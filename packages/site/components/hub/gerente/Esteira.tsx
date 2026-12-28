@@ -1,11 +1,23 @@
-import { CalendarDays, Handshake, type LucideIcon, Megaphone, Store, Tag, Users } from 'lucide-react'
+import {
+	CalendarDays,
+	Handshake,
+	type LucideIcon,
+	Megaphone,
+	MessageCircle,
+	Store,
+	Tag,
+	Users,
+} from 'lucide-react'
+import Link from 'next/link'
 import { type ReactNode, useEffect, useRef } from 'react'
+import { tempoDeResposta } from '@/lib/hub/duda'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	CARTOES_DO_MAIS,
 	type CartaoNaTela,
 	COLUNAS_DA_ESTEIRA,
 	type ColunaDaEsteira,
+	RESPOSTAS_DA_DUDA,
 } from '@/lib/hub/esteira'
 import type { MudancaDeFiltros } from '@/lib/hub/filtrosNaUrl'
 import { iniciais } from '@/lib/hub/formatar'
@@ -42,7 +54,7 @@ export interface MolduraDaEsteira {
 	meses: readonly OpcaoDoSeletor[]
 	/** As chaves são as da URL. */
 	filtros: { corretor: FiltroDaEsteira; canal: FiltroDaEsteira }
-	/** A etapa à vista até 900 px; acima, as cinco aparecem. */
+	/** A etapa à vista até 900 px; acima, todas aparecem. */
 	etapa: ColunaDaEsteira
 	/** Corretor, origem ou mês passado: no celular os filtros ficam escondidos, e a tela avisa. */
 	filtroAtivo: boolean
@@ -57,6 +69,8 @@ export interface MolduraDaEsteira {
 }
 
 export interface EsteiraProps extends MolduraDaEsteira {
+	/** A primeira resposta no mês, em segundos (task 130.5). */
+	dudaRespondeEm: number | null
 	contratosNoMes: number
 	meta: number | null
 	parados: number
@@ -73,6 +87,7 @@ export interface EsteiraSemLeituraProps extends MolduraDaEsteira {
 }
 
 const TITULO: Record<ColunaDaEsteira, string> = {
+	DUDA: 'Duda',
 	TRIAGEM: 'Triagem',
 	CORRETOR: 'Corretor',
 	VISITA: 'Visita',
@@ -81,6 +96,7 @@ const TITULO: Record<ColunaDaEsteira, string> = {
 }
 
 const ICONE_DA_ORIGEM: Record<CartaoNaTela['tipoDaOrigem'], LucideIcon> = {
+	CONVERSA: MessageCircle,
 	ANUNCIO: Megaphone,
 	INDICACAO: Handshake,
 	PLANTAO_LOJA: Store,
@@ -180,6 +196,12 @@ function quadro(props: EsteiraProps) {
 		<>
 			<EtapasNaTela etapa={props.etapa} colunas={props.colunas} aoTrocar={props.aoTrocarEtapa} />
 			<dl className="dwhub-esteira-resumo">
+				<div>
+					<dt>Duda responde em</dt>
+					<dd>
+						<strong>{tempoDeResposta(props.dudaRespondeEm)}</strong>
+					</dd>
+				</div>
 				<div>
 					<dt>Contratos no mês</dt>
 					<dd>
@@ -317,6 +339,12 @@ export function ColunaNaTela({
 					<span className="dwhub-sr"> em {TITULO[coluna]}</span>
 				</button>
 			) : null}
+			{/* só no celular, onde as abas ficam escondidas */}
+			{coluna === 'DUDA' ? (
+				<Link className="dwhub-link dwhub-esteira-ver-aba" href="/dwhub/leads/duda">
+					Ver a aba Duda
+				</Link>
+			) : null}
 		</section>
 	)
 }
@@ -327,6 +355,7 @@ export function Cartao({ cartao, aoEnviar }: { cartao: CartaoNaTela; aoEnviar?: 
 		<li className="dwhub-esteira-cartao" data-tom={cartao.tom}>
 			<h3>{cartao.nome}</h3>
 			<p className="dwhub-esteira-situacao">{cartao.situacao}</p>
+			{cartao.respostas === undefined ? null : <Respostas dadas={cartao.respostas} />}
 			<div className="dwhub-esteira-rodape">
 				<Icone size={15} aria-hidden />
 				<span className="dwhub-esteira-origem">{cartao.origem}</span>
@@ -343,6 +372,22 @@ export function Cartao({ cartao, aoEnviar }: { cartao: CartaoNaTela; aoEnviar?: 
 				</Botao>
 			) : null}
 		</li>
+	)
+}
+
+/** Quanto a pessoa já respondeu à Duda. */
+function Respostas({ dadas }: { dadas: number }) {
+	return (
+		<div
+			className="dwhub-esteira-respostas"
+			role="img"
+			aria-label={`${dadas} de ${RESPOSTAS_DA_DUDA} respostas`}
+		>
+			{Array.from({ length: RESPOSTAS_DA_DUDA }, (_, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: o índice é a posição da resposta
+				<span key={i} data-dada={i < dadas || undefined} />
+			))}
+		</div>
 	)
 }
 

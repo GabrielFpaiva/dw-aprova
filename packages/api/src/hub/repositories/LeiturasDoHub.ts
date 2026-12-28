@@ -6,6 +6,7 @@ import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import type {
 	ColunaDaEsteira,
 	ContratoLido,
+	ConversaDaDuda,
 	FiltroDaEsteira,
 	PessoaDaEquipe,
 	PessoaLida,
@@ -531,7 +532,7 @@ export const CATEGORIAS_DA_TRILHA = {
 	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa', 'prova_de_vida'],
 	INTERESSES_E_VISITAS: ['interesse', 'visita'],
 	IMOVEIS: ['empreendimento', 'unidade'],
-	EQUIPE: ['usuario', 'convite', 'regra_operacional'],
+	EQUIPE: ['usuario', 'convite', 'regra_operacional', 'chave_da_duda'],
 	TITULAR: ['pedido_titular'],
 } as const satisfies Record<string, readonly string[]>
 export type CategoriaDaTrilha = keyof typeof CATEGORIAS_DA_TRILHA
@@ -1721,7 +1722,10 @@ export interface DesempenhoDosCorretoresLido {
 export interface EsteiraLida {
 	pessoas: PessoaLida[]
 	contratos: ContratoLido[]
-	noMes: Record<ColunaDaEsteira, number>
+	/** As conversas do Direct em que a Duda respondeu, sem filtro nem mês. */
+	duda: ConversaDaDuda[]
+	/** O da Duda sai de `painelDaDuda`. */
+	noMes: Record<Exclude<ColunaDaEsteira, 'DUDA'>, number>
 	/** A soma, ou a do corretor filtrado; nula com filtro de canal ou sem meta no mês. */
 	meta: number | null
 	corretores: PessoaDaEquipe[]
@@ -1737,6 +1741,8 @@ export abstract class LeiturasDoHub {
 	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
 	/** A esteira (task 130.1): o mês `AAAA-MM`, já validado. Pessoas e contratos vêm sem o filtro. */
 	abstract esteira(agora: Date, mes: string, filtro: FiltroDaEsteira, gerenteId: string): Promise<EsteiraLida>
+	/** A aba Duda (task 130.5): as conversas e a chave da gerente. */
+	abstract dudaDoGerente(): Promise<{ conversas: ConversaDaDuda[]; ligada: boolean }>
 	abstract leadsDoGerente(
 		agora: Date,
 		filtro: FiltroDosLeadsDoGerente,

@@ -29,22 +29,16 @@ const toEntity = (row: Row): Conversa =>
 		anuncioId: row.anuncioId,
 		anuncioTitulo: row.anuncioTitulo,
 		leadId: row.leadId,
+		chamadoEm: row.chamadoEm,
+		chamadoMotivo: row.chamadoMotivo,
+		perfilNome: row.perfilNome,
+		perfilUsername: row.perfilUsername,
 	})
 
 /** O que muda depois da abertura; canal e contato nascem com a conversa. */
 const mutaveis = (entity: Conversa) => {
-	const { estado, qualificacao, tentativasSemResposta, comPessoaDesde, anuncioId, anuncioTitulo, leadId } =
-		entity.props()
-	return {
-		estado,
-		...qualificacao,
-		tentativasSemResposta,
-		comPessoaDesde,
-		anuncioId,
-		anuncioTitulo,
-		leadId,
-		updatedAt: new Date(),
-	}
+	const { id: _id, canal: _canal, contato: _contato, qualificacao, ...resto } = entity.props()
+	return { ...resto, ...qualificacao, updatedAt: new Date() }
 }
 
 const linha = (entity: Conversa) => {

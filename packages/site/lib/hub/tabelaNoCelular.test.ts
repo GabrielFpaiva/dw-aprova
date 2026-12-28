@@ -100,9 +100,9 @@ describe('hub · tabela no celular · o cartão pelos papéis (125-C)', () => {
 	})
 
 	it('o toque de 44 px só vale no cartão com papéis', () => {
-		// a esteira (task 130.2) não é tabela: a regra só dela fica de fora, a lista que mistura seletores não
+		// a esteira (task 130.2) e a aba Duda (130.5) não são tabela: a regra só delas fica de fora, a lista que mistura seletores não
 		const soDaEsteira = (seletor: string) =>
-			seletor.split(/,(?![^()]*\))/).every(s => s.includes('.dwhub-esteira'))
+			seletor.split(/,(?![^()]*\))/).every(s => /\.dwhub-(esteira|duda)/.test(s))
 		const de44 = celular.filter(r => /min-(height|width):\s*44px/.test(r.corpo) && !soDaEsteira(r.seletor))
 		expect(de44.length).toBeGreaterThanOrEqual(3)
 		expect(de44.filter(r => !r.seletor.includes('.dwhub-tabela[data-com-papeis]'))).toEqual([])

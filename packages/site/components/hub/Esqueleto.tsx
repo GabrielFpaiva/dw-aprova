@@ -138,12 +138,12 @@ function Principal({ desenho: d }: { desenho: DesenhoDoEsqueleto }) {
 			return (
 				<>
 					<div className="dwhub-esteira-etapas">
-						{OSSOS.slice(0, 5).map(osso => (
+						{OSSOS.slice(0, 6).map(osso => (
 							<span key={osso} className="dwhub-osso" />
 						))}
 					</div>
 					<div className="dwhub-esteira-resumo">
-						{OSSOS.slice(0, 2).map(osso => (
+						{OSSOS.slice(0, 3).map(osso => (
 							<div key={osso}>
 								<Texto altura={22} largura="38%" />
 								<Texto altura={32} largura="18%" osso={24} />
@@ -151,9 +151,9 @@ function Principal({ desenho: d }: { desenho: DesenhoDoEsqueleto }) {
 						))}
 					</div>
 					<div className="dwhub-esteira">
-						{OSSOS.slice(0, 5).map((coluna, i) => (
-							// no celular, só a escolhida aparece
-							<div key={coluna} className="dwhub-esteira-coluna" data-escolhida={i === 0 || undefined}>
+						{OSSOS.slice(0, 6).map((coluna, i) => (
+							// no celular, só a escolhida aparece: a Triagem, que vem depois da Duda
+							<div key={coluna} className="dwhub-esteira-coluna" data-escolhida={i === 1 || undefined}>
 								<Texto altura={72} largura="54%" osso={24} />
 								<div className="dwhub-esteira-cartoes">
 									{OSSOS.slice(0, 3).map(osso => (

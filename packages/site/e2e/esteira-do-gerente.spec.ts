@@ -640,7 +640,7 @@ test('a 390 px, o que se toca na esteira tem pelo menos 44 px de altura', async 
 	await page.goto('/dwhub/leads?canal=SITE')
 	await expect(botaoDeEnviar(page)).toBeVisible()
 	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' }).getByRole('button')
-	await expect(etapas).toHaveCount(5)
+	await expect(etapas).toHaveCount(6)
 	for (const alvo of [
 		...(await etapas.all()),
 		botaoDeEnviar(page),
@@ -648,6 +648,9 @@ test('a 390 px, o que se toca na esteira tem pelo menos 44 px de altura', async 
 		page.getByRole('button', { name: 'Limpar', exact: true }),
 	])
 		expect((await alvo.boundingBox())?.height, String(alvo)).toBeGreaterThanOrEqual(44)
+	await etapas.first().click()
+	const verAba = page.getByRole('link', { name: 'Ver a aba Duda' })
+	expect((await verAba.boundingBox())?.height).toBeGreaterThanOrEqual(44)
 })
 
 test('a 390 px, no fim da rolagem, o "+" não cobre o último cartão nem o "mais N"', async ({ page }) => {
@@ -883,7 +886,7 @@ test('a 900 px vale a tela do celular; a 901 px, a do computador', async ({ page
 
 	await page.setViewportSize({ width: 901, height: 844 })
 	await expect(etapas).toHaveCount(0)
-	await expect(naVista).toHaveCount(5)
+	await expect(naVista).toHaveCount(6)
 	await expect(botaoDeEnviar(page)).toHaveCount(0)
 	await expect(abas(page)).toBeVisible()
 })

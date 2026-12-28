@@ -55,14 +55,15 @@ export function molduraNaTela(
 export function quadroNaTela(
 	lida: EsteiraLida,
 	agora: Date,
-): Pick<EsteiraProps, 'contratosNoMes' | 'meta' | 'parados' | 'colunas'> {
+): Pick<EsteiraProps, 'dudaRespondeEm' | 'contratosNoMes' | 'meta' | 'parados' | 'colunas'> {
 	return {
+		dudaRespondeEm: lida.dudaRespondeEm ?? null,
 		contratosNoMes: lida.contratosNoMes,
 		meta: lida.meta,
 		parados: lida.parados,
 		colunas: Object.fromEntries(
 			COLUNAS_DA_ESTEIRA.map(c => {
-				const { agora: pessoas, noMes, cartoes } = lida.colunas[c]
+				const { agora: pessoas, noMes, cartoes } = lida.colunas[c] ?? { agora: 0, noMes: 0, cartoes: [] }
 				return [
 					c,
 					{

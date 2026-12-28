@@ -40,6 +40,39 @@ const lida: EsteiraLida = {
 		CONTRATO: vazia,
 	},
 }
+/** Task 130.5: o site novo sobe antes ou depois da API, e a de antes não manda a coluna. */
+describe('hub · a coluna Duda na esteira', () => {
+	it('a API de antes, sem `DUDA` nem `dudaRespondeEm`: a coluna fica vazia', () => {
+		const quadro = quadroNaTela(lida, AGORA)
+		expect(quadro.colunas.DUDA).toEqual({ agora: 0, noMes: '0 conversas no mês', cartoes: [] })
+		expect(quadro.dudaRespondeEm).toBeNull()
+	})
+
+	it('o cartão da conversa não vai para o envio', () => {
+		const [cartao] = lida.colunas.TRIAGEM.cartoes
+		const conversa = {
+			...cartao!,
+			id: 'v1',
+			motivo: 'CONVERSANDO',
+			quantidade: 2,
+			desde: AGORA.toISOString(),
+		}
+		const comDuda = {
+			...lida,
+			colunas: { ...lida.colunas, DUDA: { agora: 1, noMes: 1, parados: 0, cartoes: [conversa] } },
+		}
+		expect(quadroNaTela(comDuda, AGORA).colunas.DUDA.cartoes[0]).toMatchObject({
+			situacao: 'Conversando',
+			origem: 'respondendo agora',
+			respostas: 2,
+			podeEnviar: false,
+		})
+		expect(leadsParaEnviar(comDuda, { corretor: null, canal: null }).linhas.map(l => l.id)).not.toContain(
+			'v1',
+		)
+	})
+})
+
 const naTela = (url = '') => ({
 	...molduraNaTela(lerFiltrosDaEsteira(new URLSearchParams(url), AGORA), AGORA, lida.corretores),
 	...quadroNaTela(lida, AGORA),

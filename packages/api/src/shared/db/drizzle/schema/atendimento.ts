@@ -6,6 +6,7 @@ import {
 	index,
 	integer,
 	pgTable,
+	smallint,
 	text,
 	timestamp,
 	unique,
@@ -13,6 +14,7 @@ import {
 	varchar,
 } from 'drizzle-orm/pg-core'
 import { lead } from './lead'
+import { usuario } from './usuario'
 
 /**
  * A conversa do atendimento automático (spec `2026-11-28-atendimento-instagram-design.md`): uma por pessoa por canal.
@@ -40,6 +42,12 @@ export const conversa = pgTable(
 		anuncioId: varchar('anuncio_id', { length: 64 }),
 		anuncioTitulo: varchar('anuncio_titulo', { length: 255 }),
 		leadId: uuid('lead_id').references(() => lead.id),
+		// quem espera a equipe (task 130.5): sai com a resposta dela, com o "Já resolvi" ou com a volta do bot. O motivo é a
+		// frase da IA, que pode ter dado da pessoa: não vai à auditoria nem à notificação
+		chamadoEm: timestamp('chamado_em', { withTimezone: true }),
+		chamadoMotivo: varchar('chamado_motivo', { length: 160 }),
+		perfilNome: varchar('perfil_nome', { length: 120 }),
+		perfilUsername: varchar('perfil_username', { length: 64 }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
@@ -79,4 +87,20 @@ export const mensagem = pgTable(
 		index('mensagem_conversa_ordem_idx').on(table.conversaId, table.ordem),
 		check('mensagem_autor_valido', sql`${table.autor} in ('PESSOA', 'BOT', 'EQUIPE')`),
 	],
+).enableRLS()
+
+/**
+ * A chave da Duda no Direct, que a gerente liga e desliga (task 130.5). Uma linha só, como a `regra_operacional`; **sem
+ * linha, ligada**: a Duda já estava no ar quando a chave nasceu. A variável `ATENDIMENTO_LIGADO` segue como trava geral, e
+ * o chat do site e do app não olha para cá.
+ */
+export const chaveDaDuda = pgTable(
+	'chave_da_duda',
+	{
+		id: smallint('id').primaryKey().default(1),
+		ligada: boolean('ligada').notNull(),
+		atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+		atualizadaPor: uuid('atualizada_por').references(() => usuario.id),
+	},
+	t => [check('chave_da_duda_linha_unica', sql`${t.id} = 1`)],
 ).enableRLS()

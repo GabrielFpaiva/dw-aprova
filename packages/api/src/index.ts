@@ -5,7 +5,7 @@ import { Atendente } from '@atendimento/Atendente'
 import { AvisoAoResponsavel } from '@atendimento/AvisoAoResponsavel'
 import { aoSubir } from '@atendimento/aoSubir'
 import { definirEmailDoAviso } from '@atendimento/emailDoAviso'
-import { rotasDoChat, webhookDoInstagram } from '@atendimento/handlers'
+import { rotasInternas as atendimentoInterno, rotasDoChat, webhookDoInstagram } from '@atendimento/handlers'
 import { atendimentoLigado } from '@atendimento/ligado'
 import { INSTANCE_REGISTRY as ATENDIMENTO_REGISTRY } from '@atendimento/registry'
 import { ReceberMensagem } from '@atendimento/usecases'
@@ -150,6 +150,7 @@ const app = createApp(
 		rotinaInterno,
 		preAnaliseInterno,
 		rotasDoChat,
+		atendimentoInterno,
 	],
 	{
 		origens,

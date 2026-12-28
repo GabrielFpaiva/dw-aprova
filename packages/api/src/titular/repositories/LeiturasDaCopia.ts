@@ -69,6 +69,10 @@ export interface DadosDoTitular {
 		fgts: boolean | null
 		restricaoNoNome: boolean | null
 		interesse: string | null
+		/** "<nome> (@usuario)", o perfil do Instagram que a DW leu da Meta (task 130.5). */
+		perfil: string | null
+		/** Por que a Duda chamou a equipe, enquanto a pessoa espera (task 130.5). */
+		motivoDoChamado: string | null
 		mensagens: { autor: string; texto: string; em: Date }[]
 	}[]
 	interesses: {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { conversaDaDuda } from './conversaDaDuda.fixture'
 import { DIA_MS, type FatosDaPessoa, type PrazosDaEsteira } from './etapaDaEsteira'
 import {
 	type ContratoLido,
@@ -58,16 +59,83 @@ const montar = (mudancas: Partial<Parameters<typeof montarEsteira>[0]> = {}) =>
 	montarEsteira({
 		pessoas: [],
 		contratos: [],
+		duda: [],
 		filtro: {},
-		quantos: { TRIAGEM: 50, CORRETOR: 50, VISITA: 50, CREDITO: 50, CONTRATO: 50 },
+		quantos: { DUDA: 50, TRIAGEM: 50, CORRETOR: 50, VISITA: 50, CREDITO: 50, CONTRATO: 50 },
 		prazos: PRAZOS,
 		agora: AGORA,
 		...mudancas,
 	})
 const ids = (cartoes: { id: string }[]) => cartoes.map(c => c.id)
-const TRES = { TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 }
+const TRES = { DUDA: 3, TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 }
 
 describe('montarEsteira', () => {
+	describe('a coluna Duda (130.5)', () => {
+		const conversa = (id: string, dados: Parameters<typeof conversaDaDuda>[0] = {}) =>
+			conversaDaDuda({ id, ultimaDaPessoaEm: horas(1), respondeuEm: horas(1), ...dados })
+
+		it('quem espera vem primeiro, do mais antigo; depois, quem escreveu por último', () => {
+			const { colunas } = montar({
+				duda: [
+					conversa('escreveu antes', { ultimaDaPessoaEm: horas(5) }),
+					conversa('escreveu agora'),
+					conversa('espera nova', { estado: 'COM_PESSOA', chamadoEm: horas(2) }),
+					conversa('espera antiga', { estado: 'COM_PESSOA', chamadoEm: horas(50) }),
+				],
+			})
+			expect(ids(colunas.DUDA.cartoes)).toEqual([
+				'espera antiga',
+				'espera nova',
+				'escreveu agora',
+				'escreveu antes',
+			])
+			expect(colunas.DUDA.cartoes[0]).toMatchObject({ motivo: 'PEDIU_PESSOA', desde: horas(50) })
+		})
+
+		it('nunca fica parada, por mais que espere: o prazo não é o do lead', () => {
+			const { colunas, parados } = montar({
+				duda: [conversa('1', { estado: 'COM_PESSOA', chamadoEm: dias(30) })],
+			})
+			expect([colunas.DUDA.agora, colunas.DUDA.parados, parados]).toEqual([1, 0, 0])
+		})
+
+		it('sai quem virou lead, quem sumiu há 24 h, quem só olhava e quem a equipe já respondeu', () => {
+			const { colunas } = montar({
+				duda: [
+					conversa('lead', { temLead: true, chamadoEm: horas(1) }),
+					conversa('sumiu', { ultimaDaPessoaEm: horas(24) }),
+					conversa('barrada', { estado: 'BARRADA' }),
+					conversa('com a equipe', { estado: 'COM_PESSOA' }),
+				],
+			})
+			expect(colunas.DUDA.agora).toBe(0)
+		})
+
+		it('diz o que falta: só o WhatsApp, ou a conversa ainda no meio', () => {
+			const { colunas } = montar({
+				duda: [
+					conversa('quase', { respostas: 5, ultimaDaPessoaEm: horas(1) }),
+					conversa('falta a renda', { respostas: 5, temTelefone: true, ultimaDaPessoaEm: horas(2) }),
+				],
+			})
+			expect(colunas.DUDA.cartoes.map(c => [c.motivo, c.quantidade])).toEqual([
+				['FALTA_O_WHATSAPP', 5],
+				['CONVERSANDO', 5],
+			])
+		})
+
+		it('o filtro de corretor a esvazia; o de canal só a mostra no Instagram', () => {
+			const duda = [conversa('1')]
+			const agora = (filtro: object) => montar({ duda, filtro }).colunas.DUDA.agora
+			expect([
+				agora({}),
+				agora({ corretor: A.id }),
+				agora({ canal: 'SITE' }),
+				agora({ canal: 'INSTAGRAM' }),
+			]).toEqual([1, 0, 0, 1])
+		})
+	})
+
 	it('o número da coluna conta os que ficaram de fora do corte', () => {
 		const pessoas = ['1', '2', '3', '4', '5'].map(id => novo(id))
 		const { colunas } = montar({ pessoas, quantos: TRES })

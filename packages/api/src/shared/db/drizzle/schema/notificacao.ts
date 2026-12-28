@@ -73,6 +73,8 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * com um toque, ou sozinho na abertura seguinte. Sai na hora.
 	 */
 	'DISTRIBUICAO_PAUSADA',
+	/** A Duda passou uma conversa do Direct para a equipe (task 130.5): às gerentes. Sai na hora. */
+	'CONVERSA_PARA_A_EQUIPE',
 ])
 
 /**

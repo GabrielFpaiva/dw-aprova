@@ -11,11 +11,15 @@ import {
 	type PessoaDaEquipe,
 	type PrazosDaEsteira,
 } from './etapaDaEsteira'
+import { type ConversaDaDuda, naColunaDaDuda, nomeDaPessoa, RESPOSTAS_DA_QUALIFICACAO } from './painelDaDuda'
 
-export const COLUNAS_DA_ESTEIRA = ['TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'] as const
+export const COLUNAS_DA_ESTEIRA = ['DUDA', 'TRIAGEM', 'CORRETOR', 'VISITA', 'CREDITO', 'CONTRATO'] as const
 export type ColunaDaEsteira = (typeof COLUNAS_DA_ESTEIRA)[number]
 export const CARTOES_DE_INICIO = 3
 export const TETO_DE_CARTOES = 1000
+
+export const MOTIVOS_DA_DUDA = ['PEDIU_PESSOA', 'FALTA_O_WHATSAPP', 'CONVERSANDO'] as const
+export type MotivoDaDuda = (typeof MOTIVOS_DA_DUDA)[number]
 
 export interface OrigemDoCartao {
 	canal: string | null
@@ -41,10 +45,11 @@ export interface ContratoLido {
 export interface CartaoDaEsteira {
 	id: string
 	nome: string
-	motivo: MotivoDoCartao | 'ASSINOU'
+	motivo: MotivoDoCartao | MotivoDaDuda | 'ASSINOU'
 	desde: Date
 	parado: boolean
 	quando: Date | null
+	/** Os documentos que faltam; na coluna Duda, as respostas que a pessoa já deu, de seis. */
 	quantidade: number | null
 	etapa: string | null
 	corretor: PessoaDaEquipe | null
@@ -93,6 +98,7 @@ interface Item {
 export function montarEsteira(dados: {
 	pessoas: PessoaLida[]
 	contratos: ContratoLido[]
+	duda: ConversaDaDuda[]
 	filtro: FiltroDaEsteira
 	quantos: Record<ColunaDaEsteira, number>
 	prazos: PrazosDaEsteira
@@ -106,6 +112,7 @@ export function montarEsteira(dados: {
 	const { filtro, prazos, agora } = dados
 	const comADistribuicao: LeadComADistribuicao[] = []
 	const itens: Record<ColunaDaEsteira, Item[]> = {
+		DUDA: [],
 		TRIAGEM: [],
 		CORRETOR: [],
 		VISITA: [],
@@ -148,6 +155,35 @@ export function montarEsteira(dados: {
 				coluna === 'VISITA' && resto.quando
 					? Math.abs(resto.quando.getTime() - agora.getTime())
 					: resto.desde.getTime(),
+		})
+	}
+
+	for (const c of dados.duda) {
+		const origem = { canal: 'INSTAGRAM', campanha: null, anuncio: c.anuncio }
+		// a conversa não tem corretor
+		if (filtro.corretor || !doCanal(origem) || !naColunaDaDuda(c, agora)) continue
+		const desde = c.chamadoEm ?? c.ultimaDaPessoaEm
+		itens.DUDA.push({
+			cartao: {
+				id: c.id,
+				nome: nomeDaPessoa(c),
+				motivo: c.chamadoEm
+					? 'PEDIU_PESSOA'
+					: c.respostas === RESPOSTAS_DA_QUALIFICACAO - 1 && !c.temTelefone
+						? 'FALTA_O_WHATSAPP'
+						: 'CONVERSANDO',
+				desde,
+				parado: false,
+				quando: null,
+				quantidade: c.respostas,
+				etapa: null,
+				corretor: null,
+				origem,
+				podeEnviar: false,
+			},
+			// quem espera uma pessoa vem primeiro, do mais antigo; depois, quem escreveu por último
+			venceEm: c.chamadoEm ? c.chamadoEm.getTime() : Number.POSITIVE_INFINITY,
+			ordem: -desde.getTime(),
 		})
 	}
 

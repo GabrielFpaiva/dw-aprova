@@ -214,6 +214,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	reagendar_visita: { titulo: 'Visita reagendada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cancelar_visita: { titulo: 'Visita cancelada', tipo: 'ACESSO_NEGADO' },
 	registrar_desfecho_da_visita: { titulo: 'Desfecho da visita registrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	mudar_chave_da_duda: { titulo: 'Duda ligada ou desligada no Direct', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	resolver_chamado_da_duda: { titulo: 'Conversa da Duda resolvida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// a meta de vendas do corretor no mês (task 73)
 	definir_meta: { titulo: 'Meta de vendas definida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -605,6 +607,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	processo_caixa: 'financiamento',
 	prova_de_vida: 'confirmação de identidade',
 	regra_operacional: 'regras operacionais',
+	chave_da_duda: 'Duda',
 	simulacao: 'simulação',
 	solicitacao: 'solicitação',
 	unidade: 'unidade',
