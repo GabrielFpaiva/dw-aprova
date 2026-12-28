@@ -63,6 +63,7 @@ export class DrizzleTrafegoRepository extends TrafegoRepository {
 			`),
 			db.execute<{
 				id: string
+				cliente_id: string | null
 				chegou_em: string | Date
 				anuncio: string | null
 				campanha: string | null
@@ -70,7 +71,7 @@ export class DrizzleTrafegoRepository extends TrafegoRepository {
 				visitou: boolean
 				assinou: boolean
 			}>(sql`
-				select l.id, l.created_at as chegou_em, l.anuncio, l.campanha, l.link,
+				select l.id, l.cliente_id, l.created_at as chegou_em, l.anuncio, l.campanha, l.link,
 					exists (
 						select 1 from visita v
 						where v.cliente_id = l.cliente_id and v.estado = 'REALIZADA' and v.inicio_em >= l.created_at
@@ -82,6 +83,7 @@ export class DrizzleTrafegoRepository extends TrafegoRepository {
 					) as assinou
 				from lead l
 				where ${noMes('l.created_at')} and (l.anuncio is not null or l.campanha is not null or l.link is not null)
+				order by l.created_at, l.id
 			`),
 		])
 		return {
@@ -89,7 +91,11 @@ export class DrizzleTrafegoRepository extends TrafegoRepository {
 			lidaEm,
 			gastos: gastos.rows.map(g => ({ campanhaId: g.campanha_id, centavos: g.centavos })),
 			contatosDaDuda: contatos.rows.map(c => ({ anuncioId: c.anuncio_id })),
-			leads: leads.rows.map(({ chegou_em, ...l }) => ({ ...l, chegouEm: new Date(chegou_em) })),
+			leads: leads.rows.map(({ chegou_em, cliente_id, ...l }) => ({
+				...l,
+				clienteId: cliente_id,
+				chegouEm: new Date(chegou_em),
+			})),
 		}
 	}
 }

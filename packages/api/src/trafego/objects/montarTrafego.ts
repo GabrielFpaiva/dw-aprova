@@ -16,6 +16,8 @@ export const NAO_IDENTIFICADA = 'NAO_IDENTIFICADA'
 
 export interface LeadLido extends OrigemGravada {
 	id: string
+	/** Nulo no lead da captura, que ainda não virou cliente. */
+	clienteId: string | null
 	chegouEm: Date
 	/** Já fez uma visita depois de chegar. */
 	visitou: boolean
@@ -31,7 +33,7 @@ export interface FatosDoTrafego {
 	gastos: { campanhaId: string; centavos: number }[]
 	/** As conversas do Instagram que começaram por um anúncio. */
 	contatosDaDuda: { anuncioId: string }[]
-	/** Todos os leads do mês: quem separa os de anúncio é esta conta. */
+	/** Todos os leads do mês, por ordem de chegada: quem separa os de anúncio é esta conta. */
 	leads: LeadLido[]
 }
 
@@ -113,6 +115,8 @@ export function montarTrafego(fatos: FatosDoTrafego, dias: string[], filtro?: st
 	}
 	for (const { anuncioId } of fatos.contatosDaDuda) linha(indice.anuncios.get(anuncioId) ?? null).contatos++
 
+	// a mesma pessoa pode ter duas fichas (fusão de clientes): a visita e o contrato são dela, na primeira
+	const contadas = new Set<string>()
 	const porDia = new Map(dias.map(dia => [dia, { dia, duda: 0, pagina: 0 }]))
 	for (const lead of fatos.leads) {
 		const sinal = sinalDeAnuncio(lead)
@@ -120,8 +124,11 @@ export function montarTrafego(fatos: FatosDoTrafego, dias: string[], filtro?: st
 		const l = linha(ligar(sinal, indice))
 		l.leads++
 		if (sinal.porta === 'PAGINA') l.contatos++
-		if (lead.visitou) l.visitas++
-		if (lead.assinou) l.contratos++
+		if (!lead.clienteId || !contadas.has(lead.clienteId)) {
+			if (lead.visitou) l.visitas++
+			if (lead.assinou) l.contratos++
+		}
+		if (lead.clienteId) contadas.add(lead.clienteId)
 		const dia = porDia.get(diaDe(lead.chegouEm))
 		if (dia && (!filtro || filtro === l.id)) dia[sinal.porta === 'DUDA' ? 'duda' : 'pagina']++
 	}

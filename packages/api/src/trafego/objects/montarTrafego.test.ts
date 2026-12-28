@@ -10,6 +10,7 @@ const LIDA = new Date('2026-12-03T14:00:00-03:00')
 let n = 0
 const lead = (anuncio: string | null, dados: Partial<FatosDoTrafego['leads'][number]> = {}) => ({
 	id: `l${n++}`,
+	clienteId: `c${n}`,
 	chegouEm: new Date('2026-12-02T10:00:00-03:00'),
 	anuncio,
 	campanha: null,
@@ -78,6 +79,14 @@ describe('montarTrafego', () => {
 		})
 		// quem deixa o contato na página é contato e lead
 		expect(linha(m, TOUR)).toMatchObject({ investido: 30_001, contatos: 1, leads: 1, custoPorContrato: null })
+	})
+
+	it('duas fichas da mesma pessoa são dois leads, com uma visita e um contrato só, na que chegou primeiro', () => {
+		const daAna = { clienteId: 'ana', visitou: true, assinou: true }
+		const m = montarTrafego(fatos({ leads: [lead('120001', daAna), daPagina(TOUR, daAna)] }), DIAS)
+		expect(m.total).toMatchObject({ leads: 2, visitas: 1, contratos: 1 })
+		expect(linha(m, FGTS)).toMatchObject({ visitas: 1, contratos: 1 })
+		expect(linha(m, TOUR)).toMatchObject({ leads: 1, visitas: 0, contratos: 0 })
 	})
 
 	it('o lead de anúncio sem ligação tem linha própria, sem gasto nem custo', () => {
