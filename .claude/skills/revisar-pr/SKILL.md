@@ -1325,6 +1325,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   sem espaço não quebra, passa por baixo do mascote ou some no `overflow-hidden` do topo. Todo dado do cadastro que
   entra num espaço de largura fixa ganha teto no código (`primeiroNome` corta em 14, com "…") e quebra onde precisar
   (`wrap-anywhere`). Prove com o maior valor que a API aceita, em 320 px. *Codex na #333, saudação do Explorar.*
+- **Linha que cabe por poucos pixels no Mac e quebra no Linux.** O mesmo texto sai mais largo no Linux: as quatro abas de
+  leads mediam 247 px no Mac e 258 no CI, e o interruptor da Duda caía de linha a 360 px com 9 px de folga medida. Linha
+  que precisa caber se resolve com item que cede (`flex: 1 1 0`), não com respiro acertado à medida. Prove com o
+  navegador do Linux: a imagem `mcr.microsoft.com/playwright` da versão do repo, `run-server` e
+  `PW_TEST_CONNECT_WS_ENDPOINT` (no Mac, `--platform linux/arm64`). *CI da #449, `.dwhub-abas-de-leads`.*
 
 ### 10. Teste que não prova o que diz
 
