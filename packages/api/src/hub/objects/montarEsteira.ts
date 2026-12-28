@@ -144,19 +144,20 @@ export function montarEsteira(dados: {
 		if (!doCanal(origem)) continue
 		const posicao = classificar(fatos, prazos, agora)
 		if (!posicao) continue
-		const { coluna, venceEm, ...resto } = posicao
+		const { coluna, venceEm: _venceEm, ...resto } = posicao
 		// Na Triagem, `corretor` é quem recusou: não é o dono.
 		const dono = resto.motivo === 'ESPERA_ACEITE' ? resto.corretor : responsavel
 		if (!doCorretor(dono?.id)) continue
 		const podeEnviar = naFila && (coluna === 'TRIAGEM' || (coluna === 'CORRETOR' && distribuicao !== null))
 		itens[coluna].push({
 			cartao: { id, nome: nome ?? CLIENTE_SEM_NOME, origem, ...resto, podeEnviar },
-			venceEm: resto.parado && venceEm ? venceEm.getTime() : Number.POSITIVE_INFINITY,
+			// Ordem do Gabriel (28/12): do mais recente para o mais antigo, sem pôr o vencido na frente.
+			venceEm: Number.POSITIVE_INFINITY,
 			// Na Visita vale a distância até agora: a de amanhã antes da feita há três semanas.
 			ordem:
 				coluna === 'VISITA' && resto.quando
 					? Math.abs(resto.quando.getTime() - agora.getTime())
-					: resto.desde.getTime(),
+					: -resto.desde.getTime(),
 		})
 	}
 

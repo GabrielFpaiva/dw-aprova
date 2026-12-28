@@ -154,8 +154,9 @@ título. Anúncio que é só número não diz nada à gerente: usa a campanha ou
 - **Parados além do prazo:** a soma dos vermelhos de todas as colunas, com o filtro aplicado.
 - **Filtro de origem:** o canal (`OrigemDoLead` ou sem origem), como na Lista. Não filtra por anúncio.
 - **Filtro de corretor:** o responsável; na espera do aceite, quem recebeu; em Contrato, o vendedor. Vale para tudo.
-- **Ordem:** vencidos primeiro, do maior atraso para o menor. Depois: Triagem e Corretor, quem espera há mais tempo;
-  Visita, a data mais próxima; Crédito, o mais parado; Contrato, o mais recente.
+- **Ordem:** do mais recente para o mais antigo (ordem do Gabriel em 28/12, que tirou "vencidos primeiro" e "quem espera
+  há mais tempo"): Triagem, Corretor e Crédito, pela entrada na etapa; Contrato, o mais recente. Visita segue pela data
+  mais próxima. O vencido continua em vermelho e no total de parados.
 
 ## API
 

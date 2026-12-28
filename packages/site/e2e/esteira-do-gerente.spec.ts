@@ -374,10 +374,20 @@ test('a 1440 px, as abas ficam no mesmo lugar nas duas telas', async ({ page }) 
 	expect(await lugarDasAbas(page)).toEqual(naEsteira)
 })
 
-test('a 390 px, uma etapa por vez, sem reler a API ao trocar nem passar da largura', async ({ page }) => {
+test('a 390 px, o Leads sem nada na URL abre a Lista, sem ler a esteira (Gabriel, 28/12)', async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	const { esteira } = await entrar(page, 'GERENTE')
 	await page.goto('/dwhub/leads')
+	await expect(page).toHaveURL(/\/dwhub\/leads\/lista$/)
+	expect(esteira).toHaveLength(0)
+})
+
+test('a 390 px, uma etapa por vez, sem reler a API ao trocar nem passar da largura', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	const { esteira } = await entrar(page, 'GERENTE')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
 
 	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' })
@@ -414,7 +424,7 @@ test('a 390 px, uma etapa por vez, sem reler a API ao trocar nem passar da largu
 test('a 390 px, a etapa escolhida continua ao abrir Clientes pelo menu e voltar', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await entrar(page, 'GERENTE')
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	const visita = page.getByRole('button', { name: 'Visita 5' })
 	await visita.click()
 	await expect(visita).toHaveAttribute('aria-current', 'true')

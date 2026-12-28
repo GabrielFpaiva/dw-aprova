@@ -8,6 +8,7 @@ import {
 	COLUNAS_FECHADAS,
 	caminhoDaEsteira,
 	cartaoNaTela,
+	celularAbreALista,
 	ehLinkAntigoDaLista,
 	lerEtapa,
 	lerFiltrosDaEsteira,
@@ -390,5 +391,15 @@ describe('ehLinkAntigoDaLista', () => {
 	it.each(['', 'mes=2026-11', 'canal=SITE', 'corretor=x', 'triagem=23', 'credito=23', 'etapa=visita'])(
 		'"%s" é da esteira',
 		texto => expect(ehLinkAntigoDaLista(consulta(texto))).toBe(false),
+	)
+})
+
+describe('celularAbreALista (Gabriel, 28/12)', () => {
+	it('no celular, sem nada na URL, abre a Lista', () =>
+		expect(celularAbreALista(new URLSearchParams(''), true)).toBe(true))
+	it('no computador fica na esteira', () =>
+		expect(celularAbreALista(new URLSearchParams(''), false)).toBe(false))
+	it.each(['etapa=visita', 'lead=abc', 'canal=SITE'])('no celular, com %s, é a esteira pedida', texto =>
+		expect(celularAbreALista(new URLSearchParams(texto), true)).toBe(false),
 	)
 })

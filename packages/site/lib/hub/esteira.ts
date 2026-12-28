@@ -208,6 +208,13 @@ export function leadsParaEnviar(
 	}
 }
 
+/**
+ * No celular, `/dwhub/leads` sem nada na URL abre a Lista, e não a esteira (ordem do Gabriel, 28/12, até a esteira
+ * ficar boa no celular). Com algo na URL (etapa, filtro, o `?lead=` do aviso) é a esteira que se pediu.
+ */
+export const celularAbreALista = (consulta: { toString(): string }, noCelular: boolean): boolean =>
+	noCelular && consulta.toString() === ''
+
 /** O link de antes da esteira, com filtro da A02: `/dwhub/leads` o manda para a Lista. */
 export function ehLinkAntigoDaLista(consulta: { get(chave: string): string | null }): boolean {
 	const soDaLista = ['estado', 'busca', 'atribuicao', 'origem', 'ordem', 'pagina']

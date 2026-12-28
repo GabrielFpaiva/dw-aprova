@@ -164,7 +164,7 @@ describe('montarEsteira', () => {
 		expect(r.parados).toBe(5)
 	})
 
-	it('os vencidos vêm primeiro, do maior atraso', () => {
+	it('do mais recente para o mais antigo, o vencido inclusive (Gabriel, 28/12)', () => {
 		// `falar` espera há 5 dias num prazo de 2; `combinar`, há 8 num prazo de 7.
 		const falar = pessoa('falar', { responsavel: A, lead: lead(dias(5)) })
 		const combinar = pessoa('combinar', {
@@ -178,10 +178,10 @@ describe('montarEsteira', () => {
 			registroEm: dias(6),
 		})
 		const { colunas } = montar({ pessoas: [emDia, combinar, falar] })
-		expect(ids(colunas.CORRETOR.cartoes)).toEqual(['falar', 'combinar', 'em dia'])
+		expect(ids(colunas.CORRETOR.cartoes)).toEqual(['falar', 'em dia', 'combinar'])
 	})
 
-	it('sem atraso: espera mais antiga, visita mais próxima, contrato mais recente, empate por id', () => {
+	it('o mais recente primeiro, visita mais próxima, contrato mais recente, empate por id', () => {
 		const visita = (id: string, emHoras: number) =>
 			pessoa(id, {
 				visita: {
@@ -209,9 +209,9 @@ describe('montarEsteira', () => {
 				contrato('a', { assinadoEm: dias(2) }),
 			],
 		})
-		expect(ids(colunas.TRIAGEM.cartoes)).toEqual(['c', 'a', 'b'])
+		expect(ids(colunas.TRIAGEM.cartoes)).toEqual(['a', 'b', 'c'])
 		expect(ids(colunas.VISITA.cartoes)).toEqual(['perto', 'longe'])
-		expect(ids(colunas.CREDITO.cartoes)).toEqual(['parado', 'mexeu'])
+		expect(ids(colunas.CREDITO.cartoes)).toEqual(['mexeu', 'parado'])
 		expect(ids(colunas.CONTRATO.cartoes)).toEqual(['a', 'b', 'antigo'])
 	})
 
