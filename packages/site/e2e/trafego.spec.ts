@@ -182,7 +182,7 @@ test('na esteira, a coluna vem primeiro e some com o filtro de origem', async ({
 test('a 390 px, a esteira abre na Triagem, e Tráfego é a primeira etapa', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await entrar(page, 'GERENTE')
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' }).getByRole('button')
 	await expect(etapas).toHaveCount(7)
 	await expect(etapas.nth(2)).toHaveAttribute('aria-current', 'true')

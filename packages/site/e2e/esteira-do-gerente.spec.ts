@@ -549,7 +549,7 @@ const dialogoDeEnvio = (page: Page) => page.getByRole('dialog', { name: 'Enviar 
 
 test('a 390 px, a Gerente envia o lead sem sair da esteira', async ({ page }) => {
 	const { pedidos } = await comEnvio(page)
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	await botaoDeEnviar(page).click()
 
 	const dialogo = dialogoDeEnvio(page)
@@ -562,7 +562,7 @@ test('a 390 px, a Gerente envia o lead sem sair da esteira', async ({ page }) =>
 	await expect(dialogo).toHaveCount(0)
 	expect(pedidos).toEqual([{ corretorId: MARCOS, responsavelEsperadoId: null }])
 	await expect(botaoDeEnviar(page)).toHaveCount(0)
-	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+	await expect(page).toHaveURL(/\/dwhub\/leads\?etapa=triagem$/)
 	await expect(page.getByRole('button', { name: 'Triagem 39' })).toHaveAttribute('aria-current', 'true')
 	await expect(page.getByRole('region', { name: 'Triagem', exact: true })).toBeFocused()
 
@@ -619,7 +619,7 @@ for (const [qual, pessoas] of [
 		const { fila, esteira } = await comEnvio(page)
 		fila.pessoas = pessoas
 		await page.clock.install()
-		await page.goto('/dwhub/leads')
+		await page.goto('/dwhub/leads?etapa=triagem')
 		await botaoDeEnviar(page).click()
 		await dialogoDeEnvio(page).getByLabel('Buscar corretor').fill('marcos')
 		await expect(dialogoDeEnvio(page).getByText(AVISO_DA_DISTRIBUICAO)).toHaveCount(0)
@@ -675,7 +675,7 @@ test('a 390 px, no fim da rolagem, o "+" não cobre o último cartão nem o "mai
 		const lugar = await alvo.boundingBox()
 		return mais && lugar ? mais.y - (lugar.y + lugar.height) : Number.NaN
 	}
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	const maisN = page.getByRole('button', { name: 'mais 37 em Triagem' })
 	await expect(maisN).toBeVisible()
 	expect(await folga(maisN)).toBeGreaterThanOrEqual(0)
@@ -696,7 +696,7 @@ test('o diálogo do envio segue aberto e usável nas releituras, também com o l
 	})
 	const { fila, pedidos, esteira } = await comEnvio(page)
 	await page.clock.install()
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	await botaoDeEnviar(page).click()
 	const busca = dialogoDeEnvio(page).getByLabel('Buscar corretor')
 	await busca.fill('marcos')
@@ -751,7 +751,7 @@ test('na esteira, o lead que já foi enviado fecha o diálogo com o motivo, num 
 		pedidos++
 		return json(route, { error: 'ENVIO_EM_ANDAMENTO' }, 409)
 	})
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	await botaoDeEnviar(page).click()
 	await dialogoDeEnvio(page).getByText('Marcos Andrade · marcos@dwaprova.com.br').click()
 	const antes = esteira.length
@@ -819,7 +819,7 @@ test('a releitura, mesmo falhada, mantém o diálogo do envio, a busca e o corre
 }) => {
 	const { fila, pedidos } = await comEnvio(page)
 	await page.clock.install()
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	await botaoDeEnviar(page).click()
 	const busca = dialogoDeEnvio(page).getByLabel('Buscar corretor')
 	const marcos = dialogoDeEnvio(page).getByRole('radio', { name: /Marcos Andrade/ })
@@ -868,7 +868,7 @@ test('com o quadro do filtro anterior à vista, "Enviar ao corretor" espera o no
 test('"Enviar ao corretor" não aparece com a API de antes', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await entrar(page, 'GERENTE')
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	await expect(cartoes(page, 'Triagem')).toHaveCount(3)
 	await expect(page.getByText('Enviar ao corretor')).toHaveCount(0)
 })
@@ -886,7 +886,7 @@ test('a 1440 px, o lead que está com a distribuição não tem o botão em Corr
 test('a 900 px vale a tela do celular; a 901 px, a do computador', async ({ page }) => {
 	await comEnvio(page)
 	await page.setViewportSize({ width: 900, height: 844 })
-	await page.goto('/dwhub/leads')
+	await page.goto('/dwhub/leads?etapa=triagem')
 	const etapas = page.getByRole('navigation', { name: 'Etapa à vista' })
 	const naVista = page.locator('.dwhub-esteira-coluna:visible')
 	await expect(etapas).toBeVisible()
