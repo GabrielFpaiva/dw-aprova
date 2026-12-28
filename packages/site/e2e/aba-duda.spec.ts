@@ -68,7 +68,7 @@ async function entrar(page: Page, { papel = 'GERENTE', falhaAoMudar = false } = 
 	await expect(page).toHaveURL(/\/dwhub$/, { timeout: 30_000 })
 	return api
 }
-const chave = (page: Page) => page.getByRole('switch', { name: /Duda/ })
+const chave = (page: Page) => page.getByRole('switch', { name: 'Duda', exact: true })
 const espera = (page: Page) => page.getByRole('region', { name: 'Esperando alguém da equipe' })
 
 test('desligar pergunta antes; religar vai direto', async ({ page }) => {
@@ -86,7 +86,7 @@ test('desligar pergunta antes; religar vai direto', async ({ page }) => {
 	await chave(page).click()
 	await dialogo.getByRole('button', { name: 'Desligar' }).click()
 	await expect(dialogo).toBeHidden()
-	await expect(page.getByRole('switch', { name: 'Duda desligada no Direct' })).not.toBeChecked()
+	await expect(chave(page)).not.toBeChecked()
 
 	await chave(page).click()
 	await expect(chave(page)).toBeChecked()
@@ -139,6 +139,13 @@ for (const largura of [1440, 390]) {
 		await page.goto('/dwhub/leads/duda')
 		await expect(espera(page)).toBeVisible()
 		await expect(page.getByRole('navigation', { name: 'Telas de leads' })).toBeVisible()
+		// o interruptor na linha do mês; o nome dele só aparece no computador
+		const doMes = await page.getByRole('button', { name: /^Escolher o mês/ }).boundingBox()
+		const daChave = await page.locator('.dwhub-duda-chave').boundingBox()
+		expect(daChave?.y).toBeCloseTo(doMes?.y ?? Number.NaN, 0)
+		const nome = await page.locator('.dwhub-duda-chave-nome').boundingBox()
+		if (largura === 390) expect(nome?.width).toBeLessThanOrEqual(1)
+		else expect(nome?.width).toBeGreaterThan(20)
 		// 20h, com 11 pessoas num eixo de 12: a coluna aparece, e na altura certa
 		const coluna = await page.getByTitle('20h: 11').locator('.dwhub-duda-coluna').boundingBox()
 		expect(coluna?.width).toBeGreaterThan(4)

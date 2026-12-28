@@ -126,7 +126,8 @@ export function Chave({
 				disabled={!ligadaNoServidor}
 				onChange={() => aoMudar?.()}
 			/>
-			{ligadaNoServidor ? `Duda ${ligada ? 'ligada' : 'desligada'} no Direct` : 'Duda desligada no servidor'}
+			{/* no celular o nome fica só para o leitor de tela */}
+			{ligadaNoServidor ? <span className="dwhub-duda-chave-nome">Duda</span> : 'Duda desligada no servidor'}
 		</label>
 	)
 }

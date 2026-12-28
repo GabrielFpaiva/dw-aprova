@@ -44,9 +44,9 @@ describe('hub · aba Duda', () => {
 	it('a chave diz se a Duda está ligada; desligada no servidor, trava', () => {
 		const chave = (args: unknown) =>
 			desenhar(args).match(/<label class="dwhub-duda-chave"[\s\S]*?<\/label>/)?.[0] ?? ''
-		expect(chave(Cheia.args)).toContain('Duda ligada no Direct')
+		expect(chave(Cheia.args)).toMatch(/aria-checked="true"[\s\S]*>Duda<\/span>/)
 		expect(chave(Cheia.args)).toContain('aria-checked="true"')
-		expect(chave(Desligada.args)).toContain('Duda desligada no Direct')
+		expect(chave(Desligada.args)).toMatch(/aria-checked="false"[\s\S]*>Duda<\/span>/)
 		expect(chave(Desligada.args)).not.toContain('disabled=""')
 		expect(chave(DesligadaNoServidor.args)).toContain('Duda desligada no servidor')
 		expect(chave(DesligadaNoServidor.args)).toContain('aria-checked="false"')
