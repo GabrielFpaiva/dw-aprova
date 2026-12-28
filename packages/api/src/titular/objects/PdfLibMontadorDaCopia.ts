@@ -238,6 +238,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 						: v.canal === 'WHATSAPP'
 							? par('WhatsApp da conversa', v.contato)
 							: null,
+					par('Perfil no Instagram', v.perfil),
 					par('Anúncio', v.anuncio),
 					par('Nome', v.nome),
 					par('WhatsApp', v.telefone),
@@ -246,6 +247,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('FGTS', simOuNao(v.fgts)),
 					par('Restrição no nome', simOuNao(v.restricaoNoNome)),
 					par('O que procura', v.interesse),
+					par('Por que a Duda chamou a equipe', v.motivoDoChamado),
 					...v.mensagens.map(m => `${quando(m.em)} · ${quemEscreveu(m.autor)}: ${m.texto}`),
 				]),
 			),

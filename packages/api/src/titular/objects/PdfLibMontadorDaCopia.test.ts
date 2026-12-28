@@ -113,6 +113,8 @@ function cheio(): DadosDoTitular {
 				fgts: null,
 				restricaoNoNome: null,
 				interesse: null,
+				perfil: null,
+				motivoDoChamado: null,
 				mensagens: [{ autor: 'PESSOA', texto: 'oi', em: DIA }],
 			},
 		],
@@ -477,6 +479,8 @@ describe('PdfLibMontadorDaCopia · a conversa com a Duda (D-33)', () => {
 		fgts: false,
 		restricaoNoNome: false,
 		interesse: '2 quartos em Mangabeira',
+		perfil: 'Carla (@carla.m)',
+		motivoDoChamado: 'Quis negociar o valor da entrada',
 		mensagens: [
 			{ autor: 'PESSOA', texto: 'quero um apê', em: DIA },
 			{ autor: 'BOT', texto: 'Qual a renda da família?', em: DIA },
@@ -501,6 +505,8 @@ describe('PdfLibMontadorDaCopia · a conversa com a Duda (D-33)', () => {
 			'FGTS: Não',
 			'Restrição no nome: Não',
 			'O que procura: 2 quartos em Mangabeira',
+			'Perfil no Instagram: Carla (@carla.m)',
+			'Por que a Duda chamou a equipe: Quis negociar o valor da entrada',
 		])
 			expect(texto).toContain(trecho)
 	})

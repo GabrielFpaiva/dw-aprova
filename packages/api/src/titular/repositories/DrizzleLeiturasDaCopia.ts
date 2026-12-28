@@ -51,7 +51,8 @@ async function conversasDoTitular(
 ): Promise<DadosDoTitular['conversas']> {
 	const { rows: conversas } = await leitor.execute<Linha>(sql`
 		select v.id, v.canal, v.contato, v.estado, v.created_at, v.anuncio_id, v.anuncio_titulo, v.nome, v.telefone,
-			v.renda_centavos, v.carteira_assinada, v.fgts, v.restricao_no_nome, v.interesse
+			v.renda_centavos, v.carteira_assinada, v.fgts, v.restricao_no_nome, v.interesse,
+			v.perfil_nome, v.perfil_username, v.chamado_motivo
 		from conversa v join lead l on l.id = v.lead_id
 		where ${doTitular}
 		order by v.created_at, v.id
@@ -83,6 +84,8 @@ async function conversasDoTitular(
 		fgts: simNao(v.fgts),
 		restricaoNoNome: simNao(v.restricao_no_nome),
 		interesse: texto(v.interesse),
+		perfil: [v.perfil_nome, v.perfil_username && `(@${v.perfil_username})`].filter(Boolean).join(' ') || null,
+		motivoDoChamado: texto(v.chamado_motivo),
 		mensagens: porConversa.get(v.id) ?? [],
 	}))
 }
