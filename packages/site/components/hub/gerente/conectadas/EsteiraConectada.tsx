@@ -18,6 +18,7 @@ import {
 	lerFiltrosDaEsteira,
 	mudancaDaEtapa,
 	noMesDaColuna,
+	trafegoDaEsteira,
 } from '@/lib/hub/esteira'
 import { motivoDaFalha } from '@/lib/hub/falhas'
 import { type MudancaDeFiltros, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
@@ -55,11 +56,12 @@ export function molduraNaTela(
 export function quadroNaTela(
 	lida: EsteiraLida,
 	agora: Date,
-): Pick<EsteiraProps, 'contratosNoMes' | 'meta' | 'parados' | 'colunas'> {
+): Pick<EsteiraProps, 'contratosNoMes' | 'meta' | 'parados' | 'trafego' | 'colunas'> {
 	return {
 		contratosNoMes: lida.contratosNoMes,
 		meta: lida.meta,
 		parados: lida.parados,
+		trafego: trafegoDaEsteira(lida.trafego),
 		colunas: Object.fromEntries(
 			COLUNAS_DA_ESTEIRA.map(c => {
 				const { agora: pessoas, noMes, cartoes } = lida.colunas[c]
@@ -140,7 +142,7 @@ export function EsteiraConectada({ iniciais }: { iniciais: string }) {
 	const moldura: MolduraDaEsteira = {
 		...molduraNaTela(filtros, agora, ultima?.corretores),
 		iniciais,
-		etapa: lerEtapa(consulta),
+		etapa: lerEtapa(consulta, Boolean(ultima?.trafego)),
 		aoTrocarEtapa: coluna => {
 			setErroNaTela(undefined)
 			trocar(mudancaDaEtapa(coluna))

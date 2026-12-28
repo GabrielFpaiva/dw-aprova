@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { mesesDoSeletor } from '@/lib/hub/desempenho'
-import { type CartaoLido, cartaoNaTela } from '@/lib/hub/esteira'
+import { type CartaoLido, cartaoNaTela, trafegoDaEsteira } from '@/lib/hub/esteira'
 import { ORIGENS_DA_FILA } from '@/lib/hub/leadsDoGerente'
 import { Esteira, type EsteiraProps } from './Esteira'
+import { imagem } from './Trafego.stories'
 
 const meta: Meta<typeof Esteira> = {
 	title: 'Hub/Gerente/Esteira de leads',
@@ -130,6 +131,41 @@ const cheia: EsteiraProps = {
 
 export const Cheia: StoryObj<typeof Esteira> = { args: cheia }
 
+/** As campanhas no ar antes da Triagem, com os dois números no resumo (task 130.6). */
+const trafego = trafegoDaEsteira({
+	investido: 248_000,
+	leads: 130,
+	custoPorLead: 1908,
+	campanhas: [
+		{
+			id: '900001',
+			nome: '[IA] Use seu FGTS na entrada - 16/12/2026',
+			imagem: imagem('#1b7f8c'),
+			investido: 112_000,
+			leads: 66,
+			custoPorLead: 1697,
+		},
+		{
+			id: '900002',
+			nome: '[IA] Tour do apartamento em Mangabeira - 16/12/2026',
+			imagem: imagem('#7b8794'),
+			investido: 86_000,
+			leads: 42,
+			custoPorLead: 2048,
+		},
+		{
+			id: '900003',
+			nome: '[IA] Saia do aluguel - 16/12/2026',
+			imagem: null,
+			investido: 50_000,
+			leads: 22,
+			custoPorLead: 2273,
+		},
+	],
+})
+
+export const ComTrafego: StoryObj<typeof Esteira> = { args: { ...cheia, trafego } }
+
 const vazia: EsteiraProps = {
 	...cheia,
 	contratosNoMes: 0,
@@ -203,6 +239,11 @@ const celular: Partial<StoryObj<typeof Esteira>> = {
 		viewport: { options: { celular: { name: 'Celular', styles: { width: '390px', height: '844px' } } } },
 	},
 	globals: { viewport: { value: 'celular' } },
+}
+
+export const CelularTrafego: StoryObj<typeof Esteira> = {
+	...celular,
+	args: { ...cheia, trafego, etapa: 'TRAFEGO' },
 }
 
 /** O cliente antigo sem lead na fila não tem o que enviar: o cartão dele fica sem o botão. */

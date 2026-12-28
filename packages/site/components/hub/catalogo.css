@@ -7455,7 +7455,8 @@ html:has(.dwhub-fundo-escurecido) {
 /* Esteira de leads (task 130.1; esboço aprovado na task, sem nó no pen) */
 .dwhub-esteira-resumo {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
 	margin: 0;
 	padding: var(--espaco-5) 0;
 	background: var(--surface);
@@ -7491,14 +7492,22 @@ html:has(.dwhub-fundo-escurecido) {
 	color: var(--danger);
 }
 
-/* Cinco colunas na largura toda; abaixo de ~1200 px rolam de lado aqui dentro, e a página não. */
+/* As colunas na largura toda; na tela estreita rolam de lado aqui dentro, e a página não. */
 .dwhub-esteira {
 	--esteira-vao: var(--espaco-8);
+	/* quanto do limão cada coluna perde: 100% dividido pelos trechos antes do telhado */
+	--trilho-passo: 25%;
 
 	display: grid;
 	grid-template-columns: repeat(5, minmax(220px, 1fr));
 	gap: var(--esteira-vao);
 	overflow-x: auto;
+}
+
+.dwhub-esteira[data-com-trafego] {
+	--trilho-passo: 20%;
+
+	grid-template-columns: repeat(6, minmax(200px, 1fr));
 }
 
 /* `relative`: o texto só do leitor de tela é absoluto, e sem isto alargaria a página fora da rolagem */
@@ -7512,7 +7521,7 @@ html:has(.dwhub-fundo-escurecido) {
 /* A linha verde vai do limão da marca ao $green ao longo das colunas; cada uma desenha o trecho dela e o vão. */
 .dwhub-esteira-trilho {
 	--trilho-de: color-mix(in srgb, var(--lime) var(--limao, 100%), var(--green));
-	--trilho-ate: color-mix(in srgb, var(--lime) calc(var(--limao, 100%) - 25%), var(--green));
+	--trilho-ate: color-mix(in srgb, var(--lime) calc(var(--limao, 100%) - var(--trilho-passo)), var(--green));
 
 	position: relative;
 	height: 30px;
@@ -7520,15 +7529,19 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 .dwhub-esteira-coluna:nth-child(2) > .dwhub-esteira-trilho {
-	--limao: 75%;
+	--limao: calc(100% - var(--trilho-passo));
 }
 
 .dwhub-esteira-coluna:nth-child(3) > .dwhub-esteira-trilho {
-	--limao: 50%;
+	--limao: calc(100% - 2 * var(--trilho-passo));
 }
 
 .dwhub-esteira-coluna:nth-child(4) > .dwhub-esteira-trilho {
-	--limao: 25%;
+	--limao: calc(100% - 3 * var(--trilho-passo));
+}
+
+.dwhub-esteira-coluna:nth-child(5) > .dwhub-esteira-trilho {
+	--limao: calc(100% - 4 * var(--trilho-passo));
 }
 
 .dwhub-esteira-coluna:last-child > .dwhub-esteira-trilho {
@@ -7713,7 +7726,7 @@ html:has(.dwhub-fundo-escurecido) {
 /* Até 900 px, uma etapa por vez (esboço aprovado na task, sem nó no pen). */
 @media (max-width: 900px) {
 	/* só o cabeçalho da esteira: o da Lista tem o subtítulo; a folha de filtros aberta fica até fecharem (o aparelho gira) */
-	.dwhub-cabecalho:not(:has(> .dwhub-cabecalho-abaixo)) > .dwhub-abas-de-leads,
+	.dwhub-cabecalho:not(:has(> .dwhub-cabecalho-abaixo, > .dwhub-trafego-filtros)) > .dwhub-abas-de-leads,
 	.dwhub-cabecalho:has(> .dwhub-abas-de-leads):not(:has(> .dwhub-cabecalho-abaixo))
 		> .dwhub-barra-de-filtros:not(:has(.dwhub-folha-de-filtros)),
 	.dwhub-esteira-resumo,
@@ -7779,7 +7792,8 @@ html:has(.dwhub-fundo-escurecido) {
 		color: var(--surface);
 	}
 
-	.dwhub-esteira {
+	.dwhub-esteira,
+	.dwhub-esteira[data-com-trafego] {
 		grid-template-columns: minmax(0, 1fr);
 		overflow-x: visible;
 	}
@@ -7800,5 +7814,307 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-esteira-mais {
 		min-height: 44px;
+	}
+}
+
+/* A miniatura da campanha (task 130.6): a da Meta ou, sem ela, o ícone no mesmo lugar. */
+.dwhub-imagem-da-campanha {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	background: var(--navy-soft);
+	color: var(--navy);
+}
+
+.dwhub-imagem-da-campanha > img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* A campanha na esteira: a imagem no alto do cartão, de borda a borda. */
+.dwhub-esteira-campanha {
+	padding: 0 var(--espaco-8) var(--espaco-8);
+	overflow: hidden;
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+	overflow-wrap: anywhere;
+}
+
+.dwhub-esteira-campanha > .dwhub-imagem-da-campanha {
+	height: 72px;
+	margin: 0 calc(-1 * var(--espaco-8)) var(--espaco-2);
+}
+
+.dwhub-esteira-campanha > h3 {
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+	font-weight: 700;
+}
+
+.dwhub-esteira-campanha strong {
+	color: var(--text-primary);
+}
+
+/* Aba Tráfego (task 130.6; esboço aprovado na task, sem nó no pen) */
+.dwhub-trafego-filtros {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-4);
+}
+
+.dwhub-trafego-numeros {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--espaco-8);
+	margin: 0;
+}
+
+.dwhub-trafego-numeros > div {
+	padding: var(--espaco-8) var(--espaco-12);
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+.dwhub-trafego-numeros dd {
+	margin: 0;
+}
+
+.dwhub-trafego-numeros strong {
+	color: var(--text-primary);
+	font-size: var(--texto-13);
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.dwhub-trafego-campanha {
+	display: flex;
+	gap: var(--espaco-8);
+	align-items: center;
+	overflow-wrap: anywhere;
+}
+
+.dwhub-trafego-campanha > .dwhub-imagem-da-campanha {
+	width: 48px;
+	height: 32px;
+	border-radius: 8px;
+}
+
+.dwhub-trafego-graficos {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--espaco-8);
+}
+
+.dwhub-trafego-dias,
+.dwhub-trafego-funil {
+	position: relative;
+	margin: 0;
+	padding: var(--espaco-10);
+}
+
+.dwhub-trafego-vazio {
+	padding: var(--espaco-16) var(--espaco-10);
+}
+
+.dwhub-trafego-legenda {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px var(--espaco-12);
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+:is(.dwhub-trafego-legenda, .dwhub-trafego-dica) > [data-porta]::before {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	margin-right: var(--espaco-1);
+	background: var(--porta);
+	border-radius: 3px;
+	content: "";
+}
+
+.dwhub-trafego-dias [data-porta="duda"] {
+	--porta: var(--green);
+}
+
+.dwhub-trafego-dias [data-porta="pagina"] {
+	--porta: var(--info);
+}
+
+/* à esquerda, o lugar dos números do eixo; embaixo, o das datas */
+.dwhub-trafego-barras {
+	position: relative;
+	display: flex;
+	height: 190px;
+	margin: var(--espaco-12) 0 28px 32px;
+}
+
+.dwhub-trafego-marca {
+	position: absolute;
+	right: 0;
+	left: 0;
+	height: 0;
+	border-top: 1px solid var(--border-soft);
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+	line-height: 0;
+	text-indent: -32px;
+}
+
+.dwhub-trafego-dia {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+}
+
+.dwhub-trafego-dia > [data-porta] {
+	width: 62%;
+	max-width: 24px;
+	background: var(--porta);
+}
+
+.dwhub-trafego-dia > .dwhub-trafego-dica + [data-porta] {
+	border-radius: 4px 4px 0 0;
+}
+
+/* o vão entre as duas portas */
+.dwhub-trafego-dia > [data-porta] + [data-porta] {
+	border-top: 2px solid var(--surface);
+}
+
+.dwhub-trafego-dia > small {
+	position: absolute;
+	top: 100%;
+	padding-top: var(--espaco-1);
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+	white-space: nowrap;
+}
+
+.dwhub-trafego-dica {
+	position: absolute;
+	bottom: 100%;
+	left: 50%;
+	z-index: 1;
+	display: none;
+	padding: var(--espaco-2) var(--espaco-5);
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	box-shadow: 0 4px 14px #12284c26;
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+	white-space: nowrap;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.dwhub-trafego-dica > strong {
+	color: var(--text-primary);
+}
+
+.dwhub-trafego-dia:hover {
+	background: var(--bg);
+}
+
+.dwhub-trafego-dia:hover > .dwhub-trafego-dica {
+	display: grid;
+}
+
+/* o painel corta o que passa da borda: nas pontas, a dica abre para dentro */
+.dwhub-trafego-dia:nth-last-child(-n + 4) > .dwhub-trafego-dica {
+	right: 0;
+	left: auto;
+	transform: none;
+}
+
+.dwhub-trafego-dias + * {
+	border-top: 0;
+}
+
+.dwhub-trafego-funil {
+	display: grid;
+	gap: var(--espaco-10);
+	font-size: var(--texto-3);
+}
+
+.dwhub-trafego-funil > div {
+	display: grid;
+	grid-template-columns: 96px minmax(0, 1fr);
+	align-items: center;
+}
+
+.dwhub-trafego-funil dd {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	margin: 0;
+	font-weight: 700;
+}
+
+/* a barra deixa lugar para o número ao lado dela */
+.dwhub-trafego-funil dd::before {
+	width: calc((100% - 64px) * var(--parte));
+	height: 20px;
+	background: var(--green);
+	border-radius: 0 4px 4px 0;
+	content: "";
+}
+
+.dwhub-trafego-meta {
+	padding: 0 4px;
+	color: var(--text-secondary);
+	font-size: var(--texto-2);
+}
+
+@media (max-width: 900px) {
+	.dwhub-cabecalho:has(> .dwhub-trafego-filtros) {
+		flex-wrap: wrap;
+	}
+
+	.dwhub-trafego-filtros {
+		width: 100%;
+	}
+
+	.dwhub-trafego-numeros {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.dwhub-trafego-numeros > div {
+		padding: var(--espaco-8);
+	}
+
+	.dwhub-trafego-numeros strong {
+		font-size: var(--texto-9);
+	}
+
+	.dwhub-trafego-graficos {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* sete números por campanha: em duas colunas, com o nome na linha dele */
+	.dwhub-tabela-linha:has(.dwhub-trafego-campanha) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.dwhub-tabela-linha > td:has(> .dwhub-trafego-campanha) {
+		grid-column: 1 / -1;
 	}
 }
