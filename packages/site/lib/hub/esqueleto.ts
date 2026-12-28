@@ -10,8 +10,8 @@ export interface DesenhoDoEsqueleto {
 	forma: FormaDaTela
 	/** O que abre a tela: título e subtítulo, o cabeçalho de entidade (avatar e nome) ou a capa de 180; `nenhum` com o cabeçalho de verdade à vista. */
 	topo: 'cabecalho' | 'entidade' | 'capa' | 'nenhum'
-	/** A fileira de indicadores. O Hub só tem fileiras de 3 (anexo B, item 58). */
-	indicadores: 0 | 3
+	/** A fileira de indicadores: de 3 (anexo B, item 58), e a de 4 da aba Duda (task 130.5). */
+	indicadores: 0 | 3 | 4
 	abas: boolean
 	/** O conteúdo da coluna principal. */
 	principal: 'tabela' | 'linhas' | 'grade' | 'campos' | 'folha' | 'esteira'

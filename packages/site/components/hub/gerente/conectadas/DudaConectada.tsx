@@ -33,7 +33,7 @@ export function DudaConectada({ iniciais }: { iniciais: string }) {
 		releSemDado: semRota,
 	})
 	if (leitura.estado === 'pronta' && leitura.dados.agora !== relogio) setRelogio(leitura.dados.agora)
-	const erro = leitura.estado === 'erro' ? leitura.erro : null
+	const erro = leitura.estado === 'erro' ? leitura.erro : undefined
 	const erroSemRota = motivoDaFalha(erro) === 'nao-encontrado'
 	if (erro && erroSemRota !== semRota) setSemRota(erroSemRota)
 
