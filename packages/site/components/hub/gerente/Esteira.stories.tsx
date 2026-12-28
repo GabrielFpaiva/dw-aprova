@@ -65,11 +65,21 @@ const cheia: EsteiraProps = {
 	},
 	etapa: 'TRIAGEM',
 	filtroAtivo: false,
+	dudaRespondeEm: 41,
 	contratosNoMes: 8,
 	meta: 15,
 	parados: 14,
 	aoNovoLead: () => {},
 	colunas: {
+		DUDA: {
+			agora: 9,
+			noMes: '142 conversas no mês',
+			cartoes: [
+				cartao('Edson Ramos', 'PEDIU_PESSOA', FGTS, null, { desde: ha(11 * MIN), quantidade: 3 }),
+				cartao('Larissa Gomes', 'CONVERSANDO', FGTS, null, { desde: ha(0), quantidade: 2 }),
+				cartao('Wellington Souza', 'FALTA_O_WHATSAPP', TOUR, null, { desde: ha(4 * MIN), quantidade: 5 }),
+			],
+		},
 		TRIAGEM: {
 			agora: 7,
 			noMes: '148 leads no mês',
@@ -132,9 +142,11 @@ export const Cheia: StoryObj<typeof Esteira> = { args: cheia }
 
 const vazia: EsteiraProps = {
 	...cheia,
+	dudaRespondeEm: null,
 	contratosNoMes: 0,
 	parados: 0,
 	colunas: {
+		DUDA: { agora: 0, noMes: '0 conversas no mês', cartoes: [] },
 		TRIAGEM: { agora: 0, noMes: '0 leads no mês', cartoes: [] },
 		CORRETOR: { agora: 0, noMes: '0 leads no mês', cartoes: [] },
 		VISITA: { agora: 0, noMes: '0 visitas no mês', cartoes: [] },

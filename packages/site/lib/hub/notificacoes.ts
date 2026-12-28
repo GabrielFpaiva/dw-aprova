@@ -82,6 +82,9 @@ export function destinoDaNotificacao(alvo: Alvo, papel: Papel): string | null {
 			if (alvo.tipo === 'DISTRIBUICAO_PAUSADA') return corretorOuGerente(papel) ? '/dwhub/leads' : null
 			if (papel === 'CORRETOR') return '/dwhub/clientes'
 			return papel === 'CORRESPONDENTE' ? '/dwhub/financiamentos' : null
+		// a pessoa que espera no Direct (task 130.5): a aba é só da Gerente
+		case 'conversa':
+			return papel === 'GERENTE' ? '/dwhub/leads/duda' : null
 		case 'interesse':
 			return papel === 'CORRETOR' ? '/dwhub/interesses' : doCliente(clienteId, papel)
 		// o Gerente decide a solicitação na visão geral dele (`decidirSolicitacao`)
@@ -174,6 +177,7 @@ export const TIPOS_DA_CENTRAL = [
 	'LEAD_SEM_CONTATO',
 	'LEAD_DEVOLVIDO',
 	'DISTRIBUICAO_PAUSADA',
+	'CONVERSA_PARA_A_EQUIPE',
 ] as const
 export type TipoDaCentral = (typeof TIPOS_DA_CENTRAL)[number]
 
@@ -205,6 +209,7 @@ export const ASSUNTOS_DA_CENTRAL: Record<
 			'LEAD_SEM_CONTATO',
 			'LEAD_DEVOLVIDO',
 			'DISTRIBUICAO_PAUSADA',
+			'CONVERSA_PARA_A_EQUIPE',
 			'INTERESSE_NOVO',
 			'CLIENTE_SEM_CONTATO',
 			'FOLLOW_UP',
@@ -252,6 +257,7 @@ const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
 	LEAD_SEM_CONTATO: 'CORRETOR',
 	LEAD_DEVOLVIDO: 'GERENTE',
 	DISTRIBUICAO_PAUSADA: 'CORRETOR',
+	CONVERSA_PARA_A_EQUIPE: 'GERENTE',
 	SOLICITACAO_ADMINISTRATIVA: 'GERENTE',
 	DESISTENCIA_AVISADA: 'GERENTE',
 	NEGOCIACAO_CANCELADA: 'AVISO',

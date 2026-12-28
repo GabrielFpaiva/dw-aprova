@@ -245,7 +245,7 @@ describe('lerFiltrosDaEsteira', () => {
 			mes: null,
 			corretor: null,
 			canal: null,
-			quantos: { TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 },
+			quantos: { DUDA: 3, TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 },
 		}))
 	it('lê mês, corretor, canal e as quantidades', () => {
 		const id = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -255,7 +255,7 @@ describe('lerFiltrosDaEsteira', () => {
 			mes: '2026-11',
 			corretor: id,
 			canal: 'SEM_ORIGEM',
-			quantos: { TRIAGEM: 3, CORRETOR: 23, VISITA: 43, CREDITO: 4, CONTRATO: 5 },
+			quantos: { DUDA: 3, TRIAGEM: 3, CORRETOR: 23, VISITA: 43, CREDITO: 4, CONTRATO: 5 },
 		})
 	})
 	it('a quantidade fica entre 3 e 1000', () => {
@@ -275,7 +275,8 @@ describe('a etapa à vista no celular', () => {
 		const ler = (url: string) => lerEtapa(consulta(url))
 		expect(ler('etapa=visita')).toBe('VISITA')
 		expect(ler('')).toBe('TRIAGEM')
-		expect(ler('etapa=duda')).toBe('TRIAGEM')
+		expect(ler('etapa=duda')).toBe('DUDA')
+		expect(ler('etapa=trafego')).toBe('TRIAGEM')
 		expect(mudancaDaEtapa('CREDITO')).toEqual({ etapa: 'credito' })
 		expect(mudancaDaEtapa('TRIAGEM')).toEqual({ etapa: null })
 	})
@@ -306,8 +307,9 @@ describe('abrirMais e COLUNAS_FECHADAS', () => {
 	})
 	it('não passa do que a API aceita', () =>
 		expect(abrirMais('TRIAGEM', ler('triagem=990'))).toEqual({ triagem: '1000' }))
-	it('fechar tira as cinco da URL', () =>
+	it('fechar tira todas da URL', () =>
 		expect(COLUNAS_FECHADAS).toEqual({
+			duda: null,
 			triagem: null,
 			corretores: null,
 			visita: null,

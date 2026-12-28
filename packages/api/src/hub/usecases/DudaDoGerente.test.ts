@@ -34,7 +34,9 @@ const criarConversa = async (falas: Fala[], dados: Partial<typeof conversa.$infe
 		.returning()
 	// uma a uma: a `ordem` é a de gravação
 	for (const [autor, em] of falas)
-		await db.insert(mensagem).values({ id: randomUUID(), conversaId: linha!.id, autor, texto: 'segredo da pessoa', em })
+		await db
+			.insert(mensagem)
+			.values({ id: randomUUID(), conversaId: linha!.id, autor, texto: 'segredo da pessoa', em })
 	return linha!.id
 }
 

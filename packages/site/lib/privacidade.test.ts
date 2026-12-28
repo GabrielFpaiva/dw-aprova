@@ -81,7 +81,7 @@ describe('privacidade do atendimento pelo Instagram (entrega 6)', () => {
 	it('a cópia traz a conversa ligada ao cadastro (D-33), e diz quanto tempo o arquivo fica', () => {
 		expect(texto).not.toContain('ainda não entram na cópia')
 		expect(texto).toContain(
-			'A cópia traz o cadastro que a equipe usa, com o resumo do que você contou, e a conversa ligada a ele: as mensagens que ainda estão guardadas, o que a Duda anotou, o anúncio e o número da sua conta no Instagram.',
+			'A cópia traz o cadastro que a equipe usa, com o resumo do que você contou, e a conversa ligada a ele: as mensagens que ainda estão guardadas, o que a Duda anotou, o anúncio, o número da sua conta no Instagram e o nome e o @ do seu perfil.',
 		)
 		expect(texto).toContain('No arquivo, os emojis aparecem como [emoji].')
 		// lido do arquivo, como o prazo da resposta: o enum importa os aliases da API
