@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { mesDoInstante, mesesDoSeletor } from '@/lib/hub/desempenho'
+import { motivoDaFalha } from '@/lib/hub/falhas'
 import {
 	caminhoDoTrafego,
 	lerFiltrosDoTrafego,
@@ -23,8 +24,16 @@ export function TrafegoConectada({ iniciais }: { iniciais: string }) {
 	const [ultima, setUltima] = useState<TrafegoLido>()
 	const agora = useAgoraDoServidor(ultima?.agora, 60_000)
 	const filtros = lerFiltrosDoTrafego(consulta, agora)
-	const leitura = useLeitura<TrafegoLido>(caminhoDoTrafego(filtros), { manterAoTrocar: true })
+	// 404 aqui é a API de antes, ainda sem a rota: passa sozinho, e a tela segue tentando
+	const [semRota, setSemRota] = useState(false)
+	const leitura = useLeitura<TrafegoLido>(caminhoDoTrafego(filtros), {
+		manterAoTrocar: true,
+		releSemDado: semRota,
+	})
 	if (leitura.estado === 'pronta' && leitura.dados !== ultima) setUltima(leitura.dados)
+	const erro = leitura.estado === 'erro' ? leitura.erro : undefined
+	const erroSemRota = motivoDaFalha(erro) === 'nao-encontrado'
+	if (erro && erroSemRota !== semRota) setSemRota(erroSemRota)
 	const corrente = mesDoInstante(agora)
 	const mes = filtros.mes ?? corrente
 
@@ -36,7 +45,7 @@ export function TrafegoConectada({ iniciais }: { iniciais: string }) {
 				meses={mesesDoSeletor(corrente).filter(m => m.id <= corrente)}
 				campanha={{ escolhida: filtros.campanha, opcoes: opcoesDeCampanha(ultima?.opcoes ?? []) }}
 				dados={leitura.estado === 'pronta' ? trafegoNaTela(leitura.dados, agora) : undefined}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				erro={erroSemRota ? new Error('API sem a rota do tráfego', { cause: erro }) : erro}
 				aoTrocarMes={id => trocar({ mes: id === corrente ? null : id })}
 				aoTrocarCampanha={id => trocar({ campanha: id || null })}
 			/>
