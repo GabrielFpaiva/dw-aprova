@@ -7748,7 +7748,6 @@ html:has(.dwhub-fundo-escurecido) {
 
 /* Até 900 px, uma etapa por vez (esboço aprovado na task, sem nó no pen). */
 @media (max-width: 900px) {
-	/* as quatro abas e o interruptor da Duda na mesma linha, desde 360 px */
 	.dwhub-abas-de-leads > a {
 		padding: 0 var(--espaco-1);
 	}
@@ -8111,6 +8110,18 @@ html:has(.dwhub-fundo-escurecido) {
 	/* o interruptor na linha das abas, e o mês embaixo */
 	.dwhub-cabecalho:has(> .dwhub-duda-controles) > .dwhub-cabecalho-copy {
 		flex: 1 1 100%;
+	}
+
+	/* as abas dividem o que sobra ao lado do interruptor: um respiro fixo dependeria da largura do texto em cada sistema */
+	.dwhub-cabecalho:has(> .dwhub-duda-controles) > .dwhub-abas-de-leads {
+		flex: 1 1 0;
+		max-width: 320px;
+	}
+
+	.dwhub-cabecalho:has(> .dwhub-duda-controles) > .dwhub-abas-de-leads > a {
+		flex: 1 1 auto;
+		justify-content: center;
+		padding: 0;
 	}
 
 	.dwhub-duda-controles {
