@@ -6,7 +6,8 @@ type Data = string | Date
 const data = (valor: Data | null): Date | null => (valor === null ? null : new Date(valor))
 
 /**
- * As conversas do Direct em que a Duda respondeu ao menos uma vez (task 130.5): a gravada em silêncio não conta.
+ * As conversas do Direct em que a Duda respondeu ao menos uma vez (task 130.5): a gravada em silêncio não conta. E as
+ * que esperam a equipe, mesmo sem resposta: o envio que a Meta recusa apaga a mensagem, e o chamado fica (Codex na #448).
  *
  * A que abriu a rodada é a mais antiga da sequência de mensagens da pessoa sem fala da DW, até 1 h antes da resposta (a
  * `JANELA_DE_RETOMADA_MS`): quem escreveu dias antes, com a Duda desligada, não estica o tempo da primeira resposta. Se
@@ -27,7 +28,7 @@ export async function conversasDaDuda(): Promise<ConversaDaDuda[]> {
 		tem_telefone: boolean
 		anuncio: string | null
 		chamou_em: Data | null
-		respondeu_em: Data
+		respondeu_em: Data | null
 		ultima_da_pessoa_em: Data
 		chamado_em: Data | null
 		chamado_motivo: string | null
@@ -37,10 +38,10 @@ export async function conversasDaDuda(): Promise<ConversaDaDuda[]> {
 			v.telefone is not null as tem_telefone,
 			coalesce(v.anuncio_titulo, v.anuncio_id) as anuncio,
 			coalesce(abriu.na_rodada, abriu.ultima) as chamou_em, b.em as respondeu_em,
-			coalesce(p.em, b.em) as ultima_da_pessoa_em,
+			coalesce(p.em, b.em, v.chamado_em) as ultima_da_pessoa_em,
 			v.chamado_em, v.chamado_motivo
 		from conversa v
-			join lateral (
+			left join lateral (
 				select m.ordem, m.em from mensagem m
 				where m.conversa_id = v.id and m.autor = 'BOT'
 				order by m.ordem limit 1
@@ -57,7 +58,7 @@ export async function conversasDaDuda(): Promise<ConversaDaDuda[]> {
 			left join lateral (
 				select max(m.em) as em from mensagem m where m.conversa_id = v.id and m.autor = 'PESSOA'
 			) p on true
-		where v.canal = 'INSTAGRAM'
+		where v.canal = 'INSTAGRAM' and (b.ordem is not null or v.chamado_em is not null)
 	`)
 	return rows.map(l => ({
 		id: l.id,
@@ -70,7 +71,7 @@ export async function conversasDaDuda(): Promise<ConversaDaDuda[]> {
 		temTelefone: l.tem_telefone,
 		anuncio: l.anuncio,
 		chamouEm: data(l.chamou_em),
-		respondeuEm: new Date(l.respondeu_em),
+		respondeuEm: data(l.respondeu_em),
 		ultimaDaPessoaEm: new Date(l.ultima_da_pessoa_em),
 		chamadoEm: data(l.chamado_em),
 		chamadoMotivo: l.chamado_motivo,

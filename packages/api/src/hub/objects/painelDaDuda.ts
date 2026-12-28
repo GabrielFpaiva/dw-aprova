@@ -39,7 +39,8 @@ export interface ConversaDaDuda {
 	anuncio: string | null
 	/** A mensagem que abriu a rodada da primeira resposta; nula se a guarda de 12 meses já a apagou. */
 	chamouEm: Date | null
-	respondeuEm: Date
+	/** Nula: a Meta recusou o único envio da Duda, e a conversa só está aqui porque espera a equipe. */
+	respondeuEm: Date | null
 	ultimaDaPessoaEm: Date
 	chamadoEm: Date | null
 	chamadoMotivo: string | null
@@ -87,7 +88,9 @@ function mediana(valores: number[]): number | null {
 /** Cada pessoa conta uma vez, no mês da primeira resposta da Duda. */
 export function painelDaDuda(todas: readonly ConversaDaDuda[], mes: Mes, agora: Date): PainelDaDuda {
 	const { inicio, fim } = mes.intervalo()
-	const doMes = todas.filter(c => c.respondeuEm >= inicio && c.respondeuEm < fim)
+	const doMes = todas.flatMap(({ respondeuEm, ...c }) =>
+		respondeuEm && respondeuEm >= inicio && respondeuEm < fim ? [{ ...c, respondeuEm }] : [],
+	)
 	const porHora = Array<number>(24).fill(0)
 	const desfechos = Object.fromEntries(DESFECHOS_DA_CONVERSA.map(d => [d, 0])) as PainelDaDuda['desfechos']
 	const esperas: number[] = []

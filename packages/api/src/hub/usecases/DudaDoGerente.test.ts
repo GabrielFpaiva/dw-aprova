@@ -110,6 +110,22 @@ describe('hub · aba Duda', () => {
 		expect((await ler()).primeiraRespostaSegundos).toBe(120 * 60)
 	})
 
+	it('o envio recusado pela Meta não tira da lista quem foi passado à equipe', async () => {
+		// a recusa apaga as mensagens da Duda; o chamado fica
+		const id = await criarConversa([['PESSOA', ha(10)]], {
+			estado: 'COM_PESSOA',
+			comPessoaDesde: ha(9),
+			chamadoEm: ha(9),
+			chamadoMotivo: 'Quis negociar',
+		})
+		const saida = await ler()
+		expect(saida.esperando.map(e => e.id)).toEqual([id])
+		// sem resposta dela, não entra nos números
+		expect(saida.conversas).toBe(0)
+		const { colunas } = await esteira()
+		expect(colunas.DUDA.cartoes.map(c => c.id)).toEqual([id])
+	})
+
 	it('quem espera, com o motivo e o @, e nada do que a pessoa escreveu nem do telefone', async () => {
 		const id = await criarConversa(
 			[

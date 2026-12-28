@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { Conversa } from '@atendimento/entities'
 import { Canal, EstadoConversa } from '@atendimento/enums'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
-import { ConversaRepository } from '@atendimento/repositories'
+import { ChaveDaDuda, ConversaRepository } from '@atendimento/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { chaveDaDuda } from '@shared/db/drizzle/schema'
@@ -58,6 +58,18 @@ describe('ações da aba Duda', () => {
 				[{ ligada: false }, ADMIN_ID],
 				[{ ligada: true }, ADMIN_ID],
 			])
+		})
+
+		it('guarda desde quando está ligada; ligar de novo o que já estava ligado não mexe na hora', async () => {
+			const chave = bed.resolve<ChaveDaDuda>(ChaveDaDuda)
+			expect(await chave.ligadaDesde()).toBeNull()
+			await mudar(false)
+			expect(await chave.ligadaDesde()).toBeNull()
+			await mudar(true)
+			const desde = await chave.ligadaDesde()
+			expect(desde).toBeInstanceOf(Date)
+			await mudar(true)
+			expect(await chave.ligadaDesde()).toEqual(desde)
 		})
 
 		it('com a variável do servidor desligada, recusa e não grava', async () => {
