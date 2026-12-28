@@ -12,6 +12,7 @@ import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
+import { conversasDaDuda } from './DrizzleLeituraDaDuda'
 import { desempenhoDosCorretores, filtroDaOrigem } from './DrizzleLeiturasDoGerente'
 import {
 	DISTRIBUICAO_DO_ENVIO,
@@ -309,17 +310,18 @@ export async function esteira(
 	/** A régua de `desempenhoDosCorretores`. */
 	const VENDA_DO_MES = sql`${noMes(sql`n.contrato_assinado_em`)} and n.etapa <> 'CANCELADA' and n.vendedor_id is not null`
 
-	const [pessoas, { rows: contratos }, { rows: totais }, desempenho, prazos, destinos] = await Promise.all([
-		lerPessoas(agora),
-		db.execute<
-			LinhaDaOrigem & {
-				id: string
-				nome: string | null
-				vendedor_id: string
-				vendedor: string
-				assinado_em: Data
-			}
-		>(sql`
+	const [pessoas, { rows: contratos }, { rows: totais }, desempenho, prazos, destinos, duda] =
+		await Promise.all([
+			lerPessoas(agora),
+			db.execute<
+				LinhaDaOrigem & {
+					id: string
+					nome: string | null
+					vendedor_id: string
+					vendedor: string
+					assinado_em: Data
+				}
+			>(sql`
 			select n.id, coalesce(c.nome, l.nome) as nome, ${ORIGEM}, u.id as vendedor_id, u.nome as vendedor,
 				n.contrato_assinado_em as assinado_em
 			from negociacao n
@@ -328,7 +330,7 @@ export async function esteira(
 				left join lead l on l.cliente_id = n.cliente_id
 			where ${VENDA_DO_MES}
 		`),
-		db.execute<EsteiraLida['noMes']>(sql`
+			db.execute<EsteiraLida['noMes']>(sql`
 			select
 				(
 					select count(*) from lead l left join cliente c on c.id = l.cliente_id
@@ -353,10 +355,11 @@ export async function esteira(
 					where ${VENDA_DO_MES} ${doFiltro(sql`n.vendedor_id`)}
 				)::int as "CONTRATO"
 		`),
-		desempenhoDosCorretores(mesLido),
-		prazosVigentes(),
-		quemRecebeOLead(gerenteId),
-	])
+			desempenhoDosCorretores(mesLido),
+			prazosVigentes(),
+			quemRecebeOLead(gerenteId),
+			conversasDaDuda(),
+		])
 
 	const meta = filtro.corretor
 		? desempenho.corretores.find(c => c.id === filtro.corretor)?.meta
@@ -377,6 +380,7 @@ export async function esteira(
 
 	return {
 		pessoas,
+		duda,
 		contratos: contratos.map(k => ({
 			id: k.id,
 			nome: k.nome,

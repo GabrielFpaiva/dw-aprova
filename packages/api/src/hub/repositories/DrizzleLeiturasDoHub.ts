@@ -1,3 +1,4 @@
+import { chaveDaDudaLigada } from '@atendimento/repositories/ChaveDaDuda'
 import type { EstadoCivil } from '@cliente/enums'
 import { avisoPendente } from '@conducao/repositories'
 import { soDaSegundaLeva } from '@documento/objects'
@@ -22,6 +23,7 @@ import {
 } from './creditoNaCarteira'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import * as daBusca from './DrizzleBuscaGlobal'
+import { conversasDaDuda } from './DrizzleLeituraDaDuda'
 import * as daEsteira from './DrizzleLeituraDaEsteira'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
@@ -354,6 +356,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido> {
 		return doGerente.desempenhoDosCorretores(mes)
+	}
+
+	async dudaDoGerente() {
+		const [conversas, ligada] = await Promise.all([conversasDaDuda(), chaveDaDudaLigada()])
+		return { conversas, ligada }
 	}
 
 	esteira(agora: Date, mes: string, filtro: FiltroDaEsteira, gerenteId: string): Promise<EsteiraLida> {

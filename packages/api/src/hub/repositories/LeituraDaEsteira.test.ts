@@ -800,9 +800,17 @@ describe('hub · leitura da esteira', () => {
 		const c = await novoCliente()
 		await criarLead({ clienteId: c.id, createdAt: dias(1), updatedAt: dias(1) })
 		const colunaDe = async () => {
-			const { pessoas, contratos, prazos } = await ler()
-			const quantos = { TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 }
-			const { colunas } = montarEsteira({ pessoas, contratos, prazos, filtro: {}, quantos, agora: AGORA })
+			const { pessoas, contratos, prazos, duda } = await ler()
+			const quantos = { DUDA: 3, TRIAGEM: 3, CORRETOR: 3, VISITA: 3, CREDITO: 3, CONTRATO: 3 }
+			const { colunas } = montarEsteira({
+				pessoas,
+				contratos,
+				prazos,
+				duda,
+				filtro: {},
+				quantos,
+				agora: AGORA,
+			})
 			return Object.entries(colunas).flatMap(([nome, { agora }]) => (agora ? [nome] : []))
 		}
 		expect(await colunaDe()).toEqual(['CORRETOR'])
