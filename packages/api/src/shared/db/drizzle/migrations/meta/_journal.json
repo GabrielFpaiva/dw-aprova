@@ -617,6 +617,13 @@
       "when": 1798471025756,
       "tag": "0089_trafego",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798488453961,
+      "tag": "0090_cron_leitura_da_meta",
+      "breakpoints": true
     }
   ]
 }

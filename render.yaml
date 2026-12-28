@@ -65,6 +65,10 @@ services:
         sync: false
       - key: INSTAGRAM_ACCOUNT_ID
         sync: false
+      # A leitura da conta de anúncios (task 130.6): token só com `ads_read`. Sem ele, /rotinas/leitura-da-meta falha e a aba
+      # Tráfego fica com o último dado.
+      - key: META_ADS_TOKEN
+        sync: false
       # O chat da Duda no site e no app: `true` liga. O teto de mensagens do dia, ausente, é 300.
       - key: CHAT_LIGADO
         sync: false

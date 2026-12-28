@@ -10,6 +10,7 @@ import { createApp } from '@shared/http/App'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
 import { truncar } from '@test/support'
+import { INSTANCE_REGISTRY as TRAFEGO_REGISTRY } from '@trafego/registry'
 import { container } from 'tsyringe-neo'
 
 const TOKEN = 'token-de-teste-das-rotinas-com-tamanho-suficiente'
@@ -22,7 +23,13 @@ describe('rotas das rotinas', () => {
 	beforeEach(() => {
 		registerAll(container, SHARED_REGISTRY.integration)
 		// o passo da identidade da rotina diária (task 29, frente 4) e o que a aplicação da decisão pede
-		for (const r of [CLIENTE_REGISTRY, JORNADA_REGISTRY, DOCUMENTO_REGISTRY, IDENTIDADE_REGISTRY])
+		for (const r of [
+			CLIENTE_REGISTRY,
+			JORNADA_REGISTRY,
+			DOCUMENTO_REGISTRY,
+			IDENTIDADE_REGISTRY,
+			TRAFEGO_REGISTRY,
+		])
 			registerAll(container, r.integration)
 		registerAll(container, INSTANCE_REGISTRY.integration)
 		app = createApp([rotasInternas])
@@ -47,6 +54,7 @@ describe('rotas das rotinas', () => {
 			'/rotinas/reenvio',
 			'/rotinas/reconsulta-de-credito',
 			'/rotinas/distribuicao',
+			'/rotinas/leitura-da-meta',
 		]) {
 			expect((await chamar(caminho)).status).toBe(401)
 		}
@@ -72,6 +80,14 @@ describe('rotas das rotinas', () => {
 		const distribuicao = await chamar('/rotinas/distribuicao', { 'x-rotinas-token': TOKEN })
 		expect(distribuicao.status).toBe(200)
 		expect(await distribuicao.json()).toMatchObject({ ligada: false, matriculados: 0, enviados: 0 })
+	})
+
+	it('a leitura da Meta lê e guarda, com o token certo', async () => {
+		await truncar(['leitura_da_meta', 'campanha_de_anuncio'])
+		const leitura = await chamar('/rotinas/leitura-da-meta', { 'x-rotinas-token': TOKEN })
+		expect(leitura.status).toBe(200)
+		expect(await leitura.json()).toEqual({ campanhas: 0, dias: 0 })
+		await truncar(['leitura_da_meta', 'campanha_de_anuncio'])
 	})
 
 	it('token certo executa e devolve as contagens', async () => {

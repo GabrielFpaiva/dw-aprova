@@ -64,7 +64,7 @@ qualquer código que rode no navegador.
 
 ## Rotinas periódicas (`pg_cron`)
 
-A migration 0017 liga `pg_cron` e `pg_net`, e quatro migrations agendam os jobs (spec
+A migration 0017 liga `pg_cron` e `pg_net`, e estas migrations agendam os jobs (spec
 `2026-09-22-rotinas-periodicas-design.md`):
 
 | Job | Quando | Chama | Migration |
@@ -73,6 +73,8 @@ A migration 0017 liga `pg_cron` e `pg_net`, e quatro migrations agendam os jobs 
 | `dw-reenvio-de-emails` | `*/15 * * * *` | `POST <rotinas_url>/rotinas/reenvio` | `0017` |
 | `dw-lembretes-de-visita` | `*/10 * * * *` | `POST <rotinas_url>/rotinas/lembretes` | `0021` |
 | `dw-reconsulta-de-credito` | `*/30 * * * *` | `POST <rotinas_url>/rotinas/reconsulta-de-credito` | `0030` |
+| `dw-distribuicao-de-leads` | `* * * * *`, só com a distribuição ligada | `POST <rotinas_url>/rotinas/distribuicao` | `0087` |
+| `dw-leitura-da-meta` | `5 * * * *` | `POST <rotinas_url>/rotinas/leitura-da-meta` | `0090` |
 
 A rotina diária também sinaliza processo parado e cliente sem contato, recolhe documento
 `ENVIANDO` abandonado, expira a cópia dos dados do titular e manda o resumo das 8 h.
