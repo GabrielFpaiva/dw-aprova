@@ -682,6 +682,10 @@ export const DADOS_POR_ACAO = {
 	 * enviar; a entrega de cada parte está no `id_externo` da mensagem. `ecoCorrigido`: como no `responder`.
 	 */
 	enviar_mensagem: z.object({ partes: z.number(), ecoCorrigido: z.literal(true).optional() }),
+	/** A gerente ligou ou desligou a Duda no Direct (task 130.5). */
+	mudar_chave_da_duda: z.object({ ligada: z.boolean() }),
+	/** O "Já resolvi" da lista de espera. `resolvido` falso: a conversa já tinha saído dela. */
+	resolver_chamado_da_duda: z.object({ resolvido: z.boolean() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),

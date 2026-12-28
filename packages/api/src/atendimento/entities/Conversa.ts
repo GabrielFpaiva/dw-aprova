@@ -12,6 +12,11 @@ const TENTATIVAS_ANTES_DE_BARRAR = 2
 const TAMANHO_DO_CONTATO = 64
 const TAMANHO_DO_ANUNCIO_ID = 64
 const TAMANHO_DO_ANUNCIO_TITULO = 255
+const TAMANHO_DO_MOTIVO = 160
+const TAMANHO_DO_PERFIL_NOME = 120
+const TAMANHO_DO_PERFIL_USERNAME = 64
+
+export const PEDIU_UMA_PESSOA = 'Pediu para falar com uma pessoa'
 
 const FALA: ReadonlySet<EstadoConversa> = new Set([EstadoConversa.QUALIFICANDO, EstadoConversa.ENTREGUE])
 
@@ -31,6 +36,12 @@ export interface ConversaProps {
 	anuncioId: string | null
 	anuncioTitulo: string | null
 	leadId: string | null
+	/** A Duda chamou alguém e ninguém respondeu ainda (task 130.5): a hora e o porquê. Nulos fora da espera. */
+	chamadoEm: Date | null
+	chamadoMotivo: string | null
+	/** O perfil do Instagram, para a equipe achar a pessoa na caixa do Direct. */
+	perfilNome: string | null
+	perfilUsername: string | null
 }
 
 const recusar = (): never => {
@@ -52,6 +63,8 @@ export class Conversa extends AggregateRoot {
 		private idDoAnuncio: string | null,
 		private tituloDoAnuncio: string | null,
 		private lead: string | null,
+		private chamado: { em: Date; motivo: string | null } | null,
+		private perfil: { nome: string | null; username: string | null },
 	) {
 		super(id)
 	}
@@ -82,6 +95,8 @@ export class Conversa extends AggregateRoot {
 			cortado(anuncioId, TAMANHO_DO_ANUNCIO_ID),
 			cortado(anuncioTitulo, TAMANHO_DO_ANUNCIO_TITULO),
 			null,
+			null,
+			{ nome: null, username: null },
 		)
 	}
 
@@ -115,6 +130,8 @@ export class Conversa extends AggregateRoot {
 			props.anuncioId,
 			props.anuncioTitulo,
 			props.leadId,
+			props.chamadoEm ? { em: props.chamadoEm, motivo: props.chamadoMotivo } : null,
+			{ nome: props.perfilNome, username: props.perfilUsername },
 		)
 	}
 
@@ -151,6 +168,30 @@ export class Conversa extends AggregateRoot {
 
 	get leadId(): string | null {
 		return this.lead
+	}
+
+	get chamadoEm(): Date | null {
+		return this.chamado?.em ?? null
+	}
+
+	get chamadoMotivo(): string | null {
+		return this.chamado?.motivo ?? null
+	}
+
+	get perfilNome(): string | null {
+		return this.perfil.nome
+	}
+
+	get perfilUsername(): string | null {
+		return this.perfil.username
+	}
+
+	/** O que a Meta não disse desta vez fica como estava. */
+	guardarPerfil({ nome, username }: { nome: string | null; username: string | null }): void {
+		this.perfil = {
+			nome: cortado(nome, TAMANHO_DO_PERFIL_NOME) ?? this.perfil.nome,
+			username: cortado(username, TAMANHO_DO_PERFIL_USERNAME) ?? this.perfil.username,
+		}
 	}
 
 	/** O bot só fala em `QUALIFICANDO` e `ENTREGUE`; em `COM_PESSOA` fica calado até o D-20. */
@@ -213,16 +254,26 @@ export class Conversa extends AggregateRoot {
 	}
 
 	/** A pessoa pediu alguém, ou o bot chamou (D-12). Com WhatsApp, o lead já existe. `em` é a hora do servidor. */
-	chamouPessoa(em: Date, leadId?: string): void {
+	chamouPessoa(em: Date, { leadId, motivo }: { leadId?: string; motivo?: string } = {}): void {
 		if (this.estadoAtual === EstadoConversa.ENCERRADA) recusar()
 		if (leadId) this.lead ??= new Id(leadId).value
+		this.chamado = { em, motivo: cortado(motivo, TAMANHO_DO_MOTIVO) ?? PEDIU_UMA_PESSOA }
 		this.comPessoa(em)
+	}
+
+	/** O "Já resolvi" da gerente: sai da espera, e o bot segue calado até o D-20. `false` se já tinha saído. */
+	resolverChamado(): boolean {
+		const esperava = this.chamado !== null
+		this.chamado = null
+		return esperava
 	}
 
 	/** Eco de mensagem que o bot não mandou: alguém da DW entrou, e o bot para. `em` é a hora da mensagem. */
 	equipeEscreveu(em: Date): void {
 		// eco atrasado de antes da volta ao bot (Codex na #411): a equipe já tinha sido contada
 		if (this.estadoAtual !== EstadoConversa.COM_PESSOA && this.desde && em <= this.desde) return
+		// o eco de antes do chamado não é resposta a ele
+		if (this.chamado && em >= this.chamado.em) this.chamado = null
 		this.comPessoa(em)
 	}
 
@@ -240,6 +291,7 @@ export class Conversa extends AggregateRoot {
 			em.getTime() - this.desde.getTime() >= VOLTA_DO_BOT_EM_MS
 		if (!voltaSempre && !prazoDaEquipe) return
 		this.tentativas = 0
+		this.chamado = null
 		this.estadoAtual = this.lead ? EstadoConversa.ENTREGUE : EstadoConversa.QUALIFICANDO
 	}
 
@@ -254,9 +306,10 @@ export class Conversa extends AggregateRoot {
 	}
 
 	/** O eco gravado como da equipe era do próprio bot (D-25): a conversa volta ao estado que tinha antes dele. */
-	ecoEraDoBot(antes: Pick<Conversa, 'estado' | 'comPessoaDesde'>): void {
+	ecoEraDoBot(antes: Pick<Conversa, 'estado' | 'comPessoaDesde' | 'chamadoEm' | 'chamadoMotivo'>): void {
 		this.estadoAtual = antes.estado
 		this.desde = antes.comPessoaDesde
+		this.chamado = antes.chamadoEm ? { em: antes.chamadoEm, motivo: antes.chamadoMotivo } : null
 	}
 
 	props(): ConversaProps {
@@ -271,6 +324,10 @@ export class Conversa extends AggregateRoot {
 			anuncioId: this.anuncioId,
 			anuncioTitulo: this.anuncioTitulo,
 			leadId: this.lead,
+			chamadoEm: this.chamadoEm,
+			chamadoMotivo: this.chamadoMotivo,
+			perfilNome: this.perfil.nome,
+			perfilUsername: this.perfil.username,
 		}
 	}
 

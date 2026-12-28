@@ -221,7 +221,7 @@ describe('Conversa', () => {
 
 		it('chamar uma pessoa com WhatsApp guarda o lead', () => {
 			const conversa = nova()
-			conversa.chamouPessoa(T, LEAD_ID)
+			conversa.chamouPessoa(T, { leadId: LEAD_ID })
 			expect(conversa.leadId).toBe(LEAD_ID)
 			conversa.pessoaEscreveu(depois(24 * HORA))
 			expect(conversa.estado).toBe(EstadoConversa.ENTREGUE)
@@ -268,6 +268,74 @@ describe('Conversa', () => {
 			entregue.pessoaEscreveu(depois(48 * HORA))
 			expect(entregue.estado).toBe(EstadoConversa.ENTREGUE)
 		})
+	})
+
+	describe('quem espera a equipe (130.5)', () => {
+		const chamada = () => {
+			const conversa = nova()
+			conversa.chamouPessoa(T, { motivo: 'Quis negociar o valor da entrada' })
+			return conversa
+		}
+		const espera = (c: Conversa) => [c.chamadoEm, c.chamadoMotivo]
+
+		it('o chamado guarda a hora e o motivo, cortado na coluna', () => {
+			expect(espera(chamada())).toEqual([T, 'Quis negociar o valor da entrada'])
+			const longa = nova()
+			longa.chamouPessoa(T, { motivo: 'x'.repeat(500) })
+			expect(longa.chamadoMotivo).toHaveLength(160)
+		})
+
+		it('a resposta da equipe tira da espera', () => {
+			const conversa = chamada()
+			conversa.equipeEscreveu(depois(MINUTO))
+			expect(espera(conversa)).toEqual([null, null])
+			expect(conversa.estado).toBe(EstadoConversa.COM_PESSOA)
+		})
+
+		it('o eco atrasado da equipe, de antes do chamado, não tira', () => {
+			const conversa = chamada()
+			conversa.equipeEscreveu(depois(-MINUTO))
+			expect(conversa.chamadoEm).toEqual(T)
+		})
+
+		it('a equipe que entra sem ninguém chamar não põe na espera', () => {
+			const conversa = nova()
+			conversa.equipeEscreveu(T)
+			expect(conversa.chamadoEm).toBeNull()
+		})
+
+		it('"Já resolvi" tira da espera uma vez, e a Duda segue calada', () => {
+			const conversa = chamada()
+			expect(conversa.resolverChamado()).toBe(true)
+			expect(espera(conversa)).toEqual([null, null])
+			expect(conversa.estado).toBe(EstadoConversa.COM_PESSOA)
+			expect(conversa.botFala).toBe(false)
+			expect(conversa.resolverChamado()).toBe(false)
+		})
+
+		it('a volta ao bot, 24 h depois, tira da espera', () => {
+			const conversa = chamada()
+			conversa.pessoaEscreveu(depois(24 * HORA - 1))
+			expect(conversa.chamadoEm).toEqual(T)
+			conversa.pessoaEscreveu(depois(24 * HORA))
+			expect(espera(conversa)).toEqual([null, null])
+		})
+
+		it('o eco que era do bot devolve o chamado', () => {
+			const conversa = chamada()
+			const antes = Conversa.restore(conversa.props())
+			conversa.equipeEscreveu(depois(MINUTO))
+			conversa.ecoEraDoBot(antes)
+			expect(espera(conversa)).toEqual([T, 'Quis negociar o valor da entrada'])
+		})
+	})
+
+	it('guarda o perfil do Instagram, cortado na coluna, e a leitura vazia não apaga', () => {
+		const conversa = nova()
+		conversa.guardarPerfil({ nome: 'n'.repeat(200), username: 'carla.m' })
+		conversa.guardarPerfil({ nome: null, username: null })
+		expect(conversa.perfilNome).toHaveLength(120)
+		expect(conversa.perfilUsername).toBe('carla.m')
 	})
 
 	describe('transições recusadas', () => {

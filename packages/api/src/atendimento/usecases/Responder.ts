@@ -2,7 +2,6 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { Conversa, Mensagem } from '@atendimento/entities'
 import { AutorMensagem, EstadoConversa, ehDoChat } from '@atendimento/enums'
 import type { ApplicationErrors } from '@atendimento/errors'
-import { dudaAtende } from '@atendimento/ligado'
 import {
 	BOTAO_PEDIDO,
 	type ChamadaDaDuda,
@@ -15,13 +14,21 @@ import {
 	promptDaDuda,
 } from '@atendimento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConversaRepository, InstagramMessenger, Llm, MensagemRepository } from '@atendimento/repositories'
+import {
+	ChaveDaDuda,
+	ConversaRepository,
+	InstagramMessenger,
+	Llm,
+	MensagemRepository,
+} from '@atendimento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository } from '@estoque/repositories'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -71,6 +78,10 @@ interface Rodada {
 	motivo?: string
 }
 
+/** O que a lista de espera mostra (task 130.5); a causa técnica fica na auditoria e no e-mail. */
+const motivoDoTextoFixo = (motivo: string) =>
+	motivo === 'teto' ? 'Passou do limite de respostas da Duda' : 'A Duda não conseguiu responder'
+
 /**
  * A equipe assume, com o texto fixo. Do que a IA fez fica só o que a pessoa contou: barrar ou encerrar sem uma palavra
  * deixaria a pessoa no silêncio.
@@ -79,7 +90,12 @@ const textoFixo = (motivo: string, chat: boolean, anotacoes: Efeito[] = []): Rod
 	texto: chat ? TEXTO_SEM_IA_NO_CHAT : TEXTO_SEM_IA,
 	// no chat ninguém da equipe entra na conversa: a Duda continua nela, e a pessoa tem o botão (C-3)
 	...(chat ? { whatsapp: true as const } : {}),
-	efeitos: chat ? anotacoes : [...anotacoes, (conversa, agora) => conversa.chamouPessoa(agora)],
+	efeitos: chat
+		? anotacoes
+		: [
+				...anotacoes,
+				(conversa, agora) => conversa.chamouPessoa(agora, { motivo: motivoDoTextoFixo(motivo) }),
+			],
 	anotacoes,
 	ferramentas: anotacoes.map(() => 'salvar_qualificacao'),
 	motivo,
@@ -120,6 +136,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		private readonly empreendimentos: EmpreendimentoRepository,
 		private readonly entregar: EntregarLead,
 		private readonly aviso: AvisoAoResponsavel,
+		private readonly chave: ChaveDaDuda,
 	) {
 		super()
 	}
@@ -130,7 +147,8 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 		const lida = await this.conversas.findById(input.conversaId)
 		const historico = lida ? await this.mensagens.recentes(lida.id.value, HISTORICO_MAXIMO) : []
 		const ultima = historico.at(-1)
-		if (!lida || !dudaAtende(lida) || !lida.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
+		const atende = lida !== null && (await this.chave.atende(lida))
+		if (!lida || !atende || !lida.botFala || ultima?.autor !== AutorMensagem.PESSOA) {
 			await this.registrar(ctx, input.conversaId, { resultado: 'nada', estado: lida?.estado ?? '' })
 			return { enviadas: 0 }
 		}
@@ -142,7 +160,9 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			if (!conversa) throw new Error('a conversa lida nesta rodada sumiu')
 			const [agoraUltima] = await this.mensagens.recentes(conversa.id.value, 1, tx)
 			const naJanela = Date.now() - ultima.em.getTime() <= JANELA_DA_META_MS
-			if (!conversa.botFala || agoraUltima?.id !== ultima.id || !naJanela) {
+			// a gerente pode ter desligado a Duda enquanto a IA pensava
+			const atende = await this.chave.atende(conversa, tx)
+			if (!atende || !conversa.botFala || agoraUltima?.id !== ultima.id || !naJanela) {
 				await this.registrar(ctx, conversa.id.value, { resultado: 'desistiu', estado: conversa.estado }, tx)
 				return null
 			}
@@ -210,11 +230,30 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 			conversa,
 			partes,
 		).finally(avisar)
+		if (!conversa.perfilUsername) await this.guardarPerfil(ctx, conversa)
 		// a primeira fala da Duda é o oi, sem pergunta da qualificação (D-39): não gasta tentativa
 		const primeiraFala = !historico.some(m => m.autor === AutorMensagem.BOT)
 		if (!primeiraFala && !rodada.motivo && rodada.anotacoes.length === 0)
 			await this.contarTentativa(ctx, conversa)
 		return { enviadas: partes.length, ...(responderDeNovo ? { responderDeNovo: true as const } : {}) }
+	}
+
+	/**
+	 * O nome e o @ do Instagram, para a esteira e a lista de espera (task 130.5): quem ainda não disse o nome apareceria sem
+	 * nenhum. Depois da resposta, para não atrasar a pessoa, e nunca derruba a rodada.
+	 */
+	private async guardarPerfil(ctx: ExecutionContext, { canal, contato }: Conversa): Promise<void> {
+		const lido = await tryCatchAsync(async () => {
+			const perfil = await this.messenger.perfil(contato)
+			if (!perfil) return
+			await this.withTransaction(ctx, async tx => {
+				const conversa = await this.conversas.findByContatoForUpdate(canal, contato, tx)
+				if (!conversa) return
+				conversa.guardarPerfil(perfil)
+				await this.conversas.save(conversa, tx)
+			})
+		})
+		if (lido.error) console.error(`[atendimento] perfil não guardado\n${erroParaOLog(lido.error)}`)
 	}
 
 	/**
@@ -386,7 +425,7 @@ export class Responder extends Handler<typeof ResponderInputSchema, typeof Respo
 					rodada.whatsapp = true
 					return BOTAO_PEDIDO
 				}
-				aplicar((conversa, agora) => conversa.chamouPessoa(agora))
+				aplicar((conversa, agora) => conversa.chamouPessoa(agora, { motivo: chamada.motivo }))
 				return 'A equipe foi chamada e responde por aqui. Diga isso à pessoa; depois disso você não responde mais.'
 			case 'sem_interesse':
 				aplicar(conversa => conversa.semInteresse())

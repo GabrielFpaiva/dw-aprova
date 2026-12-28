@@ -25,6 +25,7 @@ export const TIPOS_SO_NA_HORA: readonly TipoNotificacao[] = [
 	'LEAD_SEM_CONTATO',
 	'LEAD_DEVOLVIDO',
 	'DISTRIBUICAO_PAUSADA',
+	'CONVERSA_PARA_A_EQUIPE',
 ]
 
 export const TIPOS_COM_PREFERENCIA = TIPOS_NOTIFICACAO.filter(tipo => !TIPOS_OBRIGATORIOS.includes(tipo)) as [

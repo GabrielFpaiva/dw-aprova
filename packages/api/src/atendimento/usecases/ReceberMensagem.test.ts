@@ -5,7 +5,7 @@ import type { EventoDoInstagram } from '@atendimento/objects'
 import { INSTANCE_REGISTRY } from '@atendimento/registry'
 import { ConversaRepository, MensagemRepository } from '@atendimento/repositories'
 import { db } from '@shared/db/drizzle'
-import { mensagem } from '@shared/db/drizzle/schema'
+import { chaveDaDuda, mensagem } from '@shared/db/drizzle/schema'
 import { eventosDe, TABELAS, TestBed } from '@test/support'
 import { ReceberMensagem } from './ReceberMensagem'
 
@@ -284,6 +284,26 @@ describe('ReceberMensagem', () => {
 			process.env.ATENDIMENTO_LIGADO = 'true'
 			await usecase.execute(eco())
 			expect((await usecase.execute(daPessoa({ em: em(MINUTO) }))).responder).toBe(false)
+		})
+	})
+
+	describe('a chave da gerente (130.5)', () => {
+		beforeEach(() => {
+			process.env.ATENDIMENTO_LIGADO = 'true'
+		})
+
+		it('desligada, a mensagem seguinte é gravada e não respondida; religada, volta', async () => {
+			await db.insert(chaveDaDuda).values({ id: 1, ligada: false })
+			expect((await usecase.execute(daPessoa())).responder).toBe(false)
+			expect(await linhas()).toHaveLength(1)
+			await db.update(chaveDaDuda).set({ ligada: true })
+			expect((await usecase.execute(daPessoa({ mid: 'mid.p2', em: em(MINUTO) }))).responder).toBe(true)
+		})
+
+		it('ligada, não vence a variável do servidor', async () => {
+			delete process.env.ATENDIMENTO_LIGADO
+			await db.insert(chaveDaDuda).values({ id: 1, ligada: true })
+			expect((await usecase.execute(daPessoa())).responder).toBe(false)
 		})
 	})
 
