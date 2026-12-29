@@ -2,6 +2,7 @@ import { Relogio, RelogioDoSistema } from '@hub/objects'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
 	DrizzleTrafegoRepository,
+	GraphLeitorDeAnuncios,
 	LeitorDeAnuncios,
 	MockLeitorDeAnuncios,
 	TrafegoRepository,
@@ -13,12 +14,15 @@ const leitura: InstanceRegistry['mock'] = [
 	{ token: TrafegoRepository, instance: DrizzleTrafegoRepository },
 	{ token: Relogio, instance: RelogioDoSistema },
 	{ token: TrafegoDoGerente, instance: TrafegoDoGerente },
+	{ token: GuardarLeituraDaMeta, instance: GuardarLeituraDaMeta },
 ]
 const comMock: InstanceRegistry['mock'] = [
 	...leitura,
 	{ token: LeitorDeAnuncios, instance: MockLeitorDeAnuncios },
-	{ token: GuardarLeituraDaMeta, instance: GuardarLeituraDaMeta },
 ]
 
-/** `real` não lê a Meta enquanto a chave `ads_read` não chega: sem ela, não há `LeitorDeAnuncios` de verdade. */
-export const INSTANCE_REGISTRY: InstanceRegistry = { mock: comMock, integration: comMock, real: leitura }
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: comMock,
+	integration: comMock,
+	real: [...leitura, { token: LeitorDeAnuncios, instance: GraphLeitorDeAnuncios }],
+}

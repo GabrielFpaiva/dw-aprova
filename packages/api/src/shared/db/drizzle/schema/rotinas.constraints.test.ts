@@ -137,13 +137,15 @@ describe('rotinas · constraints', () => {
 	 * A frequência faz parte do contrato, não é detalhe: o aviso de visita tem hora marcada, e
 	 * pendurá-lo na diária faria o corte de seis horas do consumidor descartar quase tudo.
 	 */
-	cron.it('o pg_cron tem os cinco jobs, no horário da spec', async () => {
+	cron.it('o pg_cron tem os seis jobs, no horário da spec', async () => {
 		const jobs = await db.execute<{ jobname: string; schedule: string }>(
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)
 		expect(jobs.rows).toEqual([
 			// a distribuição automática dos leads (0087): a cada minuto, e só chama a API com a distribuição ligada
 			{ jobname: 'dw-distribuicao-de-leads', schedule: '* * * * *' },
+			// a leitura da conta de anúncios da Meta (0090): de hora em hora
+			{ jobname: 'dw-leitura-da-meta', schedule: '5 * * * *' },
 			{ jobname: 'dw-lembretes-de-visita', schedule: '*/10 * * * *' },
 			{ jobname: 'dw-reconsulta-de-credito', schedule: '*/30 * * * *' },
 			{ jobname: 'dw-reenvio-de-emails', schedule: '*/15 * * * *' },

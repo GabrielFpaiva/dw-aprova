@@ -20,9 +20,8 @@ export const GuardarLeituraDaMetaOutputSchema = z.object({ campanhas: z.number()
 
 /**
  * Lê a conta de anúncios e guarda no banco (task 130.6), tudo ou nada: se a Meta falhar, fica o último dado com a hora
- * dele. `somente-leitura` como as outras rotinas: não muda nada do negócio.
- *
- * Ainda sem rotina que a chame, e fora do registro `real`: falta a chave (spec, "Duas entregas").
+ * dele. `somente-leitura` como as outras rotinas: não muda nada do negócio. O `pg_cron` a chama de hora em hora
+ * (`POST /rotinas/leitura-da-meta`, migration 0090).
  */
 @injectable()
 export class GuardarLeituraDaMeta extends Handler<

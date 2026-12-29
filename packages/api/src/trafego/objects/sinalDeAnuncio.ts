@@ -1,7 +1,7 @@
 export interface CampanhaDaMeta {
 	id: string
 	nome: string
-	/** A campanha está ativa na Meta. */
+	/** Ativa na Meta e com anúncio rodando: a Meta a mantém ativa depois que os conjuntos acabam. */
 	noAr: boolean
 	imagem: string | null
 }

@@ -1,4 +1,5 @@
 export * from './DrizzleTrafegoRepository'
+export * from './GraphLeitorDeAnuncios'
 export * from './LeitorDeAnuncios'
 export * from './MockLeitorDeAnuncios'
 export * from './TrafegoRepository'
