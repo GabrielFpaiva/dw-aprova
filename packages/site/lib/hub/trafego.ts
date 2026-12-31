@@ -23,6 +23,8 @@ export interface TrafegoLido {
 	lidaEm: string | null
 	noAr: number
 	total: Numeros
+	/** Centavos das campanhas de WhatsApp, fora dos custos do total. A API anterior não manda. */
+	foraDoCusto?: number
 	campanhas: (Numeros & { id: string; nome: string; noAr: boolean; imagem: string | null })[]
 	porDia: { dia: string; duda: number; pagina: number }[]
 	opcoes: { id: string; nome: string }[]
@@ -195,6 +197,10 @@ export function trafegoNaTela({ total, ...lido }: TrafegoLido, agora: Date): Tra
 			{ rotulo: 'Visitas', n: total.visitas },
 			{ rotulo: 'Contratos', n: total.contratos },
 		],
-		nota: `Visitas e contratos de quem chegou em ${nomeDoMes(lido.mes)}, contados até hoje.`,
+		nota: `Visitas e contratos de quem chegou em ${nomeDoMes(lido.mes)}, contados até hoje.${
+			lido.foraDoCusto
+				? ` Os custos do alto não contam ${reais(lido.foraDoCusto)} de campanhas de WhatsApp: quem chega por elas não fica ligado ao anúncio.`
+				: ''
+		}`,
 	}
 }

@@ -27,7 +27,8 @@ conta ou porque o gasto está velho e a tela não diz.
 
 ## Decisões do Gabriel (27 e 28/12)
 
-- **O custo usa todo o gasto da conta**, inclusive o da campanha de seguidores. O filtro de campanha mostra sem ela.
+- **O custo usa todo o gasto da conta, menos o das campanhas de WhatsApp** (mudou em 31/12), inclusive o da campanha de
+  seguidores. O filtro de campanha mostra sem ela.
 - **Nome limpo no Hub:** saem os colchetes do começo e a data do fim. "[IA] [DW] [DIRECT] Porto Resort - video -
   16/12/2026" vira "Porto Resort - video". O nome completo aparece ao passar o mouse.
 - **A leitura da Meta roda de hora em hora.**
@@ -60,7 +61,8 @@ conta ou porque o gasto está velho e a tela não diz.
   gasto pede também o das apagadas; nenhuma teve gasto até agora, então esse caso não foi visto na prática.
 - A rotina roda no minuto 5 de cada hora (`POST /rotinas/leitura-da-meta`, migration `0090`), com `META_ADS_TOKEN` na API.
 - **88% do gasto de dezembro (R$ 1.769,13) é de campanhas de WhatsApp**, e o contato que chega por elas não deixa sinal de
-  anúncio no Hub. O gasto entra na conta e o lead não: o custo por lead sai bem maior do que o real.
+  anúncio no Hub. Por isso, em 31/12, o Gabriel as tirou do custo por lead. Os custos por visita e por contrato seguem a
+  mesma conta. São as que têm `[WPP]` ou `[WHATSAPP]` no nome: sem a marca, a campanha entra no custo.
 
 A task só fecha com as duas. Até a segunda, a aba mostra contatos, leads, visitas e contratos; no lugar do dinheiro, um
 traço e o aviso "Ainda sem os dados da Meta". Todo lead de anúncio aparece em "Campanha não identificada".
@@ -96,7 +98,7 @@ O período é um mês civil de Fortaleza, com o seletor da esteira. No mês corr
 | Leads | leads de anúncio que chegaram no mês |
 | Visitas | desses leads, quantas pessoas já fizeram ao menos uma visita, depois de chegar |
 | Contratos | desses leads, quantas pessoas já assinaram, depois de chegar, com o contrato não cancelado |
-| Custos | o investido dividido por cada um |
+| Custos | o investido dividido por cada um. No total, sem as campanhas de WhatsApp: nem o gasto, nem quem se ligue a elas. A tela diz quanto ficou de fora. Com o filtro numa delas, o custo é o dela |
 
 - Visitas e contratos contam até hoje, mesmo fora do mês: um lead de dezembro que assina em janeiro conta em dezembro. A
   tela diz: "Visitas e contratos de quem chegou em dezembro, contados até hoje". Por isso eles não batem com "Contratos no
