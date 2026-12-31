@@ -122,6 +122,11 @@ describe('trafegoNaTela', () => {
 		const tela = trafegoNaTela({ ...lido, lidaEm: null, noAr: 0 }, AGORA)
 		expect(tela.numeros[0]?.detalhe).toBe('sem os dados da Meta')
 	})
+	it('diz quanto ficou fora dos custos do alto', () => {
+		expect(trafegoNaTela({ ...lido, foraDoCusto: 176_913 }, AGORA).nota).toBe(
+			'Visitas e contratos de quem chegou em dezembro, contados até hoje. Os custos do alto não contam R$ 1.769,13 de campanhas de WhatsApp: quem chega por elas não fica ligado ao anúncio.',
+		)
+	})
 	it('escreve os números do alto, as linhas e a legenda', () => {
 		const tela = trafegoNaTela(lido, AGORA)
 		expect(tela.numeros.map(n => [n.rotulo, n.valor, n.detalhe])).toEqual([

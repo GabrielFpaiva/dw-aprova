@@ -107,6 +107,39 @@ describe('montarTrafego', () => {
 		expect(noAr).toBe(2)
 	})
 
+	describe('campanha de WhatsApp', () => {
+		const WPP = '900004'
+		const comWpp = fatos({
+			...cheio,
+			catalogo: {
+				...cheio.catalogo,
+				campanhas: [
+					...cheio.catalogo.campanhas,
+					{ id: WPP, nome: '[VENDAS] [WPP] [C] - 04/01/2027', noAr: true, imagem: null },
+				],
+			},
+			gastos: [...cheio.gastos, { campanhaId: WPP, centavos: 900_000 }],
+		})
+
+		it('entra no investido e fica fora dos custos do total', () => {
+			const m = montarTrafego(comWpp, DIAS)
+			expect(m.total).toEqual({ ...montarTrafego(cheio, DIAS).total, investido: 940_001 })
+			expect(m.foraDoCusto).toBe(900_000)
+			expect(linha(m, WPP)).toMatchObject({ investido: 900_000, leads: 0, custoPorLead: null })
+		})
+
+		it('o lead que se ligar a ela sai do custo junto com o gasto', () => {
+			const m = montarTrafego({ ...comWpp, leads: [...comWpp.leads, daPagina(WPP)] }, DIAS)
+			expect(m.total).toMatchObject({ leads: 6, custoPorLead: 8000 })
+		})
+
+		it('escolhida no filtro, o custo é o dela', () => {
+			const m = montarTrafego({ ...comWpp, leads: [daPagina(WPP)] }, DIAS, WPP)
+			expect(m.total).toMatchObject({ investido: 900_000, custoPorLead: 900_000 })
+			expect(m.foraDoCusto).toBe(0)
+		})
+	})
+
 	it('conta os leads por dia de Fortaleza e por porta', () => {
 		const m = montarTrafego(
 			fatos({

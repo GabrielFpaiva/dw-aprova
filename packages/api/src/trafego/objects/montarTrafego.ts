@@ -56,7 +56,10 @@ export interface TrafegoMontado {
 	lidaEm: Date | null
 	/** Quantas campanhas estão no ar. */
 	noAr: number
+	/** Sem filtro, os custos deixam de fora as campanhas de WhatsApp. O resto soma todas. */
 	total: Numeros
+	/** O gasto que os custos do total não contam, em centavos. */
+	foraDoCusto: number
 	campanhas: LinhaDaCampanha[]
 	porDia: { dia: string; duda: number; pagina: number }[]
 	/** As campanhas do filtro, sem ele aplicado. */
@@ -65,17 +68,26 @@ export interface TrafegoMontado {
 
 type Contagem = Pick<Numeros, 'investido' | 'contatos' | 'leads' | 'visitas' | 'contratos'>
 
-function comCustos(c: Contagem): Numeros {
-	const custo = (por: number) => (c.investido === null || por === 0 ? null : Math.round(c.investido / por))
+/**
+ * Quem chega por campanha de WhatsApp não deixa sinal de anúncio no Hub: o gasto entraria no custo sem o lead (decisão do
+ * Gabriel, 31/12).
+ * shortcut: a marca é o `[WPP]` que a DW põe no nome; sem ela, ler o `destination_type` dos conjuntos na Meta.
+ */
+const ehDeWhatsapp = (nome: string) => /\[\s*(WPP|WHATSAPP)\s*\]/i.test(nome)
+
+/** `medidas`: o que entra nos custos, quando não é tudo. */
+function comCustos(c: Contagem, medidas: Contagem = c): Numeros {
+	const { investido } = medidas
+	const custo = (por: number) => (investido === null || por === 0 ? null : Math.round(investido / por))
 	return {
 		investido: c.investido,
 		contatos: c.contatos,
 		leads: c.leads,
 		visitas: c.visitas,
 		contratos: c.contratos,
-		custoPorLead: custo(c.leads),
-		custoPorVisita: custo(c.visitas),
-		custoPorContrato: custo(c.contratos),
+		custoPorLead: custo(medidas.leads),
+		custoPorVisita: custo(medidas.visitas),
+		custoPorContrato: custo(medidas.contratos),
 	}
 }
 
@@ -141,17 +153,23 @@ export function montarTrafego(fatos: FatosDoTrafego, dias: string[], filtro?: st
 			a.id.localeCompare(b.id),
 	)
 	const campanhas = filtro ? todas.filter(c => c.id === filtro) : todas
-	const somar = (chave: keyof Contagem) => campanhas.reduce((soma, c) => soma + (c[chave] ?? 0), 0)
+	const somar = (de: Contagem[]): Contagem => {
+		const soma = (chave: keyof Contagem) => de.reduce((n, c) => n + (c[chave] ?? 0), 0)
+		return {
+			investido: lidaEm === null || filtro === NAO_IDENTIFICADA ? null : soma('investido'),
+			contatos: soma('contatos'),
+			leads: soma('leads'),
+			visitas: soma('visitas'),
+			contratos: soma('contratos'),
+		}
+	}
+	const tudo = somar(campanhas)
+	const medidas = filtro ? tudo : somar(campanhas.filter(c => !ehDeWhatsapp(c.nome)))
 	return {
 		lidaEm,
 		noAr: campanhas.filter(c => c.noAr).length,
-		total: comCustos({
-			investido: lidaEm === null || filtro === NAO_IDENTIFICADA ? null : somar('investido'),
-			contatos: somar('contatos'),
-			leads: somar('leads'),
-			visitas: somar('visitas'),
-			contratos: somar('contratos'),
-		}),
+		total: comCustos(tudo, medidas),
+		foraDoCusto: (tudo.investido ?? 0) - (medidas.investido ?? 0),
 		campanhas: campanhas.map(({ id, nome, noAr, imagem, ...contagem }) => ({
 			id,
 			nome,

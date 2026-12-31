@@ -36,6 +36,8 @@ export const TrafegoDoGerenteOutputSchema = z.object({
 	lidaEm: z.date().nullable(),
 	noAr: z.number(),
 	total: z.object(numeros),
+	/** Centavos das campanhas de WhatsApp, que os custos do total não contam. */
+	foraDoCusto: z.number(),
 	campanhas: z.array(
 		z.object({
 			id: z.string(),
